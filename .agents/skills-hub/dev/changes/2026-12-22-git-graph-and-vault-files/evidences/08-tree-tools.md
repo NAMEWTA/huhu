@@ -20,3 +20,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/notes/test/explorer-deps.test.ts；tests/e2e/knowledge/explorer-keyboard.spec.ts 旧普通入口。
 - 原后续缺口（历史记录，不替代已知新事实）：等A18/A19共用浮层，合成小树普通场景一次采证。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。按实机复核标签列表、完整标签视图和返回文件树的入口。bccecc338 已更新图文。待同版。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。

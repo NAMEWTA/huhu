@@ -66,3 +66,7 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
 [MCP 来源](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 55/55。独立桌面[网关 4/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)，停用 MCP 后的 CLI 概览仍需定位。按[凭据存储决定](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)继续核对完整副本与临时设备授权。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+定向通过。f02392ae8 桌面回环 OAuth、窄窗和大字号 2/2，工具目录、停用与恢复 5/5。分享和显式同步已核对，待同版。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。

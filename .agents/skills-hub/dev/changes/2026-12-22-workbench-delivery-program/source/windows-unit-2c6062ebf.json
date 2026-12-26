@@ -1,0 +1,505 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "x35-ssh-route",
+      "sha256": "6e36938f685d241bc3fd7a24197756ec8f341d5773b0671ba501f0a9709ec3f7",
+      "file": "plugins/ssh/test/route-edits.test.ts",
+      "commit": "021fda64c84bae0866425129c3022c5be05e9f3f",
+      "blob": "4eb871ed84f16de90235208211e4d26e62b25da5",
+      "counts": {
+        "passed": 12
+      }
+    },
+    {
+      "label": "x35-ssh-key",
+      "sha256": "ca677296096f192672aa6a9169ac7eb879571edd4eb026947288496c523247ce",
+      "file": "plugins/ssh/test/draft-and-keys.test.ts",
+      "commit": "021fda64c84bae0866425129c3022c5be05e9f3f",
+      "blob": "a1ceeb1f315b1b50ba9ce60983a65ef7de64412c",
+      "counts": {
+        "passed": 13
+      }
+    },
+    {
+      "label": "x35-mcp",
+      "sha256": "37b40695e884b2ccddb455b9a6258ab25e2c4135179e189f46dafcde4bbf5dfc",
+      "file": "plugins/mcp/test/mcp-sources-panel.test.ts",
+      "commit": "021fda64c84bae0866425129c3022c5be05e9f3f",
+      "blob": "4fb6dfbe8a75f647d3ff30ad6539b2e5256d61a8",
+      "counts": {
+        "passed": 17
+      }
+    },
+    {
+      "label": "x35-version",
+      "sha256": "1a38607b30840be5a14863915ee2695d54d5279744d54444a3c84f82be4372a3",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "021fda64c84bae0866425129c3022c5be05e9f3f",
+      "blob": "45eb95cafa02e5017195423a2185c37c68c0ea5a",
+      "counts": {
+        "passed": 95
+      }
+    },
+    {
+      "label": "x35-storage",
+      "sha256": "4c22ca00bf4074961b31ff11814559f8d064ff36e6eb91f9f924af4f06fe242c",
+      "file": "packages/workbench/test/storage-layout.test.tsx",
+      "commit": "021fda64c84bae0866425129c3022c5be05e9f3f",
+      "blob": "8b452fadefc69d1636175ecc9bbef4598ef86218",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "x35-model",
+      "sha256": "70e9353838a39ea3b7163ac913549afbde04b0bf9872a67b08c71b8ba5b6b720",
+      "file": "plugins/notes/test/knowledge-model.test.ts",
+      "commit": "021fda64c84bae0866425129c3022c5be05e9f3f",
+      "blob": "70cdf9443e6bd2ae3eb2f0b2881d827afcccae7f",
+      "counts": {
+        "passed": 10
+      }
+    },
+    {
+      "label": "v35-git",
+      "sha256": "1568416e6708ef3a5609e50554248c11beb694f69ee33675b77eb33feccfd4c2",
+      "file": "plugins/versioning/test/credential-sync.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "d0a1f12729ff19735c165eaf16648cff18139c75",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v35-transfer",
+      "sha256": "02d6ff688c510320d1aff5a9946a4c06f05f750147d84d338809b4fe28df27b7",
+      "file": "apps/engine/test/module-credential-host.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "fb62076efb93f532eba7b3690b4aad5ecbe315e8",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v35-keys",
+      "sha256": "7ffb58caa8f8e719364681e693c0a6acc05c3165accd823fd6a0b6528a8ec6c9",
+      "file": "packages/kernel/test/credentials.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "54f083b633b9c7f9f4ba180db0fba0ecbbdd0274",
+      "counts": {
+        "passed": 19
+      }
+    },
+    {
+      "label": "v35-scope",
+      "sha256": "4f810f1c73c01369b1ae0824e26df143176991eb5f77ae0234327aa1330089c0",
+      "file": "plugins/mail/test/tool-exposure.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "d54ac08a60d6b93d32235b2ef94d7d412ada0410",
+      "selection": "保险箱锁定时 Mail",
+      "counts": {
+        "passed": 2,
+        "skipped": 3
+      }
+    },
+    {
+      "label": "v35-drafts",
+      "sha256": "0c7936a4276cb0dd934d67ce13ac3a69dbd6b01fbaa069ea043aee53e76ce979",
+      "file": "plugins/mail/test/drafts-engine.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "08eb89c9cc054230955ba5c63feafacb319e1a9c",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v35-sshsync",
+      "sha256": "c11287918e00d41337e27899311ef6558cc91c7a97ebf3cabccfa728a629c11f",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "863b6046e374b36a531491ffbd002a40324d8ff1",
+      "selection": "同步携带 SSH|旧 Vault 默认同步",
+      "counts": {
+        "passed": 2,
+        "skipped": 32
+      }
+    },
+    {
+      "label": "v35-ssh",
+      "sha256": "2da73436a426c2fe3be4f0f5a1b6b758370558adcbb0bf2fcf61d67d389634d4",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "9002953ab95886797e08fb928fc9e6a8e0e2a025",
+      "selection": "完整备份换设备|Git 新副本|材料损坏",
+      "counts": {
+        "failed": 1,
+        "passed": 2,
+        "skipped": 10
+      }
+    },
+    {
+      "label": "v35-mail",
+      "sha256": "b3139926231b0fa810e53dd92c1849e663125e4d399351398fe37bdd9d70aaad",
+      "file": "plugins/mail/test/accounts-engine.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "b5a958717411ae54604410cdfbef5bd7fa72cf0f",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v35-git-safe",
+      "sha256": "703a83d75aab8ea71433a7f6ae9f9898b198ed3a0b2a7946ac23968ce9b56634",
+      "file": "plugins/versioning/test/safe-sync.test.ts",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "blob": "fff58db76d09bf7301783cdfb8f08505ac814cfd",
+      "counts": {
+        "passed": 7
+      }
+    },
+    {
+      "label": "r36-loss",
+      "sha256": "f30dd0e8157319a10cecc82ae32b99edd5efd130a6137f66c733aa0103270562",
+      "file": "plugins/versioning/test/credential-sync.test.ts",
+      "commit": "bb935384f31af967679b7324cac92fc2ef9fc9a9",
+      "blob": "f9994a08696854f655ef23fbfb6e62d65d1f6480",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "r36-display",
+      "sha256": "fc0ca66417dc7fa81a123e86dddb763931a31affb19c7ae0cb026b228b4c82b1",
+      "file": "plugins/versioning/test/git-credential-display.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "be60d076293f611e24cc2bf9e1856b572d5b7972",
+      "counts": {
+        "failed": 4
+      }
+    },
+    {
+      "label": "v36-git",
+      "sha256": "399ca3fb2ebe97ce8a4319adebb58e517cb21ab5f28aa60a90b1037e8e7e4520",
+      "file": "plugins/versioning/test/credential-sync.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "45046a49c84a30d1ebcb490af2d185a8b52aa078",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v36-ssh",
+      "sha256": "d24a1b43269f6a466c67c1b03670aa9bd809f22c7112a4fda190e77b9625ec40",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "b57e25fb0eb11f3de23d556ebada9e6081633d2e",
+      "counts": {
+        "passed": 12,
+        "skipped": 1
+      }
+    },
+    {
+      "label": "v36-transfer",
+      "sha256": "f0ffde11d107b916645cf93a9af9abd3d7470be24d64ba839814c815fcf5cf59",
+      "file": "apps/engine/test/module-credential-host.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "fb62076efb93f532eba7b3690b4aad5ecbe315e8",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v36-keys",
+      "sha256": "05766254d068523d8fb0eb8b892f55b54198d146cf627ba3699c0174b03e8a10",
+      "file": "packages/kernel/test/credentials.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "54f083b633b9c7f9f4ba180db0fba0ecbbdd0274",
+      "counts": {
+        "failed": 1,
+        "passed": 18
+      }
+    },
+    {
+      "label": "v36-git-safe",
+      "sha256": "dc561d08373dc3ce38b1065d62a12c4c390e058294bd3f0970198254d704b491",
+      "file": "plugins/versioning/test/safe-sync.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "fff58db76d09bf7301783cdfb8f08505ac814cfd",
+      "counts": {
+        "passed": 7
+      }
+    },
+    {
+      "label": "x36-keys",
+      "sha256": "6042b9087aa3423ff084a285619d31cc78e707bef856fc16fbc4475447b0f86a",
+      "file": "packages/kernel/test/credentials.test.ts",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "blob": "54f083b633b9c7f9f4ba180db0fba0ecbbdd0274",
+      "counts": {
+        "passed": 19
+      }
+    },
+    {
+      "label": "v37-group",
+      "sha256": "73ffb611da8f13c965c36b6bf5b521985d5026340dbaa3997d48ec70c0e0b299",
+      "file": "plugins/versioning/test/ssh-credential-tree.test.ts",
+      "commit": "5fee83170752910f5353677f2b02d1f49e40e9a0",
+      "blob": "3edd309fef8812269c9d407b8b33c679e03c00f4",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v37-sshsync",
+      "sha256": "b08422175a34241e7c2287d2471f165143c3f8068a85259ea216dd3ebc626b60",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "5fee83170752910f5353677f2b02d1f49e40e9a0",
+      "blob": "6ac3b1973003ab68df1350727b8d75d895f72f0c",
+      "selection": "ACC-VS-06",
+      "counts": {
+        "passed": 7,
+        "skipped": 28
+      }
+    },
+    {
+      "label": "v37-ssh-route",
+      "sha256": "1521361c0f9c5d12211a4791a00b1844911144b8babb5d11a4b3e097375b899e",
+      "file": "plugins/ssh/test/route-edits.test.ts",
+      "commit": "5fee83170752910f5353677f2b02d1f49e40e9a0",
+      "blob": "4eb871ed84f16de90235208211e4d26e62b25da5",
+      "counts": {
+        "passed": 12
+      }
+    },
+    {
+      "label": "v37-ssh",
+      "sha256": "29514932eeeaea166c67e9b7ca6a5cafdf926b40fb21fbfa652b9eeaafe69dfc",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "5fee83170752910f5353677f2b02d1f49e40e9a0",
+      "blob": "b57e25fb0eb11f3de23d556ebada9e6081633d2e",
+      "counts": {
+        "passed": 12,
+        "skipped": 1
+      }
+    },
+    {
+      "label": "v37-git-credential-display",
+      "sha256": "1c9866a707832d542d72379e8417dc1a32e5da4b6dc576aa0e0fdcf9a369dc47",
+      "file": "plugins/versioning/test/git-credential-display.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "3ba8e767431290a6a60112eaf9f206e33674fd7e",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v37-credential-conflict",
+      "sha256": "efadf02cfbab208173fd043c20522ca9a5e65ef6b5fdf7f6453f4aa056b7e38a",
+      "file": "plugins/versioning/test/credential-conflict.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "61d1c08ee19513eaa208436fbd485afc10c949fb",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v37-credential-sync",
+      "sha256": "3c4d8c824ebe7fd9cd20726eb390ca5fd8811e6045ac0aac8a5edd3be8825eaf",
+      "file": "plugins/versioning/test/credential-sync.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "45046a49c84a30d1ebcb490af2d185a8b52aa078",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v37-repo",
+      "sha256": "8cfe06b92c9587eac6b246b717be5a99010dd2e181a7ac8b197c363ef5a78d06",
+      "file": "plugins/versioning/test/repo.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "95edb3759ca0c836c0f9bb0b4580da9f790d2079",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v37-workbench-baseline",
+      "sha256": "93d0ee5de282525954a2d21631e21e4df693ee798e7a95df65cb2b9f839fb32b",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "1f441283b69d581bfeb0dd955201f6740c41ef4c",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v37-conflicts",
+      "sha256": "72fef75346e7556b4ced3857d994515acd2d000bface967f08d61223ef081b90",
+      "file": "plugins/versioning/test/conflicts.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "787847831e2cd49378f343d3a42abea25ab4fd30",
+      "counts": {
+        "passed": 16
+      }
+    },
+    {
+      "label": "v37-safe-sync",
+      "sha256": "8826a2e776ac8cf079332cac6441fd6109866f75e3da0a4f95d9eef7ac562415",
+      "file": "plugins/versioning/test/safe-sync.test.ts",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "blob": "fff58db76d09bf7301783cdfb8f08505ac814cfd",
+      "counts": {
+        "passed": 7
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "v35-fmt",
+      "sha256": "5d54886e04f4039771dd37763c9cf1a5e6a70953367b2924fc389cfc657b9610",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "command": "$selected=@(git diff --name-only --diff-filter=AM 92d56b457 HEAD -- '*.ts' '*.tsx' '*.mjs' '*.css'|Where-Object {$_ -notmatch '/vendor/'});if(-not $selected){throw 'files'};node node_modules/oxfmt/bin/oxfmt --check @selected",
+      "status": "failed",
+      "summary": "5 个文件需格式化"
+    },
+    {
+      "label": "v35-lint",
+      "sha256": "75480fe85d7cbc47e514d566aee274da25418a16ae8fdbf0cba903688126cb6f",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "command": "$selected=@(git diff --name-only --diff-filter=AM 92d56b457 HEAD -- '*.ts' '*.tsx' '*.mjs'|Where-Object {$_ -notmatch '/vendor/'});if(-not $selected){throw 'files'};node node_modules/oxlint/bin/oxlint -c oxlint.json @selected",
+      "status": "failed",
+      "summary": "SSH 封装未使用 errors 导入"
+    },
+    {
+      "label": "v35-size",
+      "sha256": "19b954b18f544dbae27e777f3cc9756c29cd81cc45d43903091b020362e5f185",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "failed",
+      "summary": "凭据持有者 566 > 561、同步 930 > 925 LF"
+    },
+    {
+      "label": "v35-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "9977604b2eb6feca90c7a5c1a6b1281a486d78b4",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "根项目通过"
+    },
+    {
+      "label": "v36-ci-e",
+      "sha256": "148bc21ec7b9a3d98b2f331efc3a2bf72f0dd15befc3af296cf83c0f32ff2851",
+      "commit": "12f341785f0b5b69f390763d6f92ab90025a24c0",
+      "command": "node --test scripts/check-ordinary-e2e-workflow.test.mjs",
+      "status": "passed",
+      "summary": "11/11"
+    },
+    {
+      "label": "v36-ci-p",
+      "sha256": "caeba883f3f935498964753fe0086189e531c7fa0cbd12b3c64a322104d804ec",
+      "commit": "12f341785f0b5b69f390763d6f92ab90025a24c0",
+      "command": "node --test scripts/owned-packaged-plan.test.mjs",
+      "status": "passed",
+      "summary": "9/9"
+    },
+    {
+      "label": "v36-fmt",
+      "sha256": "2b7b47aa3b8e8355ce87f46539721e6dbf42ff3d152e673934ef1ab262de73c1",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "command": "$selected=@(git diff --name-only --diff-filter=AM 92d56b457 HEAD -- '*.ts' '*.tsx' '*.mjs' '*.css'|Where-Object {$_ -notmatch '/vendor/'});if(-not $selected){throw 'files'};node node_modules/oxfmt/bin/oxfmt --check @selected",
+      "status": "passed",
+      "summary": "102 份文件"
+    },
+    {
+      "label": "v36-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "command": "$selected=@(git diff --name-only --diff-filter=AM 92d56b457 HEAD -- '*.ts' '*.tsx' '*.mjs'|Where-Object {$_ -notmatch '/vendor/'});if(-not $selected){throw 'files'};node node_modules/oxlint/bin/oxlint -c oxlint.json @selected",
+      "status": "passed",
+      "summary": "变动文件通过"
+    },
+    {
+      "label": "v36-size",
+      "sha256": "c12035fcd052d94f587360e9536fd14d5d39666d2cb94eaacfa3084909818673",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "1971 个文件，358030 LF"
+    },
+    {
+      "label": "v36-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "632796fd808a5d181d60d0827bb8f85d35bcd128",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "根项目通过"
+    },
+    {
+      "label": "v37-fmt",
+      "sha256": "abb0a027a1355f3bd95af52b9dba717715e47892bcc60a051ff1d24f4a0a2ef9",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "$selected=@(git diff --name-only --diff-filter=AM 92d56b457 HEAD -- '*.ts' '*.tsx' '*.mjs' '*.css'|Where-Object {$_ -notmatch '/vendor/'});if(-not $selected){throw 'files'};node node_modules/oxfmt/bin/oxfmt --check @selected",
+      "status": "failed",
+      "summary": "repo.ts 需格式化"
+    },
+    {
+      "label": "v37-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "$selected=@(git diff --name-only --diff-filter=AM 92d56b457 HEAD -- '*.ts' '*.tsx' '*.mjs'|Where-Object {$_ -notmatch '/vendor/'});if(-not $selected){throw 'files'};node node_modules/oxlint/bin/oxlint -c oxlint.json @selected",
+      "status": "passed",
+      "summary": "变动文件通过"
+    },
+    {
+      "label": "v37-size",
+      "sha256": "7bf5004f02d4060c179b2d29a85b8920667a009163aafe296003b2d9fcfaae20",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "1974 个文件，358362 LF"
+    },
+    {
+      "label": "v37-tsc-versioning",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "passed",
+      "summary": "版本插件通过"
+    },
+    {
+      "label": "v37-tsc-ssh",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/ssh/tsconfig.json",
+      "status": "passed",
+      "summary": "SSH 插件通过"
+    },
+    {
+      "label": "v37-tsc-kernel",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/kernel/tsconfig.json",
+      "status": "passed",
+      "summary": "内核通过"
+    },
+    {
+      "label": "v37-tsc-engine",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p apps/engine/tsconfig.json",
+      "status": "passed",
+      "summary": "Engine 通过"
+    },
+    {
+      "label": "v37-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2c6062ebfc45855f6b76a92bfd665f1ce764628b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "根项目通过"
+    }
+  ]
+}

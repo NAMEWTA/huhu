@@ -51,3 +51,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-26 · Windows 整合版 62aff085f
 
 [壳层实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-main 7 过 2 败。U02 与 U16 检查裁剪框的颜色，实得透明。源码和实际示例中背景画在内部 .shell-rail-track。复核常驻栏着色层是否覆盖可见范围，同时保持抽屉底色、对比度、焦点和主题断言。待原限复测。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。92d56b457 的两条功能栏绘制原失败已过，f02392ae8 两端首用及 CSS 套件通过。待候选几何与视觉全覆盖。 见[功能栏绘制](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)。

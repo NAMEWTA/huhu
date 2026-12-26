@@ -109,3 +109,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
 [定向回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 的 matrix33 共通过 160 例、跳过 1 例。Windows 五类文件占用通过。十六个测试文件并不覆盖全部性能门槛，布尔搜索与监听仍需优化。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。原生监听分片、回执时效与改写已复验。布尔查询四个非空可见档及 2000 项监听心跳仍未达标，需重测。 见[顺序与回执](../../2026-12-22-workbench-delivery-program/source/windows-unit-e87a34b10.json)。

@@ -87,3 +87,7 @@ Windows 独立桌面，e67894e5a 双端产物加 686fd6eaf 测试。[原三条�
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
 [整合线 c4bf15152 的定向回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 中，邮件保存及恢复 2/2，账号 22/22，AI 1/1。草稿清理用了已关闭的写入器，普通分享两组断言用到了已改名的变量，均待修正后复验。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+定向通过。f02392ae8 两处分栏、K06 原版本回查与大信断网重试 4/4。UI09 两个 H5 窄宽、Web 和 Electron 4/4。已解除 mail.accounts.save 对系统凭据的依赖。 见[实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。

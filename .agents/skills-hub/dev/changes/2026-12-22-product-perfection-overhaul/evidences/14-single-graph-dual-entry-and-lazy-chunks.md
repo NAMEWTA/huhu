@@ -85,3 +85,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-26 · Windows 计划和入口 62aff085f
 
 [Windows 入口载荷](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-62aff085f.json) 冷启动与测量模式分开。原先缺少的独立 Worker 时序没有再引发失败。适用 5 项全过，3 项按宿主不适用。按 E1 的网络口径桌面无库、恢复、Web 登录、恢复、直达笔记 CSS 原字节为 66178、152385、68509、154716、460601。注入样式另见[路由实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-62aff085f.json)，两者不能混用。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+失败。f02392ae8 双构建通过。桌面恢复首页含注入 CSS 168423 字节，Web 直达笔记 CSS 476446、JS gzip 1522928 字节。样式顺序修复后通过。待预算和制品。 见[各入口实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-f02392ae8.json)。

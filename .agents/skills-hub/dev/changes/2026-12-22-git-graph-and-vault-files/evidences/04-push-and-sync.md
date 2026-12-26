@@ -25,3 +25,7 @@
 ## 2026-12-26 · Windows 实机与故障复核
 
 Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 重跑通过。纯推送只更新离线裸库预期引用，检查禁止路径历史、工作副本、index、账本与 MCP 默认排除、预览取消和一般冲突取消。首次超时及双机合成环境见 [B03](03-working-tree.md)。双库显式收发已在 [bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json) 定向通过。待同候选全部复验。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。纯推送与同步原行为有回归，2c6062ebf 另验缺键拒绝和冲突时整组选择。待同版组合。 见[冲突与同步](../../2026-12-22-workbench-delivery-program/source/windows-unit-2c6062ebf.json)。

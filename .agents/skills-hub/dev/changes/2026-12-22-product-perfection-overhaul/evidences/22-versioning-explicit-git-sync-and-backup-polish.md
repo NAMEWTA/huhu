@@ -34,3 +34,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
 按[最新存放决定](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)核验整库复制、备份、分享和 Git。桌面真实写入器 ZIP 重建 ID 后仍取得相同凭据，原副本清除不影响新副本，见[首轮回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json)。同版 Git、SSH 和分享还待通过。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。完整备份换设备、换库 ID、SSH、分享排除、同步缺键拒绝、并发冲突成组择取与手工提交隔离已通过，待同版联验。 见[凭据边界](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)。

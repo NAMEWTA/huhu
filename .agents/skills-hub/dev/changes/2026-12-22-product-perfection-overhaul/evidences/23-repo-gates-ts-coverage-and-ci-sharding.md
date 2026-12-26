@@ -45,3 +45,7 @@
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
 [独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json) 退出和主题 4/4，公开示例及启动页 2/2，两尺寸整页仍在 SSH 入口失败。未用局部试拍替代主页面验收。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。127、129 个变更文件格式检查分轮通过。网关与 SSH 控件首败已过，两组模块图在 Core 清理时失败。待修正归属验证与全仓门禁。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。

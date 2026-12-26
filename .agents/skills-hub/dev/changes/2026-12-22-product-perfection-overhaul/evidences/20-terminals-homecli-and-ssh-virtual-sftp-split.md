@@ -46,3 +46,7 @@
 ## 2026-12-26 · Windows 整合版 62aff085f
 
 [Windows 回环](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 5000 行、跨窗口选择与菜单 1/1。[5000 项首屏](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-62aff085f.json) 整组 11 成 0 败 0 超时 0 跳过。首次可见 21、挂载 28，五轮均全序核对，47.3、60.6、52.6、44.8、50.8 ms。按升序第 3 和第 5 个计，p50 50.8、p95 60.6 ms，未达 50 ms。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+失败。f02392ae8 实机上传、列宽和 5000 行 3/3，跨副本 SSH 保存与解锁 1/1，独立 CLI 两态 2/2。SFTP 首屏成功 5/5，p95 88.8 ms 超过 50 ms。 见[回环尾延迟](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-f02392ae8.json)。

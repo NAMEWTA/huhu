@@ -26,3 +26,7 @@
 ## 2026-12-26 · Windows 实机与故障复核
 
 Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 在 390px 切换到合并节点的另一父、查看改名和正文，再经两台同路径同名合成设备的独立 Git 仓库回 Vault。验证目标机和目录、禁止外取历史、只读操作、选区与焦点。原 index 只提交已确认版本，之后的同路径编辑和未跟踪草稿保留。初次提交后详情 5 秒未出现，关闭超时。同版单独按 90 秒原限复跑通过。未连接用户真实远端。
+
+## 2026-12-26 · Windows 实机与边界复验
+
+部分。390px 场景已有实机证据。2c6062ebf 另验手工暂存和提交无法带入受管凭据、差异页面不显示密钥。待同版。 见[受控提交与差异](../../2026-12-22-workbench-delivery-program/source/windows-unit-2c6062ebf.json)。
