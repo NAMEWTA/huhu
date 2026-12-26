@@ -77,7 +77,8 @@ test.each([
   vi.spyOn(scope, "getClientRects").mockReturnValue([new DOMRect(0, 0, 700, 500)] as unknown as DOMRectList);
   const target = () =>
     mode === "source" ? getMarkdownSourceViewForDoc(name)?.contentDOM : getEditorForDoc(name)?.view.dom;
-  await waitFor(() => expect(target()?.isConnected).toBe(true));
+  // The first source editor dynamically mounts CodeMirror. A loaded wrapper alone is not an editable target.
+  await waitFor(() => expect(target()?.isConnected).toBe(true), { timeout: 5_000 });
   const dom = target()!;
   if (!readOnly && mode !== "read") {
     fireEvent.compositionStart(dom);
@@ -120,10 +121,11 @@ test.each([
     await waitFor(() => expect(count()).toBe("1 / 2"));
     fireEvent.click([...bar.querySelectorAll("button")].find((el) => el.textContent === "Replace all matches")!);
     await waitFor(() => expect(count()).toBe("0 / 0"));
-    expect(updates.mock.calls.at(-1)![0]).toContain("合并 合并");
+    // The match counter updates before the document provider hands the new body to the session.
+    await waitFor(() => expect(updates.mock.calls.at(-1)![0]).toContain("合并 合并"));
     await act(async () => port.current?.undo());
     await waitFor(() => expect(count()).toBe("1 / 2"));
-    expect(updates.mock.calls.at(-1)![0]).toBe(value);
+    await waitFor(() => expect(updates.mock.calls.at(-1)![0]).toBe(value));
   } else {
     fireEvent.click(button);
     expect(updates).not.toHaveBeenCalled();
