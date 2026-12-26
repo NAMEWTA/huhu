@@ -5,54 +5,89 @@ import json
 import os
 import re
 import signal
+import select
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-A12_REF = 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6'
-A12_PRODUCT = '4f312523a8ff449fedcb2c8bc3bc7bb735721f05'
-A12_DRIVER = {'browser.mjs': '3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': '91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': '74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': 'e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
-A12_STAGED_DRIVER = {'browser.mjs': '3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': '9898ac35404a068e437883120c70d3e01204fa6b7faed0d976d19b233cb53cd8', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'native-receipt-probe.mjs': 'fa5bc77b3840729342051d43de5bdba2b3b250804cb2d6a16552076dd0f979f3', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': '74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': 'e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77', 'staged-index-probe.mjs': '04eac183191b4772292727e73d70d8ed0defb0773e1c4a81647c56f2fd0545fc', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
-A12_STAGED_ASSETS = {'.github/scripts/a12-staged-attribution/driver-manifest.json': 'bab94b3a9ef31570adc67a4bce4eb49eb2571c5a08ea63730d376be3532568b4', '.github/scripts/a12-staged-attribution/driver-patches.json': '2458776a207d5b77f66a199a608a3c6c59e1cc4f6eeef11fd3505cd12638be59', '.github/scripts/a12-staged-attribution/materialize-staged-driver.mjs': '45b9680c9907dd5226c6e706712bd0564a4482813389543b07b6743de404b338', '.github/scripts/a12-staged-attribution/native-receipt-probe.mjs': 'fa5bc77b3840729342051d43de5bdba2b3b250804cb2d6a16552076dd0f979f3', '.github/scripts/a12-staged-attribution/qualify-native-receipt.mjs': 'e431555a5e71e5bcd560cab042c5f16ea53bfcbbb02c131cc6d3232b59e306f4', '.github/scripts/a12-staged-attribution/qualify-staged-attribution.mjs': 'de2046d72356f35838656d7527e379d9b945bf3511f633b2e3f1b3a3518f6c62', '.github/scripts/a12-staged-attribution/staged-index-probe.mjs': '04eac183191b4772292727e73d70d8ed0defb0773e1c4a81647c56f2fd0545fc', '.github/scripts/a12-staged-attribution/workbench-a12-watch-summary.mjs': 'e54e2575db692b39a88b3c3e5d61482d95eaa0da04ec511ec475e07603d45ddf'}
-A12_UNITS = {'unit-prepared-lane': ('packages/vault/test/watch-prepared-lane.test.ts', '3d90c3a2037abb406a268bf504eeba836c8c779d8797523c72e0681c39482a1b'), 'unit-staged-creation': ('packages/vault/test/watch-staged-creation.test.ts', 'c5be5d6a2f2c5e4ddb71bcc053f6f037adfe9ecc20d804d956286c779fffa878'), 'unit-index-health': ('packages/kernel/test/index-health.test.ts', 'be0994655fc7f60b3fb5c3de1de076be9a098269b8c38f01aa15e74b0bc984b4'), 'unit-creation-transaction': ('packages/vault/test/watcher-creation-transaction.test.ts', '722f8d8986a481ad7937826cc602276b3831cadf01fd1df9b3f9c0a26cf14370'), 'unit-local-comparison': ('packages/vault/test/watcher-local-comparison.test.ts', '17016b67371f750e755a505b6d11ad3ae1ac37ea08798cb0d33d1d4725b82f14'), 'unit-watcher': ('packages/vault/test/watcher.test.ts', 'b46c2661603376c5c2f5a89a04406ac2161c8ea09b88fe92f04ab4a8b72a10ec'), 'unit-prepared-fanout': ('apps/engine/test/watch-prepared-fanout.test.ts', '4c6a956783cd135bc316b8c33ec7c31019cc96177553b9611a83373234686a0a'), 'unit-final-relative': ('packages/vault/test/watch-final-relative.test.ts', 'a7321b913157772893cb3a6d8bffb4f54702e115cad25944d27cc3b7345d1301'), 'unit-engine-watch-index-health': ('apps/engine/test/watch-index-health.test.ts', '67d5d8beb9982f3a22844c3d193a2f1164f2974640550b21b68b2fd705a5e40e'), 'unit-native-fresh-snapshot': ('packages/vault/test/watch-native-fresh-snapshot.test.ts', 'efce0953c6e3439487035b9c5f9224c7ae5b65274c9a968710850f118b334ad1'), 'unit-fresh-byte-bound': ('packages/vault/test/watch-fresh-byte-bound.test.ts', 'ccd5a3e9b23901be5486177ef7cf2c0b36a00c0a541fa6fd240bf78abaaee14f'), 'unit-fresh-fts-multirow': ('packages/vault/test/watch-fresh-fts-multirow.test.ts', '73e8d72943a388294d74ee2678f09a5846841ffd53badfb38eea19712866beff'), 'unit-fresh-search-syntax': ('packages/kernel/test/search-path-syntax-integration.test.ts', 'a9252e8fe2c9d5d0aa9ca1db5893e2a9396ccedda9418bc7048a40ac603dcfa2')}
-A12_REPORTER_SHA = 'c8569415b4d939f0e480cd745cc0a812932c9ed75a703a86b3ddfbc295973f43'
+A20_PRODUCT = "595944e228a0abdfc7c0055566fc874cc748d103"
+A20_UNIT_FILES = {'unit-window':'plugins/ssh/test/file-table-virtual.test.tsx','unit-window-lifecycle':'plugins/ssh/test/file-table-window-lifecycle.test.tsx','unit-menu-handoff':'plugins/ssh/test/file-table-menu-handoff.test.tsx','unit-files-panel':'plugins/ssh/test/files-panel.test.tsx','unit-terminal-view':'packages/ui/test/terminal-view.test.tsx'}
+A20_BROWSER_SPECS = {'browser-native-sftp':'tests/e2e/ssh/sftp-virtual-table.spec.ts:7'}
+A20_REF = "refs/heads/qa/workbench-delivery-a20-sftp-r6-le50-20261225"
+A20_DRIVER = {'browser.mjs': '3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': '91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': '74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': '0f056f9e5c47f59fb085a14d092772dacc364e52c9f2786c5bdbfc0509eb2f4b', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
 
-A12_FANOUT_TESTS = '6da29d82ff9dd4402257a2eaa775e2484cdaaf93'
-A12_RED_UNITS = {'red-private-projection': ('packages/vault/test/watch-staged-creation.test.ts', 'c5be5d6a2f2c5e4ddb71bcc053f6f037adfe9ecc20d804d956286c779fffa878'), 'red-final-relative': ('packages/vault/test/watch-final-relative.test.ts', 'a7321b913157772893cb3a6d8bffb4f54702e115cad25944d27cc3b7345d1301')}
 
-def command_allowed(argv, env, cwd):
-    """Exact controller-to-subprocess command boundary for the new owned lane."""
+A20_DIAGNOSTIC_DRIVER = {'browser.mjs': 'dfbc8f9ef014a4c612a37307d535f2c9b6c480d11da6aa5c814da803d8485118', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': '91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': '74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': '8ebd0fb4e2c4e6b83168620f9dc6eca2c3c75db991970aadc0379ab4272505c8', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
+A20_PAIRED_DRIVER = {'browser.mjs': 'f315f1aa79546e8b0dd785e1833469a508ee955b57c2481f9b353c8047958ed6', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': '91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': 'ab8032000597105a00783736e4220b87fa89520e210171e38fab5d11a9ddd97d', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': '0f056f9e5c47f59fb085a14d092772dacc364e52c9f2786c5bdbfc0509eb2f4b', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
+NATIVE_OWNER_VARS = ("HUHU_QA_NATIVE_OWNER_PID", "HUHU_QA_NATIVE_OWNER_RECEIPT")
+
+def wait_runtime_close(reap, descendants, stopped, check_membership, wait_event):
+    """This runtime root remains alive until its own adopted child set really ends.
+
+    An event-driven wait is not a cleanup waiver. ECHILD plus no reachable
+    descendants is the only successful exit; no forced signal is sent here.
+    """
+    start = time.monotonic()
+    deadline = start + 5.0
+    late = False
+    def result(state):
+        return {"state": state, "lateObserved": late,
+                "elapsedMs": round((time.monotonic() - start) * 1000, 3)}
+    while True:
+        if stopped():
+            return "stop-requested", result("interrupted")
+        if time.monotonic() >= deadline:
+            return "live-descendant", result("timeout")
+        empty = reap()
+        found = descendants()
+        if not check_membership(found):
+            return "cgroup-changed", result("membership-changed")
+        if stopped():
+            return "stop-requested", result("interrupted")
+        if time.monotonic() >= deadline:
+            return "live-descendant", result("timeout")
+        if empty and not found:
+            return None, result("naturally-closed")
+        late = True
+        # Only actual SIGCHLD / stop events can make progress. The short bound
+        # also permits an external stop-file check; time alone cannot pass.
+        wait_event(min(0.20, max(0.0, deadline - time.monotonic())))
+
+
+def fixture_runtime_budget(scratch):
+    return len(str(scratch / "b000000" / "r").encode("utf-8")) + 45 <= 103
+
+
+def command_allowed(argv, env, cwd, inner=False):
+    """Validate exactly the controller's one owned stage, before any child can start."""
     try:
         if (
             (env["GITHUB_ACTIONS"], env["GITHUB_EVENT_NAME"], env["GITHUB_REF"],
              env["RUNNER_ENVIRONMENT"], env["RUNNER_OS"], env["RUNNER_ARCH"],
              env["HUHU_ADMISSION_RUNNER_LABEL"]) !=
-            ("true", "push", A12_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
+            ("true", "push", A20_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
             or env["GITHUB_REPOSITORY"].lower() != "namewta/huhu"
-            or not re.fullmatch(r"[a-f0-9]{40}", env["GITHUB_SHA"])
+            or not re.fullmatch(r"[0-9a-f]{40}", env["GITHUB_SHA"])
             or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ID"])
             or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ATTEMPT"])
         ):
             return False
         qa = Path(env["GITHUB_WORKSPACE"]).resolve()
         parent = Path(env["RUNNER_TEMP"]).resolve()
-        owned = parent / ("huhu-a12-final-window-attribution-r6-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
+        owned = parent / ("s6-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
         product = owned / "product"
-        scratch = owned / "scratch"
+        scratch = owned / "s"
         public = owned / "public"
         store_base = owned / "pnpm-store"
-        original = scratch / "e2"
-        staged = scratch / "e2staged"
-        stage = env["HUHU_QA_STAGE"]
-        driver = staged if stage == "wstagedprofile" else original
-        driver_inventory = A12_STAGED_DRIVER if stage == "wstagedprofile" else A12_DRIVER
-        def ordinary_dir(p):
-            return p.is_dir() and not p.is_symlink() and p.resolve(strict=True) == p
-        def ordinary_file(p, expected):
-            return (p.is_file() and not p.is_symlink() and p.resolve(strict=True) == p and
-                    hashlib.sha256(p.read_bytes()).hexdigest() == expected)
-        if not all(ordinary_dir(p) for p in (qa, owned, scratch, public, store_base, driver)):
+        driver = scratch / "e2"
+        diagnostic_driver = scratch / "segments"
+        paired_driver = scratch / "paired"
+        if not fixture_runtime_budget(scratch):
+            return False
+        native_home = scratch / "native-home"
+        if not all(p.is_dir() and p.resolve() == p and not p.is_symlink()
+                   for p in (qa, owned, scratch, public, store_base)):
             return False
         if (
             Path(env["HUHU_QA_REPORT_DIR"]) != owned
@@ -61,80 +96,158 @@ def command_allowed(argv, env, cwd):
             or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
             or Path(env["npm_config_store_dir"]) != store_base
             or Path(env["HUHU_QA_E2_DRIVER_DIR"]) != driver
-            or any(Path(env[k]) != scratch for k in ("TMPDIR", "TMP", "TEMP"))
+            or Path(env["HUHU_QA_E2_DIAGNOSTIC_DIR"]) != diagnostic_driver
+            or Path(env["HUHU_QA_E2_PAIRED_DIR"]) != paired_driver
+            or any(Path(env[key]) != scratch for key in ("TMPDIR", "TMP", "TEMP"))
         ):
             return False
-        if sorted(p.name for p in driver.iterdir()) != sorted(driver_inventory) or not all(
-            ordinary_file(driver/name, expected) for name,expected in driver_inventory.items()
-        ):
+        stage = env["HUHU_QA_STAGE"]
+        b = A20_PRODUCT
+        if not re.fullmatch(r"[0-9a-f]{40}", b):
             return False
-        if not all(ordinary_file(qa/name, expected) for name,expected in A12_STAGED_ASSETS.items()):
-            return False
-        if stage == "materialize-staged" and (staged.exists() or staged.is_symlink()):
-            return False
-        b = A12_PRODUCT
-        red = A12_FANOUT_TESTS
         store = "--store-dir=" + str(store_base)
         stop = owned / (stage + ".stop")
         supervisor = owned / (stage + "-supervisor.json")
         case_keys = ("HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_CASE_FILE", "HUHU_QA_VITEST_RECEIPT")
-        reporter = qa / ".github/scripts/workbench-a12-unit-report.mjs"
-        if not ordinary_file(reporter, A12_REPORTER_SHA):
-            return False
+        reporter_file = qa / ".github/scripts/workbench-a20-report.mjs"
         stages = {
-            "create-product": ("", red, qa, ["git", "worktree", "add", "--detach", str(product), red]),
-            "pnpm-version": (red, red, product, ["pnpm", "--version"]),
-            "pnpm-store": (red, red, product, ["pnpm", "store", "path", store]),
-            "frozen-install": (red, red, product, ["pnpm", "install", "--frozen-lockfile", store]),
-            "vitest-version": (red, red, product, ["pnpm", "exec", "vitest", "--version"]),
-            "checkout-product": (red, b, product, ["git", "checkout", "--detach", b]),
-            "materialize-staged": (b,b,product,["node",str(qa/".github/scripts/a12-staged-attribution/materialize-staged-driver.mjs"),str(qa),str(scratch)]),
-            "wbase": (b, b, product, ["node",str(original/"run.mjs"),"--root",str(product),"--phase","watch",
-                                      "--label","wbase","--power","unknown","--idle","shared","--timeout-sec","1200",
-                                      "--resource-budget","10,3,40,10"]),
-            "wstagedprofile": (b,b,product,["node",str(staged/"run.mjs"),"--root",str(product),"--phase","watch",
-                                      "--label","wstagedprofile","--power","unknown","--idle","shared","--timeout-sec","1200",
-                                      "--resource-budget","10,3,40,10"]),
+            "create-product": ("", b, qa, ["git", "worktree", "add", "--detach", str(product), b]),
+            "pnpm-version": (b, b, product, ["pnpm", "--version"]),
+            "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
+            "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
+            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
+            "product-build": (b, b, product, ["pnpm", "build"]),
+            "chromium": (b, b, product, ["pnpm", "exec", "playwright", "install", "chromium"]),
         }
-        unit = A12_RED_UNITS.get(stage) or A12_UNITS.get(stage)
-        if unit:
-            target = red if stage in A12_RED_UNITS else b
-            unit_file, source_hash = unit
+        if stage in ("e2-sftp", "e2-sftp-segments", "e2-sftp-paired"):
+            if stage != "e2-sftp":
+                previous_cases = public / "e2-sftp-cases.json"
+                previous_receipt = owned / "e2-sftp-supervisor.json"
+                previous_summary = public / "summary.json"
+                if not all(f.is_file() and not f.is_symlink() and f.resolve() == f and f.stat().st_size <= 2*1024*1024
+                           for f in (previous_cases, previous_receipt, previous_summary)):
+                    return False
+                previous = json.loads(previous_cases.read_text())
+                receipt = json.loads(previous_receipt.read_text())
+                summary = json.loads(previous_summary.read_text())
+                rows = [row for row in summary.get("stages",[]) if row.get("name")=="e2-sftp"]
+                if (previous.get("productSha")!=b or previous.get("qualified") is not True or
+                    previous.get("counts",{}).get("ok")!=11 or len(previous.get("cases",[]))!=5 or
+                    not all(row.get("valid") is True for row in previous["cases"]) or
+                    receipt.get("protocol")!=1 or receipt.get("outcome")!="child-exit" or
+                    receipt.get("rootExitCode")!=0 or receipt.get("exitCode")!=0 or receipt.get("drained") is not True or
+                    summary.get("candidate")!=env["GITHUB_SHA"] or summary.get("run")!=env["GITHUB_RUN_ID"] or
+                    summary.get("attempt")!=env["GITHUB_RUN_ATTEMPT"] or summary.get("productSource")!=b or len(rows)!=1 or
+                    rows[0].get("observedAfter")!=b or rows[0].get("exit",{}).get("code")!=0 or
+                    rows[0].get("supervisor",{}).get("drained") is not True or rows[0].get("tests")!=previous):
+                    return False
+            chosen = driver if stage == "e2-sftp" else paired_driver if stage == "e2-sftp-paired" else diagnostic_driver
+            label = "a20sftp" if stage == "e2-sftp" else "a20paired" if stage == "e2-sftp-paired" else "a20segments"
+            hashes = A20_DRIVER if stage == "e2-sftp" else A20_PAIRED_DRIVER if stage == "e2-sftp-paired" else A20_DIAGNOSTIC_DRIVER
+            if chosen.resolve() != chosen or not chosen.is_dir() or chosen.is_symlink():
+                return False
+            if sorted(f.name for f in chosen.iterdir()) != sorted(hashes):
+                return False
+            if not all((chosen/name).is_file() and not (chosen/name).is_symlink() and
+                       (chosen/name).resolve() == chosen/name and hashlib.sha256((chosen/name).read_bytes()).hexdigest() == sha
+                       for name,sha in hashes.items()):
+                return False
+            stages[stage]=(b,b,product,["node",str(chosen/"run.mjs"),"--root",str(product),"--phase","sftp","--label",label,
+                                        "--power","unknown","--idle","shared","--timeout-sec","1200","--resource-budget","10,3,40,10"])
+        unit_file = A20_UNIT_FILES.get(stage)
+        browser_spec = A20_BROWSER_SPECS.get(stage)
+        browsers = owned / "browsers"
+        if Path(env["PLAYWRIGHT_BROWSERS_PATH"]) != browsers or browsers.is_symlink() or browsers.resolve() != browsers:
+            return False
+        if unit_file:
             output = owned / (stage + ".json")
             receipt = owned / (stage + "-vitest-receipt.json")
             if (
-                env["HUHU_QA_CASE_STAGE"] != stage or env["HUHU_QA_CASE_SHA"] != target
+                env["HUHU_QA_CASE_STAGE"] != stage
+                or env["HUHU_QA_CASE_SHA"] != b
                 or env["HUHU_QA_CASE_FILE"] != unit_file
                 or Path(env["HUHU_QA_VITEST_RECEIPT"]) != receipt
-                or not ordinary_file(product/unit_file, source_hash)
+                or not reporter_file.is_file() or reporter_file.is_symlink()
+                or reporter_file.resolve() != reporter_file
+                or not (product / unit_file).is_file()
+                or (product / unit_file).resolve() != product / unit_file
                 or any(p.exists() or p.is_symlink() for p in (output, receipt))
-                or len({output,receipt,supervisor,stop}) != 4
+                or len({output, receipt, supervisor, stop}) != 4
             ):
                 return False
-            stages[stage] = (target,target,product,["pnpm","exec","vitest","run",unit_file,"--maxWorkers=1","--minWorkers=1",
-                 "--reporter=default","--reporter=json","--reporter="+str(reporter),"--outputFile.json="+str(output)])
-        elif any(k in env for k in case_keys):
+            stages[stage] = (b, b, product, [
+                "pnpm", "exec", "vitest", "run", unit_file,
+                "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
+                "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
+            ])
+        elif any(key in env for key in case_keys):
+            return False
+        if inner and stage != "browser-native-sftp":
+            return False
+        if not inner and any(key in env for key in NATIVE_OWNER_VARS):
+            return False
+        if browser_spec:
+            native_paths={"HOME":native_home,"XDG_CONFIG_HOME":native_home/"config","XDG_CACHE_HOME":native_home/"cache",
+                          "XDG_DATA_HOME":native_home/"data","XDG_STATE_HOME":native_home/"state","XDG_RUNTIME_DIR":native_home/"runtime"}
+            if not all(Path(env[key]) == value and value.is_dir() and value.resolve()==value and not value.is_symlink()
+                       for key,value in native_paths.items()):
+                return False
+            output=owned / (stage + ".json")
+            test_path=product / browser_spec.rsplit(":",1)[0]
+            if (
+                Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]) != output
+                or output.exists() or output.is_symlink()
+                or not test_path.is_file() or test_path.resolve()!=test_path
+                or len({output,stop,supervisor})!=3
+            ):
+                return False
+            owner=owned / (stage + "-owner.json")
+            owner_script=qa / ".github/scripts/workbench-owned-command.py"
+            if (owner.exists() or owner.is_symlink() or not owner_script.is_file() or
+                owner_script.resolve()!=owner_script or len({output,stop,supervisor,owner})!=4):
+                return False
+            if inner and (Path(env[NATIVE_OWNER_VARS[1]]) != owner or not re.fullmatch(r"[1-9][0-9]*",env[NATIVE_OWNER_VARS[0]])):
+                return False
+            stages[stage]=(b,b,product,["--native-close-owner"] if inner else
+                ["python3",str(owner_script),"--native-close-owner"])
+        elif "PLAYWRIGHT_JSON_OUTPUT_FILE" in env:
             return False
         if stage not in stages:
             return False
-        before,after,directory,expected = stages[stage]
-        return (
-            env["HUHU_QA_STAGE_BEFORE"] == before and env["HUHU_QA_STAGE_AFTER"] == after
-            and Path(cwd) == directory and argv == expected
-            and ((not product.exists() and not product.is_symlink()) if stage == "create-product" else ordinary_dir(product))
-            and Path(env["HUHU_QA_STOP_FILE"]) == stop and Path(env["HUHU_QA_SUPERVISOR_FILE"]) == supervisor
-            and not any(p.exists() or p.is_symlink() for p in (stop,supervisor))
-        )
+        before, after, expected_cwd, expected_argv = stages[stage]
+        if (
+            env["HUHU_QA_STAGE_BEFORE"] != before
+            or env["HUHU_QA_STAGE_AFTER"] != after
+            or Path(cwd) != expected_cwd
+            or argv != expected_argv
+            or (stage == "create-product" and (product.exists() or product.is_symlink()))
+            or (stage != "create-product" and
+                (not product.is_dir() or product.is_symlink() or product.resolve() != product))
+            or Path(env["HUHU_QA_STOP_FILE"]) != stop
+            or Path(env["HUHU_QA_SUPERVISOR_FILE"]) != supervisor
+            or any(p.exists() or p.is_symlink() for p in (stop, supervisor))
+        ):
+            return False
+        return True
     except (KeyError, OSError, TypeError, ValueError, RuntimeError):
         return False
 
 
 def main():
-    if not command_allowed(sys.argv[1:], os.environ, Path.cwd()):
-        print("unexpected hosted guard context or command", file=sys.stderr)
+    if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
+        "push", "refs/heads/qa/workbench-delivery-a20-sftp-r6-le50-20261225", "github-hosted"
+    ):
+        print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
+    argv = sys.argv[1:]
+    inner=argv==["--native-close-owner"]
+    if not command_allowed(argv, os.environ, Path.cwd(), inner):
+        print("exact owned stage rejected", file=sys.stderr, flush=True)
         raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    outer_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    owner_receipt = Path(os.environ["HUHU_QA_REPORT_DIR"]) / "browser-native-sftp-owner.json"
+    supervisor_receipt=owner_receipt if inner else outer_receipt
+    runtime_close={"state":"not-started","lateObserved":False,"elapsedMs":0}
     own = os.getpid()
     reaped = 0
     child = None
@@ -149,13 +262,17 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        if inner:
+            value["runtimeClose"]=runtime_close
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
         try:
-            os.link(temporary, receipt, follow_symlinks=False)
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
         finally:
             temporary.unlink()
         raise SystemExit(code)
@@ -168,7 +285,7 @@ def main():
     signal.signal(signal.SIGTERM, stopped)
     signal.signal(signal.SIGINT, stopped)
     libc = ctypes.CDLL(None, use_errno=True)
-    parent = int(os.environ["HUHU_QA_SUPERVISOR_PARENT_PID"])
+    parent = int(os.environ[NATIVE_OWNER_VARS[0] if inner else "HUHU_QA_SUPERVISOR_PARENT_PID"])
     if os.getppid() != parent:
         finish("interrupted-before-launch", 124, True)
     # Normal unprivileged parent/child lifecycle operations. If unavailable, do not run.
@@ -177,8 +294,6 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
-    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
-        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -263,10 +378,39 @@ def main():
             time.sleep(.10)
         return False
 
-    # No shell, no additional commands. The actual predicate above bound the
-    # argv, owned stage, product source and frozen driver before any side effect.
-    argv = sys.argv[1:]
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    child_env = os.environ.copy()
+    if os.environ["HUHU_QA_STAGE"]=="browser-native-sftp" and not inner:
+        child_env[NATIVE_OWNER_VARS[0]]=str(own)
+        child_env[NATIVE_OWNER_VARS[1]]=str(owner_receipt)
+    if inner:
+        argv=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e",
+              A20_BROWSER_SPECS["browser-native-sftp"],"--workers=1","--reporter=list,json"]
+        for key in NATIVE_OWNER_VARS:
+            child_env.pop(key,None)
+        read_signal, write_signal = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
+        previous_wakeup = signal.set_wakeup_fd(write_signal)
+        previous_chld = signal.signal(signal.SIGCHLD, lambda *_: None)
+        def wait_event(timeout):
+            if select.select([read_signal], [], [], timeout)[0]:
+                while True:
+                    try:
+                        if not os.read(read_signal, 4096):
+                            break
+                    except BlockingIOError:
+                        break
+        def member(found):
+            for pid, expected in found.items():
+                try:
+                    if identity(pid) == expected and Path(f"/proc/{pid}/cgroup").read_text() != membership:
+                        return False
+                except FileNotFoundError:
+                    pass
+            return True
+    if argv == ["pnpm", "build"]:
+        # Source-owned build-info normally prefers the workflow SHA. Let it independently
+        # resolve git HEAD in the already-verified detached product checkout instead.
+        child_env.pop("GITHUB_SHA", None)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
@@ -283,6 +427,9 @@ def main():
             if reason:
                 break
             time.sleep(.20)
+        if reason is None and inner:
+            reason, runtime_close = wait_runtime_close(reap, descendants,
+                lambda: stopping or stop.exists(), member, wait_event)
         if reason is None:
             empty = reap()
             if stopping or stop.exists():
@@ -302,10 +449,17 @@ def main():
     finally:
         # If a status write or another operation threw, ensure the private
         # process tree is still drained before propagating failure.
-        if not reap() or descendants():
-            if not drain():
-                finish("drain-unconfirmed", 125, False)
-            finish("late-descendant", 124, True)
+        try:
+            if not reap() or descendants():
+                if not drain():
+                    finish("drain-unconfirmed", 125, False)
+                finish("late-descendant", 124, True)
+        finally:
+            if inner:
+                signal.set_wakeup_fd(previous_wakeup)
+                signal.signal(signal.SIGCHLD, previous_chld)
+                os.close(read_signal)
+                os.close(write_signal)
 
 
 if __name__ == "__main__":
