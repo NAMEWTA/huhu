@@ -69,5 +69,7 @@ export const PushHeadResult = z.strictObject({
   committed: z.literal(false),
 });
 export type PushHeadResult = z.infer<typeof PushHeadResult>;
-export type HeadNetwork = { id: string; operation: "read" | "hydrate" | "send" };
+export type HeadNetwork =
+  | { id: string; operation: "read" | "hydrate"; priorOrigin?: string | null | undefined }
+  | { id: string; operation: "send" };
 export type NetworkAuth = { scope: VersioningAuth; summary: GitAuthSummary };

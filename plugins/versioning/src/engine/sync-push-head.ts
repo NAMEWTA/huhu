@@ -102,11 +102,12 @@ export class SyncPushHead {
     auth: NetworkAuth | null,
     active: AbortSignal,
     id: string = randomUUID(),
+    priorOrigin?: string | null,
   ) {
-    const upstream = await this.readPushHeadRemote({ config, auth }, id, active);
+    const upstream = await this.readPushHeadRemote({ config, auth }, id, active, priorOrigin);
     if (upstream && !(await this.owner.head(upstream))) {
       // Fetch only the required objects. No tracking ref, FETCH_HEAD, index or worktree update.
-      await this.owner.network(config, auth, active, undefined, false, { id, operation: "hydrate" });
+      await this.owner.network(config, auth, active, undefined, false, { id, operation: "hydrate", priorOrigin });
       if ((await this.owner.head(upstream)) !== upstream) throw errors.versionConflict("Git 远端");
     }
     return upstream;
@@ -116,10 +117,12 @@ export class SyncPushHead {
     source: { config: SyncConfig; auth: NetworkAuth | null },
     id: string,
     signal: AbortSignal,
+    priorOrigin?: string | null,
   ): Promise<string | null> {
     const { stdout } = await this.owner.network(source.config, source.auth, signal, undefined, false, {
       id,
       operation: "read",
+      priorOrigin,
     });
     if (!stdout.trim()) return null;
     const rows = stdout.trim().split(/\r?\n/);

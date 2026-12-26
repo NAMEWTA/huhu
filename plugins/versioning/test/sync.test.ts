@@ -160,6 +160,35 @@ test("B04 手动预览只取对端对象，保留配置、跟踪引用和 FETCH_
   expect(git(b.root, "show", "HEAD:" + file)).toBe("incoming");
 });
 
+test("B04 更换同步目标在确认时才绑定，确认前手改 origin 会被拒绝", async () => {
+  const { a, remote } = await twoVaults();
+  const next = tmp();
+  git(next, "init", "--bare", "-q", "--initial-branch=main");
+  put(a.root, "Notes/first.md", "original");
+  await a.sync.run("sync");
+  const prior = git(a.root, "rev-parse", "HEAD");
+  a.sync.update({ remote: next });
+  put(a.root, "Notes/first.md", "changed");
+  const inspect = async () => ({
+    owner: "desktop",
+    id: (await a.sync.preview(undefined, undefined, undefined, { mode: "push", owner: "desktop" })).confirmation!.id,
+  });
+  const send = (approval: { owner: string; id: string }) =>
+    a.sync.run("push", undefined, undefined, undefined, approval);
+  const pending = await inspect();
+  expect(git(a.root, "remote", "get-url", "origin").trim()).toBe(remote);
+  const other = tmp();
+  git(a.root, "remote", "set-url", "origin", other);
+  await expect(send(pending)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(git(a.root, "remote", "get-url", "origin").trim()).toBe(other);
+  expect(git(a.root, "rev-parse", "HEAD")).toBe(prior);
+  git(a.root, "remote", "set-url", "origin", remote);
+  await expect(send(await inspect())).resolves.toMatchObject({ committed: true, pushed: true });
+  expect(git(a.root, "remote", "get-url", "origin").trim()).toBe(next);
+  expect(git(remote, "show", "main:Notes/first.md")).toBe("original");
+  expect(git(next, "show", "main:Notes/first.md")).toBe("changed");
+});
+
 test("B04 对端在同步确认前前移或分叉时拒绝先提交", async () => {
   const { a, b, remote } = await twoVaults();
   put(a.root, "Notes/base.md", "base");

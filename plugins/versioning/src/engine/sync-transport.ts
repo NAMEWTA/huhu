@@ -162,6 +162,11 @@ export class SyncTransport {
       if (normalize(resolved) !== normalize(config.remote))
         throw errors.invalidInput("Git 实际远端地址与纯推送目标不符");
       const named = (await runner.run(["remote"], { signal, privateNetwork: true })).stdout.trim().split(/\r?\n/);
+      // A manual preview may target a newly selected repository. Only the disposable
+      // remote uses it. Keep both directions of the existing origin bound until confirmation.
+      const prior = headNetwork?.operation === "send" ? undefined : headNetwork?.priorOrigin;
+      if (prior !== undefined && named.includes("origin") !== (prior !== null))
+        throw errors.versionConflict("Git origin");
       if (named.includes("origin")) {
         for (const push of [false, true]) {
           const urls = (
@@ -172,7 +177,7 @@ export class SyncTransport {
           ).stdout
             .trim()
             .split(/\r?\n/);
-          if (urls.length !== 1 || normalize(urls[0]!) !== normalize(config.remote))
+          if (urls.length !== 1 || normalize(urls[0]!) !== normalize(prior ?? config.remote))
             throw errors.invalidInput("Git origin 的实际地址与同步配置不符");
         }
       }
