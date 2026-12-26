@@ -24,6 +24,7 @@ const harness = vi.hoisted(() => ({
   pauseRevision: "pause-r2",
   paused: false,
   allowResume: true,
+  intervened: false,
   delayPause: false,
   loadingPlan: false,
   release: undefined as undefined | (() => void),
@@ -128,6 +129,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       }
       if (capability === "automations.plans.read") {
         const selected = plans.map(planView).find(({ planId }) => planId === (input as { planId: string }).planId);
+        if (selected && harness.intervened)
+          return Promise.resolve({ ...selected, revision: "other-r3", intent: "enabled", state: "scheduled" });
         if (selected?.planId === "plan-2" && harness.focusRead !== "changed")
           return Promise.resolve(
             harness.focusRead === "revoked"
@@ -423,6 +426,7 @@ beforeEach(() => {
   harness.pauseRevision = "pause-r2";
   harness.paused = false;
   harness.allowResume = true;
+  harness.intervened = false;
   harness.delayPause = false;
   harness.loadingPlan = false;
   harness.release = undefined;
@@ -1065,6 +1069,13 @@ test.each(["onAutoClose", "onDismiss"] as const)("详情暂停后 %s 收起撤�
   expect(harness.calls.filter((call) => call.capability === "automations.plans.resume")).toHaveLength(0);
 });
 
+test("回执之后另一端已启用时，不将已过期的暂停状态报告为当前结果", async () => {
+  harness.intervened = true;
+  await pauseInsidePlan();
+  expect(harness.feedback.mock.calls.map(([message]) => message)).toEqual(["计划已变化，请重新查看计划"]);
+  expect(detailButton("撤销")).toBeUndefined();
+});
+
 test("详情暂停缺少恢复权限时只报告已暂停，删除权限不代表可恢复", async () => {
   harness.allowResume = false;
   expect(await pauseInsidePlan()).toBeUndefined();
@@ -1450,6 +1461,29 @@ test("目录筛选提供本页外的授权来源，显示已应用条件数并�
   expect(field("来源").value).toBe("kernel");
   await click([...dialog().querySelectorAll("button")].find((el) => el.textContent === "清除筛选"));
   expect(trigger().getAttribute("aria-label")).toBe("筛选计划");
+});
+
+test("键入后立即打开当前计划，关闭后保留检索且迟到计时器不关闭详情", async () => {
+  await mountDirectory();
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="搜索计划"]')!;
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "晨间");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(rowOf("晨间提醒"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    expect(planDrawer()).not.toBeNull();
+    await click(planDrawer()!.querySelector('[aria-label="关闭详情"]'));
+    expect(planDrawer()).toBeNull();
+    expect(input.value).toBe("晨间");
+    expect(harness.searchInputs.at(-1)).toBe("晨间");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("计划检索即时回显，防抖后只提交最终关键词", async () => {

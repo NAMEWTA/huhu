@@ -688,6 +688,10 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
           },
         },
       });
+    // The engine can expose the revision while the editing window still owns the draft.
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "计划已更新" })).toBeVisible();
+    await expect(detail.getByRole("button", { name: "保存调整" })).toBeDisabled();
+    await expect(detail.getByLabel("补充指令")).toHaveValue("并发时保留这份输入");
   } finally {
     await close();
   }
