@@ -392,6 +392,7 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
       this.removeAttribute("open");
     },
   });
+  let configure: ((config: typeof task.config) => void) | undefined;
   function Cards() {
     api = useDashboard(ui);
     return (
@@ -404,8 +405,9 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
           unavailableReason={() => "暂不可用"}
           sourceName={(owner) => owner}
           renderWidget={() => <div>合成卡片内容</div>}
-          configureWidget={(item, update, disabled) =>
-            item.widgetType === task.widgetType && allowed ? (
+          configureWidget={(item, update, disabled) => {
+            configure = update;
+            return item.widgetType === task.widgetType && allowed ? (
               <label>
                 任务范围
                 <select
@@ -417,8 +419,8 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
                   <option value="today">今天</option>
                 </select>
               </label>
-            ) : null
-          }
+            ) : null;
+          }}
         />
       </MotionProvider>
     );
@@ -457,7 +459,11 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(button(dialog(), "移除卡片").closest("fieldset")?.querySelector("legend")?.textContent).toBe("移除实例");
     expect(button(dialog(), "完成").closest(".hu-modal-footer")).not.toBeNull();
     const initial = api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)!;
+    const oldConfigure = configure!;
     await rename("只改第一项");
+    await act(async () => oldConfigure({ filter: "all" }));
+    expect(api.draft!.board.instances.find((i) => i.instanceId === task.instanceId)?.title).toBe("只改第一项");
+
     const configuration = dialog().querySelector<HTMLSelectElement>("select")!;
     await act(async () => {
       configuration.value = "today";
@@ -477,6 +483,7 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
       config: { filter: "today" },
     });
     const savedDialog = dialog();
+    const afterClose = configure!;
     await click(button(savedDialog, "完成"));
     expect(savedDialog.open).toBe(false);
     expect(savedDialog.isConnected).toBe(false);
@@ -485,6 +492,9 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(fixture.call).not.toHaveBeenCalled();
     await open(task.instanceId);
     expect(input().value).toBe("只改第一项");
+    const beforeStale = api.draft;
+    await act(async () => afterClose({ filter: "all" }));
+    expect(api.draft).toBe(beforeStale);
     await click(button(dialog(), "复制卡片"));
     const copied = api.draft!.board.instances.find(
       (p) => !startBoard.instances.some((x) => x.instanceId === p.instanceId),
@@ -506,10 +516,14 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(button(dialog(), "复制卡片")).toBeUndefined();
     await click(button(dialog(), "完成"));
     await open(task.instanceId);
+    const revokedConfig = configure!;
     allowed = false;
     await draw();
     expect(button(dialog(), "复制卡片")).toBeUndefined();
     expect(dialog().querySelector("select")).toBeNull();
+    const beforeRevoked = api.draft;
+    await act(async () => revokedConfig({ filter: "today" }));
+    expect(api.draft).toBe(beforeRevoked);
     allowed = true;
     writable = false;
     fixture.view = { ...view(startBoard), writable };
