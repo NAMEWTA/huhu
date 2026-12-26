@@ -18,10 +18,12 @@ export async function runEngine({
 }: RunEngineOptions): Promise<void> {
   if (!Number.isSafeInteger(idleExitMs) || idleExitMs < 0 || (mode === "resident" && idleExitMs > 0))
     throw new Error("Engine 模式与空闲退出设置冲突");
-  let requestStop!: () => void;
-  const stopped = new Promise<void>((resolve) => {
-    requestStop = resolve;
-  });
+  const startup = new AbortController();
+  const { promise: stopped, resolve } = Promise.withResolvers<void>();
+  const requestStop = () => {
+    startup.abort();
+    resolve();
+  };
   process.on("SIGTERM", requestStop);
   process.on("SIGINT", requestStop);
   signal?.addEventListener("abort", requestStop, { once: true });
@@ -30,7 +32,15 @@ export async function runEngine({
   let unsubscribe: (() => void) | undefined;
   try {
     if (signal?.aborted) return;
-    engine = await boot({ ...options, lifecycle: { mode, requestStop } });
+    // Startup owns the SQLite handles and watcher until boot returns. Let
+    // boot unwind them before acknowledging shutdown, even during indexing.
+    try {
+      engine = await boot({ ...options, signal: startup.signal, lifecycle: { mode, requestStop } });
+    } catch (error) {
+      if (startup.signal.aborted && error === startup.signal.reason) return;
+      throw error;
+    }
+    if (startup.signal.aborted) return;
     const running = engine;
     if (idleExitMs > 0) {
       let lastEvent = Date.now();
