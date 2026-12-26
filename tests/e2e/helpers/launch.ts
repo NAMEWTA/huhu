@@ -1,4 +1,5 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
+import type { ChildProcess } from "node:child_process";
 import {
   existsSync,
   lstatSync,
@@ -180,11 +181,11 @@ function fixtureTarget(ownedLinuxClose: boolean, restartable = false): LaunchTar
   return { strict, restartable, privateProfile, canonical, vault, runtime, profile, history, directories };
 }
 
-async function finishRestartableNonLinux(target: LaunchTarget, application: ElectronApplication | undefined) {
-  if (process.platform === "linux" || !target.restartable || !application)
-    throw new Error("本次夹具非 Linux 关闭身份未核验");
-  await waitForOwnedChildExit(application.process());
+async function finishRestartable(target: LaunchTarget, child: ChildProcess | undefined) {
+  if (!target.restartable || !child) throw new Error("本次夹具关闭身份未核验");
+  await waitForOwnedChildExit(child);
   verifyPrivateTarget(target);
+  if (target.strict) return;
   // Mail does not enable HomeCLI. On these hosts there is no proof of a
   // surviving Core descendants identity, so never infer a pipe or stop it.
   // Host-level actual descendant drainage remains independently mandatory.
@@ -213,7 +214,42 @@ async function launchFixtureSession(
   let owned: OwnedDesktopProcesses | undefined;
   let env: NodeJS.ProcessEnv | undefined;
   let app: ElectronApplication | undefined;
+  let child: ChildProcess | undefined;
   let page: Page;
+
+  // First-window failure and normal close must drain the same launch. A failed
+  // close or Core check does not discharge the other ownership checks.
+  async function closeOwned(application: ElectronApplication, failures: unknown[]) {
+    try {
+      await application.close();
+    } catch (error) {
+      failures.push(error);
+    }
+    if (owned && runtime) {
+      try {
+        await finishOwnedFixtureCore(vault, runtime, owned);
+      } catch (error) {
+        failures.push(error);
+      }
+      try {
+        await owned.waitForExit();
+        assertOwnedRuntimeDrained(runtime);
+      } catch (error) {
+        failures.push(error);
+      } finally {
+        owned.dispose();
+      }
+    }
+    try {
+      if (target.restartable) await finishRestartable(target, child);
+      // Linux registration can fail after launch. The child handle is still
+      // ours to wait on, but gives no authority to stop a guessed Core.
+      else if (child && !owned) await waitForOwnedChildExit(child);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
   try {
     prepareVault?.(vault);
     verifyPrivateTarget(target);
@@ -232,34 +268,30 @@ async function launchFixtureSession(
       args: [applicationRoot, "--no-sandbox", profile ? "--user-data-dir=" + profile : USER_DATA_ARG, ...displayArgs],
       env: electronEnvironment(env),
     });
-    if (strict) {
-      const pid = app.process().pid;
-      if (pid === undefined) throw new Error("本次夹具 Electron 启动身份未核验");
-      owned = new OwnedDesktopProcesses(vault, pid);
+    if (strict || target.restartable) {
+      // Playwright drops the process() dispatcher on close. Bind the child
+      // before firstWindow(), including when reopening this private profile.
+      child = app.process();
+      if (!child?.pid || !Number.isSafeInteger(child.pid) || child.pid < 1)
+        throw new Error("本次夹具 Electron 启动身份未核验");
+      if (strict) owned = new OwnedDesktopProcesses(vault, child.pid);
     }
     page = await app.firstWindow();
   } catch (error) {
-    await app?.close().catch(() => {});
-    if (strict) {
-      // Without an actual launched root there is no authority to look for or
-      // stop unrelated processes. The hosted owner will report any survivor.
-      if (!owned || !runtime) throw error;
-      try {
-        await finishOwnedFixtureCore(vault, runtime, owned);
-        await owned.waitForExit();
-        assertOwnedRuntimeDrained(runtime);
-        if (disposeOnClose) rmTree(canonical);
-      } catch (cleanup) {
-        throw new AggregateError([error, cleanup], "桌面启动失败且本次夹具清理未完成");
-      } finally {
-        owned.dispose();
-      }
-    } else if (target.restartable) {
+    if (strict || target.restartable) {
       if (!app) throw error;
-      await finishRestartableNonLinux(target, app).catch((cleanup) => {
-        throw new AggregateError([error, cleanup], "桌面启动失败且本次夹具清理未完成");
-      });
+      const failures: unknown[] = [];
+      await closeOwned(app, failures);
+      if (!failures.length && disposeOnClose && owned && runtime) {
+        try {
+          rmTree(canonical);
+        } catch (cleanup) {
+          failures.push(cleanup);
+        }
+      }
+      if (failures.length) throw new AggregateError([error, ...failures], "桌面启动失败且本次夹具清理未完成");
     } else {
+      await app?.close().catch(() => {});
       await stopVaultCore(vault, env).catch((cleanup) => {
         throw new AggregateError([error, cleanup], "桌面启动失败且 Vault 清理未完成");
       });
@@ -291,39 +323,12 @@ async function launchFixtureSession(
         } catch (error) {
           failures.push(error);
         }
-        try {
-          await application.close();
-        } catch (error) {
-          failures.push(error);
-        }
-        try {
-          await finishOwnedFixtureCore(vault, runtime, owned);
-        } catch (error) {
-          failures.push(error);
-        }
-        try {
-          await owned.waitForExit();
-          assertOwnedRuntimeDrained(runtime);
-        } catch (error) {
-          failures.push(error);
-        } finally {
-          owned.dispose();
-        }
+        await closeOwned(application, failures);
         if (failures.length) throw new AggregateError(failures, "本次夹具自然关闭未完整核验");
-        if (target.restartable) await waitForOwnedChildExit(application.process());
         if (disposeOnClose) rmTree(canonical);
       } else if (target.restartable) {
         const failures: unknown[] = [];
-        try {
-          await application.close();
-        } catch (error) {
-          failures.push(error);
-        }
-        try {
-          await finishRestartableNonLinux(target, application);
-        } catch (error) {
-          failures.push(error);
-        }
+        await closeOwned(application, failures);
         if (failures.length) throw new AggregateError(failures, "本次夹具实际关闭未完整核验");
       } else {
         try {
