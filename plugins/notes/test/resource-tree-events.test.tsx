@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { useResourceTree, type ResourceTreeProps } from "../src/ui/explorer/useResourceTree.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
+  createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
+};
+let emit: (event: { type: string; payload: unknown }) => void;
+const rules = { kind: "displayRules", displayIgnore: "", version: "v1" };
+vi.mock("@huhu/workbench", () => ({
+  host: () => null,
+  useWorkbenchTimeZone: () => ({ lastKnownZone: "UTC" }),
+  useQueryClient: () => ({}),
+  useEngineEvents: (handler: typeof emit) => {
+    emit = handler;
+  },
+  useCapability: (name: string) => ({ data: name === "notes.hidden.get" ? rules : { root: "vault", readOnly: false } }),
+}));
+vi.mock("../src/ui/useKnowledgeLocale.js", () => ({ useKnowledgeEditorLocale: () => "zh-Hans" }));
+
+const engine = { vaultId: "notes-test", call: vi.fn() };
+const openSkill = vi.fn();
+const props: ResourceTreeProps = {
+  visibleFilePaths: null,
+  indexEntries: undefined,
+  selected: null,
+  onOpenFile: vi.fn(),
+  onOpenAgentsFile: openSkill,
+  onOpenFolder: vi.fn(),
+  beforeMutate: async () => true,
+  holdOpenPaths: (_from, move) => move(),
+  onMoved: vi.fn(),
+  onDelete: vi.fn(),
+  onMenuAction: vi.fn(),
+  isFavorite: () => false,
+};
+let tree: ReturnType<typeof useResourceTree>;
+function Harness() {
+  tree = useResourceTree(props, engine as unknown as Parameters<typeof useResourceTree>[1], vi.fn());
+  return null;
+}
+let root: ReturnType<typeof createRoot>;
+const skill = { name: "SKILL.md", kind: "file", path: ".agents/SKILL.md", protected: "agents", agentsAccess: "text" };
+beforeEach(async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(document.createElement("div"));
+  engine.call
+    .mockReset()
+    .mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
+      entries: dir === ".agents" ? [skill] : [],
+    }));
+  openSkill.mockClear();
+  await act(() => root.render(<Harness />));
+  await act(async () => {
+    for (const dir of ["", "left", "right", "left/nested", ".agents"]) await tree.deps.list(dir);
+  });
+});
+afterEach(async () => {
+  await act(() => root.unmount());
+  vi.unstubAllGlobals();
+});
+const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
+
+test("任务、批注、无关插件与带索引回执的自动保存不触发文件树重列", async () => {
+  const { loaded, explorer } = tree;
+  await send("entity.changed", { kind: "task", id: "a", op: "updated" });
+  await send("entity.changed", { kind: "comment", id: "b", op: "created" });
+  await send("plugin.stateChanged", { id: "ssh", state: "disabled" });
+  await send("vault.fileChanged", {
+    path: "left/a.md",
+    change: "modified",
+    noteIndex: {
+      before: 1,
+      revision: 2,
+      tagsChanged: false,
+      entry: { path: "left/a.md", type: "file", size: 100, mtimeMs: 5 },
+    },
+  });
+  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken);
+  expect(tree.loaded).toBe(loaded);
+});
+test("跨目录移动仅失效两个父目录和失去归属的子树，目录删除不残留后代", async () => {
+  const first = tree.explorer.refreshToken;
+  await send("vault.fileChanged", { path: "right/a.md", from: "left/a.md", change: "renamed" });
+  expect(tree.explorer.refreshToken).toBeGreaterThan(first);
+  expect([...tree.loaded.keys()].sort()).toEqual(["", ".agents", "left/nested"]);
+  await send("vault.dirChanged", { path: "left" });
+  expect([...tree.loaded.keys()]).toEqual([".agents"]);
+});
+test.each([
+  ["knowledge.policyChanged", {}],
+  ["plugin.stateChanged", { id: "notes", state: "disabled" }],
+  ["entity.changed", { kind: "tool-access", id: "notes", op: "updated" }],
+  ["engine.closing", {}],
+] as const)("%s 撤权立即使选区失效，旧分页迟到不能续读或回填", async (type, payload) => {
+  const pending = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(pending.promise);
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(true);
+  const listing = tree.deps.list(".agents");
+  await send(type, payload);
+  expect(tree.loaded.size).toBe(0);
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+  await act(async () => {
+    pending.resolve({ entries: [skill], nextCursor: "stale-page" });
+    await expect(listing).rejects.toThrow();
+  });
+  expect(engine.call).toHaveBeenCalledTimes(1);
+  expect(tree.loaded.size).toBe(0);
+});
+test("打开受限文件必须重新列举，撤权前的授权回执迟到不能打开", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(pending.promise);
+  tree.explorer.onOpen({ kind: "file", path: skill.path, restricted: true });
+  expect(engine.call).toHaveBeenCalledTimes(1);
+  await send("knowledge.policyChanged", {});
+  await act(async () => {
+    pending.resolve({ entries: [skill] });
+    await pending.promise;
+  });
+  expect(openSkill).not.toHaveBeenCalled();
+  expect(tree.loaded.size).toBe(0);
+});
