@@ -10,11 +10,11 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-watch-burst-cost-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-joint-ordinary-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -29,13 +29,15 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
         try:
-            os.link(temporary, receipt, follow_symlinks=False)
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
         finally:
             temporary.unlink()
         raise SystemExit(code)
@@ -57,8 +59,6 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
-    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
-        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -147,31 +147,61 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    scope_path = qa / ".github/scripts/workbench-joint-scope.json"
+    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
+        finish("setup-failed", 125,True)
+    scope = json.loads(scope_path.read_text())
+    revision=scope.get("productSource")
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+        finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
-    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver != scratch / "physical-probes" or driver.resolve(strict=True) != driver or not driver.is_dir():
-        finish("setup-failed", 125, True)
-    for name in ("physical-path-cost.mjs", "run-ordinary-model.mjs", "ordinary-live-proof.c"):
-        file = driver / name
-        if file.resolve(strict=True) != file or not file.is_file():
-            finish("setup-failed", 125, True)
-    loader = str(Path(product) / "packages/vault/node_modules/tsx/dist/loader.mjs")
-    commands = [
-        ["node", "--import", loader, str(driver / entry), product, str(scratch), str(scratch / result)]
-        for entry, result in (("physical-path-cost.mjs", "live-physical.json"), ("run-ordinary-model.mjs", "native-model.json"))
+    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    run_name = "huhu-joint-ordinary-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
+    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
+        finish("setup-failed",125,True)
+    def unused(p):
+        return not p.exists() and not p.is_symlink()
+    def escape_title(value):
+        return "".join(("\\"+v if v in ".*+?^${}()|[]\\" else v) for v in value)
+    def selected_pattern(c):
+        return "--testNamePattern=(?:^|[ >])(?:"+"|".join(escape_title(t) for t in c["titles"])+")$"
+    reporter = "--reporter=" + str(qa / ".github/scripts/workbench-scoped-ordinary-report.mjs")
+    safe_test = False
+    for c in scope["cohorts"]:
+        stage="unit-"+c["key"]; out=report_root/(stage+".json"); receipt=report_root/(stage+"-vitest-receipt.json")
+        form=["pnpm","exec","vitest","run",c["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",reporter,"--outputFile.json="+str(out)]
+        if c["mode"]=="selected":form.append(selected_pattern(c))
+        if argv==form and os.environ.get("HUHU_QA_CASE_STAGE")==stage and os.environ.get("HUHU_QA_CASE_FILE")==c["file"] and os.environ.get("HUHU_QA_CASE_SHA")==revision and os.environ.get("HUHU_QA_VITEST_RECEIPT")==str(receipt) and supervisor_receipt==report_root/(stage+"-supervisor.json") and all(unused(p) for p in (out,receipt,supervisor_receipt)):
+            safe_test=True
+    safe_browser=False
+    for w in scope["witnesses"]:
+        stage="browser-"+w["key"];out=report_root/(stage+".json")
+        argv0=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w["file"]+":"+str(w["line"]),"--workers=1","--reporter=list,json"]
+        if argv==argv0 and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE")==str(out) and supervisor_receipt==report_root/(stage+"-supervisor.json") and unused(out) and unused(supervisor_receipt):
+            safe_browser=True
+    safe_node=any(argv==["node","--test","--test-concurrency=1","--test-reporter=tap",c["file"]] and supervisor_receipt==report_root/("node-"+c["key"]+"-supervisor.json") and unused(supervisor_receipt) for c in scope["nodeCohorts"])
+    create_product=(Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
+    ordinary=[
+        ("pnpm-version",["pnpm","--version"]),
+        ("pnpm-store",["pnpm","store","path",store]),
+        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
+        ("vitest-version",["pnpm","exec","vitest","--version"]),
+        ("lint",["pnpm","lint"]),("typecheck",["pnpm","typecheck"]),("format",["pnpm","format:check"]),
+        ("product-build",["pnpm","build"]),("web-build",["pnpm","--filter","@huhu/web","run","build"]),
+        ("chromium",["pnpm","exec","playwright","install","chromium"]),
     ]
-    safe = (
-        (argv == ["git", "worktree", "add", "--detach", product, "f7d9fd95a88d07b29976e79dd7fbd06c1000259e"]
-         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
-        or (Path.cwd() == Path(product) and (
-            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
-                     ["pnpm", "install", "--frozen-lockfile", store]) or argv in commands
-        ))
-    )
+    safe_ordinary=any(argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
+    safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node))
     if not safe:
         finish("setup-failed", 125, True)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    child_env = os.environ.copy()
+    if argv in (["pnpm", "build"],["pnpm","--filter","@huhu/web","run","build"]):
+        # Source-owned build-info normally prefers the workflow SHA. Let it independently
+        # resolve git HEAD in the already-verified detached product checkout instead.
+        child_env.pop("GITHUB_SHA", None)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
