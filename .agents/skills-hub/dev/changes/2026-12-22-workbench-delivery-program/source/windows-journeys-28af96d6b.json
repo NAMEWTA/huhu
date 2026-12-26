@@ -1,0 +1,122 @@
+{
+  "commit": "28af96d6bafa87c0f0bb3a55e7389325e27b9ea4",
+  "build": "28af96d6bafa87c0f0bb3a55e7389325e27b9ea4",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w54-auto",
+      "stats": {
+        "startTime": "2026-12-26T18:10:00.740Z",
+        "duration": 204938.84999999998,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "4d19c92ad2b8909462aef3a81e811a3ddd79eae04e5185a5a14f05ec2df72b34",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 443,
+          "name": "固定终端计划在桌面批准后只启动一次，撤销后保留原回执",
+          "result": "passed",
+          "ms": 6486,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 640,
+          "name": "AW3 扫描预览无写入，关闭保护和并发冲突保留原输入",
+          "result": "timedOut",
+          "ms": 60016,
+          "attempt": 1,
+          "error": "Test timeout of 60000ms exceeded."
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 696,
+          "name": "AW3：暂停规则的手动请求断线后从原意图核实",
+          "result": "passed",
+          "ms": 4085,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 737,
+          "name": "AW3：独立 Web 窄容器保留编辑内容和返回焦点",
+          "result": "passed",
+          "ms": 5657,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 770,
+          "name": "计划改期后核对原触发记录",
+          "result": "failed",
+          "ms": 12275,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 941,
+          "name": "AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时中心显示准确状态",
+          "result": "passed",
+          "ms": 8739,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "50d9493c434caa168e6f99a24aa327b0a584bced",
+          "line": 1395,
+          "name": "AW3：保存请求在途时退出不被取消，响应返回后桌面进程退出",
+          "result": "passed",
+          "ms": 5381,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 46,
+          "name": "UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行回执",
+          "result": "passed",
+          "ms": 11474,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 166,
+          "name": "UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和单层滚动",
+          "result": "passed",
+          "ms": 7647,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 247,
+          "name": "U11 全局取消和批量取消均不写入，筛选排序后按所选计划暂停与恢复",
+          "result": "passed",
+          "ms": 6291,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 383,
+          "name": "U11 知识库与自动化各手动整理一次，按发生核对空材料回执、发布文件与原排期",
+          "result": "passed",
+          "ms": 7909,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

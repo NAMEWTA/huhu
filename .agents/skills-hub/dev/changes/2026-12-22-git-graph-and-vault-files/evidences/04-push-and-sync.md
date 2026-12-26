@@ -29,3 +29,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。纯推送与同步原行为有回归，2c6062ebf 另验缺键拒绝和冲突时整组选择。待同版组合。 见[冲突与同步](../../2026-12-22-workbench-delivery-program/source/windows-unit-2c6062ebf.json)。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+在验。8f4a691b2 纯推送通过。普通同步仍可直接提交的缺口已在 b41232fff 接入预览与一次确认。范围、分支、远端漂移单测 2/2，界面 14/14。首次类型及行数检查失败，需复验和同版组合。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。

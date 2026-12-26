@@ -24,3 +24,7 @@
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [Windows 真实回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 中 storage-behavior、storage-layout 均通过。覆盖索引取消及重试、清除确认、同名导入拒绝、开关重开、四区包含块、索引卡与原文件。测试提交 cae23bc33，构建 dbb40d82c。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+部分。8f4a691b2 数据与存储四分区实际布局、索引重建取消重试、清除确认、包同名拒绝及重开通过。待同候选。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。

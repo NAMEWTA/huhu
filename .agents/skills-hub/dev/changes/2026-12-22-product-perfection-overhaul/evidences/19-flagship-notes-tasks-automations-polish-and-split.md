@@ -85,3 +85,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `0690ece67` [实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)中任务 7/7，自动化 3 过、3 败、1 超时。首轮 [U11](../../2026-12-22-workbench-delivery-program/source/windows-journeys-8729cab1d.json) 和 [UX09](../../2026-12-22-workbench-delivery-program/source/windows-journeys-be85b2c08.json) 保留原始失败。见[任务来源与撤销](../../2026-12-22-workbench-delivery-program/source/windows-unit-3a6245322.json)和[补验](../../2026-12-22-workbench-delivery-program/source/windows-unit-899a727dc.json)。停用来源仍可紧急暂停，恢复是否可用取决于新修订的操作权限。换库和关抽屉不应恢复旧请求。等新构建确认实际操作。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+部分。大文档、附件与批注 14/14，待办 7/7。自动化首轮 3 过 3 败 1 超时，复验 9 过 1 败 1 超时。保存完成后关闭、历史返回、筛选撤销及任务插件回挂现已定向通过。830360898 单测 49/49，回程实机 6/6。待同版性能与全量。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。

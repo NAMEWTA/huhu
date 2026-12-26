@@ -1,0 +1,263 @@
+{
+  "commit": "830360898a58e858969d50b6446f7c9474e23c0f",
+  "build": "830360898a58e858969d50b6446f7c9474e23c0f",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w58-return",
+      "stats": {
+        "startTime": "2026-12-26T18:18:50.638Z",
+        "duration": 52360.958999999995,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "0edb53d54ac99d55b6303c365f8e8a587fe128c10cc655a01ae2fe3dfcde06d1",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "314422b7e34e73c54d785260c254ec42f2e420d5",
+          "line": 640,
+          "name": "AW3 扫描预览无写入，关闭保护和并发冲突保留原输入",
+          "result": "passed",
+          "ms": 5262,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "314422b7e34e73c54d785260c254ec42f2e420d5",
+          "line": 741,
+          "name": "AW3：独立 Web 窄容器保留编辑内容和返回焦点",
+          "result": "passed",
+          "ms": 6057,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "314422b7e34e73c54d785260c254ec42f2e420d5",
+          "line": 774,
+          "name": "计划改期后核对原触发记录",
+          "result": "passed",
+          "ms": 7879,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "314422b7e34e73c54d785260c254ec42f2e420d5",
+          "line": 945,
+          "name": "AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时中心显示准确状态",
+          "result": "passed",
+          "ms": 10085,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 46,
+          "name": "UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行回执",
+          "result": "passed",
+          "ms": 11646,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 247,
+          "name": "U11 全局取消和批量取消均不写入，筛选排序后按所选计划暂停与恢复",
+          "result": "passed",
+          "ms": 7207,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w58-scope",
+      "stats": {
+        "startTime": "2026-12-26T18:19:56.610Z",
+        "duration": 69544.281,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "ad20620baa685ba65bd09c0929a6c38f4248bbf76d90a81a44affe25b274193e",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "specBlob": "6fc0ee73e44dd6fae01424c2dcb51d78ed57b875",
+          "line": 226,
+          "name": "A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收发、UI取消到新账本恢复，普通Git及旧账本均保全",
+          "result": "passed",
+          "ms": 31713,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "specBlob": "6fc0ee73e44dd6fae01424c2dcb51d78ed57b875",
+          "line": 437,
+          "name": "A22 K02 原生Desktop独立附件不自动关联，再明确正文和附件同意后新设备恢复真实凭证原件及关联",
+          "result": "passed",
+          "ms": 36702,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w58-graph",
+      "stats": {
+        "startTime": "2026-12-26T18:21:07.821Z",
+        "duration": 43879.195,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "2706e781a50a0679cb8e369358d2c315d204a9f339620c2c745110e682f12829",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "48a3fbc3f061eb70e1a4cf54d0c4260e60310cb9",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "passed",
+          "ms": 42883,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w59-daily",
+      "stats": {
+        "startTime": "2026-12-26T18:22:04.854Z",
+        "duration": 94024.808,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "1e68d3c8d92f71b13ff4824980286765176313f194766a617ab2a571a7fd09e0",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/a21-mail-local-shortcuts.spec.ts",
+          "specBlob": "0a7287230635b63ab18bfd447bfe543e40af9ac2",
+          "line": 56,
+          "name": "A21 三种邮件搜索快捷键仅归前台并保持输入、对话和全局优先级：实际桌面和独立 Web",
+          "result": "passed",
+          "ms": 7229,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a21-plugin-center-state.spec.ts",
+          "specBlob": "3571d9cec448c09614368b976be232ed11e8f25c",
+          "line": 31,
+          "name": "插件中心拒绝旧版本选择，成功回执丢失后只重读，运行与工具开放独立",
+          "result": "failed",
+          "ms": 10504,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a21-plugin-center-state.spec.ts",
+          "specBlob": "3571d9cec448c09614368b976be232ed11e8f25c",
+          "line": 87,
+          "name": "外部插件选择已保存但启动失败可重试，摘要变化后仅重新信任的版本在独立进程启动",
+          "result": "passed",
+          "ms": 5179,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1673,
+          "name": "A21 邮件搜索可见健康六十秒不轮询，新信事件更新实际缓存搜索",
+          "result": "passed",
+          "ms": 64122,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w59-ssh",
+      "stats": {
+        "startTime": "2026-12-26T18:23:40.418Z",
+        "duration": 39799.718,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "86526f9e1fb87d780b8a315f331f96afe214c8ee99222876544251f9eff7e75e",
+      "cases": [
+        {
+          "spec": "tests/e2e/ssh/independent-runtime.spec.ts",
+          "specBlob": "a114f2b322ca0ad47f9b112f02dad34942680286",
+          "line": 7,
+          "name": "SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态",
+          "result": "passed",
+          "ms": 4492,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/ssh/terminal-ownership.spec.ts",
+          "specBlob": "f3873d55722e43b29edf29c4320c62a8910ee885",
+          "line": 26,
+          "name": "A20 SSH 文件抽屉停靠后仍可访问，同一文件保留焦点和文件会话",
+          "result": "failed",
+          "ms": 9025,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/ssh/terminal-ownership.spec.ts",
+          "specBlob": "f3873d55722e43b29edf29c4320c62a8910ee885",
+          "line": 77,
+          "name": "A20 SSH 观察端重连仍不可写，弹出窗归位后恢复原终端控制权",
+          "result": "passed",
+          "ms": 4395,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ssh-workspaces.spec.ts",
+          "specBlob": "3284c2473c2983baf71fba4916f8c3e39c581e2f",
+          "line": 1562,
+          "name": "H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保留原目标",
+          "result": "failed",
+          "ms": 19643,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w59-package",
+      "stats": {
+        "startTime": "2026-12-26T23:00:26.141Z",
+        "duration": 11707.71,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "9611a8f2dc2ebf7bcd8d48fe5cfd0efd7c25a3c8ed7d7a65e009ebf5a5cbcf79",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-package-history.spec.ts",
+          "specBlob": "359cf56381618b305ac7fa8a5ccc71b25c8b106e",
+          "line": 7,
+          "name": "A22 版本页直达导出与迁移，返回后普通设置可自行切换分区",
+          "result": "passed",
+          "ms": 3623,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-package-history.spec.ts",
+          "specBlob": "359cf56381618b305ac7fa8a5ccc71b25c8b106e",
+          "line": 48,
+          "name": "A22 历史确认期间发生并发编辑，取消后磁盘字节和版本保持最新，再确认才恢复",
+          "result": "passed",
+          "ms": 7076,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

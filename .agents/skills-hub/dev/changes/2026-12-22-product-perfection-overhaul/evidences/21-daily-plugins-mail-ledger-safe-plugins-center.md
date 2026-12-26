@@ -23,3 +23,7 @@
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。邮件两处分栏、断网重试和响应丢失、保险箱锁定时模块调用及撤销已有定向复验。待最终同版与跨页。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+部分。邮件快捷键、可见 60 秒无轮询和外部插件重新信任通过。插件权限定位首败后在活动面板复验通过。保险箱锁定时模块调用及撤销已有回执。待同版跨页。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。

@@ -38,3 +38,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。完整备份换设备、换库 ID、SSH、分享排除、同步缺键拒绝、并发冲突成组择取与手工提交隔离已通过，待同版联验。 见[凭据边界](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+部分。830360898 显式范围 2/2、版本包 2/2。完整备份、分享排除、缺键拒绝、冲突整组择取、手工提交隔离有回执。待普通同步确认改动后组合复验。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。

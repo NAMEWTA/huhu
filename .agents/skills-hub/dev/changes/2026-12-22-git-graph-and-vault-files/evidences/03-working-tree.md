@@ -30,3 +30,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。390px 场景已有实机证据。2c6062ebf 另验手工暂存和提交无法带入受管凭据、差异页面不显示密钥。待同版。 见[受控提交与差异](../../2026-12-22-workbench-delivery-program/source/windows-unit-2c6062ebf.json)。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+部分。窄屏图谱返回提交、部分暂存、同路径重暂存、基线变化、丢弃取消和晚到保存实机通过。待同版。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。

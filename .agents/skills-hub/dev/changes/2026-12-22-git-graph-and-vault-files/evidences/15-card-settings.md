@@ -31,3 +31,7 @@
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [Windows 工作室及卡片](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 通过。覆盖窄屏重开、冲突、停用占位、零卡恢复、桌面与 Web 分区及整板撤销。构建 dbb40d82c。候选安装包未验证。
+
+## 2026-12-27 · Windows 回程、SSH 与 Git 复验
+
+部分。8f4a691b2 桌面与 Web 卡片、整板撤销、工作室冲突和关窗保存或放弃草稿通过。待冲突中关窗组合及同候选。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
