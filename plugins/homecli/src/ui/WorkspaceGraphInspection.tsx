@@ -5,7 +5,7 @@ import { Monitor, Server } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { machineStateLabel } from "./HcMachinesDialog.js";
+import { machineStateLabel } from "./machine-state-label.js";
 import { WorkspaceChangeGraph } from "./WorkbenchChanges.js";
 
 type InspectionScope = {

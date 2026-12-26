@@ -11,6 +11,20 @@ test("Mail UI is divided into bounded feature owners and its public route remain
     "MailModuleMailbox.tsx",
     "MailModuleTimeline.tsx",
     "mail-module-model.ts",
+    "MailAccountSidebar.tsx",
+    "MailWorkspaceDialogs.tsx",
+    "MailContactList.tsx",
+    "useMailAccountActions.ts",
+    "useMailLocation.ts",
+    "useMailPresentation.ts",
+    "useMailComposeActions.tsx",
+    "useMailViewModel.ts",
+    "MailReader.tsx",
+    "MailReaderContent.tsx",
+    "MailComposer.tsx",
+    "MailComposerFields.tsx",
+    "MailComposerView.tsx",
+    "attachment-receipt.ts",
   ];
   expect(source("MailModule.tsx")).toContain('export { Mailbox } from "./MailModuleMailbox.js"');
   for (const file of files) expect(source(file).split("\n").length - 1).toBeLessThan(950);
@@ -18,7 +32,13 @@ test("Mail UI is divided into bounded feature owners and its public route remain
 
 test("the actual mailbox and timeline own their respective read queries, while the controller alone owns A04 guard registration", () => {
   const controller = source("MailModuleController.tsx");
-  const view = source("MailModuleWorkspaceView.tsx");
+  const views = [
+    "MailModuleWorkspaceView.tsx",
+    "MailWorkspaceDialogs.tsx",
+    "MailAccountSidebar.tsx",
+    "MailContactList.tsx",
+    "useMailViewModel.ts",
+  ].map(source);
   const mailbox = source("MailModuleMailbox.tsx");
   const timeline = source("MailModuleTimeline.tsx");
   expect(controller).toContain("registerExitParticipant(checkLeave)");
@@ -32,6 +52,8 @@ test("the actual mailbox and timeline own their respective read queries, while t
     expect(readOwner).not.toContain("registerExitParticipant");
     expect(readOwner).not.toContain('"./MailModuleController.js"');
   }
-  expect(view).not.toContain("engine.call(");
-  expect(view).not.toContain("registerExitParticipant");
+  for (const view of views) {
+    expect(view).not.toContain("engine.call(");
+    expect(view).not.toContain("registerExitParticipant");
+  }
 });

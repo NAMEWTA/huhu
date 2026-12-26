@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { agentById } from "../shared/catalog.js";
 import type { Space } from "../shared/space.js";
 import { agentBranches, sessionGroups, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
-import { machineStateLabel } from "./HcMachinesDialog.js";
+import { machineStateLabel } from "./machine-state-label.js";
 import { SessionMarker } from "./SessionMarker.js";
 import { AgentRow } from "./WorkbenchAgentTree.js";
 

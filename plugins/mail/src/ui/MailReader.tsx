@@ -1,13 +1,14 @@
 import { DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Dialog } from "@huhu/ui";
-import { Button, ContentButton, Disclosure } from "@huhu/ui/controls";
+import { Button } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMailReadsActive, useMailReadRevision } from "./mail-observation.js";
 import type { ReplySeed } from "../engine/prepare-reply.js";
 import type { ForwardSeed, NewTopicSeed } from "../engine/prepare-forward.js";
 import { MailAiAssistant } from "./MailAiAssistant.js";
 import { mailSize } from "./MailPresentation.js";
 import { prepareMailHtml } from "./mail-html.js";
+import { PlainBody, useMailLink, readStatus, type ReadState } from "./MailReaderContent.js";
 
 export type MessageSummary = {
   accountId: string;
@@ -33,29 +34,6 @@ type PendingBody = { state: "download-required"; bytes: number };
 type BodyReply = PendingBody | { state: "ready"; body: Body; sourceDigest: string } | { state: "needs-refresh" };
 type RemoteImages = { images: { url: string; mediaType: string; base64: string }[]; failed: number };
 export type ReaderCommand = { action: "reply" | "read" | "unread"; trigger: HTMLButtonElement };
-type ReadState = "unread" | "local" | "synced" | "needs-refresh";
-const readLabels = {
-  unknown: "已读状态尚未核实",
-  unread: "未读",
-  local: "本机已读 · 待同步",
-  synced: "已读 · 服务器已确认",
-  "needs-refresh": "邮件定位已变化",
-};
-
-function PlainBody({ text }: { text: string }) {
-  const lines = text.split(/\r?\n/);
-  const quoted = lines.findIndex((line, index) => index > 0 && /^\s*(?:>|--\s*$)/.test(line));
-  if (quoted === -1) return <div className="hu-mail-plain">{text}</div>;
-  return (
-    <>
-      <div className="hu-mail-plain">{lines.slice(0, quoted).join("\n").trimEnd()}</div>
-      <Disclosure label="引用与签名">
-        <div className="hu-mail-plain">{lines.slice(quoted).join("\n")}</div>
-      </Disclosure>
-    </>
-  );
-}
-
 type MailReaderProps = {
   command?: ReaderCommand;
   message: MessageSummary;
@@ -360,36 +338,7 @@ function MailReaderBody({
     };
   }, [readsActive]);
 
-  const link = useCallback(
-    (href: string, children: ReactNode) => {
-      const desktop = host();
-      if (!desktop?.openExternal)
-        return (
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            {children}
-          </a>
-        );
-      return (
-        <ContentButton
-          variant="link"
-          title={href}
-          onClick={() =>
-            void (async () => {
-              try {
-                if (desktop.openExternal && (await desktop.openExternal(href))) return;
-                if ((await copyLink(href)) === "copied") setLinkFeedback("已复制链接。");
-              } catch {
-                setLinkFeedback(href);
-              }
-            })()
-          }
-        >
-          {children}
-        </ContentButton>
-      );
-    },
-    [copyLink],
-  );
+  const link = useMailLink(copyLink, setLinkFeedback);
   const displayedImages =
     !stale && readResult !== "needs-refresh" && images?.digest === currentDigest ? images : undefined;
   const prepared = useMemo(
@@ -482,12 +431,7 @@ function MailReaderBody({
     }
   });
   const localMarks = message.transport === "gmail" || message.transport === "graph";
-  let status = readLabels[state ?? "unknown"];
-  if (changed) status = readLabels["needs-refresh"];
-  else if (marking) status = localMarks ? "正在记录本机读信状态…" : "正在同步读信状态…";
-  else if (state === "unread" && localUnread) status = "仅在本机标为未读";
-  else if (state === "local" && localMarks) status = "仅在本机标为已读";
-  else if (readOnly && state !== "local" && state !== "synced") status = "只读 · 不更新已读状态";
+  const status = readStatus({ state, changed, marking, localMarks, localUnread, readOnly });
 
   return (
     <section

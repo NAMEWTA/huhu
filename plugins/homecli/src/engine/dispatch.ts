@@ -11,6 +11,7 @@ import { AGENT_CATALOG, type AgentId } from "../shared/catalog.js";
 import { spaceCanLaunch } from "../shared/space.js";
 import type { AgentDetector } from "./detect.js";
 import {
+  dispatchKey,
   ProviderAcceptance,
   type AgentDispatchStore,
   type DispatchInput,
@@ -28,6 +29,7 @@ import type { SpaceStore } from "./spaces.js";
 import type { Space } from "../shared/space.js";
 import type { z } from "zod";
 import type { AgentDispatchTargetInfoSchema } from "./dispatch-capabilities.js";
+import { receipt, type DispatchResponse } from "./dispatch-receipt.js";
 
 /** A trusted Engine adapter must obtain readiness and acceptance from the bound provider protocol. */
 type ProviderIdentity = {
@@ -48,38 +50,6 @@ export type DispatchProvider = ProviderIdentity &
     | { transport: "native"; acp?: boolean }
   );
 
-type Status = "accepted" | "busy" | "unsupported" | "unknown" | "not_sent";
-const dispatchKey = ({ vaultId, machineId, taskId, runId, attempt, dispatchId }: DispatchLookup): DispatchLookup => ({
-  vaultId,
-  machineId,
-  taskId,
-  runId,
-  attempt,
-  dispatchId,
-});
-const receipt = (record: StoredDispatch | null, status: Status, reason: string | null = null, detail?: string) => ({
-  status,
-  reason,
-  ...(detail && { detail }),
-  acceptedAt: record?.acceptedAt ?? null,
-  execution: record?.execution ?? null,
-  ownerActive: record?.ownerActive ?? false,
-  coreWrite:
-    record?.transport === "native"
-      ? ("not_sent" as const)
-      : record?.write === "sending"
-        ? ("unknown" as const)
-        : (record?.write ?? "not_sent"),
-  ...(record?.transport === "native" && {
-    nativeWrite: record.providerAcceptance
-      ? ("provider_accepted" as const)
-      : record.write === "not_sent"
-        ? ("not_sent" as const)
-        : ("unknown" as const),
-  }),
-  providerAcceptance: record?.providerAcceptance ?? null,
-});
-type DispatchResponse = ReturnType<typeof receipt>;
 export type ResumeTarget = Extract<DispatchInput["target"], { mode: "resume" }>;
 type ResumeInfo = Omit<z.infer<typeof AgentDispatchTargetInfoSchema>, "profile" | "capabilities">;
 

@@ -9,7 +9,6 @@ import {
 import { createMcpRouting, watchDelegation, type McpUpstreamResult } from "./routing.js";
 import { createHash, randomUUID } from "node:crypto";
 import {
-  errors,
   isHuhuError,
   MCP_ENTRY_KINDS,
   type McpEntryKind,
@@ -18,65 +17,39 @@ import {
   type McpSource,
   type McpSourceCatalog,
 } from "@huhu/contracts";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
   CallToolResultSchema,
   ErrorCode,
   GetPromptResultSchema,
   McpError,
-  PromptListChangedNotificationSchema,
   ReadResourceResultSchema,
-  ResourceListChangedNotificationSchema,
-  ToolListChangedNotificationSchema,
   type CallToolResult,
   type ContentBlock,
   type GetPromptResult,
   type ReadResourceResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import {
-  discoverCatalog,
-  matchesTemplate,
-  projectTool,
-  projectUri,
-  publicToolName,
-  resourcePrefix,
-} from "./catalog.js";
+import { matchesTemplate, projectTool, projectUri, publicToolName, resourcePrefix } from "./catalog.js";
 import { McpSourceStore } from "./store.js";
-import packageInfo from "../../package.json" with { type: "json" };
-import { GroupStdioTransport } from "./stdio.js";
 import type { ProcessExit } from "../shared/source-view.js";
-import { remoteAuthFailure, sourceTransport } from "./transport.js";
-import type { McpCredentialMaterial, McpCredentials } from "./credentials.js";
+import { remoteAuthFailure } from "./transport.js";
+import type { McpCredentials } from "./credentials.js";
+import {
+  type Catalog,
+  type Connection,
+  initializeMs,
+  discoverMs,
+  connectSource,
+  untilAborted,
+  fetchCatalog,
+} from "./connection.js";
 
-const initializeMs = 6_000;
-const discoverMs = 8_000;
 const callMs = 30_000;
 const listWaitMs = 750;
 const reconnectDelays = [250, 1_000, 3_000];
 const argumentsSchema = z.record(z.string(), z.unknown());
 
-type Catalog = {
-  fingerprint: string;
-  catalogRevision: number;
-  entries: McpDirectoryEntry[];
-  state: McpSourceCatalog["state"];
-  checkedAt: string;
-  diagnostic: string | null;
-  exit?: ProcessExit | undefined;
-};
-type Connection = {
-  fingerprint: string;
-  lifetime: AbortSignal;
-  discovered: boolean;
-  close(): Promise<void>;
-  ready: Promise<Client>;
-  exit(): ProcessExit | undefined;
-  renewAuthentication(): Promise<void>;
-  detach?: () => void;
-  refresh?: Promise<Catalog>;
-  refreshAgain?: true;
-};
 type Retry = { fingerprint: string; service: AbortSignal; attempts: number; cancel(): void };
 
 type ResourceIdentity = Pick<McpDirectoryEntry, "kind" | "identity">;
@@ -88,25 +61,6 @@ function resourceEntry(entries: readonly ResourceIdentity[], uri: string) {
   );
   if (templates.length > 1) throw mcpRouteError("ambiguous-entry");
   return templates[0];
-}
-
-async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) {
-    void promise.catch(() => undefined);
-    throw signal.reason;
-  }
-  let abort!: () => void;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_resolve, reject) => {
-        abort = () => reject(signal.reason);
-        signal.addEventListener("abort", abort, { once: true });
-      }),
-    ]);
-  } finally {
-    signal.removeEventListener("abort", abort);
-  }
 }
 
 export interface McpSourceRuntimeOptions {
@@ -168,83 +122,20 @@ export class McpSourceRuntime implements ExternalMcpTools {
   private connect(source: McpSource, scope: AbortSignal, changed?: () => void): Connection {
     scope.throwIfAborted();
     this.requireApproved(source);
-    const owner = new AbortController();
-    const lifetime = AbortSignal.any([scope, owner.signal]);
-    const client = new Client({ name: "huhu", version: packageInfo.version });
-    let stdio: GroupStdioTransport | undefined;
-    let material: McpCredentialMaterial | undefined;
-    const renewAuthentication = async () => {
-      if (material?.kind === "oauth" && material.expiresAt !== null && material.expiresAt <= Date.now() + 5_000) {
-        material = await this.credentials?.values(source, lifetime);
-      }
-    };
-    let closed: Promise<void> | undefined;
-    const abort = () => {
-      void close();
-    };
-    const close = () => {
-      scope.removeEventListener("abort", abort);
-      if (!closed) {
-        owner.abort();
-        closed = Promise.resolve()
-          .then(() => client.close())
-          .catch(() => undefined);
-        this.closing.add(closed);
-        void closed.finally(() => this.closing.delete(closed!));
-      }
-      return closed;
-    };
-    scope.addEventListener("abort", abort, { once: true });
-    if (changed) {
-      client.setNotificationHandler(ToolListChangedNotificationSchema, changed);
-      client.setNotificationHandler(ResourceListChangedNotificationSchema, changed);
-      client.setNotificationHandler(PromptListChangedNotificationSchema, changed);
-    }
-    const ready = (async () => {
-      const handshake = AbortSignal.any([lifetime, AbortSignal.timeout(initializeMs)]);
-      try {
-        const retiring = this.retiring.get(source.sourceId);
-        if (retiring) await untilAborted(retiring, handshake);
-        material = await untilAborted(Promise.resolve(this.credentials?.values(source, handshake)), handshake);
-        handshake.throwIfAborted();
-        const transport = sourceTransport(
-          source,
-          () => this.options.endpoint?.(),
-          () => material,
-        );
-        if (transport instanceof GroupStdioTransport) stdio = transport;
-        await untilAborted(client.connect(transport, { signal: handshake, timeout: initializeMs }), handshake);
-        lifetime.throwIfAborted();
-        return client;
-      } catch (error) {
-        await close();
-        if (
-          source.configuration.transport === "stdio" &&
-          (stdio?.exit?.error === "ENOENT" || (error instanceof Error && "code" in error && error.code === "ENOENT"))
-        ) {
-          throw errors.invalidInput("找不到 MCP stdio 程序或工作目录");
-        }
-        throw error;
-      }
-    })();
-    return {
-      fingerprint: this.store.fingerprint(source),
-      lifetime,
-      discovered: false,
-      close,
-      ready,
-      renewAuthentication,
-      exit: () => stdio?.exit,
-    };
-  }
 
-  private async fetchCatalog(connection: Connection): Promise<McpDirectoryEntry[]> {
-    const client = await connection.ready;
-    const signal = AbortSignal.any([connection.lifetime, AbortSignal.timeout(discoverMs)]);
-    await untilAborted(connection.renewAuthentication(), signal);
-    return discoverCatalog(client, signal);
+    return connectSource(
+      {
+        store: this.store,
+        credentials: this.credentials,
+        retiring: this.retiring,
+        closing: this.closing,
+        endpoint: () => this.options.endpoint?.(),
+      },
+      source,
+      scope,
+      changed,
+    );
   }
-
   private catalog(
     source: McpSource,
     entries: McpDirectoryEntry[],
@@ -429,7 +320,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
     const action = (async () => {
       try {
         this.assertCurrent(source, connection.fingerprint, connection.lifetime);
-        const entries = await this.fetchCatalog(connection);
+        const entries = await fetchCatalog(connection);
         this.assertCurrent(source, connection.fingerprint, connection.lifetime);
         if (this.connections.get(source.sourceId) !== connection || this.probes.get(source.sourceId) !== probe)
           throw mcpRouteError("stale-route");
@@ -495,7 +386,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
       if (!previousProbe) this.probes.set(id, probe);
       connection = this.connect(source, lifetime);
       fingerprint = connection.fingerprint;
-      const entries = await this.fetchCatalog(connection);
+      const entries = await fetchCatalog(connection);
       this.assertCurrent(source, fingerprint, lifetime);
       if (this.probes.get(id) !== (previousProbe ?? probe)) throw mcpRouteError("stale-route");
       if (this.connections.has(id) || this.retries.has(id))
