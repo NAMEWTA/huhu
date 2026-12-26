@@ -330,7 +330,11 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
     await expect(inspector).toContainText("已安排");
     await expect(inspector).not.toContainText(second.planId);
     await inspector.getByRole("button", { name: "查看触发记录" }).click();
-    const history = page.getByTestId("automation-occurrence-history");
+    // 运行结果页也保留一份记录。只允许当前计划的触发记录面板参与操作。
+    const history = page.locator('[data-layer="active"] [data-testid="automation-occurrence-history"]:not([inert] *)');
+    await expect(history).toHaveCount(1);
+    await expect(history.getByRole("heading", { name: "触发记录", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "计划运行回执", exact: true })).toHaveCount(0);
     await expect(history).toContainText(second.title);
     await expect(history).toContainText("本页暂无触发记录");
     await history.getByRole("button", { name: "返回计划详情" }).click();
