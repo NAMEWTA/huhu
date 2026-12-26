@@ -20,7 +20,9 @@ import {
   type Operation,
   type OperationRequest,
 } from "./plan-directory-model.js";
-import { usePlanUndo } from "./plan-undo.js";
+import { usePlanUndo, type InlineUndo } from "./plan-undo.js";
+
+type Confirmation = OperationRequest & { fromRow?: boolean };
 
 export function PlanInspector({
   returning,
@@ -39,6 +41,7 @@ export function PlanInspector({
   feedback,
   request,
   handled,
+  closeAfterAction,
 }: {
   returning: { current: boolean };
   beforeLeave: (() => Promise<boolean>) | undefined;
@@ -56,11 +59,13 @@ export function PlanInspector({
   feedback: ReturnType<typeof useWorkbenchFeedback>;
   request: OperationRequest | null;
   handled(): void;
+  closeAfterAction?(offer: () => void): Promise<boolean>;
 }) {
   const write = usePlanSubmission("operate:" + plan.planId);
   const engine = useEngine();
   const offerUndo = usePlanUndo(feedback);
-  const [confirm, setConfirm] = useState<OperationRequest | null>(null);
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [undo, setUndo] = useState<InlineUndo | null>(null);
   const displayed = useRetainedValue(confirm);
   const [admitted, setAdmitted] = useState<string>();
   const latest = useRef<HTMLButtonElement>(null);
@@ -76,21 +81,22 @@ export function PlanInspector({
     if (!request) return;
     if (
       writable &&
+      request.id === plan.planId &&
       request.revision === plan.revision &&
       plan.policy.allowedOperations.includes(request.operation) &&
       !write.original
     )
-      setConfirm(request);
+      setConfirm({ ...request, fromRow: true });
     else feedback("计划已变化，请重新核对后操作", "error");
     handled();
-  }, [request, plan.revision, plan.policy.allowedOperations, writable, write.original, feedback, handled]);
+  }, [request, plan.planId, plan.revision, plan.policy.allowedOperations, writable, write.original, feedback, handled]);
 
   async function confirmOperation(operation: Operation) {
     if (beforeLeave && !(await beforeLeave())) return;
     setConfirm({ id: plan.planId, revision: plan.revision, operation });
   }
 
-  async function submit(input: OperationRequest) {
+  async function submit(input: Confirmation) {
     const result = await write.submit("automations.plans." + input.operation, {
       planId: input.id,
       expectedRevision: input.revision,
@@ -119,6 +125,7 @@ export function PlanInspector({
     if (
       result.plan.planId !== input.id ||
       input.operation === "runNow" ||
+      ((input.operation === "pause" || input.operation === "resume") && result.plan.revision === input.revision) ||
       (input.operation === "delete" && result.plan.state !== "retired") ||
       (input.operation === "pause" && result.plan.intent !== "paused") ||
       (input.operation === "resume" && result.plan.intent !== "enabled")
@@ -128,7 +135,12 @@ export function PlanInspector({
     }
     setConfirm(null);
     if (input.operation === "pause" || input.operation === "resume") {
-      offerUndo(input.operation, result.plan);
+      const action = input.operation;
+      if (input.fromRow && closeAfterAction) {
+        // Submission has already refreshed the queries for this vault.
+        if (await closeAfterAction(() => offerUndo(action, result.plan))) return;
+      }
+      offerUndo(action, result.plan, setUndo);
     } else {
       feedback(operationSuccess[input.operation]);
     }
@@ -277,6 +289,11 @@ export function PlanInspector({
         )}
       {writable && operations.length > 0 && (
         <div className="automations-plan-actions" data-control-toolbar>
+          {active && undo && undo.revision === plan.revision && (
+            <Button disabled={write.busy || !!write.original} onClick={undo.run}>
+              撤销
+            </Button>
+          )}
           {operations.map((op) => (
             <Button
               key={op}

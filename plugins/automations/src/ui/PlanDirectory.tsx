@@ -18,6 +18,7 @@ import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
 import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
+import { usePlanDrawer } from "./plan-undo.js";
 import { PlanInspector } from "./PlanInspector.js";
 import { type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
@@ -219,6 +220,17 @@ export function PlanDirectory({
     select(value);
     return true;
   };
+  const drawer = usePlanDrawer(
+    engine,
+    id,
+    active && hostActive && !showingRecord,
+    beforeLeave,
+    () => {
+      select(null);
+      onPlanClosed?.();
+    },
+    closed,
+  );
   const openRow = (row: Row, trigger?: HTMLButtonElement) => void selectPlan(row.planId, trigger);
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
@@ -354,8 +366,8 @@ export function PlanDirectory({
                 openHistory={async () => {
                   if (await selectPlan(row.planId)) onOpenRuns(row.planId);
                 }}
-                operate={async (request) => {
-                  if (await selectPlan(row.planId)) setOperation(request);
+                operate={async (request, anchor) => {
+                  if (await selectPlan(row.planId, anchor)) setOperation(request);
                 }}
               />
             )}
@@ -397,16 +409,8 @@ export function PlanDirectory({
           title={showingRecord ? "触发记录详情" : "计划详情"}
           closeLabel="关闭详情"
           open={Boolean(id) && active}
-          onClose={async () => {
-            if (showingRecord) {
-              setRecord(null);
-              return;
-            }
-            if (beforeLeave && !(await beforeLeave())) return;
-            select(null);
-            onPlanClosed?.();
-          }}
-          onClosed={closed}
+          onClose={() => (showingRecord ? setRecord(null) : void drawer.close())}
+          onClosed={drawer.closed}
         >
           {showingRecord && (
             <section className="automations-plan-inspector">
@@ -452,6 +456,7 @@ export function PlanDirectory({
                   feedback={feedback}
                   request={operation?.id === id ? operation : null}
                   handled={clearOperation}
+                  closeAfterAction={drawer.close}
                   reload={reload}
                   history={async () => {
                     if (!beforeLeave || (await beforeLeave())) onOpenRuns(shownId);
