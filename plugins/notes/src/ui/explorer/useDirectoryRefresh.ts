@@ -1,6 +1,12 @@
 import { useCrossfadePaneActive } from "@huhu/ui";
 import { useEffect, useLayoutEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { folderFileCounts, projectFolder, type FolderProjection, type createFilesDeps, type ListedDirState } from "./filesDeps.js";
+import {
+  folderFileCounts,
+  projectFolder,
+  type FolderProjection,
+  type createFilesDeps,
+  type ListedDirState,
+} from "./filesDeps.js";
 import type { DisplayHidden } from "./displayRules.js";
 
 type FilesDeps = ReturnType<typeof createFilesDeps>;

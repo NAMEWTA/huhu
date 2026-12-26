@@ -115,7 +115,9 @@ function MarkdownText(props: BoundText) {
 
 function OtherText(props: BoundText) {
   const locked = useCapability<VaultMetadata>("vault.info", { view: "metadata" }).data?.readOnly !== false;
-  return <TextSurface {...props} notice={locked ? "此资料库以只读方式打开，不能编辑或保存文件。" : ""} retry={undefined} />;
+  return (
+    <TextSurface {...props} notice={locked ? "此资料库以只读方式打开，不能编辑或保存文件。" : ""} retry={undefined} />
+  );
 }
 
 function TextSurface({

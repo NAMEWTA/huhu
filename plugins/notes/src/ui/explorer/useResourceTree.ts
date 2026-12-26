@@ -11,12 +11,7 @@ import {
   useWorkbenchTimeZone,
 } from "@huhu/workbench";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  createFilesDeps,
-  indexedFolderCounts,
-  type ListedDirState,
-  type HostFsEntry,
-} from "./filesDeps.js";
+import { createFilesDeps, indexedFolderCounts, type ListedDirState, type HostFsEntry } from "./filesDeps.js";
 import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
 import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";

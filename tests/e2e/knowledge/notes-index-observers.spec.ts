@@ -13,9 +13,12 @@ function readName(request: Request) {
 
 test("知识库持续挂载超过五秒，打开和切换正文沿用同一份全量笔记和引用索引", async () => {
   const names = ["甲文稿", "乙文稿"];
-  const { page, close } = await openApp({}, withPluginChoices({ notes: true, homecli: false }, (vault) => {
-    for (const name of names) writeFileSync(join(vault, name + ".md"), "# " + name + "\n\n正文" + name + "\n");
-  }));
+  const { page, close } = await openApp(
+    {},
+    withPluginChoices({ notes: true, homecli: false }, (vault) => {
+      for (const name of names) writeFileSync(join(vault, name + ".md"), "# " + name + "\n\n正文" + name + "\n");
+    }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     const reads: string[] = [];
@@ -23,8 +26,11 @@ test("知识库持续挂载超过五秒，打开和切换正文沿用同一份�
       const name = readName(request);
       if (name) reads.push(name);
     });
-    const responses = Promise.all(["notes.list", "vault.indexSnapshot"].map((name) =>
-      page.waitForResponse((response) => readName(response.request()) === name)));
+    const responses = Promise.all(
+      ["notes.list", "vault.indexSnapshot"].map((name) =>
+        page.waitForResponse((response) => readName(response.request()) === name),
+      ),
+    );
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     for (const response of await responses) {
       expect(response.ok()).toBe(true);

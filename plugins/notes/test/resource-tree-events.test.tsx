@@ -40,12 +40,15 @@ vi.mock("@huhu/editor/ok-explorer", () => ({
     useEffect(() => {
       explorerReads.push("mount");
       void deps.list("");
-      return deps.watchDirectories((affected) => {
-        if (affected("")) {
-          explorerReads.push("structure");
-          void deps.list("");
-        }
-      }, () => []);
+      return deps.watchDirectories(
+        (affected) => {
+          if (affected("")) {
+            explorerReads.push("structure");
+            void deps.list("");
+          }
+        },
+        () => [],
+      );
     }, [deps]);
     useEffect(() => {
       if (refreshToken > 0) {
@@ -234,8 +237,8 @@ test("隐藏后重新授权的新树只在可见时首次列举，保留树才�
 test("隐藏期间未命中或目录已清空时沿用原计数快照，精确并集按路径边界覆盖子树", async () => {
   const { loaded, explorer } = tree;
   const observed: string[][] = [];
-  const stop = explorer.watchDirectories((affected) =>
-    observed.push(["", "else", "else/a", "else/a/sub", "else/ab", "else/z", "other"].filter(affected)),
+  const stop = explorer.watchDirectories(
+    (affected) => observed.push(["", "else", "else/a", "else/a/sub", "else/ab", "else/z", "other"].filter(affected)),
     () => [],
   );
   await act(() => root.render(<Harness hidden />));
@@ -256,8 +259,8 @@ test("隐藏期间未命中或目录已清空时沿用原计数快照，精确�
 
 test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即时废止命中的在途页", async () => {
   const invalidated: string[][] = [];
-  const stop = tree.explorer.watchDirectories((affected) =>
-    invalidated.push(["", "left", "right", "other/nested"].filter(affected)),
+  const stop = tree.explorer.watchDirectories(
+    (affected) => invalidated.push(["", "left", "right", "other/nested"].filter(affected)),
     () => [],
   );
   await act(() => root.render(<Harness hidden />));
@@ -309,8 +312,8 @@ test("B07 在设置保存时先收到不带路径的变更，再收到规则，�
 test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未知路径仍覆盖全树", async () => {
   const { explorer } = tree;
   const invalidated: string[][] = [];
-  const stop = explorer.watchDirectories((affected) =>
-    invalidated.push(["", "left", "left/nested", "right", ".agents"].filter(affected)),
+  const stop = explorer.watchDirectories(
+    (affected) => invalidated.push(["", "left", "left/nested", "right", ".agents"].filter(affected)),
     () => [],
   );
   const stale = Promise.withResolvers<unknown>();
@@ -383,8 +386,8 @@ test("任务、批注、无关插件与带索引回执的自动保存不触发�
 test("跨目录移动仅失效两个父目录和失去归属的子树，目录删除不残留后代", async () => {
   const first = tree.explorer.refreshToken;
   const invalidated: string[] = [];
-  const unsubscribe = tree.explorer.watchDirectories((affected) =>
-    invalidated.push(...["", "left", "right", "other"].filter(affected)),
+  const unsubscribe = tree.explorer.watchDirectories(
+    (affected) => invalidated.push(...["", "left", "right", "other"].filter(affected)),
     () => [],
   );
   await send("vault.fileChanged", { path: "right/a.md", from: "left/a.md", change: "renamed" });

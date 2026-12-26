@@ -46,7 +46,9 @@ vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
     );
   },
 }));
-vi.mock("../src/ui/viewers/FileChrome.js", () => ({ FileToolbar: ({ children }: { children: ReactNode }) => children }));
+vi.mock("../src/ui/viewers/FileChrome.js", () => ({
+  FileToolbar: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../src/ui/SourceMemories.js", () => ({ useSourceMemories: () => ({}) }));
 
 const vaultId = "synthetic-vault";

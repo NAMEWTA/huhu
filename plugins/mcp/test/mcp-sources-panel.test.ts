@@ -494,9 +494,8 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
   await act(async () => {
     tabs[0]!.focus();
     tabs[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
   });
-  expect(document.activeElement).toBe(tabs[1]);
+  await waitFor(() => expect(document.activeElement).toBe(tabs[1]));
   await act(async () => tabs[1]!.click());
   const rows = () => panel.querySelectorAll<HTMLElement>('[data-testid="cap-row"]');
   await waitFor(() => {
@@ -507,9 +506,8 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
   await act(async () => {
     rows()[0]!.focus();
     rows()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 35));
   });
-  expect(document.activeElement).toBe(rows()[1]);
+  await waitFor(() => expect(document.activeElement).toBe(rows()[1]));
   const search = panel.querySelector<HTMLInputElement>('input[aria-label="筛选能力"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "item_159");
