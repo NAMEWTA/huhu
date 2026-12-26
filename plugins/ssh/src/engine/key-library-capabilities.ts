@@ -20,7 +20,7 @@ export const sshKeyDescriptors = {
     ...desktop,
     name: "ssh.keys.add",
     title: "导入或生成 SSH 密钥",
-    description: "粘贴私钥或生成 Ed25519 身份，并使用本机凭据保护保存。",
+    description: "粘贴私钥或生成 Ed25519 身份，加密保存到资料库，随完整备份和同步携带。",
     scope: "write",
     input: AddSshKey,
     output: SshKeySummary,

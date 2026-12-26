@@ -600,6 +600,34 @@ engineTest(
       { write: true },
     );
 
+    live.protection.unavailable = "unavailable";
+    const keyPassphrase = randomUUID();
+    const keyPair = makePuttyKey(2, keyPassphrase);
+    const keyRemote = await server({ publicKey: keyPair.publicKey });
+    const key = await live.client.call<{ id: string }>(
+      "ssh.keys.add",
+      { action: "import", name: "portable", privateKey: keyPair.privateKey, passphrase: keyPassphrase },
+      { write: true },
+    );
+    const keyHost = await live.client.call<Summary>(
+      "ssh.hosts.configure",
+      { ...profile, name: "key host", port: keyRemote.port, authKind: "key", keyId: key.id, expectedRevision: null },
+      { write: true },
+    );
+    const proxyPassword = randomUUID();
+    const proxy = await live.client.call<{ id: string }>(
+      "ssh.outboundProxies.save",
+      {
+        expectedRevision: null,
+        name: "portable proxy",
+        protocol: "http-connect",
+        host: "127.0.0.1",
+        port: 3128,
+        authentication: { action: "replace", username: "fixture", password: proxyPassword },
+      },
+      { write: true },
+    );
+    const secrets = [secret, vaultPassphrase, keyPassphrase, keyPair.privateKey, proxyPassword];
     const exported = await exportPackage(live.vaultPath, path.join(live.root, "vault.zip"));
     expect(exported.files.map((file) => file.path)).toEqual(
       expect.arrayContaining([".huhu/ssh/hosts/index.json", ".huhu/ssh/credentials/key.json", unlockFile]),
@@ -610,18 +638,24 @@ engineTest(
       const targetDir = path.join(live.root, purpose);
       await live.client.call("vault.exportPackage", { dest: zipPath, purpose }, { write: true });
       await live.client.call("vault.importPackage", { zipPath, targetDir }, { write: true });
-      expect(hasMarker(targetDir, [secret, vaultPassphrase])).toBe(false);
+      expect(hasMarker(targetDir, secrets)).toBe(false);
       expect(existsSync(path.join(targetDir, unlockFile))).toBe(purpose === "backup");
       const device = path.join(live.root, purpose + "-device");
       mkdirSync(device);
       const copy = await start(targetDir, device);
       copy.protection.unavailable = "unavailable";
       expect(copy.engine.vault.id).not.toBe(live.engine.vault.id);
+      const available = purpose === "backup";
+      expect(await copy.client.call("ssh.keys.list")).toMatchObject([{ id: key.id, referenced: true, available }]);
+      expect(await copy.client.call("ssh.outboundProxies.list")).toMatchObject({
+        profiles: [{ id: proxy.id, authenticated: true, available }],
+      });
       return { ...copy, targetDir };
     };
     const backup = await restore("backup");
     expect(await backup.client.call("ssh.hosts.credentialStatus")).toBe("ready");
     expect(await connect(backup.client, backup.engine, saved.hostId)).toBe("OK");
+    expect(await connect(backup.client, backup.engine, keyHost.hostId)).toBe("OK");
     await backup.engine.shutdown();
     const restored = await restore("share");
     expect(await restored.client.call("ssh.hosts.list")).toContainEqual(
@@ -636,7 +670,7 @@ engineTest(
     expect(existsSync(path.join(restored.targetDir, unlockFile))).toBe(false);
     await restored.client.call("ssh.hosts.unlock", { vaultPassphrase }, { write: true });
     expect(existsSync(path.join(restored.targetDir, unlockFile))).toBe(true);
-    expect(hasMarker(restored.targetDir, [secret, vaultPassphrase])).toBe(false);
+    expect(hasMarker(restored.targetDir, secrets)).toBe(false);
     expect(await connect(restored.client, restored.engine, saved.hostId)).toBe("OK");
     await restored.engine.shutdown();
     await live.engine.shutdown();
@@ -650,8 +684,8 @@ engineTest(
     expect(await connect(reopened.client, reopened.engine, saved.hostId)).toBe("OK");
     const receipts = path.join(reopened.engine.vault.runtimeDir, "idempotency.ndjson");
     expect(existsSync(receipts) && readFileSync(receipts, "utf8").includes("ssh.hosts.configure")).toBe(false);
-    expect(hasMarker(live.vaultPath, [secret, vaultPassphrase])).toBe(false);
-    expect(hasMarker(live.userData, [secret, vaultPassphrase])).toBe(false);
+    expect(hasMarker(live.vaultPath, secrets)).toBe(false);
+    expect(hasMarker(live.userData, secrets)).toBe(false);
   },
   60_000,
 );
@@ -934,7 +968,6 @@ engineTest("SSH 加密材料损坏或被替换时不解锁、不覆盖，也不�
   }
   writeFileSync(unlock, intact);
   expect(await client.call("ssh.hosts.credentialStatus")).toBe("ready");
-  rmSync(unlock);
   expect(hasMarker(vaultPath, [vaultPassphrase])).toBe(false);
   const profile = path.join(vaultPath, ".huhu/ssh/hosts/index.json");
   const original = readFileSync(profile, "utf8");
@@ -944,6 +977,12 @@ engineTest("SSH 加密材料损坏或被替换时不解锁、不覆盖，也不�
   expect(tampered === original).toBe(false);
   writeFileSync(profile, tampered);
   try {
+    const dest = path.join(vaultPath, "..", "damaged.zip");
+    await expect(
+      client.call("vault.exportPackage", { dest, purpose: "backup" }, { write: true }),
+    ).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+    expect(existsSync(dest)).toBe(false);
+    rmSync(unlock);
     const unauthorized = await engine.dispatcher.call("web:unprivileged", {
       capability: "ssh.hosts.unlock",
       requestId: randomUUID(),

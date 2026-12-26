@@ -28,7 +28,7 @@ const credentialStates: Record<Host["authState"][string], string> = {
 
 export function authAvailability(host: Host): string {
   if (host.auth.kind === "agent") return "连接时检查本机 SSH Agent";
-  if (host.keyId) return host.configured ? "密钥库中的私钥 · 本机可用" : "密钥库中的私钥 · 本机不可用";
+  if (host.keyId) return host.configured ? "密钥库中的私钥 · 可用" : "密钥库中的私钥 · 不可用";
   return purposes[host.auth.kind]
     .map((purpose) => `${credentialLabels[purpose]}：${credentialState(host, purpose)}`)
     .join(" · ");

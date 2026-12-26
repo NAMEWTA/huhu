@@ -14,7 +14,9 @@ import { HostDefinition, OwnedHostId } from "./auth-profile.js";
 import {
   checkedPath,
   corrupt,
+  readUnlock,
   readWrapping,
+  unlockFile,
   VaultKey,
   wrappingFile,
   type KeyMaterial,
@@ -86,14 +88,27 @@ export function readHostDefinitions(files: Files) {
   }));
 }
 
-export function hostPackageFiles(files: Files) {
+export function hostPackageFiles(files: Files, fullBackup = false) {
   const { data, sha256 } = load(files);
   const key = readWrapping(files);
-  if (data.keyId && data.keyId !== key?.value.id) corrupt();
-  return [
+  if (data.keyId !== (key?.value.id ?? null)) corrupt();
+  const selected = [
     { path: hostFile, sha256 },
     { path: wrappingFile, sha256: key?.sha256 ?? null },
   ];
+  if (fullBackup) {
+    const record = readUnlock(files, key?.value);
+    if (record) {
+      try {
+        if (!data.keyId) corrupt();
+        validateKey(data, record.key, data.keyId);
+      } finally {
+        record.key.fill(0);
+      }
+    }
+    selected.push({ path: unlockFile, sha256: record?.sha256 ?? null });
+  }
+  return selected;
 }
 
 function summary(row: Entry, state: LockState) {
@@ -132,18 +147,19 @@ function decrypt(row: Entry, name: string, keyId: string, key: Buffer) {
   }
 }
 
+function validateKey(data: Document, key: Buffer, id: string) {
+  if (data.keyId !== id) corrupt();
+  for (const row of data.entries) {
+    for (const ref of row.bindings) if (ref.ciphertext !== null) decrypt(row, ref.purpose, id, key);
+  }
+}
+
 // Keep each host definition and all its sealed values in the same compare-and-swap publication.
 export class VaultHosts {
   private readonly key: VaultKey;
 
   constructor(private readonly files: Files) {
-    this.key = new VaultKey(files, (key, id) => {
-      const { data } = load(files);
-      if (data.keyId && data.keyId !== id) corrupt();
-      for (const row of data.entries) {
-        for (const ref of row.bindings) if (ref.ciphertext !== null) decrypt(row, ref.purpose, id, key);
-      }
-    });
+    this.key = new VaultKey(files, (key, id) => validateKey(load(files).data, key, id));
   }
 
   dispose() {
@@ -189,7 +205,8 @@ export class VaultHosts {
     const beforeCommit = () => {
       guard(options);
       checkedPath(this.files, hostFile);
-      if (data.keyId && readWrapping(this.files)?.value.id !== data.keyId) corrupt();
+      if (material) this.key.assertCurrent(material);
+      else if (data.keyId && readWrapping(this.files)?.value.id !== data.keyId) corrupt();
     };
     try {
       const bytes = Buffer.from(JSON.stringify(document.parse(data)) + "\n");

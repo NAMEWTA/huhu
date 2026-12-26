@@ -474,7 +474,7 @@ test("SSH 解锁材料必须属于当前封装，损坏时拒绝完整备份，�
   expect(intact.includes("ssh-fixture-wrap") || intact.includes(fixturePassword)).toBe(false);
   expect(hostPackageFiles(vault.files, true)).toContainEqual({ path: file, sha256: expect.any(String) });
   writeFileSync(unlock, "{}");
-  expect(() => hostPackageFiles(vault.files, true)).toThrow();
+  expect(() => hostPackageFiles(vault.files, true)).toThrow("资料库的 SSH 凭据损坏");
   expect(hostPackageFiles(vault.files).some((entry) => entry.path === file)).toBe(false);
   await expect(hosts.unlock("ssh-fixture-wrap", signal)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
   expect(readFileSync(unlock, "utf8")).toBe("{}");

@@ -2,17 +2,45 @@ import { Button, Field, SlideDrawer } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 
-export function PassphraseHint() {
+export function PassphraseField({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  onChange(value: string): void;
+}) {
+  const id = useId();
   return (
-    <p className="hu-hint-text">
-      口令保存在资料库所在设备的 .huhu/local/ 下，仅当前副本自动解锁，换设备后需要重新输入。Huhu
-      同步和导出会跳过此目录，直接复制整个文件夹会带上口令。请单独保管口令。
+    <Field label={label} htmlFor={id}>
+      <input
+        id={id}
+        aria-describedby={hint}
+        type="password"
+        autoComplete="off"
+        maxLength={4096}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </Field>
+  );
+}
+
+export function PassphraseHint({ id }: { id: string }) {
+  return (
+    <p id={id} className="hu-hint-text">
+      同步、复制资料库和完整备份会携带解锁密钥。持有完整副本的人可使用已保存的主机凭据。
+      分享包不含解锁密钥。请单独保管加密口令，密钥缺失时需要重新输入。
     </p>
   );
 }
 
 export function UnlockCredentials({ onClose, onUnlocked }: { onClose(): void; onUnlocked(): void }) {
   const id = useId();
+  const hint = useId();
   const engine = useEngine();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(true);
@@ -48,11 +76,20 @@ export function UnlockCredentials({ onClose, onUnlocked }: { onClose(): void; on
       initialFocusRef={input}
     >
       <form className="hu-stack" onSubmit={(event) => void submit(event)}>
-        <p>此副本已收到密文，请输入原加密口令。忘记口令后无法恢复原密码。</p>
+        <p>此副本缺少解锁密钥，请输入原加密口令。口令本身不会保存。</p>
         <Field label="加密口令" htmlFor={id}>
-          <input id={id} ref={input} type="password" required autoComplete="off" maxLength={4096} readOnly={busy} />
+          <input
+            id={id}
+            ref={input}
+            type="password"
+            required
+            aria-describedby={hint}
+            autoComplete="off"
+            maxLength={4096}
+            readOnly={busy}
+          />
         </Field>
-        <PassphraseHint />
+        <PassphraseHint id={hint} />
         {error && (
           <p role="alert" className="hu-field-error">
             {error}
