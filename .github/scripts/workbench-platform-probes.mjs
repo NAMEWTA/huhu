@@ -8,7 +8,7 @@ import { platformResources, reason as resourceReason, samplePlatformResources, q
 import { cohorts, witnesses, summarizeUnit, summarizeBrowser, verifyB13Identity } from "./workbench-b13-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-guard-20261226";
+const ref = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-diagnostic-20261226";
 const b = "2f1409183b45b6411e9dec84bad411a2e711f687";
 const base = "29a3f401181e7b2727962b91ea2cabcde5919eb9";
 const tree = "0cecbd82b3a06626a6f1a8790cf280c1f16a2219";
@@ -99,8 +99,8 @@ const report = {
   stages: [],
 };
 let own, publicDir, product, scratch, storeBase;
-const qualityRunnerSHA = "ff793d28a28c2167355b3ec7375e9b71f7c5df8fc8895fd55f753a50491120db";
-const qualityInputSHA = "77363718648af548bb616ebd90db2b28291a16844635be30df77d4844fabed5c";
+const qualityRunnerSHA = "8493c36ff64e50c587b0f4d71fb1ae6c8ee4808fb54dc654dfc373be58c35227";
+const qualityInputSHA = "e915274f981c1474cda54704f47bb0d3a21ef6b6e0681f6f357ca2b6128afe89";
 const priorSpecSHA="39e1e7425fa12ce6776d7aa3920a4035463150d7e47a485589f8f046c86215db", rawSpecSHA="4d7e3d71a0d91ff48904f98cb716d9147ca0a5d4d81bf4a45352ce6730a2473b";
 const metadataTitleHashes=["2e0cdeab7e312acd6e46efe0d919b0852fffe1a8298f13c7eca607b0f05868b2", "bbcee889c9f93939776695072a51fb1063d906ccff35fbc6abb3bc620097cddb", "a7d97dc44bc69330b4294e37f72554cba8bd9425d1071884847b49fc2921accf", "e381d080029674f2144cd3c0e20e07d8e0f8ccea27ba43624ed4b6d5d6896f54", "10d9991a036916f680ad182c7149d73e6fbea8c23a98bee2dacb97f1b18d0752", "2271fed2bef3dc2d52a0324302f9a0f3eeb27f6b44dd29f51af9c93ba42e3448"];
 const cleanupTitleHashes=["c93ac5ac5d61a82cfa95556dcaabb23f79318628ffac0b9f0c47a3bfd165ae4f", "79f7deec3b96ed3e2000e16fee1bbf6c3c3a9e4c438bfa382c0e490ed581aa3b", "177c532e22547aa89023389d1e16abdee53011104ebdfe9bc38afe99a9e262d3", "14a0f949cbecc3f3a412e4da4f56156510eab834514c301f0001b22677c5a334", "1203ef88723258ac21936301b3234fc28630a5cb99d62bcc181603b2181e0e24", "c375ee7742cc7ae8fa85818bf335ed60386f1931d1aef38608e6411c40bd68e5", "7342518ab6edefc1d866e8a1136b6707f691db3ca9f6e478cecc7e8e5b7b7191", "9bdb83b640cd73951cdef4e86bdc0f5ae67307aadfdc5f910369dc9b31c244c6"];
@@ -169,6 +169,8 @@ function validate() {
      [t2,b].some(c=>sourceDigest(c,css)!=="08fc4d497871070dd3348110fa6b29d50c16b32cabbdd4cbaba464188e3cc5ff")||[t3,paired].some(c=>sourceDigest(c,css)!=="60be82575ecdc9870344a264543e14e8c4bcfb70f8504640d498e45cc6eaaa13"))throw fail("old/new exact test, lock or sole CSS delta unverified");
   report.priorSourceQualification={qa:priorQA,product:t1,qualifiedTestLeaf:t2,referenceArtifactSHA256:"2d90dddd08ad5af3b14c81413af5a3b364051b2b8174cb83fa1ced1faa4aeead",sourceSHA256:priorSpecSHA,notRepeated:true};
   report.pairedRawSource={old:b,oldParent:t2,new:paired,newParent:t3,preservedMerge:preserved,rawTestSHA256:rawSpecSHA,onlyExistingProductDelta:css};
+  const prior566="2375fc32b7c0caf6579ddd659fa40c1d76fd106c";parent(prior566,b);if(git(qa,"show","-s","--format=%T",prior566)!=="e87102a7cb6fc2f4c7ae49e7377fb535815125b5")throw fail("actual prior #566 QA identity differs");
+  report.priorFailedSourceQualification={qa:prior566,source:b,stage:"source-quality-only",exit:1,drained:true,exactInnerFailureUnknown:true,officialArtifactSHA256:"12da5fc046db5d824cee1e109c05f30bf6db4e3b6fccd061eedcfdad5d6a7e0b",notAdmittedAsQualification:true};
   report.pinnedIdentity=identity;
   report.workflowOnlyPaths=approved;
   report.ancestry=[base,...chain.map(v=>v.child),e.GITHUB_SHA];
@@ -288,6 +290,66 @@ function stages() {
       args:["python3",path.join(scratch,"run-native-metadata-qualification.py"),"--execute-owned-slot",product,e.HUHU_B13_QUALITY_NODE,qualityInputSHA]},
   ];
 }
+// A bounded diagnostic only, never the success collector. Public output has
+// only fixed phase/stage names, enum categories, integral source lines/exits.
+const qualityPhases=["startup", "args-canonical", "zip-bound", "zip-extracted", "self-bound", "guard-bound", "resolve-tools", "bind-original-source", "check-versions", "prepare-source-copies", "check-format", "check-formatted-source", "check-actual-AST", "lint-source", "check-metadata-controls", "check-cleanup-controls", "check-final-resources", "write-qualified-summary", "qualified-summary-written"];
+const qualitySteps=["node-version", "fmt-version", "lint-version", "metadata-original-format", "metadata-format-write", "metadata-final-format", "actual-locked-metadata-syntax-AST", "metadata-actual-oxlint", "actual-metadata-parser-six-controls", "actual-owned-cleanup-parser-eight-controls"];
+const qualityReasons=[null,"receipt-unavailable","admission","runtime-resource","rss","deadline","owned-group","final-resource","unexpected-exit","rss-unavailable","other"];
+const qualityErrors=[null,"ERR_MODULE_NOT_FOUND","MODULE_NOT_FOUND","ERR_REQUIRE_ESM","ERR_UNSUPPORTED_DIR_IMPORT","AssertionError","SyntaxError","TypeError","ReferenceError","ENOENT","ENOMEM","ENOSPC","EACCES","EPERM"];
+const qualityExceptions=["AssertionError","OSError","FileNotFoundError","PermissionError","RuntimeError","ValueError","KeyError","TypeError","JSONDecodeError","BadZipFile","UnicodeDecodeError","SystemExit","AttributeError","IndexError","NameError","other"];
+function normalizeQualityProgress(text) {
+  if(typeof text!=="string"||text.length>16384||!text.endsWith("\n"))throw Error("invalid diagnostic size or termination");
+  const rows=text.slice(0,-1).split("\n").map(x=>JSON.parse(x));
+  const keys=(x, names)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).sort().join(",")===[...names].sort().join(",");
+  const line=x=>x===null||Number.isSafeInteger(x)&&x>0&&x<=100000;
+  if(rows.length<1||rows.length>42||rows[0].kind!=="phase"||rows[0].name!=="startup")throw Error("invalid diagnostic inventory");
+  let phase=-1,stage=-1,open=null,done=false;
+  for(const r of rows){
+    if(done||!r||Array.isArray(r))throw Error("diagnostic after exception");
+    if(r.kind==="phase"){
+      const i=qualityPhases.indexOf(r.name);
+      if(!keys(r,["kind","name"])||i!==phase+1||open!==null)throw Error("invalid diagnostic phase");
+      phase=i;
+    } else if(r.kind==="start"){
+      const i=qualitySteps.indexOf(r.name);
+      if(!keys(r,["kind","name"])||open!==null||i<0||!(i===stage+1||stage===3&&i===5))throw Error("invalid diagnostic start");
+      stage=i;open=r.name;
+    } else if(r.kind==="result"){
+      if(!keys(r,["kind","name","exit","drained","reason","childError","childLine","childColumn"])||open===null||r.name!==open||
+        !(r.exit===null||Number.isSafeInteger(r.exit)&&r.exit>=-255&&r.exit<=255)||
+        !(r.drained===null||typeof r.drained==="boolean")||!qualityReasons.includes(r.reason)||!qualityErrors.includes(r.childError)||!line(r.childLine)||!line(r.childColumn)||(r.childLine===null)!==(r.childColumn===null))throw Error("invalid diagnostic result");
+      open=null;
+    } else if(r.kind==="exception"){
+      if(!keys(r,["kind","category","line"])||!qualityExceptions.includes(r.category)||!line(r.line))throw Error("invalid diagnostic exception");
+      done=true;
+    } else throw Error("invalid diagnostic event");
+  }
+  return {available:true,diagnosticOnly:true,events:rows};
+}
+function collectQualityProgress(record) {
+  let output={available:false,diagnosticOnly:true,reason:"missing"};
+  const f=path.join(scratch,"source-only-progress.jsonl");
+  try {
+    if(fs.existsSync(f)){
+      const s=fs.lstatSync(f);
+      if(!s.isFile()||s.size>16384||fs.realpathSync.native(f)!==f)throw Error("invalid diagnostic owner");
+      output=normalizeQualityProgress(fs.readFileSync(f,"utf8"));
+    }
+  } catch {output={available:false,diagnosticOnly:true,reason:"invalid"};}
+  output={...output,source:b,pairedSource:"b3f2a2e11d9fe6cb376f2be7af022cd24e72ba16",candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT,rootExit:record.exit?.code??null,supervisorDrained:record.supervisor?.drained===true};
+  writePublic("source-quality-progress.json",output);
+  record.sourceQualityProgress=output.available;
+}
+function verifyQualityProgressControls(){
+  const phase={kind:"phase",name:"startup"},start={kind:"start",name:"node-version"},result={kind:"result",name:"node-version",exit:1,drained:true,reason:"unexpected-exit",childError:"AssertionError",childLine:12,childColumn:9},exc={kind:"exception",category:"RuntimeError",line:89};
+  const asText=x=>x.map(v=>JSON.stringify(v)).join("\n")+"\n";
+  const good=[[phase],[phase,start],[phase,start,result,exc]];
+  for(const rows of good)if(normalizeQualityProgress(asText(rows)).events.length!==rows.length)throw fail("quality diagnostic positive control failed");
+  const bad=[[phase,phase],[phase,{...start,name:"foreign"}],[phase,result],[phase,start,{...result,path:"not allowed"}],[phase,start,{...result,childError:"unlisted"}],[phase,start,{...result,childLine:-2}],[phase,exc,start],[phase,start,{...result,exit:500}],[phase,{kind:"phase",name:"zip-bound"}],[phase,start,{...result,childLine:null}],[phase,start,{...result,childColumn:0}]];
+  for(const rows of bad){let rejected=false;try{normalizeQualityProgress(asText(rows));}catch{rejected=true;}if(!rejected)throw fail("quality diagnostic negative control failed");}
+  return {syntheticOnly:true,positive:good.length,negative:bad.length,actualPublisherPredicate:true};
+}
+
 function collectQuality() {
   const names=fs.readdirSync(scratch).filter(x=>/^native-metadata-actual-[0-9]+$/.test(x));
   if(names.length!==1)throw fail("metadata source qualification run inventory differs");
@@ -525,6 +587,7 @@ async function runStage(stage) {
     checkProduct(stage.after);
     record.observedAfter = stage.after;
     record.observedTree = tree;
+    if (stage.name === "source-quality-only") collectQualityProgress(record);
     if (stage.cohort || stage.witness) {
       try {record.tests=stage.cohort?summarizeUnit(stage,exit.code,log,product,b):summarizeBrowser(stage,exit.code,product,publicDir);}
       catch {record.tests={verdict:"incomplete",reason:"bound original structured test evidence absent or unreadable"};}
@@ -614,7 +677,7 @@ try {
     if(!fs.lstatSync(dir).isDirectory()||fs.realpathSync.native(dir)!==dir||fs.realpathSync.native(priorFile)!==priorFile||fs.existsSync(out))throw fail("owned prior resource control context differs");
     const prior=JSON.parse(fs.readFileSync(priorFile,"utf8"));
     if(prior.candidate!==e.GITHUB_SHA||prior.run!==e.GITHUB_RUN_ID||prior.attempt!==e.GITHUB_RUN_ATTEMPT||prior.status!=="initial admission passed; not verification")throw fail("prior exact resource control context unverified");
-    const control={...verifyQualityResourceControls(),candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT};
+    const control={...verifyQualityResourceControls(),diagnosticPublisher:verifyQualityProgressControls(),candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT};
     fs.writeFileSync(out,JSON.stringify(control,null,2)+"\n",{flag:"wx",mode:0o600});
     console.log(JSON.stringify(control));
     process.exit(0);
