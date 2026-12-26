@@ -1,5 +1,6 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import hashlib
 import json
 import os
 import signal
@@ -8,34 +9,20 @@ import sys
 import time
 from pathlib import Path
 
-def permitted(argv, product, entry, store, cwd, workspace, stage):
-    # Exact original phase and fixed report path, no shell, no generic cleanup.
-    a = "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"
-    b = "7d43c621c56014a6c293248b75b13f67d6fba7df"
-    root = Path(product).parent
-    reporter = str(workspace / ".github/scripts/workbench-a12-report.mjs")
-    tests = "packages/kernel/test/search-confirmed-relative.test.ts"
-    expected = {
-        "create-product": (["git", "worktree", "add", "--detach", product, a], workspace),
-        "pnpm-version": (["pnpm", "--version"], Path(product)),
-        "pnpm-store": (["pnpm", "store", "path", store], Path(product)),
-        "frozen-install-a": (["pnpm", "install", "--frozen-lockfile", store], Path(product)),
-        "switch-b": (["git", "switch", "--detach", b], Path(product)),
-        "frozen-install-b": (["pnpm", "install", "--frozen-lockfile", store], Path(product)),
-        "vitest-version-b": (["pnpm", "exec", "vitest", "--version"], Path(product)),
-        "b-confirmed-relative": (["pnpm", "exec", "vitest", "run", tests, "--maxWorkers=1", "--minWorkers=1",
-            "--reporter=default", "--reporter=json", "--reporter=" + reporter,
-            "--outputFile.json=" + str(root / "b-confirmed-relative.json")], Path(product)),
+def command_spec(stage, scope, product, workspace, report, store):
+    b=scope["product"]
+    cmds={
+        "create-product": (None,["git","worktree","add","--detach",product,b]),
+        "pnpm-version": (b,["pnpm","--version"]),
+        "pnpm-store": (b,["pnpm","store","path",store]),
+        "frozen-install": (b,["pnpm","install","--frozen-lockfile",store]),
+        "format-supplier": (b,["node",str(workspace/".github/scripts/workbench-a12-format-supplier.mjs"),product,str(workspace/".github/scripts/workbench-a12-format-scope.json"),str(report/"format-supplier")]),
     }
-    for label in ("a12dispatcha", "a12dispatchb"):
-        expected[label] = (["node", str(entry), "--root", product, "--phase", "dispatcher",
-            "--label", label, "--power", "unknown", "--idle", "shared",
-            "--timeout-sec", "600", "--resource-budget", "10,3,40,10"], Path(product))
-    return stage in expected and (argv, cwd) == expected[stage]
+    return cmds.get(stage)
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -170,30 +157,48 @@ def main():
             time.sleep(.10)
         return False
 
-    # The QA controller supplies fixed token arrays, never a shell. Permit only
-    # the single owned product worktree and the pinned detached revisions.
-    argv = sys.argv[1:]
-    product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
-    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
-        finish("setup-failed", 125, True)
-    entry = driver / "run.mjs"
-    if entry.resolve(strict=True) != entry or not entry.is_file():
-        finish("setup-failed", 125, True)
-    stage = os.environ.get("HUHU_QA_STAGE_NAME")
-    if stage == "b-confirmed-relative":
-        if (os.environ.get("HUHU_QA_CASE_FILE"), os.environ.get("HUHU_QA_CASE_STAGE"), os.environ.get("HUHU_QA_CASE_SHA"),
-            os.environ.get("HUHU_QA_VITEST_RECEIPT"), os.environ.get("HUHU_RESTRICTED_PERF", "")) != (
-                "packages/kernel/test/search-confirmed-relative.test.ts", stage,
-                "7d43c621c56014a6c293248b75b13f67d6fba7df", str(Path(product).parent / "b-confirmed-relative-vitest-receipt.json"), ""):
-            finish("setup-failed", 125, True)
-    elif any(os.environ.get(key) for key in ("HUHU_QA_CASE_FILE", "HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_VITEST_RECEIPT", "HUHU_RESTRICTED_PERF")):
-        finish("setup-failed", 125, True)
-    safe = permitted(argv, product, entry, store, Path.cwd(), Path(os.environ["GITHUB_WORKSPACE"]).resolve(), stage)
-    if not safe:
-        finish("setup-failed", 125, True)
+    # Exact fixed product worktree, branch, stage, scope, and report destination.
+    argv=sys.argv[1:]
+    workspace=Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    scope_path=workspace/".github/scripts/workbench-a12-format-scope.json"
+    product=os.environ["HUHU_QA_PRODUCT_DIR"]
+    report=Path(os.environ["HUHU_QA_REPORT_DIR"])
+    stage=os.environ.get("HUHU_QA_STAGE_NAME")
+    expected_report=Path(os.environ["RUNNER_TEMP"]).resolve()/("huhu-a12-format-supplier-"+os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"])
+    def unused(p):return not p.exists() and not p.is_symlink()
+    try:
+        if scope_path.resolve()!=scope_path or scope_path.is_symlink() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!="01a96bf01413868f04b11a39409d9b84a1b7ec6219dd6b59413be0dee0572803":
+            finish("setup-failed",125,True)
+        scope=json.loads(scope_path.read_text())
+        if scope["qaRef"]!=os.environ["GITHUB_REF"] or report!=expected_report or report.resolve()!=report or Path(product)!=report/"product":
+            finish("setup-failed",125,True)
+        if stop!=report/(stage+".stop") or supervisor_receipt!=report/(stage+"-supervisor.json") or not unused(stop) or not unused(supervisor_receipt):
+            finish("setup-failed",125,True)
+        scratch=report/"scratch"; store=report/"pnpm-store"
+        if scratch.resolve()!=scratch or not scratch.is_dir() or store.resolve()!=store or not store.is_dir() or os.environ.get("npm_config_store_dir")!=str(store) or any(os.environ.get(k)!=str(scratch) for k in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP")) or os.environ.get("NODE_OPTIONS")!="--max-old-space-size=4096":
+            finish("setup-failed",125,True)
+        spec=command_spec(stage,scope,product,workspace,report,"--store-dir="+str(store))
+        if spec is None or argv!=spec[1]:finish("setup-failed",125,True)
+        expected=spec[0]
+        def git(cwd,*args):
+            return subprocess.check_output(["git",*args],cwd=cwd,stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15).decode().strip()
+        qa=git(workspace,"rev-parse","HEAD")
+        if qa!=os.environ["GITHUB_SHA"] or git(workspace,"show","-s","--format=%P",qa)!=scope["product"] or git(workspace,"status","--porcelain","--untracked-files=normal"):
+            finish("setup-failed",125,True)
+        records=git(workspace,"worktree","list","--porcelain").split("\n\n")
+        if expected is None:
+            if Path.cwd()!=workspace or len(records)!=1 or not unused(Path(product)):finish("setup-failed",125,True)
+        elif Path.cwd()!=Path(product) or Path(product).resolve()!=Path(product) or len(records)!=2 or git(product,"rev-parse","HEAD")!=expected or git(product,"show","-s","--format=%T","HEAD")!=scope["trees"][expected] or git(product,"status","--porcelain","--untracked-files=normal") or git(product,"rev-parse","--path-format=absolute","--git-common-dir")!=git(workspace,"rev-parse","--path-format=absolute","--git-common-dir") or not any(record.split("\n")[:2]==["worktree "+product,"HEAD "+expected] and "detached" in record.split("\n") for record in records):
+            finish("setup-failed",125,True)
+        keys=("HUHU_QA_CASE_FILE","HUHU_QA_CASE_STAGE","HUHU_QA_CASE_SHA","HUHU_QA_VITEST_RECEIPT","HUHU_RESTRICTED_PERF","ELECTRON_RENDERER_URL")
+        if any(os.environ.get(k) for k in keys):finish("setup-failed",125,True)
+        if stage=="format-supplier":
+            supplier=workspace/".github/scripts/workbench-a12-format-supplier.mjs"
+            if supplier.resolve()!=supplier or supplier.is_symlink() or hashlib.sha256(supplier.read_bytes()).hexdigest()!=scope["supplierSHA256"] or not unused(report/"format-supplier"):
+                finish("setup-failed",125,True)
+
+    except (OSError,subprocess.SubprocessError,KeyError,ValueError,TypeError):
+        finish("setup-failed",125,True)
     child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:

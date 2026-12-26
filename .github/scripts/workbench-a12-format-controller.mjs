@@ -5,12 +5,12 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {platformResources, reason as resourceReason, samplePlatformResources} from "./workbench-admission.mjs";
-import {cohorts,summarizeA12,unavailableA12} from "./workbench-a12-renewal-precontrol-report.mjs";
+
 const e=process.env;
-const ref="refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226";
-const scope=JSON.parse(fs.readFileSync(new URL("./workbench-a12-renewal-scope.json",import.meta.url),"utf8"));
+const ref="refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226";
+const scope=JSON.parse(fs.readFileSync(new URL("./workbench-a12-format-scope.json",import.meta.url),"utf8"));
 const b=scope.product,t=scope.testParent,base=scope.base;
-const expectedScopeHash="694232047420e23854a2b8f2b0de636607f0891a233ecf8eb31b57deafccfa72";
+const expectedScopeHash="01a96bf01413868f04b11a39409d9b84a1b7ec6219dd6b59413be0dee0572803";
 const approved=[...scope.approvedPaths].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -29,7 +29,7 @@ function parent(child, expected) {
   if (git(qa, "show", "-s", "--format=%P", child) !== expected)
     throw fail("pinned exact parent relation unverified");
 }
-const report={purpose:"ordinary native renewal old red/new green and exact direct regressions; independent host before expensive original pair",
+const report={purpose:"exact two-file locked format generation and structural source proof only; not product acceptance",
   product:b,testParent:t,base,candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT,scopeSHA256:expectedScopeHash,
   thresholds:{startMemoryGiB:10,startVolumeGiB:40,stopMemoryGiB:3,consecutiveLow:2,stopVolumeGiB:10,maximumUsedPercent:85,maximumInodePercent:90,sampleIntervalMs:4000},
   stages:[],originalPairRanHere:false};
@@ -60,9 +60,9 @@ function checkProduct(expected) {
     throw fail("exact detached product worktree, SHA or clean tree unverified");
 }
 function validate(){
-  if(scope.status!=="BOUND-REVIEWED"||scope.qaRef!==ref||e.NODE_OPTIONS!=="--max-old-space-size=4096"||
-    digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a12-renewal-scope.json")))!==expectedScopeHash||
-    b!=="7d43c621c56014a6c293248b75b13f67d6fba7df"||t!=="50f4a2a1d9edab1ac1e8aae064fb1624961d272f"||base!=="888e12f33a56f058bb3d4955b417f1ab4529685e")throw fail("fixed matched-rule scope differs");
+  if(scope.status!=="BOUND-REVIEWED"||scope.supplierOnly!==true||scope.qaRef!==ref||e.NODE_OPTIONS!=="--max-old-space-size=4096"||
+    digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a12-format-scope.json")))!==expectedScopeHash||
+    b!=="888e12f33a56f058bb3d4955b417f1ab4529685e"||t!=="47d30839b47cca1e6c6037c3e6ee86e1065aaabe"||base!=="b1fc440b09eb7c0413239cd607887f9af6c937c8")throw fail("fixed matched-rule scope differs");
   if (
     e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
@@ -73,25 +73,21 @@ function validate(){
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  parent(e.GITHUB_SHA,b); requirePaths(b,e.GITHUB_SHA,approved);
-  for (const row of [{"commit":"b1fc440b09eb7c0413239cd607887f9af6c937c8","tree":"63c501374e788015464753014173ee8a0ff72963","parents":["da9062402376a62cab88143e3ac59fcdab4de27c","a08d4acaea476232f3c70d72b80a13caf2e5a0a0"]},{"commit":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","tree":"563bb1552d4ee760c0da43aa5c633ecd3b899516","parents":["b1fc440b09eb7c0413239cd607887f9af6c937c8"]},{"commit":"888e12f33a56f058bb3d4955b417f1ab4529685e","tree":"8007c4c4149939dcbdb33e4288168913da54fa90","parents":["47d30839b47cca1e6c6037c3e6ee86e1065aaabe"]},{"commit":"d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7","tree":"15a16d9fa5a8d5861ad78b2230ff7a51c456b86e","parents":["47d30839b47cca1e6c6037c3e6ee86e1065aaabe"]},{"commit":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","tree":"ab1874b8b3b7674c9b1e112532828a523605cca8","parents":["888e12f33a56f058bb3d4955b417f1ab4529685e","d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7"]},{"commit":"50f4a2a1d9edab1ac1e8aae064fb1624961d272f","tree":"e68d1b47579a2158c8a652f97a710f409df97954","parents":["888e12f33a56f058bb3d4955b417f1ab4529685e"]},{"commit":"b4c0652a33f84ce950db4e8239ceee4168ead9de","tree":"2ff4dd7f25575f73232ca6ddc5d8f2e5d977eb1b","parents":["50f4a2a1d9edab1ac1e8aae064fb1624961d272f"]},{"commit":"7d43c621c56014a6c293248b75b13f67d6fba7df","tree":"d8a17a907e6680775840a0b2438ef5daf82c89f6","parents":["803a3be776b42b1deec18888e6b951bfcd6f7ad0","b4c0652a33f84ce950db4e8239ceee4168ead9de"]}]) {
-    parent(row.commit,row.parents.join(" "));
-    if(git(qa,"show","-s","--format=%T",row.commit)!==row.tree)throw fail("fixed joint source tree differs");
-  }
-  for(const row of [{"from":"b1fc440b09eb7c0413239cd607887f9af6c937c8","to":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]},{"from":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","to":"888e12f33a56f058bb3d4955b417f1ab4529685e","paths":["packages/kernel/src/knowledge-access.ts"]},{"from":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","to":"d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]},{"from":"888e12f33a56f058bb3d4955b417f1ab4529685e","to":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]},{"from":"d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7","to":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","paths":["packages/kernel/src/knowledge-access.ts"]},{"from":"888e12f33a56f058bb3d4955b417f1ab4529685e","to":"50f4a2a1d9edab1ac1e8aae064fb1624961d272f","paths":["packages/vault/test/watch-renewed-fresh-owner.test.ts"]},{"from":"50f4a2a1d9edab1ac1e8aae064fb1624961d272f","to":"b4c0652a33f84ce950db4e8239ceee4168ead9de","paths":["apps/engine/src/boot-vault.ts","packages/vault/src/index/vault-index.ts","packages/vault/src/watch/preparation-fence.ts","packages/vault/src/watch/watcher.ts"]},{"from":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","to":"7d43c621c56014a6c293248b75b13f67d6fba7df","paths":["apps/engine/src/boot-vault.ts","packages/vault/src/index/vault-index.ts","packages/vault/src/watch/preparation-fence.ts","packages/vault/src/watch/watcher.ts","packages/vault/test/watch-renewed-fresh-owner.test.ts"]},{"from":"b4c0652a33f84ce950db4e8239ceee4168ead9de","to":"7d43c621c56014a6c293248b75b13f67d6fba7df","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]}])requirePaths(row.from,row.to,row.paths);
-  for(const rev of [t,b]){
-    const names=git(qa,"ls-tree","-r","--name-only",rev).split("\n");
-    if(JSON.stringify(dependencyInputs(names))!==JSON.stringify(scope.dependencyInputs.map(r=>r.file)))throw fail("exact 44 dependency input paths differ");
-    for(const row of scope.dependencyInputs)if(digest(execFileSync("git",["show",rev+":"+row.file],{cwd:qa}))!==row.hash)throw fail("fixed manifest or lock bytes differ");
-    for(const row of cohorts)if(digest(execFileSync("git",["show",rev+":"+row.file],{cwd:qa}))!==row.hash)throw fail("exact registered test source differs");
-    if(digest(execFileSync("git",["show",rev+":"+scope.productFile],{cwd:qa}))!==(rev===t?scope.oldProductSHA256:scope.newProductSHA256))throw fail("exact knowledge access source differs");
-  }
-  if(scope.dependencyInputs.length!==44||cohorts.length!==14||JSON.stringify(cohorts.map(c=>c.titles.length))!==JSON.stringify([2,3,6,17,3,1,20,2,2,1,3,2,2,1]))throw fail("exact test/manifest inventory unverified");
+  parent(e.GITHUB_SHA,b);parent(b,t);parent(t,base);
+  requirePaths(b,e.GITHUB_SHA,approved);requirePaths(base,t,[scope.testFile]);requirePaths(t,b,[scope.productFile]);
+  for(const rev of [base,t,b])if(git(qa,"show","-s","--format=%T",rev)!==scope.trees[rev]||
+      JSON.stringify(git(qa,"show","-s","--format=%P",rev).split(" "))!==JSON.stringify(scope.parents[rev]))throw fail("exact matched-rule product tree or parents differ");
+  const names=git(qa,"ls-tree","-r","--name-only",b).split("\n");
+  if(JSON.stringify(dependencyInputs(names))!==JSON.stringify(scope.dependencyInputs.map(r=>r.file))||scope.dependencyInputs.length!==44)throw fail("exact dependency input paths differ");
+  for(const row of [...scope.dependencyInputs,...scope.formatFiles])if(digest(execFileSync("git",["show",b+":"+row.file],{cwd:qa}))!==row.hash)throw fail("fixed source bytes differ");
+  const supplier=path.join(qa,".github/scripts/workbench-a12-format-supplier.mjs");
+  if(fs.realpathSync.native(supplier)!==supplier||digest(fs.readFileSync(supplier))!==scope.supplierSHA256)throw fail("fixed supplier bytes differ");
+  if(Object.hasOwn(e,"ELECTRON_RENDERER_URL"))throw fail("unexpected external renderer");
   report.runner={release:os.release(),imageOS:e.ImageOS,imageVersion:e.ImageVersion,node:process.version,sqlite:process.versions.sqlite};
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a12-renewal-precontrol-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a12-format-supplier-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
@@ -281,40 +277,86 @@ const dependencyInputName = name => ["package.json","pnpm-workspace.yaml","pnpm-
   /^(?:(?:apps|packages|plugins|vendor)\/[^/]+\/package\.json|examples\/plugins\/[^/]+\/package\.json|patches\/[^/]+\.patch)$/.test(name);
 const dependencyInputs = names => names.filter(dependencyInputName).sort();
 function checkBinding(expected) {
-  if(expected!==t&&expected!==b)throw fail("unexpected source for ordinary precontrol");
+  if(expected!==b)throw fail("unexpected supplier source");
   const names=git(product,"ls-files","-z").split("\0").filter(Boolean);
   if(JSON.stringify(dependencyInputs(names))!==JSON.stringify(scope.dependencyInputs.map(row=>row.file)))throw fail("owned dependency paths differ");
-  for(const row of [...scope.dependencyInputs,...cohorts.map(row=>({file:row.file,hash:row.hash})),{file:scope.productFile,hash:expected===t?scope.oldProductSHA256:scope.newProductSHA256},
-    {file:"packages/kernel/test/search-restricted-fixture.ts",hash:scope.fixtureSha256},{file:"packages/kernel/src/gateway-audit.ts",hash:scope.auditSha256}]){
+  for(const row of [...scope.dependencyInputs,...scope.formatFiles]){
     const p=path.join(product,row.file);
-    if(!fs.lstatSync(p).isFile()||fs.realpathSync.native(p)!==p||digest(fs.readFileSync(p))!==row.hash)throw fail("owned frozen ordinary source differs");
+    if(!fs.lstatSync(p).isFile()||fs.realpathSync.native(p)!==p||digest(fs.readFileSync(p))!==row.hash)throw fail("owned frozen format source differs");
   }
 }
 function versions(){
-  for(const [name,expected] of Object.entries({vitest:scope.vitest,typescript:scope.typescript,oxfmt:scope.oxfmt,oxlint:scope.oxlint})){
+  for(const [name,expected] of Object.entries({typescript:scope.typescript,oxfmt:scope.oxfmt})){
     const p=path.join(product,"node_modules",name,"package.json");
     if(JSON.parse(fs.readFileSync(p,"utf8")).version!==expected)throw fail("exact installed quality tool version differs");
   }
-  return {vitest:scope.vitest,typescript:scope.typescript,oxfmt:scope.oxfmt,oxlint:scope.oxlint};
+  return {typescript:scope.typescript,oxfmt:scope.oxfmt};
 }
 function stages(){
-  const items=[], add=(name,before,after,args,seconds,extra={})=>items.push({name,before,after,args,seconds,...extra});
-  const reporter=path.join(qa,".github/scripts/workbench-a12-renewal-precontrol-report.mjs");
-  const test=(name,revision,cohort,expectedRed=false)=>add(name,revision,revision,["pnpm","exec","vitest","run",cohort.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+reporter,"--outputFile.json="+path.join(own,name+".json")],5*60,
-    {cohort,expectedRed,privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});
-  add("create-product",null,t,["git","worktree","add","--detach",product,t],120);
-  add("pnpm-version",t,t,["pnpm","--version"],60);
-  add("pnpm-store",t,t,["pnpm","store","path","--store-dir="+storeBase],60);
-  add("frozen-install",t,t,["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],40*60);
-  add("vitest-version",t,t,["pnpm","exec","vitest","--version"],60);
-  test("old-renewal",t,cohorts[0],true);
-  add("switch-product",t,b,["git","switch","--detach",b],120);
-  for(const row of cohorts)test("b-"+row.key,b,row);
-  add("format",b,b,["pnpm","exec","oxfmt","--check",...scope.formatPaths],180);
-  add("lint",b,b,["pnpm","exec","oxlint","-c","oxlint.json",...scope.formatPaths],300);
-  add("vendor-types",b,b,["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"],20*60);
-  for(const pkg of scope.qualityPackages)add(pkg.key,b,b,["pnpm","--filter",pkg.name,"run","typecheck"],30*60);
+  const items=[],add=(name,before,after,args,seconds)=>items.push({name,before,after,args,seconds});
+  add("create-product",null,b,["git","worktree","add","--detach",product,b],120);
+  add("pnpm-version",b,b,["pnpm","--version"],60);
+  add("pnpm-store",b,b,["pnpm","store","path","--store-dir="+storeBase],60);
+  add("frozen-install",b,b,["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],40*60);
+  add("format-supplier",b,b,["node",path.join(qa,".github/scripts/workbench-a12-format-supplier.mjs"),product,path.join(qa,".github/scripts/workbench-a12-format-scope.json"),path.join(own,"format-supplier")],180);
+  if(JSON.stringify(items.map(s=>s.name))!==JSON.stringify(scope.stageNames))throw fail("unexpected supplier stage list");
   return items;
+}
+// Pure receipt predicate, independently controlled. Actual bytes are re-read
+// and hashed by the controller after the original supervisor has drained.
+export function verifySupplierReceipt(scope,proof,actual,scopeSHA){
+  const isHash=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+  const files=[scope.testFile,scope.productFile],keys=o=>Object.keys(o??{}).sort().join("\n");
+  if(proof?.protocol!==1||proof.product!==scope.product||proof.tree!==scope.trees[scope.product]||proof.scopeSHA256!==scopeSHA||
+    proof.qualifying!==false||proof.parserControls!==5||proof.idempotent!==true||proof.sourceCheckoutUnchanged!==true||
+    proof.versions?.node!==scope.node||proof.versions?.typescript!==scope.typescript||proof.versions?.oxfmt!==scope.oxfmt||proof.versions?.binding!==scope.oxfmt||
+    keys(proof.files)!==[...files].sort().join("\n")||keys(actual)!==[...files].sort().join("\n")||
+    keys(proof.tools)!==["bindingPackageSHA256","cliSHA256","oxfmtPackageSHA256","platformBindingSHA256","typescriptPackageSHA256"].join("\n")||
+    !Object.values(proof.tools).every(isHash))return false;
+  const expectedStages=["tool-version","before-file-1","before-file-2","before-original-pair","format-only","after-original-pair","format-idempotence","after-idempotent-pair"];
+  if(!Array.isArray(proof.stages)||proof.stages.length!==expectedStages.length||!proof.stages.every((s,i)=>
+    s.name===expectedStages[i]&&s.exit===(i===1?proof.files[files[0]].oldCheck:i===2?proof.files[files[1]].oldCheck:i===3?1:0)&&
+    isHash(s.stdoutSHA256)&&isHash(s.stderrSHA256)&&Number.isSafeInteger(s.stdoutBytes)&&Number.isSafeInteger(s.stderrBytes)&&
+    s.stdoutBytes>=0&&s.stdoutBytes<=65536&&s.stderrBytes>=0&&s.stderrBytes<=65536))return false;
+  const changed=[];
+  for(const f of files){
+    const row=proof.files[f],source=scope.formatFiles.find(x=>x.file===f),observed=actual[f];
+    if(!row||!source||![0,1].includes(row.oldCheck)||row.oldSHA256!==source.hash||
+      row.newSHA256!==observed.sha256||row.newBytes!==observed.bytes||row.blob!==observed.blob||
+      !isHash(row.newSHA256)||!Number.isSafeInteger(row.newBytes)||row.newBytes<=0||row.newBytes>source.bytes+65536||
+      !/^[a-f0-9]{40}$/.test(row.blob)||!isHash(row.oldAST)||row.oldAST!==row.newAST||!isHash(row.oldComments)||row.oldComments!==row.newComments||
+      !isHash(row.oldEmitAST)||row.oldEmitAST!==row.newEmitAST||!isHash(row.oldEmitBytes)||!isHash(row.newEmitBytes)||
+      (row.oldSHA256!==row.newSHA256)!==(row.oldCheck===1))return false;
+    if(row.oldCheck===1)changed.push(f);
+  }
+  return changed.length>0&&JSON.stringify(changed)===JSON.stringify(proof.changed);
+}
+function publishSupplier(){
+  const ready=path.join(own,"format-supplier","ready"),receipt=path.join(ready,"receipt.json");
+  const walk=(dir,relative="")=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
+    const p=path.join(dir,entry.name),rel=relative?relative+"/"+entry.name:entry.name;
+    if(entry.isSymbolicLink()||fs.realpathSync.native(p)!==p)throw fail("unexpected supplier link");
+    if(entry.isDirectory())return walk(p,rel);
+    if(!entry.isFile())throw fail("unexpected supplier member");return [rel];
+  }).sort();
+  const names=["receipt.json",...scope.formatFiles.filter(r=>r.file!==".oxfmtrc.json").map(r=>"formatted/"+r.file)].sort();
+  if(fs.realpathSync.native(ready)!==ready||JSON.stringify(walk(ready))!==JSON.stringify(names)||fs.statSync(receipt).size>65536)throw fail("exact supplier output inventory unverified");
+  const proof=JSON.parse(fs.readFileSync(receipt,"utf8")),actual={},data={};
+  for(const file of [scope.testFile,scope.productFile]){
+    const p=path.join(ready,"formatted",file),source=scope.formatFiles.find(r=>r.file===file);
+    if(fs.statSync(p).size>source.bytes+65536)throw fail("supplier output exceeds bound");
+    const bytes=fs.readFileSync(p);data[file]=bytes;
+    actual[file]={sha256:digest(bytes),bytes:bytes.length,blob:createHash("sha1").update(Buffer.from("blob "+bytes.length+"\0")).update(bytes).digest("hex")};
+  }
+  if(!verifySupplierReceipt(scope,proof,actual,expectedScopeHash))throw fail("actual format/AST/idempotent supplier receipt failed");
+  // Do not upload the formatted bytes until actual resource checks and
+  // product clean-tree readback are complete. Only the two allowlisted files.
+  for(const [file,bytes] of Object.entries(data)){
+    const dest=path.join(publicDir,"formatted",file);
+    fs.mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});fs.writeFileSync(dest,bytes,{flag:"wx",mode:0o600});
+  }
+  writePublic("format-receipt.json",proof);
+  return {receiptSHA256:digest(fs.readFileSync(path.join(publicDir,"format-receipt.json"))),files:actual,changed:proof.changed};
 }
 function configureStore(log) {
   const actual = fs.readFileSync(log, "utf8").trim();
@@ -328,7 +370,7 @@ function configureStore(log) {
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
-    selection: stage.cohort?.file ?? stage.name,
+    selection: stage.name,
     status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
@@ -371,16 +413,6 @@ async function runStage(stage) {
     checkProduct(stage.before);
     if (stage.before) checkBinding(stage.before);
     if(stage.name==="frozen-install"&&fs.existsSync(path.join(product,"node_modules")))throw fail("owned install did not start absent");
-    if (stage.cohort) {
-      if (report.vitest !== "3.2.7" ||
-          JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7" ||
-          fs.existsSync(stage.privateReport) || fs.existsSync(stage.receiptFile))
-        throw fail("new exact ordinary test environment unverified");
-      const file = path.join(product, stage.cohort.file);
-      if (fs.realpathSync.native(file) !== file || digest(fs.readFileSync(file)) !== stage.cohort.hash)
-        throw fail("new ordinary test source changed");
-      record.testSourceSha256 = stage.cohort.hash;
-    }
     if (!stage.args.every(token=>safeToken(token)||token==="./vendor/*")) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
     previous = verifiedSample(preflight);
@@ -388,13 +420,11 @@ async function runStage(stage) {
     if (!initialFloor(previous)) throw fail("immediate resource floor not established");
     const fd = fs.openSync(log, "wx");
     try {
-      child = spawn("python3", [path.join(qa, ".github/scripts/workbench-a12-renewal-precontrol-guard.py"), ...stage.args], {
+      child = spawn("python3", [path.join(qa, ".github/scripts/workbench-a12-format-guard.py"), ...stage.args], {
         cwd: stage.before ? product : qa,
         env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
           HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
           HUHU_QA_STAGE_NAME: stage.name, HUHU_RESTRICTED_PERF: "",
-          ...(stage.cohort && { HUHU_QA_CASE_FILE: stage.cohort.file, HUHU_QA_CASE_STAGE: stage.name,
-            HUHU_QA_CASE_SHA: stage.before, HUHU_QA_VITEST_RECEIPT: stage.receiptFile }),
         },
         detached: true,
         stdio: ["ignore", fd, fd],
@@ -448,40 +478,18 @@ async function runStage(stage) {
     checkProduct(stage.after);
     checkBinding(stage.after);
     record.observedAfter = stage.after;
-    if (stage.cohort) {
-      try { record.tests = summarizeA12(stage.privateReport, log, stage.receiptFile, product, stage.name,
-        stage.before, stage.cohort, stage.expectedRed, exit.code); }
-      catch { record.tests = unavailableA12(log, stage.cohort); }
-      record.status = record.tests.verdict;
-      record.reason = record.tests.reason;
-      writePublic(stage.name + "-cases.json", record.tests);
-      // A normal, drained child with an incomplete assertion receipt does not prevent other independent suites.
-      // All statuses remain mandatory for the final ordinary verdict.
-    } else {
-      if (exit.code !== 0) {
-        if (["format","lint",...scope.qualityPackages.map(pkg=>pkg.key)].includes(stage.name)) {
-          record.status="failed";record.reason="actual scoped quality command returned nonzero";return;
-        }
-        throw fail("owned setup or git command failed");
-      }
-      if (stage.name === "pnpm-version") {
-        if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
-        report.pnpm = "12.10.1";
-      }
-      if (stage.name === "pnpm-store") configureStore(log);
-      if (stage.name === "vitest-version") {
-        const actual = fs.readFileSync(log, "utf8").trim();
-        if (!/^vitest\/3\.2\.7(?: +[^\r\n]+)?$/.test(actual) ||
-            JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
-          throw fail("actual Vitest and installed version differ from 3.2.7");
-        report.vitest = "3.2.7";
-      }
-      if(stage.name==="frozen-install"){
-        if(!e.HUHU_QA_PNPM_STORE_PATH||!fs.existsSync(path.join(product,"node_modules/.modules.yaml")))throw fail("actual independent owned frozen install unverified");
-        report.tools=versions();
-      }
-      record.status = "passed";
+    if (exit.code !== 0) throw fail("owned setup or supplier failed");
+    if (stage.name === "pnpm-version") {
+      if (fs.readFileSync(log,"utf8").trim() !== scope.pnpm) throw fail("pinned pnpm version unverified");
+      report.pnpm=scope.pnpm;
     }
+    if(stage.name==="pnpm-store")configureStore(log);
+    if(stage.name==="frozen-install"){
+      if(!e.HUHU_QA_PNPM_STORE_PATH||!fs.existsSync(path.join(product,"node_modules/.modules.yaml")))throw fail("actual independent owned frozen install unverified");
+      report.tools=versions();
+    }
+    if(stage.name==="format-supplier")record.supplier=publishSupplier();
+    record.status="passed";
   } catch (error) {
     record.status = child ? "failed" : "blocked";
     record.reason = resourceReason(error);
@@ -516,9 +524,9 @@ async function runStage(stage) {
     for(const stage of stages())await runStage(stage);
     if(!hardStopped&&!interrupted)checkProduct(b);
     const complete=!hardStopped&&!interrupted&&report.stages.length===stages().length&&report.stages.every(s=>s.status==="passed");
-    report.allOrdinaryPrecontrolsPassed=complete;
-    report.status=complete?"exact ordinary controls complete; original A/B separate job eligible":"incomplete; expensive A/B ineligible";
-    report.productAndScopeOnly=true;report.original49Qualified=false;report.originalPerformanceQualified=false;report.release=false;
+    report.formatSupplierSucceeded=complete;
+    report.status=complete?"actual exact format supplier generated; immutable product still unqualified":"incomplete format supplier";
+    report.productAndScopeOnly=true;report.ordinary43Rerun=false;report.original49Qualified=false;report.originalPerformanceQualified=false;report.release=false;
     if(!complete)process.exitCode=1;
   }
 }catch(error){report.status="blocked";report.reason=resourceReason(error);console.error(report.reason);process.exitCode=1;}
