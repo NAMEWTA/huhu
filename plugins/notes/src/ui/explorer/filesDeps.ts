@@ -1,6 +1,7 @@
 import { noteTemplateInput, type VaultListEntry, type VaultListOutput } from "@huhu/contracts";
 import { attachFile } from "../attach.js";
 import type { DisplayHidden } from "./displayRules.js";
+import { changedDirectories } from "./tree-events.js";
 
 /** 资源管理器的宿主依赖（OK 文件树 → Huhu 能力）。纯逻辑，可单测；React 与 vendor 都不在这里。 */
 export interface EngineLike {
@@ -149,6 +150,14 @@ export function createFilesDeps(o: FilesDepsOptions) {
   type DirectoryFilter = (dir: string) => boolean;
   const watchers = new Set<(affected: DirectoryFilter) => void>();
   const pending = new Set<{ dir: string; publish: boolean }>();
+  // Bound to this engine and access generation. Only re-listing can wait for a
+  // retained pane to return. Pending cursors and path checks are retired now.
+  const deferred = new Set<string>();
+  function invalidate(affected: DirectoryFilter, notify: boolean) {
+    for (const receipt of pending) if (affected(receipt.dir)) pending.delete(receipt);
+    if (!notify) return;
+    for (const changed of watchers) changed(affected);
+  }
   async function readDirectory(dir: string, publish: boolean, signal?: AbortSignal) {
     const receipt = { dir, publish };
     pending.add(receipt);
@@ -228,9 +237,26 @@ export function createFilesDeps(o: FilesDepsOptions) {
         watchers.delete(listener);
       };
     },
-    invalidateDirectories(affected: DirectoryFilter) {
-      for (const receipt of pending) if (affected(receipt.dir)) pending.delete(receipt);
-      for (const changed of watchers) changed(affected);
+    invalidateDirectories(paths: readonly string[], active: boolean) {
+      const affected = changedDirectories(paths);
+      invalidate(affected, active);
+      if (!active && !deferred.has("")) {
+        if (!paths.length || paths.includes("")) {
+          deferred.clear();
+          deferred.add("");
+        } else {
+          for (const path of paths) deferred.add(path);
+        }
+      }
+      return affected;
+    },
+    resumeDirectories(refreshAll: boolean) {
+      if (!deferred.size) return;
+      const paths = [...deferred];
+      deferred.clear();
+      // A new projection already reloads the root and all expanded children.
+      // Starting a second child read here would race that full refresh.
+      if (!refreshAll) invalidate(changedDirectories(paths), true);
     },
     list: (dir: string, signal?: AbortSignal) => readDirectory(dir, true, signal),
     inspectDirectory: (dir: string) => readDirectory(dir, false),
