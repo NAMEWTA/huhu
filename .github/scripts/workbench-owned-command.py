@@ -1,7 +1,5 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
-import hashlib
-import shutil
 import json
 import os
 import re
@@ -11,10 +9,10 @@ import sys
 import time
 from pathlib import Path
 
-B13_PRODUCT = "2f1409183b45b6411e9dec84bad411a2e711f687"
-B13_UNIT_FILES = {}
-B13_BROWSER_SPECS = {}
-B13_REF = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-assertion-inventory-r2-20261226"
+B13_PRODUCT = "fe0c94ccde145060d04be987678c9ab2fb8d9753"
+B13_UNIT_FILES = {'unit-date-fields': 'packages/ui/test/date-fields.test.tsx', 'unit-time-arc': 'packages/ui/test/time-arc.test.tsx'}
+B13_BROWSER_SPECS = {'browser-web-clock': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:365', 'browser-native-dst': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:1119'}
+B13_REF = "refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226"
 
 
 def command_allowed(argv, env, cwd):
@@ -32,9 +30,11 @@ def command_allowed(argv, env, cwd):
             return False
         qa = Path(env["GITHUB_WORKSPACE"]).resolve()
         parent = Path(env["RUNNER_TEMP"]).resolve()
-        owned = parent / ("huhu-b13-native-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
+        owned = parent / ("b1-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
         product = owned / "product"
-        scratch = owned / "scratch"
+        scratch = owned / "s"
+        if len(os.fsencode(str(scratch / "b000000" / "r"))) + 45 > 103:
+            return False
         public = owned / "public"
         store_base = owned / "pnpm-store"
         if not all(p.is_dir() and p.resolve() == p and not p.is_symlink()
@@ -60,20 +60,10 @@ def command_allowed(argv, env, cwd):
             "pnpm-version": (b, b, product, ["pnpm", "--version"]),
             "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
             "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
+            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
+            "product-build": (b, b, product, ["pnpm", "build"]),
+            "chromium": (b, b, product, ["pnpm", "exec", "playwright", "install", "chromium"]),
         }
-        if stage == "source-quality-only":
-            script = scratch / "run-native-metadata-qualification.py"
-            input_zip = scratch / "b13-native-metadata-qualification-input.zip"
-            node = Path(env["HUHU_B13_QUALITY_NODE"])
-            node_from_path = shutil.which("node", path=env["PATH"])
-            if (not node_from_path or node != Path(node_from_path).resolve() or node.name != "node"
-                or not node.is_file() or node.resolve() != node
-                or any(not p.is_file() or p.is_symlink() or p.resolve() != p for p in (script, input_zip))
-                or script.stat().st_size > 100000 or input_zip.stat().st_size > 200000
-                or hashlib.sha256(script.read_bytes()).hexdigest() != "2ead5d36ffdeb6a4b571360792c27f6538d66ed2b8f2f2c0e359131f98d5026f"
-                or hashlib.sha256(input_zip.read_bytes()).hexdigest() != "c5502326e824b14973d3cac502e6e4e50ace5f628c87543b1573c72fc4c7c726"):
-                return False
-            stages[stage] = (b, b, product, ["python3", str(script), "--execute-owned-slot", str(product), str(node), "c5502326e824b14973d3cac502e6e4e50ace5f628c87543b1573c72fc4c7c726"])
         unit_file = B13_UNIT_FILES.get(stage)
         browser_spec = B13_BROWSER_SPECS.get(stage)
         browsers = owned / "browsers"
@@ -139,7 +129,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", B13_REF, "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv = sys.argv[1:]

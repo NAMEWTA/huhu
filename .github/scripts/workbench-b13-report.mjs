@@ -1,3 +1,5 @@
+import { cleanupJourney, ordinaryNativeLifecycle, primaryLayoutFailure, nativeJourneyPlacement, layoutErrorObservation } from "./owned-layout-journey.mjs";
+import { nativeShortcutReadback } from "./native-shortcut-readback-fragment.mjs";
 // Exact-source CI receipts. All app/browser output, traces, paths and test data remain private.
 import fs from "node:fs";
 import path from "node:path";
@@ -58,7 +60,7 @@ export const witnesses = [
     "line": 365,
     "title": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
     "host": "headed Chromium and Electron",
-    "sha": "0e4737d4086507a738e4e9658b122e5d0ef292ae3f77c129e0a1b3bd8af6f5ab",
+    "sha": "29bcafaee2b6f1cbca1c1da5542230b7448dcb198bb72ca1d136102e7ce7bd1d",
     "images": [
       "B2-07-15-web-morning-idle",
       "B2-13-30-web-day-drag",
@@ -74,7 +76,7 @@ export const witnesses = [
     "line": 1119,
     "title": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
     "host": "real Electron",
-    "sha": "0e4737d4086507a738e4e9658b122e5d0ef292ae3f77c129e0a1b3bd8af6f5ab",
+    "sha": "29bcafaee2b6f1cbca1c1da5542230b7448dcb198bb72ca1d136102e7ce7bd1d",
     "images": []
   }
 ];
@@ -113,7 +115,7 @@ export default class UnhandledReceiptReporter {
     if (version !== "3.2.7" || !Array.isArray(finalErrors) ||
         !cohorts.some((cohort) => cohort.file === env.HUHU_QA_CASE_FILE && "unit-" + cohort.key === env.HUHU_QA_CASE_STAGE) ||
         !/^unit-[a-z-]+$/.test(env.HUHU_QA_CASE_STAGE ?? "") ||
-        env.HUHU_QA_CASE_SHA !== b13ProductIdentity.source ||
+        env.HUHU_QA_CASE_SHA !== "fa52e534f171fc2f69880c5ffa583ae9133e9d16" ||
         destination !== path.join(env.HUHU_QA_REPORT_DIR, env.HUHU_QA_CASE_STAGE + "-vitest-receipt.json"))
       throw new Error("unverified B13 reporter version, scope or unhandled-error state");
     fs.writeFileSync(destination, JSON.stringify({
@@ -271,8 +273,8 @@ export function verifyForcedAxisPixels(bytes){
     status:!comparable?"not-comparable":enough?"verified":"ink-insufficient",
     reason:!comparable?"historical ruler/frame/glyph geometry or white canvas does not match; trusted DOM geometry needed for another method":enough?null:"original three real glyph shapes matched but multi-pixel contrast support was insufficient"};
 }
-export const b13ProductIdentity=Object.freeze({source:"2f1409183b45b6411e9dec84bad411a2e711f687",tree:"0cecbd82b3a06626a6f1a8790cf280c1f16a2219",
-  directParent:"a3a6700fa9853df2d3dddf3126a87966e8d8d1f8",lockSha256:"1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"});
+export const b13ProductIdentity=Object.freeze({source:"fe0c94ccde145060d04be987678c9ab2fb8d9753",tree:"6dcf4a629a2fec8b4f8d4d2983d5e09eb0260c4d",
+  directParent:"b673d9139b5bfc96a630ade92e1210b2ff85e39f e212521f96b4d3c8b8e545dd16c9161d5d6b115f",lockSha256:"1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"});
 export const verifyB13Identity=actual=>!!actual&&Object.keys(b13ProductIdentity).every(k=>actual[k]===b13ProductIdentity[k]);
 
 function publicImage(attachment, name, product, publicDir) {
@@ -483,7 +485,11 @@ export function browserDiagnostics(witness, result) {
     const branches = nativeNav.filter(n=>detail.observed.some(s=>s.title===n));
     const expected = [...nativeDetailStart,branches[0]??"B13-native-detail-26-rail-or-drawer",...nativeDetailRest];
     detail.firstUnseen = expected.find(n=>!detail.observed.some(s=>s.title===n))??null;
-    return { stepObservations: steps, entryDetail:detail, complete: orderedComplete(steps,nativeStepNames) && branches.length===1 && orderedComplete(detail,expected) };
+    const extraLayout=namedStepDiagnostics(result,["B13-layout-native-shortcut-targets"]);
+    const actualLayoutReadback=nativeShortcutReadback(result,1.45);
+    const ordinaryClose=ordinaryNativeLifecycle(result);
+    const placement=nativeJourneyPlacement(result,nativeStepNames,[...nativeDetailStart,...nativeNav,...nativeDetailRest],expected,false);
+    return { stepObservations: steps, entryDetail:detail, extraLayout, actualLayoutReadback, ordinaryClose, placement, complete: ordinaryClose && placement.complete && orderedComplete(steps,nativeStepNames) && branches.length===1 && orderedComplete(detail,expected) && orderedComplete(extraLayout,["B13-layout-native-shortcut-targets"]) && !!actualLayoutReadback };
   }
   const steps = namedStepDiagnostics(result,webStepNames);
   const samples = {};
@@ -557,6 +563,9 @@ export function summarizeBrowser(stage,exit,product,publicDir) {
   }
   const complete=!!acceptable&&evidence.syntheticScreenshots.complete&&evidence.diagnostics?.complete===true;
   evidence.boundJourneyVerdict=complete?"passed":"incomplete";
+  evidence.extraShortcutLayout=w.key==="web-clock"?
+    {expected:4,boundCompleteExactCase:complete,originalPhaseCountSeparate:9,notIndependentTelemetry:true}:
+    {expected:1,observedNamedStep:evidence.diagnostics?.extraLayout??null,boundCompleteExactCase:complete,originalPhaseCountSeparate:42};
   if(w.key==="web-clock"){
     evidence.newFiveLabelDomAssertion={source:w.sha,labels:["00","06","12","18","24"],allMatchedActualSystemInk:complete?true:null,actualInkValueCaptured:false};
     const forced=screenshots.find(x=>x.file==="B13-web-native-slider-forced-colors-reduced.png");
