@@ -1,6 +1,6 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
@@ -10,6 +10,7 @@ import { TestProtection, definition, owner } from "../../../packages/kernel/test
 import { Vault } from "../../../packages/vault/src/index.js";
 import { ConfigureHost } from "../src/engine/auth-profile.js";
 import { HostConfigurations, type ManagedHost } from "../src/engine/host-configurations.js";
+import { hostPackageFiles } from "../src/engine/vault-hosts.js";
 import { type EditHostRoutes, maxRouteEditTargets } from "../src/engine/route-edits.js";
 import { routeForHost } from "../src/shared/route.js";
 
@@ -441,9 +442,9 @@ test("Engine 工作台批量编辑同一主机配置目录，外部入口默认�
   ).toEqual({ ok: true, data: { skipped: [], updated: [left.hostId] } });
 });
 
-test("首次 SSH 主机发布失败时清理新建口令与封装，重试可保存，只读副本拒绝解锁", async () => {
+test("首次 SSH 主机发布失败时清理解锁文件与封装，重试可保存，只读副本拒绝解锁", async () => {
   const { vault, root, add, hosts, configurations } = await setup();
-  const paths = [".huhu/local/ssh/passphrase", ".huhu/ssh/credentials/key.json", ".huhu/ssh/hosts/index.json"];
+  const paths = [".huhu/ssh/credentials/unlock.json", ".huhu/ssh/credentials/key.json", ".huhu/ssh/hosts/index.json"];
   const withCommit = vault.files.withCommit.bind(vault.files);
   vi.spyOn(vault.files, "withCommit").mockImplementationOnce((reserved, work) =>
     withCommit(reserved, (write) =>
@@ -462,4 +463,40 @@ test("首次 SSH 主机发布失败时清理新建口令与封装，重试可保
   const other = configurations("readonly", readonly);
   expect(await other.list()).toMatchObject([{ id: saved.hostId, configured: false }]);
   await expect(other.unlock("ssh-fixture-wrap", signal)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+});
+
+test("SSH 解锁材料必须属于当前封装，损坏时拒绝完整备份，分享不选择密钥", async () => {
+  const { vault, add, hosts } = await setup();
+  await add("测试", undefined, fixturePassword);
+  const file = ".huhu/ssh/credentials/unlock.json";
+  const unlock = path.join(vault.root, file);
+  const intact = readFileSync(unlock);
+  expect(intact.includes("ssh-fixture-wrap") || intact.includes(fixturePassword)).toBe(false);
+  expect(hostPackageFiles(vault.files, true)).toContainEqual({ path: file, sha256: expect.any(String) });
+  writeFileSync(unlock, "{}");
+  expect(() => hostPackageFiles(vault.files, true)).toThrow();
+  expect(hostPackageFiles(vault.files).some((entry) => entry.path === file)).toBe(false);
+  await expect(hosts.unlock("ssh-fixture-wrap", signal)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+  expect(readFileSync(unlock, "utf8")).toBe("{}");
+  rmSync(unlock);
+  expect(await hosts.credentialStatus()).toBe("locked");
+  await hosts.unlock("ssh-fixture-wrap", signal);
+  expect(await hosts.credentialStatus()).toBe("ready");
+});
+
+test("外部同步在发布前替换解锁文件时不提交主机，回滚不删除替换文件", async () => {
+  const { vault, add, hosts } = await setup();
+  const unlock = path.join(vault.root, ".huhu/ssh/credentials/unlock.json");
+  const withCommit = vault.files.withCommit.bind(vault.files);
+  vi.spyOn(vault.files, "withCommit").mockImplementationOnce((reserved, work) =>
+    withCommit(reserved, (write) =>
+      work((file, bytes, options) => {
+        if (file === ".huhu/ssh/hosts/index.json") writeFileSync(unlock, "other-copy");
+        return write(file, bytes, options);
+      }),
+    ),
+  );
+  await expect(add("中断", undefined, fixturePassword)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+  expect(readFileSync(unlock, "utf8")).toBe("other-copy");
+  expect(await hosts.list()).toEqual([]);
 });

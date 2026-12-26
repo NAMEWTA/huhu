@@ -12,7 +12,7 @@ import ssh2 from "ssh2";
 import { afterEach, expect, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { exportPackage, importPackage } from "../../../packages/vault/src/package/package.js";
+import { exportPackage } from "../../../packages/vault/src/package/package.js";
 import { CapabilityError, EngineClient } from "../../../packages/workbench/src/engine-client/client.js";
 import { writeLegacyItem } from "../../safe/test/legacy-fixture.js";
 import { startFakeSsh } from "./fake-server.js";
@@ -29,6 +29,7 @@ type Summary = {
 };
 type HostRow = { id: string; revision: string; authState: Record<string, string> };
 const roots: string[] = [];
+const unlockFile = ".huhu/ssh/credentials/unlock.json";
 const engines: Array<{ engine: RunningEngine; client: EngineClient }> = [];
 const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
 
@@ -509,7 +510,7 @@ engineTest("SFTP 拒绝仅绑定主机的旧请求，绑定原文件会话后可
 });
 
 engineTest(
-  "SSH 密文随库携带，另一副本用独立口令解锁且无需本机凭据后端",
+  "SSH 完整备份换设备自动解锁，分享副本需独立口令且无需本机凭据后端",
   async () => {
     const live = await fixture({ safe: true });
     const secret = randomUUID();
@@ -599,16 +600,30 @@ engineTest(
       { write: true },
     );
 
-    const archive = path.join(live.root, "vault.zip");
-    const restoredPath = path.join(live.root, "restored");
-    const exported = await exportPackage(live.vaultPath, archive);
+    const exported = await exportPackage(live.vaultPath, path.join(live.root, "vault.zip"));
     expect(exported.files.map((file) => file.path)).toEqual(
-      expect.arrayContaining([".huhu/ssh/hosts/index.json", ".huhu/ssh/credentials/key.json"]),
+      expect.arrayContaining([".huhu/ssh/hosts/index.json", ".huhu/ssh/credentials/key.json", unlockFile]),
     );
     expect(exported.files.some((file) => file.path.startsWith(".huhu/local/"))).toBe(false);
-    importPackage(archive, restoredPath);
-    expect(hasMarker(restoredPath, [secret, vaultPassphrase])).toBe(false);
-    const restored = await start(restoredPath, live.userData);
+    const restore = async (purpose: "backup" | "share") => {
+      const zipPath = path.join(live.root, purpose + ".zip");
+      const targetDir = path.join(live.root, purpose);
+      await live.client.call("vault.exportPackage", { dest: zipPath, purpose }, { write: true });
+      await live.client.call("vault.importPackage", { zipPath, targetDir }, { write: true });
+      expect(hasMarker(targetDir, [secret, vaultPassphrase])).toBe(false);
+      expect(existsSync(path.join(targetDir, unlockFile))).toBe(purpose === "backup");
+      const device = path.join(live.root, purpose + "-device");
+      mkdirSync(device);
+      const copy = await start(targetDir, device);
+      copy.protection.unavailable = "unavailable";
+      expect(copy.engine.vault.id).not.toBe(live.engine.vault.id);
+      return { ...copy, targetDir };
+    };
+    const backup = await restore("backup");
+    expect(await backup.client.call("ssh.hosts.credentialStatus")).toBe("ready");
+    expect(await connect(backup.client, backup.engine, saved.hostId)).toBe("OK");
+    await backup.engine.shutdown();
+    const restored = await restore("share");
     expect(await restored.client.call("ssh.hosts.list")).toContainEqual(
       expect.objectContaining({ id: saved.hostId, authState: { password: "temporarily-unavailable" } }),
     );
@@ -618,8 +633,10 @@ engineTest(
     await expect(
       restored.client.call("ssh.hosts.unlock", { vaultPassphrase: randomUUID() }, { write: true }),
     ).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-    expect(existsSync(path.join(restoredPath, ".huhu/local/ssh/passphrase"))).toBe(false);
+    expect(existsSync(path.join(restored.targetDir, unlockFile))).toBe(false);
     await restored.client.call("ssh.hosts.unlock", { vaultPassphrase }, { write: true });
+    expect(existsSync(path.join(restored.targetDir, unlockFile))).toBe(true);
+    expect(hasMarker(restored.targetDir, [secret, vaultPassphrase])).toBe(false);
     expect(await connect(restored.client, restored.engine, saved.hostId)).toBe("OK");
     await restored.engine.shutdown();
     await live.engine.shutdown();
@@ -633,8 +650,8 @@ engineTest(
     expect(await connect(reopened.client, reopened.engine, saved.hostId)).toBe("OK");
     const receipts = path.join(reopened.engine.vault.runtimeDir, "idempotency.ndjson");
     expect(existsSync(receipts) && readFileSync(receipts, "utf8").includes("ssh.hosts.configure")).toBe(false);
-    expect(hasMarker(live.vaultPath, [secret])).toBe(false);
-    expect(hasMarker(live.userData, [secret])).toBe(false);
+    expect(hasMarker(live.vaultPath, [secret, vaultPassphrase])).toBe(false);
+    expect(hasMarker(live.userData, [secret, vaultPassphrase])).toBe(false);
   },
   60_000,
 );
@@ -826,7 +843,7 @@ engineTest(
   60_000,
 );
 
-engineTest("Git 新副本首次解锁后使用 SSH 密文，重启无需再输入", { timeout: 90_000 }, async () => {
+engineTest("Git 新副本自动解锁 SSH，移除解锁文件后须重新输入口令，重启后可用", { timeout: 90_000 }, async () => {
   const live = await fixture();
   live.protection.unavailable = "unavailable";
   const password = randomUUID(),
@@ -859,22 +876,28 @@ engineTest("Git 新副本首次解锁后使用 SSH 密文，重启无需再输�
   };
   await sync(live.vaultPath, "sync");
   await sync(clone, "pull");
-  const local = path.join(clone, ".huhu/local/ssh/passphrase");
-  expect(existsSync(local)).toBe(false);
+  const unlock = path.join(clone, unlockFile);
+  expect(existsSync(unlock)).toBe(true);
   expect(hasMarker(clone, [password, vaultPassphrase])).toBe(false);
-  const copy = await start(clone, live.userData);
+  const device = path.join(live.root, "other-device");
+  mkdirSync(device);
+  const copy = await start(clone, device);
   copy.protection.unavailable = "unavailable";
+  expect(await connect(copy.client, copy.engine, saved.hostId)).toBe("OK");
+  await copy.client.call("ssh.disconnect", { hostId: saved.hostId }, { write: true });
+  rmSync(unlock);
   expect(await copy.client.call("ssh.hosts.list")).toMatchObject([
     { id: saved.hostId, authState: { password: "temporarily-unavailable" } },
   ]);
   await expect(
     copy.client.call("ssh.hosts.unlock", { vaultPassphrase: randomUUID() }, { write: true }),
   ).rejects.toMatchObject({ code: "SSH_AUTH_FAILED", details: { reason: "vault-phrase-invalid" } });
-  expect(existsSync(local)).toBe(false);
+  expect(existsSync(unlock)).toBe(false);
   await copy.client.call("ssh.hosts.unlock", { vaultPassphrase }, { write: true });
+  expect(hasMarker(clone, [password, vaultPassphrase])).toBe(false);
   expect(await connect(copy.client, copy.engine, saved.hostId)).toBe("OK");
   await copy.engine.shutdown();
-  const reopened = await start(clone, live.userData);
+  const reopened = await start(clone, device);
   reopened.protection.unavailable = "locked";
   expect(await connect(reopened.client, reopened.engine, saved.hostId)).toBe("OK");
 });
@@ -898,9 +921,20 @@ engineTest("SSH 加密材料损坏或被替换时不解锁、不覆盖，也不�
     );
   const saved = await create("one");
   await create("two");
-  const phrase = path.join(vaultPath, ".huhu/local/ssh/passphrase");
-  expect(readFileSync(phrase, "utf8") === vaultPassphrase).toBe(true);
-  rmSync(phrase);
+  const unlock = path.join(vaultPath, unlockFile);
+  const intact = readFileSync(unlock, "utf8");
+  const item = JSON.parse(intact) as { id: string; key: string };
+  expect(hasMarker(vaultPath, [vaultPassphrase])).toBe(false);
+  for (const patch of [{ id: randomUUID() }, { key: Buffer.alloc(32).toString("base64") }]) {
+    const invalid = JSON.stringify({ ...item, ...patch });
+    writeFileSync(unlock, invalid);
+    expect(await client.call("ssh.hosts.credentialStatus")).toBe("corrupt");
+    await expect(create("three")).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+    expect(readFileSync(unlock, "utf8") === invalid).toBe(true);
+  }
+  writeFileSync(unlock, intact);
+  expect(await client.call("ssh.hosts.credentialStatus")).toBe("ready");
+  rmSync(unlock);
   expect(hasMarker(vaultPath, [vaultPassphrase])).toBe(false);
   const profile = path.join(vaultPath, ".huhu/ssh/hosts/index.json");
   const original = readFileSync(profile, "utf8");
@@ -922,7 +956,7 @@ engineTest("SSH 加密材料损坏或被替换时不解锁、不覆盖，也不�
       details: { reason: "vault-credentials-corrupt" },
     });
     await expect(create("three")).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-    expect(existsSync(phrase)).toBe(false);
+    expect(existsSync(unlock)).toBe(false);
     expect(await client.call("ssh.hosts.list")).toContainEqual(
       expect.objectContaining({ id: saved.hostId, revision: saved.revision }),
     );
