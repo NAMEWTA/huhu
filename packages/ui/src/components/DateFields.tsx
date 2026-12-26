@@ -8,19 +8,13 @@ import {
   type CalendarDate,
   type CalendarDateTime,
 } from "@internationalized/date";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
+import { CalendarDays, Clock3, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Button,
   ButtonContext,
   Calendar,
-  CalendarCell,
-  CalendarGrid,
-  CalendarGridBody,
-  CalendarGridHeader,
-  CalendarHeaderCell,
   CalendarHeading,
-  CalendarMonthPicker,
   DateInput as AriaDateInput,
   DatePicker as AriaDatePicker,
   DateRangePicker as AriaDateRangePicker,
@@ -50,6 +44,7 @@ import {
 } from "./date-values.js";
 import { AnchoredPopover } from "./AnchoredPopover.js";
 import { TimeArc } from "./TimeArc.js";
+import { MonthButton, CalendarNavigation, MonthGrid } from "./CalendarMonth.js";
 
 interface DateControlProps {
   id?: string;
@@ -209,61 +204,6 @@ function CalendarPopover({
         </ButtonContext.Provider>
       </GroupContext.Provider>
     </AnchoredPopover>
-  );
-}
-
-function MonthButton({ direction }: { direction: "previous" | "next" }) {
-  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
-  return (
-    <Button slot={direction} data-control-hit-box="" className="hu-date-icon">
-      <Icon size={16} aria-hidden />
-    </Button>
-  );
-}
-
-function CalendarNavigation({ language }: { language: string }) {
-  const formatMonth = new Intl.DateTimeFormat(language, { year: "numeric", month: "long", timeZone: "UTC" });
-  return (
-    <header className="hu-date-navigation">
-      <MonthButton direction="previous" />
-      <CalendarMonthPicker>
-        {({ "aria-label": label, value, onChange, items }) => (
-          <select
-            aria-label={label}
-            className="hu-date-month-picker"
-            value={value}
-            onChange={(event) => onChange(event.currentTarget.value)}
-          >
-            {items.map(({ id, date }) => (
-              <option key={id} value={id}>
-                {formatMonth.format(date.toDate("UTC"))}
-              </option>
-            ))}
-          </select>
-        )}
-      </CalendarMonthPicker>
-      <MonthButton direction="next" />
-    </header>
-  );
-}
-
-function MonthGrid({ offset = 0, currentDay }: { offset?: number; currentDay: CalendarDate }) {
-  return (
-    <div className="hu-calendar-scroll">
-      <CalendarGrid className="hu-date-grid" weekdayStyle="short" offset={{ months: offset }}>
-        <CalendarGridHeader>{(day) => <CalendarHeaderCell>{day}</CalendarHeaderCell>}</CalendarGridHeader>
-        <CalendarGridBody>
-          {(date) => (
-            <CalendarCell
-              className="hu-date-day"
-              date={date}
-              data-calendar-date={date.toString()}
-              data-current-day={date.compare(currentDay) === 0 || undefined}
-            />
-          )}
-        </CalendarGridBody>
-      </CalendarGrid>
-    </div>
   );
 }
 

@@ -1,16 +1,9 @@
 import { CircleQuestionMark, Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { AnchoredPopover } from "./AnchoredPopover.js";
-import type { AriaAttributes, ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { controlMotion } from "./control-motion.js";
-
-type ControlSize = "standard" | "compact" | "micro" | "medium" | "large";
-
-interface ControlProps extends AriaAttributes {
-  className?: never;
-  style?: never;
-  "data-testid"?: string | undefined;
-}
+import type { ControlSize, ControlProps, ActionProps } from "./control-props.js";
 
 type SelectProps = ControlProps &
   Pick<
@@ -87,38 +80,6 @@ export function EntryInput({
 }: EntryProps & { variant?: "inline" | "pill" | "inset" }) {
   return <input {...props} className="hu-entry-input" data-entry={variant} />;
 }
-
-type ActionProps = ControlProps &
-  Pick<
-    ComponentProps<"button">,
-    | "ref"
-    | "id"
-    | "role"
-    | "title"
-    | "type"
-    | "name"
-    | "value"
-    | "form"
-    | "formNoValidate"
-    | "autoFocus"
-    | "tabIndex"
-    | "disabled"
-    | "onClick"
-    | "onDoubleClick"
-    | "onFocus"
-    | "onBlur"
-    | "onKeyDown"
-    | "onKeyUp"
-    | "draggable"
-    | "onDragStart"
-    | "onDragEnd"
-    | "onContextMenu"
-    | "onMouseDown"
-    | "onPointerDown"
-    | "onPointerMove"
-    | "onPointerUp"
-    | "onLostPointerCapture"
-  > & { controlSize?: ControlSize };
 
 export interface ButtonProps extends ActionProps {
   children?: ReactNode;

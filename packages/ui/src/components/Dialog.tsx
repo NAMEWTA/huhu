@@ -7,7 +7,6 @@ import {
   useState,
   type FormEventHandler,
   type KeyboardEventHandler,
-  type PointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -17,6 +16,7 @@ import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
+import { isUnfocused, onBackdrop, restoreFocus } from "./dialog-interaction.js";
 
 export interface DialogProps {
   open: boolean;
@@ -63,35 +63,6 @@ export interface DialogProps {
   /** 退出动画结束、原生 dialog 已关闭、焦点已交还之后只调用一次。需要在动画后卸载的调用方在这里清理。 */
   onClosed?(): void;
   onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
-}
-
-const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) =>
-  !active ||
-  active === dialog.ownerDocument.body ||
-  active === dialog.ownerDocument.documentElement ||
-  dialog.contains(active);
-
-function onBackdrop(event: PointerEvent<HTMLDialogElement>) {
-  if (event.target !== event.currentTarget) return false;
-  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
-}
-
-function restoreFocus(
-  dialog: HTMLDialogElement,
-  explicit: HTMLElement | null | undefined,
-  invoker: Element | null,
-  fallback?: () => HTMLElement | null,
-) {
-  const active = dialog.ownerDocument.activeElement;
-  // Native close restores its invoker. An explicit target can point to the control that owned a now-closed menu.
-  const resolved = canRestoreOverlayFocus(explicit) ? explicit : fallback?.();
-  const target = canRestoreOverlayFocus(resolved)
-    ? resolved
-    : isUnfocused(active, dialog) && canRestoreOverlayFocus(invoker)
-      ? invoker
-      : null;
-  if (target && target !== active) target.focus({ preventScroll: true });
 }
 
 /**

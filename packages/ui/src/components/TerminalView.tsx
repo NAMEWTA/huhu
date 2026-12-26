@@ -1,6 +1,6 @@
 import { PRE_ATTACH_REJECTED_CODE, PRE_ATTACH_REJECTED_REASON } from "@huhu/contracts/terminal-transport";
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal, type ILinkHandler, type ITerminalOptions } from "@xterm/xterm";
+import { Terminal, type ILinkHandler } from "@xterm/xterm";
 import { Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
@@ -12,6 +12,7 @@ import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js"
 import { observeTerminalHighlights } from "./terminal-highlights.js";
 import { IconButton } from "./ui.js";
 import { copyText, type ClipboardWriter } from "./clipboard.js";
+import { type DisplayOptions, defaultDisplayOptions, readTheme } from "./terminal-display.js";
 
 /** Input is sent only through the socket currently controlling this terminal. */
 export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & {
@@ -20,29 +21,6 @@ export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavail
 export type TerminalConnectionState = "connecting" | "open" | "ended" | "lost";
 export type TerminalControl = { id: string; canInput: boolean };
 export type PrepareTerminalHandoff = (id: string, members?: number) => Promise<boolean>;
-type DisplayOptions = Pick<
-  ITerminalOptions,
-  | "cursorBlink"
-  | "cursorStyle"
-  | "lineHeight"
-  | "scrollback"
-  | "wordSeparator"
-  | "scrollOnUserInput"
-  | "rightClickSelectsWord"
-  | "fontFamily"
-  | "fontSize"
-  | "fontWeight"
-  | "letterSpacing"
-  | "reflowCursorLine"
->;
-const defaultDisplayOptions = {
-  cursorBlink: true,
-  cursorStyle: "block",
-  lineHeight: 1,
-  scrollback: 5000,
-  scrollOnUserInput: true,
-  reflowCursorLine: false,
-} satisfies DisplayOptions;
 
 export interface TerminalViewProps {
   /** 工作台所在的 Engine 基址；桌面附带回环令牌，浏览器自动携带同源 cookie。 */
@@ -85,39 +63,6 @@ export interface TerminalViewProps {
   highlightRules?: readonly TerminalHighlightPattern[];
   onCompletionRequest?: (() => void) | undefined;
   onBell?: (() => void) | undefined;
-}
-
-const ANSI = [
-  "black",
-  "red",
-  "green",
-  "yellow",
-  "blue",
-  "magenta",
-  "cyan",
-  "white",
-  "brightBlack",
-  "brightRed",
-  "brightGreen",
-  "brightYellow",
-  "brightBlue",
-  "brightMagenta",
-  "brightCyan",
-  "brightWhite",
-] as const;
-
-/** xterm 不解析 CSS 变量：从宿主元素读出--term-* 与 --terminal-font 的具体值。 */
-function readTheme(el: HTMLElement): { theme: Record<string, string>; fontFamily: string; fontSize: number } {
-  const cs = getComputedStyle(el);
-  const v = (name: string) => cs.getPropertyValue(`--${name}`).trim();
-  const theme: Record<string, string> = {
-    background: v("term-bg"),
-    foreground: v("term-fg"),
-    cursor: v("term-cursor"),
-    selectionBackground: v("term-selection"),
-  };
-  ANSI.forEach((name, i) => (theme[name] = v(`term-ansi-${i}`)));
-  return { theme, fontFamily: v("terminal-font") || "monospace", fontSize: Number.parseFloat(cs.fontSize) || 13 };
 }
 
 /** 终端视图：xterm.js ↔ Engine `/ws/terminal/:id`。关闭视图只 detach，进程继续运行。 */
@@ -600,7 +545,9 @@ export function TerminalView({
         setControl();
         if (!ended && !disposed) {
           setInputRejected(
-            !acknowledgeOutput && event.code === PRE_ATTACH_REJECTED_CODE && event.reason === PRE_ATTACH_REJECTED_REASON,
+            !acknowledgeOutput &&
+              event.code === PRE_ATTACH_REJECTED_CODE &&
+              event.reason === PRE_ATTACH_REJECTED_REASON,
           );
           setState("lost");
           exit.current?.("lost");

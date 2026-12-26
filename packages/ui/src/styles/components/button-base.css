@@ -1,0 +1,155 @@
+:where([data-control-toolbar]) {
+  container: toolbar / inline-size;
+  min-inline-size: 0;
+}
+:where(.hu-btn) {
+  --control-icon-size: 15px;
+}
+[data-control-size="compact"] {
+  --control-h: var(--control-compact-h);
+  --field-h: var(--control-compact-h);
+  --control-icon-size: var(--control-compact-icon-size);
+}
+[data-control-size="micro"] {
+  --control-h: var(--control-micro-h);
+  --field-h: var(--control-micro-h);
+  --control-icon-size: var(--control-micro-icon-size);
+}
+.hu-control-icon {
+  flex: none;
+  inline-size: var(--control-icon-size);
+  block-size: var(--control-icon-size);
+  pointer-events: none;
+}
+.hu-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  gap: 6px;
+  min-inline-size: var(--control-min);
+  min-block-size: var(--control-h);
+  max-inline-size: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--shadow-ink) 1.6%, transparent);
+  font-size: var(--fs-list);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.hu-btn:is([data-control-size="compact"], [data-control-size="micro"]) {
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: var(--fs-meta);
+}
+.hu-btn[type="submit"]:where(:not([data-control-size])) {
+  min-block-size: var(--field-h);
+}
+.hu-btn-primary {
+  border-radius: var(--radius-button-primary);
+}
+:is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit) {
+  background: var(--accent-strong);
+  border-color: transparent;
+  color: var(--accent-fg);
+}
+.hu-btn-danger {
+  background: var(--danger);
+  border-color: transparent;
+  color: var(--danger-fg);
+}
+.hu-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+:where(.hu-btn, .hu-icon-btn):not(:disabled, [aria-disabled="true"]) {
+  transition:
+    background-color var(--motion-opacity-fast) var(--ease-out),
+    border-color var(--motion-opacity-fast) var(--ease-out),
+    color var(--motion-opacity-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  :is(.hu-btn, .hu-icon-btn):where(
+      :not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])
+    ):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  :is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit):not(
+      :disabled,
+      [aria-disabled="true"]
+    ):hover {
+    background: var(--accent-hover);
+  }
+  .hu-btn-danger:not(:disabled, [aria-disabled="true"]):hover {
+    background: color-mix(in oklab, var(--danger) 90%, var(--text));
+  }
+}
+:is(.hu-btn, .hu-icon-btn):where(
+    :not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])
+  ):is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--selection);
+  color: var(--accent-text);
+}
+:is(
+  .hu-btn[data-button-layout="disclosure"],
+  select.hu-select,
+  .hu-search-box > button,
+  .hu-control-action-row > button
+):focus-visible {
+  outline-offset: -2px;
+}
+:is(h1, h2, h3, h4, h5, h6):where(:not([class~="ok-root"] *))[tabindex="-1"]:focus {
+  outline: none;
+}
+:is(.hu-btn, .hu-icon-btn):not(:disabled, [aria-disabled="true"]):active {
+  background-color: var(--pressed);
+}
+:is(.hu-btn-primary, .hu-icon-btn[data-icon-variant="primary"], .hu-control-round-submit):active:not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  background-color: var(--accent-pressed);
+}
+.hu-btn-danger:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: color-mix(in oklab, var(--danger) 80%, var(--text));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) :is(.hu-btn, .hu-icon-btn) > .hu-control-icon:not(.hu-spin) {
+    transition:
+      scale var(--motion-peer) var(--ease-out),
+      rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
+  }
+  :where(:root:not([data-motion="reduced"]))
+    :is(.hu-btn, .hu-icon-btn):active:not(:disabled, [aria-disabled="true"])
+    > .hu-control-icon:not(.hu-spin) {
+    scale: 0.86;
+  }
+}
+/* 圆角只影响底色，实际热区覆盖自身边框，不侵入相邻操作。 */
+:is(.hu-btn, .hu-icon-btn)::after {
+  position: absolute;
+  inset: -1px;
+  content: "";
+}
+@supports (corner-shape: squircle) {
+  @media (forced-colors: none) {
+    :root[data-theme="apple"] :is(.hu-btn:not(.hu-btn-primary), .hu-icon-btn) {
+      corner-shape: squircle;
+    }
+  }
+}
+@media (forced-colors: active) {
+  :is(.hu-btn, .hu-icon-btn) {
+    border-color: ButtonText;
+  }
+  :is(.hu-btn, .hu-icon-btn):is([aria-pressed="true"], [aria-expanded="true"]) {
+    border-color: Highlight;
+  }
+}
