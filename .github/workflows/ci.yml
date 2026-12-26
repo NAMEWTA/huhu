@@ -12,7 +12,7 @@ concurrency:
 jobs:
   a23-root-cause-graph:
     name: "A23 root compiler cause and two fixed source graphs (diagnostic only)"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -27,11 +27,11 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c <<'QA_SHA256'
-          2cfbc929c4f45fb3123ca04aae3f756704735e2736b3078a66fdd30da6ab630b  .github/scripts/workbench-owned-command.py
+          159ad32ffe17180195db7e2ab6dce5118e9c64c692c70a936d03d541e629ae5c  .github/scripts/workbench-owned-command.py
           e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
-          4529ddfd2dd652f49f53229be584a813b877ad97c08699a3b3162aac4ea1741f  .github/scripts/workbench-a23-cause-controller.mjs
+          db6d9593e921bb064dfdee52ce1b3212948b7597e89374b289a008fdd25e1f71  .github/scripts/workbench-a23-cause-controller.mjs
           125d0c08b61b0eaede31627e48a441e6dbf82bbca8f928c8ff29c98fa8003f7b  .github/scripts/workbench-a23-cause-graph.mjs
-          57db0c450695c84d0e4cf9fb1be552cf1aada95720eda58026f2a768128c8c31  .github/scripts/workbench-a23-cause-scope.json
+          e1669ad67b6ede3ba4a6f233f7a2e97272b63ff44f02b2b0d7efdd53715d4903  .github/scripts/workbench-a23-cause-scope.json
           QA_SHA256
           node --check .github/scripts/workbench-a23-cause-controller.mjs
           node --check .github/scripts/workbench-admission.mjs
@@ -55,7 +55,7 @@ jobs:
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -206,7 +206,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

@@ -76,7 +76,7 @@
   "originalQA": "40c5205e2721ceb8e2def2bde865057af17e09ac",
   "originalRun": "51819607234",
   "originalReceiptSHA256": "bd5ee31fc33da094898e768cd3f3c9d1c3ddcf1fc169a7c7fc87059d09dbaecc",
-  "qaRef": "refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225",
+  "qaRef": "refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226",
   "sharedInstallInventory": {
     ".agents/skills-hub/dev/archive/changes/implemented/feature_2026-11-19-issue-10-widget-dashboard/verification/grid-comparison-harness/package.json": "100644 blob 8d983bff950d47892d3693a2926b7457d183150a",
     ".agents/skills/dev-pr/scripts/local-tools/package.json": "100644 blob 464ee97535922d6eb4dad867a3056279765ea3bb",

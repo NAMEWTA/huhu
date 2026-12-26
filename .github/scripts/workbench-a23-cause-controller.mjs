@@ -6,10 +6,10 @@ import {execFileSync,spawn} from "node:child_process";
 import {createHash} from "node:crypto";
 import {platformResources,reason as resourceReason,samplePlatformResources} from "./workbench-admission.mjs";
 const e=process.env;
-const ref="refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225";
+const ref="refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226";
 const bound=JSON.parse(fs.readFileSync(new URL("./workbench-a23-cause-scope.json",import.meta.url),"utf8"));
 const b=bound.newProduct,old=bound.oldProduct,tree=bound.sources[b].tree,productParents=bound.sources[b].parents;
-const expectedScopeHash="57db0c450695c84d0e4cf9fb1be552cf1aada95720eda58026f2a768128c8c31";
+const expectedScopeHash="e1669ad67b6ede3ba4a6f233f7a2e97272b63ff44f02b2b0d7efdd53715d4903";
 const approved=[...bound.workflowOnlyPaths].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -66,7 +66,7 @@ function checkProduct(expected) {
     throw fail("exact detached product worktree, SHA or clean tree unverified");
 }
 function validate() {
-  if(bound.status!=="BOUND-REVIEWED"||bound.qualificationOnly!==true||
+  if(bound.status!=="BOUND-REVIEWED"||bound.qualificationOnly!==true||bound.qaRef!==ref||
      digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a23-cause-scope.json")))!==expectedScopeHash||
      b!=="c33471e01bdcbe307ce84d62d1ce1b27adc70122"||old!=="c63e6204d6f1df169d263eb97dc3bd438d88f520"||e.NODE_OPTIONS!==bound.nodeOptions)throw fail("frozen A23 diagnosis binding differs");
   if (
@@ -87,7 +87,19 @@ function validate() {
   for(const revision of [b,old]){
     const source=bound.sources[revision];
     if(git(qa,"show","-s","--format=%T",revision)!==source.tree||JSON.stringify(git(qa,"show","-s","--format=%P",revision).split(" "))!==JSON.stringify(source.parents))throw fail("exact product tree or parents differ");
-    const records=git(qa,"ls-tree","-rz","--full-tree",revision).split("\0").filter(Boolean);
+    // #562: the full frozen tree is over Node's default 1 MiB child output buffer.
+    // Keep a narrow 2 MiB bound for this exact command only, verify every byte
+    // and record count before filtering the shared install-input inventory.
+    const fullTreeProof = {"c33471e01bdcbe307ce84d62d1ce1b27adc70122":{"bytes":1554023,"sha256":"b26316e3c25dc4bb23cc54a43c8faa6460da647dac964ea4b649fcf417e1861e","records":11682},"c63e6204d6f1df169d263eb97dc3bd438d88f520":{"bytes":1552613,"sha256":"5061d4270ef438e9bddce96fb6777c0eb50f063cb7f1d284725bffcadd8a344f","records":11668}}[revision];
+    const rawTree = execFileSync("git", ["ls-tree", "-rz", "--full-tree", revision], {
+      cwd: qa, timeout: 15_000, maxBuffer: 2 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    });
+    if (!fullTreeProof || rawTree.length !== fullTreeProof.bytes || digest(rawTree) !== fullTreeProof.sha256)
+      throw fail("frozen full tree inventory bytes differ");
+    const records = rawTree.toString("utf8").split("\0").filter(Boolean);
+    if (records.length !== fullTreeProof.records) throw fail("frozen full tree inventory record count differs");
+    report.fullTreeInventory ??= {};
+    report.fullTreeInventory[revision] = fullTreeProof;
     const inventory={};
     for(const item of records){
       const at=item.indexOf("\t"),meta=item.slice(0,at),name=item.slice(at+1);

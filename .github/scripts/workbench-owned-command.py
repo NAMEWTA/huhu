@@ -59,7 +59,7 @@ def command_spec(stage, scope, product, qa, report_root, store):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -216,13 +216,13 @@ def main():
     scope_path = qa / ".github/scripts/workbench-a23-cause-scope.json"
     if scope_path.is_symlink() or scope_path.resolve() != scope_path:
         finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "57db0c450695c84d0e4cf9fb1be552cf1aada95720eda58026f2a768128c8c31":
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "e1669ad67b6ede3ba4a6f233f7a2e97272b63ff44f02b2b0d7efdd53715d4903":
         finish("setup-failed", 125, True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
     if "ELECTRON_RENDERER_URL" in os.environ:
         finish("setup-failed",125,True)
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualificationOnly") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualificationOnly") is not True or scope.get("qaRef") != os.environ.get("GITHUB_REF") or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
         finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
