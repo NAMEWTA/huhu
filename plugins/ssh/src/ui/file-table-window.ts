@@ -51,6 +51,11 @@ export function useFileTableWindow(count: number, compact: boolean, scope: strin
     measured: false,
   });
 
+  // Compare against the latest queued measurement, including changes that
+  // have not committed yet. An identical first ResizeObserver delivery must
+  // not enqueue another render of the complete window.
+  const lastMeasurement = useRef(view);
+
   // Track the actual first mounted row, not its array index. React can keep
   // the same window start while replacing a name/row on a directory reread.
   const firstRowRef = useCallback((row: HTMLTableRowElement | null) => {
@@ -74,15 +79,17 @@ export function useFileTableWindow(count: number, compact: boolean, scope: strin
       headerHeight: header > 0 ? header : 40,
       measured: true,
     };
-    setView((previous) =>
+    const previous = lastMeasurement.current;
+    if (
       previous.measured &&
       Math.abs(next.scrollTop - previous.scrollTop) < 0.1 &&
       Math.abs(next.height - previous.height) < 0.1 &&
       Math.abs(next.rowHeight - previous.rowHeight) < 0.1 &&
       Math.abs(next.headerHeight - previous.headerHeight) < 0.1
-        ? previous
-        : next,
-    );
+    )
+      return;
+    lastMeasurement.current = next;
+    setView(next);
   }, []);
 
   const detach = useCallback(() => {
