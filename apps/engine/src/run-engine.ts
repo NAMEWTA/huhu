@@ -19,11 +19,13 @@ export async function runEngine({
   if (!Number.isSafeInteger(idleExitMs) || idleExitMs < 0 || (mode === "resident" && idleExitMs > 0))
     throw new Error("Engine 模式与空闲退出设置冲突");
   const startup = new AbortController();
-  const { promise: stopped, resolve } = Promise.withResolvers<void>();
-  const requestStop = () => {
-    startup.abort();
-    resolve();
-  };
+  let requestStop!: () => void;
+  const stopped = new Promise<void>((resolve) => {
+    requestStop = () => {
+      startup.abort();
+      resolve();
+    };
+  });
   process.on("SIGTERM", requestStop);
   process.on("SIGINT", requestStop);
   signal?.addEventListener("abort", requestStop, { once: true });
