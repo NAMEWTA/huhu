@@ -2,6 +2,7 @@ import { fork, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -94,6 +95,25 @@ function copyDefinitions(base: string, root: string, portable: string[]): string
     copyFileSync(file, path.join(copyRoot, ".huhu", "module-credentials", path.basename(file)));
   return copyRoot;
 }
+
+test("a copied Vault authenticates with a fresh device instance and no original state directory", async () => {
+  const { base, root, vault, open, close } = await setup();
+  const keyDir = (folder: string) => path.join(folder, ".huhu", "module-credential-keys");
+  mkdirSync(keyDir(root));
+  const first = owner(vault, base, "source", undefined, new TestProtection(keyDir(root)));
+  const saved = await save(first, null, [replace("password", "fixture-carry"), keep("passphrase")]);
+  await close(vault);
+  const copyRoot = path.join(base, "second-machine");
+  cpSync(root, copyRoot, { recursive: true });
+  const device = path.join(base, "new-device");
+  mkdirSync(path.join(device, "private"), { recursive: true });
+  const copy = owner(await open(copyRoot), device, "destination", undefined, new TestProtection(keyDir(copyRoot)));
+  expect((await copy.list())[0]).toMatchObject(saved);
+  await expect(auth(copy, "fixture-carry")).resolves.toBe(true);
+  await copy.delete("host", saved.revision);
+  expect(await copy.list()).toEqual([]);
+  await expect(auth(owner(await open(), base, "source", undefined, new TestProtection(keyDir(root))), "fixture-carry")).resolves.toBe(true);
+});
 
 test("keeps a pre-existing system key after a failed create and recovery", async () => {
   const { base, vault, backend, credentials, open, close } = await setup();
