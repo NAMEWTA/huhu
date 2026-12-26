@@ -3,6 +3,7 @@ import path from "node:path";
 import postcss from "postcss";
 import { describe, expect, test } from "vitest";
 import { converter, wcagLuminance } from "culori";
+import { fileTreeRowCSS } from "../src/components/file-tree-presentation.js";
 import { themesCss } from "../scripts/gen-themes.js";
 import {
   APPEARANCE_CHANGED,
@@ -134,7 +135,23 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
         expect(contrast(v["focus"]!, composite)).toBeGreaterThanOrEqual(3);
       }
     });
+    test("A15 文件夹底色、未选中省略号和选中行前景", () => {
+      // The shadow tree mixes in sRGB and is transparent over the sidebar.
+      const over = (ink: string, surface: string, alpha: number) => {
+        const fg = converter("rgb")(ink)!;
+        const bg = converter("rgb")(surface)!;
+        const channel = (key: "r" | "g" | "b") => Math.round((alpha * fg[key] + (1 - alpha) * bg[key]) * 255);
+        return `rgb(${channel("r")} ${channel("g")} ${channel("b")})`;
+      };
+      const folder = over(v["info"]!, v["sidebar"]!, 0.12);
+      expect(contrast(v["text"]!, folder)).toBeGreaterThanOrEqual(7);
+      expect(contrast(over(v["text"]!, folder, 0.8), folder)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(v["info-text"]!, folder)).toBeGreaterThanOrEqual(3);
+      on("accent-text", ["accent-soft", "muted-bg"], 4.5);
+    });
     test("按钮、链接与强调文字", () => {
+      on("text", ["panel", "hover", "pressed"], 4.5);
+      on("muted", ["panel", "pressed"], 4.5);
       on("accent-fg", ["accent-strong", "accent-hover", "accent-pressed"], 4.5);
       on("danger-fg", ["danger"], 4.5);
       // These are the actual danger button hover / press blends in btn.css.
@@ -246,6 +263,14 @@ describe("生成与漂移（DS-04）", () => {
     expect(shell).toContain('data-window-focused="false"');
     expect(shell).toContain("background: var(--chrome-glass);");
     expect(shell).toContain("@media (forced-colors: none)");
+    const controls = readFileSync(path.join(styles, "components/button-base.css"), "utf8");
+    expect(controls).toMatch(
+      /@media \(forced-colors: active\)[\s\S]*?border-color: ButtonText;[\s\S]*?border-color: Highlight;/,
+    );
+    expect(fileTreeRowCSS).toMatch(/\[data-item-selected="true"\] \{[^}]*--truncate-middle-marker-opacity: 100%;/);
+    expect(fileTreeRowCSS).toMatch(
+      /@media \(forced-colors: active\)[\s\S]*?border-inline-start: 3px solid Highlight;[\s\S]*?outline: 2px solid Highlight;/,
+    );
     const buttons = readFileSync(path.join(styles, "components/btn.css"), "utf8");
     expect(buttons).toMatch(
       /:is\(:disabled, \[aria-disabled="true"\]\) \{\s*background: var\(--muted-bg\);\s*color: var\(--faint\);/,

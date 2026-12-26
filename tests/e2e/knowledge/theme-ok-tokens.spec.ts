@@ -48,11 +48,45 @@ async function auditColors(page: Page) {
       [normalize(`color-mix(in oklab, ${appTheme.getPropertyValue("--muted")} 5%, transparent)`), "--muted / 5%"],
       [normalize(`color-mix(in oklab, ${appTheme.getPropertyValue("--muted")} 60%, transparent)`), "--muted / 60%"],
       [normalize(`color-mix(in oklab, ${appTheme.getPropertyValue("--focus")} 50%, transparent)`), "--focus / 50%"],
-      [
-        normalize(`color-mix(in srgb, ${appTheme.getPropertyValue("--text")} 80%, transparent)`),
-        "--text / 80% (tree icon)",
-      ],
     ]);
+    const tree = { folders: 0, plainMarkers: 0, selectedMarkers: 0 };
+    const token = (name: string) => appTheme.getPropertyValue(name).trim();
+    const folderTint = normalize(`color-mix(in srgb, ${token("--info")} 12%, transparent)`);
+    const plainMarker = normalize(`color-mix(in srgb, ${token("--text")} 80%, transparent)`);
+    function treeColor(node: Element) {
+      const root = node.getRootNode();
+      if (!(root instanceof ShadowRoot) || !root.host.matches("file-tree-container")) return;
+      const row = node.closest('button[data-type="item"]');
+      if (!row) return;
+      const style = getComputedStyle(row);
+      const local = (name: string) => normalize(style.getPropertyValue(name).trim());
+      if (
+        row === node &&
+        row.matches(
+          '[data-item-type="folder"]:not([data-item-selected="true"], [data-item-context-hover="true"], [data-item-drag-over="true"], [data-item-focused="true"], :hover)',
+        )
+      ) {
+        const info = normalize(token("--info"));
+        tree.folders++;
+        return {
+          source: "folder --info / 12%",
+          expected: local("--info") === info && local("--row-tint") === info ? folderTint : "",
+          background: true,
+        };
+      }
+      if (!node.matches('[data-item-section="content"] [data-truncate-marker-cell] > [data-truncate-marker]')) return;
+      const selected = row.matches('[data-item-selected="true"]');
+      if (!selected && !node.closest('[data-truncate-group-container="middle"]')) return;
+      const foreground = normalize(token(selected ? "--accent-text" : "--text"));
+      const inherited = normalize(getComputedStyle(node.parentElement!).color);
+      if (selected) tree.selectedMarkers++;
+      else tree.plainMarkers++;
+      return {
+        source: selected ? "selected marker --accent-text" : "middle marker --text / 80%",
+        expected: inherited === foreground ? (selected ? foreground : plainMarker) : "",
+        background: false,
+      };
+    }
     const explained = new Set<string>();
     const residual = new Map<string, { count: number; examples: string[] }>();
     let elements = 0;
@@ -74,6 +108,7 @@ async function auditColors(page: Page) {
     for (const node of descendants) {
       if (!node.getClientRects().length) continue;
       elements++;
+      const rule = treeColor(node);
       const pseudos = ["", "::before", "::after"];
       if (node.matches("input[placeholder], textarea[placeholder]")) pseudos.push("::placeholder");
       for (const pseudo of pseudos) {
@@ -90,12 +125,24 @@ async function auditColors(page: Page) {
           if (property === "outline-color" && computed.outlineStyle === "none") continue;
           const value = computed.getPropertyValue(property);
           const color = normalize(value);
-          if (!color || palette.has(color)) continue;
           const key = `${property} ${value}`;
-          const source = derived.get(color);
-          if (source) {
-            explained.add(`${key} ← ${source}`);
-            continue;
+          const treeProperty =
+            rule &&
+            (rule.background
+              ? !pseudo && property === "background-color"
+              : ["color", "caret-color", "text-decoration-color"].includes(property));
+          if (rule && treeProperty) {
+            if (color && color === rule.expected) {
+              explained.add(`${key} ← ${rule.source}`);
+              continue;
+            }
+          } else {
+            if (!color || palette.has(color)) continue;
+            const source = derived.get(color);
+            if (source) {
+              explained.add(`${key} ← ${source}`);
+              continue;
+            }
           }
           const record = residual.get(key) ?? { count: 0, examples: [] };
           const example =
@@ -106,7 +153,12 @@ async function auditColors(page: Page) {
         }
       }
     }
-    return { elements, explained: [...explained].sort(), colors: [...residual].sort(([a], [b]) => a.localeCompare(b)) };
+    return {
+      elements,
+      tree,
+      explained: [...explained].sort(),
+      colors: [...residual].sort(([a], [b]) => a.localeCompare(b)),
+    };
   });
 }
 
@@ -191,6 +243,30 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
         result[id] = { properties, comments, treeMenu };
       }
     }
+    // Negative controls in the same real shadow tree, after all screenshots and samples.
+    const probe = await treeItem(page, "主题样本").evaluateHandle((row) => {
+      const style = document.createElement("style");
+      style.textContent = `
+        button[data-type="item"][data-item-type="folder"] {
+          transition: none;
+          background-color: color-mix(in srgb, var(--info) 24%, transparent);
+        }
+        button[data-type="item"][data-item-type="file"][data-item-selected="true"] {
+          transition: none;
+          background-color: color-mix(in srgb, var(--info) 12%, transparent);
+        }
+      `;
+      (row.getRootNode() as ShadowRoot).append(style);
+      return style;
+    });
+    try {
+      const rejected = await auditColors(page);
+      const keys = rejected.colors.map(([key]) => key);
+      expect(keys).toContainEqual(expect.stringMatching(/^background-color .* \/ 0\.24\)$/));
+      expect(keys).toContainEqual(expect.stringMatching(/^background-color .* \/ 0\.12\)$/));
+    } finally {
+      await probe.evaluate((style) => style.remove());
+    }
   } finally {
     await testInfo.attach("computed-colors", {
       body: JSON.stringify(result, null, 2),
@@ -199,6 +275,13 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
     await close();
   }
   expect(Object.keys(result)).toHaveLength(8);
+  for (const screens of Object.values(result)) {
+    for (const { tree } of Object.values(screens)) {
+      expect(tree.folders).toBeGreaterThan(0);
+      expect(tree.selectedMarkers).toBeGreaterThan(0);
+      expect(tree.plainMarkers).toBeGreaterThan(0);
+    }
+  }
   expect(
     Object.values(result).flatMap((screens) =>
       Object.values(screens).flatMap(({ colors }) => colors.map(([key]) => key)),
