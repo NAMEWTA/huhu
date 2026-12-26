@@ -1,0 +1,337 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "a03w26-0",
+      "sha256": "7ee8d9b95dfd8b96589363e248f08eee6690de699ff640fbddc04791cfb24421",
+      "file": "packages/ui/test/password-input.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "27cdbf13fdaa01a24e7cd1c623d27e242e218b12",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "a03w26-1",
+      "sha256": "2a4f04db4715687c22867c36d6c9a2e4ff465f05d53fbe1e8ba864455cfcd003",
+      "file": "packages/ui/test/confirm-dialog.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "0974e71ffbd09d62fc678d22ebfcd8cb2e2514a7",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "a03w26-2",
+      "sha256": "a4c3921665534ac48825099681f48250fde9ffc38aa7bd7051f617a0a864dbb4",
+      "file": "packages/ui/test/conflict-resolver.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "7d2c55848d3306cb21d0852e125e1432a6f6ad44",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "a03w26-3",
+      "sha256": "a4be26938e0e5615801a7d585e29bac25f872b7bb4cb5358079893b7192463ea",
+      "file": "packages/ui/test/key-value-grid.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "06d9705b14f56e8ca09816f2fc175c645f493adb",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "a03w26-4",
+      "sha256": "95403508dad67e9b40637704d15dba14fd833534ab9fd4e29ef68986128c720b",
+      "file": "packages/ui/test/shortcut-kbd.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "d3b8c7550bfed2b937ad769efe5686ad0626e4dc",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "a03w26-5",
+      "sha256": "65705adcfc2671e90638cfbf32ff01dfdf058794c2b390304cd0e10ef1180365",
+      "file": "packages/ui/test/feature-css-ownership.test.ts",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "3ed61bd7498e21b46192b7f5425811964a58ca4b",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "a08w26-0",
+      "sha256": "c3847ae58ba01d447ba94b073bbb74472bdfc2aaf33f8ed6ccac1bbf1ee6d363",
+      "file": "plugins/ledger/test/record-deletion.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "d858ce4cdad1240782a4488b0495c3463c61d1e0",
+      "counts": {
+        "passed": 57
+      }
+    },
+    {
+      "label": "a08w26-1",
+      "sha256": "505d7f0d0c61c8743581f17c030cc996a9b617b5511775c49a39ff6b0ff49479",
+      "file": "plugins/ledger/test/derived-index.test.ts",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "8d7834d48bf5437669700dd136e97ee477616be7",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "a11w26-0",
+      "sha256": "844f3831649abfe15858e0d0b640e7c4a408fa61c3b92003d76c939100796964",
+      "file": "packages/workbench-app/test/builtin-ui-registry.test.ts",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "8425f48c0cc6e42c67f2c51fbb38fe26a8baac90",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "a11w26-1",
+      "sha256": "5ea35a8d53ba733ff2d4fcec6a6f9179f2ad3538eebfae76118666e16f163bb0",
+      "file": "packages/workbench-app/test/builtin-ui-manifest-contract.test.ts",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "324ad37c5dc21dc1c4e18ba5cdea78fc188449d1",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "a11w26-2",
+      "sha256": "10dbfdfca332635ad0af5df3a8c4bb164b325a8f8f33ff2dd03ffcfd156525e9",
+      "file": "packages/workbench-app/test/builtin-ui-lifecycle.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "635eb4ecc51745a7b370c95912e327c4f9f1e20d",
+      "counts": {
+        "passed": 14
+      }
+    },
+    {
+      "label": "a11w26-3",
+      "sha256": "7027c6396114e943bce7f7277c20d9415b72245e6cae126e2deaec356ac26c54",
+      "file": "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "b104135592bbc0622808f49934cad5366c718e5f",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "a11w26-4",
+      "sha256": "d58e6f395b54631a57ea048931fb87b9aec9637028676c554735b5e4ac2089fd",
+      "file": "apps/engine/test/plugin-manifests.test.mjs",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "93751ef1071076fcfccb4fcbdee063accf24ad29",
+      "counts": {
+        "passed": 75
+      }
+    },
+    {
+      "label": "a11w26-5",
+      "sha256": "1b3c21ef21867dee879cf5e019cdc29e0facb6e01eb58a6f1f40530060ed222b",
+      "file": "apps/engine/test/boot-rollback.test.ts",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "b0007dec44063734ca7d2d36e260936f344d5656",
+      "counts": {
+        "passed": 9
+      }
+    },
+    {
+      "label": "a11w26-6",
+      "sha256": "615808a461357f12c5564719dcf57946c6dd9ed237d0c425c50b0dc23cdf0d0d",
+      "file": "apps/engine/test/plugin-startup.test.ts",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "blob": "b7bd199db74925cd2c757ebb9234316c19f8a393",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "gwin26-red",
+      "sha256": "f2b90046ed7d8737ac6ae29e7b67c5156903e53a2f5415979fa6a199cc251056",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "commit": "7fd56c9a37f6035423be5cb3c4e3fd154f00e705",
+      "blob": "72df3d916c171582e918653249a98f708834c0cd",
+      "selection": "万条提交按视口",
+      "counts": {
+        "failed": 1,
+        "skipped": 9
+      }
+    },
+    {
+      "label": "red26-skin-0",
+      "sha256": "81417426cecd8d5bd91f5a15a07d0ff3492b31763b0a715496be8a2fa366ed63",
+      "file": "packages/ui/test/access-style-topology.test.ts",
+      "commit": "7fd56c9a37f6035423be5cb3c4e3fd154f00e705",
+      "blob": "21b7cc7a3d5992ef8d91f82d1e8ec1cf121698e0",
+      "testRef": "184f9c429a2160f7029103692624e0d9c289c6b8",
+      "counts": {
+        "failed": 2,
+        "passed": 5
+      }
+    },
+    {
+      "label": "red26-skin-1",
+      "sha256": "68f09c06f7b7c0c6f5f4df71360375edff60298e785af622cb2fdc173a654438",
+      "file": "packages/workbench-app/test/feature-skin.test.ts",
+      "commit": "7fd56c9a37f6035423be5cb3c4e3fd154f00e705",
+      "blob": "407e47c655604420571f7a1a8a921b0c6ba6947b",
+      "testRef": "184f9c429a2160f7029103692624e0d9c289c6b8",
+      "counts": {
+        "failed": 4,
+        "passed": 2
+      }
+    },
+    {
+      "label": "b07w26-0",
+      "sha256": "e5f32f717d32920606d505e0cd4c81eeb16c1611b45e32794aabdebfb580f0da",
+      "file": "plugins/notes/test/display-ignore.test.ts",
+      "commit": "7fd56c9a37f6035423be5cb3c4e3fd154f00e705",
+      "blob": "1d617a1fd2083b71c8827bd06ebf343e81a2ac77",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "b07w26-1",
+      "sha256": "cbc009de53a58fe977ea070ce174049ebdf9f92b2308063ab9d7835b9fe49607",
+      "file": "plugins/notes/test/explorer-deps.test.ts",
+      "commit": "7fd56c9a37f6035423be5cb3c4e3fd154f00e705",
+      "blob": "ef2f3278fffdadccaf672e997465ae69163ae38c",
+      "counts": {
+        "passed": 18
+      }
+    },
+    {
+      "label": "grafw26-0",
+      "sha256": "5eaca16ea9307de8139156b0e3cb1dd7f0ee37d5e71150d6444acd9b257206ce",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "commit": "e4039df34e9bb76b21f0f0c7193494cead1c3b79",
+      "blob": "72df3d916c171582e918653249a98f708834c0cd",
+      "testRef": "5ffdedb68f7d33a343c1aaa6d4e8de7feea84102",
+      "note": "图谱改动对应 e4039df34，测试在格式化前运行。",
+      "counts": {
+        "passed": 10
+      }
+    },
+    {
+      "label": "grafw26-1",
+      "sha256": "bc4b683e9a31bcf967406606e7b512a72f34f5d0a1a1edb23cf5017d4de4413e",
+      "file": "packages/ui/test/commit-graph-resize.test.tsx",
+      "commit": "e4039df34e9bb76b21f0f0c7193494cead1c3b79",
+      "blob": "0176a14fec0f4f320075000faa57a40ec1a16c9a",
+      "testRef": "5ffdedb68f7d33a343c1aaa6d4e8de7feea84102",
+      "note": "图谱改动对应 e4039df34，测试在格式化前运行。",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "grafw26-2",
+      "sha256": "ad78068f14184d0fd5fbbd3f1357e85ba6d6baef248f94139cff966204784e66",
+      "file": "packages/ui/test/commit-graph.test.ts",
+      "commit": "e4039df34e9bb76b21f0f0c7193494cead1c3b79",
+      "blob": "79c2cb074361911c16d9eb86416768c9e3e90893",
+      "testRef": "5ffdedb68f7d33a343c1aaa6d4e8de7feea84102",
+      "note": "图谱改动对应 e4039df34，测试在格式化前运行。",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "grafw26-3",
+      "sha256": "80b36692d2d9c46eee2d1b24e08fc8e43e364fdd4fd31e5fa241311a8ef44e19",
+      "file": "packages/ui/test/commit-history-parent-comparison.test.ts",
+      "commit": "e4039df34e9bb76b21f0f0c7193494cead1c3b79",
+      "blob": "2b2d393ef695cc04651d9448867c9fa4fe1e2cc1",
+      "testRef": "5ffdedb68f7d33a343c1aaa6d4e8de7feea84102",
+      "note": "图谱改动对应 e4039df34，测试在格式化前运行。",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "feedback26",
+      "sha256": "9f70a901e15a1cc877b492d5501ffbf7cbc3750f6309941b8559e47fd66e8c85",
+      "file": "packages/ui/test/control-feedback.test.tsx",
+      "commit": "067bc93793be7639101b081f117054a945ddb66d",
+      "blob": "a854adae269d51aef3991772024703b1372b60b4",
+      "counts": {
+        "passed": 14
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "w26-check-lint-rules",
+      "sha256": "77648dc7af4ffcb3c86f49323b085e048c8455cb822ba6ffdf7beeb2ad69b051",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "command": "node scripts/check-lint-rules.mjs",
+      "status": "passed",
+      "summary": "91 个样例及删除反证"
+    },
+    {
+      "label": "w26-check-plugin-manifests",
+      "sha256": "a57dda843ec0a94b7f3a1a40d9f15ed99bb8376adf1cb7e1360d07361e1e88ce",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "command": "node scripts/check-plugin-manifests.mjs",
+      "status": "passed",
+      "summary": "10 个插件与 684 个能力"
+    },
+    {
+      "label": "w26-check-css-duplicates",
+      "sha256": "13b680c927e8d371555fa1935e3c34da78db774504b0f7ea197dc9cfa9fbbf7d",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "command": "node scripts/check-css-duplicates.mjs",
+      "status": "failed",
+      "summary": "日历日和圆形提交按钮跨样式重复定义"
+    },
+    {
+      "label": "w26-check-development-evidence",
+      "sha256": "607ae644a974ec3ecc2519f242f1f02f12e2a4cdf2f10f29f10a2a6b88c2363e",
+      "commit": "cae23bc335939b837de3f8851dae5310972e43df",
+      "command": "node scripts/check-development-evidence.mjs",
+      "status": "failed",
+      "summary": "B13 截图误入报告目录"
+    },
+    {
+      "label": "w26-recheck-development-evidence",
+      "sha256": "48718a25ff0664baf946064daf01a959b7c8d09e49c9b962ff3e5162d401faf8",
+      "commit": "656f14fbe1325312dce851dc995fca761d99c906",
+      "command": "node scripts/check-development-evidence.mjs",
+      "status": "passed",
+      "summary": "52 个变更与 730 对票据和报告"
+    },
+    {
+      "label": "w26c-check-css-duplicates",
+      "sha256": "f93cbab3f775b7cd2b0d128e38d679f823a76148186093347a92647436f693b0",
+      "commit": "067bc93793be7639101b081f117054a945ddb66d",
+      "command": "node scripts/check-css-duplicates.mjs",
+      "status": "passed",
+      "summary": "0 项重复"
+    },
+    {
+      "label": "w26c-check-css-classes",
+      "sha256": "9db2a28c7b58f31e71514ddc7701ee21fac7b920ff068535179e76f779e3f34c",
+      "commit": "067bc93793be7639101b081f117054a945ddb66d",
+      "command": "node scripts/check-css-classes.mjs",
+      "status": "passed",
+      "summary": "1773 类、55 例外"
+    },
+    {
+      "label": "w26c-check-css-ownership",
+      "sha256": "7ddce0c2bf277f67c92b06c1f014595273806195dc0c6198837abf1a526fca24",
+      "commit": "067bc93793be7639101b081f117054a945ddb66d",
+      "command": "node scripts/check-css-ownership.mjs",
+      "status": "passed",
+      "summary": "33 例外"
+    }
+  ]
+}

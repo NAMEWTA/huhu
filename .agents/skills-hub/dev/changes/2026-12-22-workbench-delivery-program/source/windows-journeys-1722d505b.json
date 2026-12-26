@@ -1,0 +1,67 @@
+{
+  "commit": "1722d505bf977b0240e40f46fa266e53b0d253f6",
+  "build": "dbb40d82c3e4e7cf04a536c61ea8852d835e474c",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w26-home2",
+      "stats": {
+        "startTime": "2026-12-26T10:05:12.558Z",
+        "duration": 21665.718,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "e71986db57f641f65e5814907412b2e6075184bdc61678436ef6547b3ea5a5b9",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/u03-home.spec.ts",
+          "specBlob": "174950aec1127c4ddf1d9d30bc28fae54734536e",
+          "line": 6,
+          "name": "U03 快捷新建归焦、取消速记不落盘与看板编辑",
+          "result": "passed",
+          "ms": 3812,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u03-home.spec.ts",
+          "specBlob": "174950aec1127c4ddf1d9d30bc28fae54734536e",
+          "line": 44,
+          "name": "U03 新库经快捷新建打开任务表单，取消归焦、保存一次并进入详情",
+          "result": "passed",
+          "ms": 4017,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u03-home.spec.ts",
+          "specBlob": "174950aec1127c4ddf1d9d30bc28fae54734536e",
+          "line": 74,
+          "name": "U03 快捷新建逐项展开、中途关闭和记账取消",
+          "result": "passed",
+          "ms": 3840,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u03-home.spec.ts",
+          "specBlob": "174950aec1127c4ddf1d9d30bc28fae54734536e",
+          "line": 153,
+          "name": "U03 触屏跨断点保留选项，短屏滚动和取消归焦",
+          "result": "passed",
+          "ms": 5708,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u03-home.spec.ts",
+          "specBlob": "174950aec1127c4ddf1d9d30bc28fae54734536e",
+          "line": 240,
+          "name": "U03 看板与目录的相邻边光响应离开、编辑和减少动效",
+          "result": "passed",
+          "ms": 3090,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}
