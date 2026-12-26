@@ -3,14 +3,14 @@ import { errors, HuhuError } from "@huhu/contracts";
 import {
   CredentialError,
   credentialCipher,
+  sshCredentialPaths,
+  sshCredentialStorage,
   type CredentialAction,
   type CredentialState,
   type CredentialSummary,
   type HuhuApi,
 } from "@huhu/kernel";
-import { z } from "zod";
-import { Purpose, purposes } from "../shared/host-auth.js";
-import { HostDefinition, OwnedHostId } from "./auth-profile.js";
+import { HostDefinition } from "./auth-profile.js";
 import {
   checkedPath,
   corrupt,
@@ -24,17 +24,10 @@ import {
 } from "./vault-key.js";
 
 type Files = HuhuApi["vault"]["files"];
-const hostFile = ".huhu/ssh/hosts/index.json";
-const binding = z.strictObject({ purpose: Purpose, id: z.uuidv4(), ciphertext: z.base64().nullable() });
-const entry = z.strictObject({
-  entityId: OwnedHostId,
-  revision: z.uuidv4(),
-  definition: HostDefinition,
-  bindings: z.array(binding),
-});
-const document = z.strictObject({ format: z.literal(1), keyId: z.uuidv4().nullable(), entries: z.array(entry) });
-type Entry = z.infer<typeof entry>;
-type Document = z.infer<typeof document>;
+const [hostFile] = sshCredentialPaths;
+const { document, parseHosts, target, aad, applicable, openBinding } = sshCredentialStorage;
+type Document = ReturnType<typeof parseHosts>;
+type Entry = Document["entries"][number];
 type Change = { signal?: AbortSignal; isCurrent?: () => boolean };
 type Save = Change & {
   entityId: string;
@@ -44,35 +37,12 @@ type Save = Change & {
   vaultPassphrase?: string;
 };
 
-function target(host: HostDefinition) {
-  return JSON.stringify([host.authKind, host.host.toLowerCase(), host.port, host.user]);
-}
-
-function aad(keyId: string, hostId: string, definition: HostDefinition, purpose: string, id: string) {
-  return JSON.stringify(["huhu/ssh/credential/v1", keyId, hostId, target(definition), purpose, id]);
-}
-
-function applicable(definition: HostDefinition) {
-  return definition.keyId ? [] : purposes[definition.authKind];
-}
-
 function load(files: Files) {
   checkedPath(files, hostFile);
   const file = files.read(hostFile, "sha256");
   if (!file) return { data: { format: 1, keyId: null, entries: [] } as Document, version: null, sha256: null };
   try {
-    const data = document.parse(JSON.parse(file.bytes.toString("utf8")));
-    const ids = new Set<string>();
-    for (const row of data.entries) {
-      if (ids.has(row.entityId) || new Set(row.bindings.map((item) => item.purpose)).size !== row.bindings.length)
-        corrupt();
-      ids.add(row.entityId);
-      const names = applicable(row.definition);
-      if (
-        row.bindings.some(({ purpose, ciphertext }) => !names.includes(purpose) || (ciphertext !== null && !data.keyId))
-      )
-        corrupt();
-    }
+    const data = parseHosts(file.bytes);
     return { data, version: file.version, sha256: file.sha256 };
   } catch {
     return corrupt();
@@ -92,7 +62,7 @@ export function hostPackageFiles(files: Files, fullBackup = false) {
   const { data, sha256 } = load(files);
   const key = readWrapping(files);
   if (data.keyId !== (key?.value.id ?? null)) corrupt();
-  const selected = [
+  const selected: { path: (typeof sshCredentialPaths)[number]; sha256: string | null }[] = [
     { path: hostFile, sha256 },
     { path: wrappingFile, sha256: key?.sha256 ?? null },
   ];
@@ -137,20 +107,17 @@ function decrypt(row: Entry, name: string, keyId: string, key: Buffer) {
   const ref = row.bindings.find((item) => item.purpose === name);
   if (!ref?.ciphertext) throw new CredentialError("unbound");
   try {
-    return credentialCipher.open(
-      key,
-      Buffer.from(ref.ciphertext, "base64"),
-      aad(keyId, row.entityId, row.definition, name, ref.id),
-    );
+    return openBinding(row, ref, keyId, key);
   } catch {
     return corrupt();
   }
 }
 
 function validateKey(data: Document, key: Buffer, id: string) {
-  if (data.keyId !== id) corrupt();
-  for (const row of data.entries) {
-    for (const ref of row.bindings) if (ref.ciphertext !== null) decrypt(row, ref.purpose, id, key);
+  try {
+    sshCredentialStorage.validateKey(data, key, id);
+  } catch {
+    corrupt();
   }
 }
 
@@ -209,7 +176,7 @@ export class VaultHosts {
       else if (data.keyId && readWrapping(this.files)?.value.id !== data.keyId) corrupt();
     };
     try {
-      const bytes = Buffer.from(JSON.stringify(document.parse(data)) + "\n");
+      const bytes = Buffer.from(JSON.stringify(document.parse(data)));
       const publish = (write: Files["write"]) => write(hostFile, bytes, { expectedVersion: version, beforeCommit });
       if (material?.bootstrap) {
         await this.key.initialize(

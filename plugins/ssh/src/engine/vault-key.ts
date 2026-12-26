@@ -1,22 +1,19 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { closeSync, fstatSync, lstatSync, openSync, readFileSync, unlinkSync } from "node:fs";
-import path from "node:path";
-import { z } from "zod";
 import { HuhuError } from "@huhu/contracts";
-import { CredentialError, credentialCipher, type HuhuApi } from "@huhu/kernel";
+import {
+  CredentialError,
+  credentialCipher,
+  sshCredentialPaths,
+  sshCredentialStorage,
+  type HuhuApi,
+} from "@huhu/kernel";
 
 type Files = HuhuApi["vault"]["files"];
-export const unlockFile = ".huhu/ssh/credentials/unlock.json";
-export const wrappingFile = ".huhu/ssh/credentials/key.json";
+export const [, wrappingFile, unlockFile] = sshCredentialPaths;
 const settings = credentialCipher.defaults;
-const header = z.strictObject({
-  format: z.literal(1),
-  id: z.uuidv4(),
-  salt: z.base64().length(24),
-  wrapped: z.base64(),
-});
-const envelope = header.extend({ checksum: z.hash("sha256") });
-type Envelope = z.infer<typeof envelope>;
+const { parseWrapping, parseUnlock, checksum, proof } = sshCredentialStorage;
+type Envelope = ReturnType<typeof parseWrapping>;
 export type KeyMaterial = { id: string; checksum: string; key: Buffer; bootstrap?: Envelope };
 export type LockState = "new" | "locked" | "ready" | "corrupt";
 
@@ -29,24 +26,11 @@ export function corrupt(): never {
 }
 
 export function checkedPath(files: Files, relative: string) {
-  const segments = relative.split("/");
-  let current = files.root;
-  for (const part of segments) {
-    current = path.join(current, part);
-    const item = lstatSync(current, { throwIfNoEntry: false });
-    if (
-      item &&
-      (item.isSymbolicLink() || (part === segments.at(-1) ? !item.isFile() || item.nlink !== 1 : !item.isDirectory()))
-    )
-      corrupt();
+  try {
+    return sshCredentialStorage.checkedPath(files, relative);
+  } catch {
+    return corrupt();
   }
-  return files.abs(relative);
-}
-
-function checksum(value: z.infer<typeof header>) {
-  return createHash("sha256")
-    .update(JSON.stringify({ format: value.format, id: value.id, salt: value.salt, wrapped: value.wrapped }))
-    .digest("hex");
 }
 
 export function readWrapping(files: Files) {
@@ -54,27 +38,10 @@ export function readWrapping(files: Files) {
   const file = files.read(wrappingFile, "sha256");
   if (!file) return null;
   try {
-    const value = envelope.parse(JSON.parse(file.bytes.toString("utf8")));
-    if (value.checksum !== checksum(value)) corrupt();
-    return { value, sha256: file.sha256 };
+    return { value: parseWrapping(file.bytes), sha256: file.sha256 };
   } catch {
     return corrupt();
   }
-}
-
-const unlockRecord = z.strictObject({
-  format: z.literal(1),
-  id: z.uuidv4(),
-  key: z.base64().length(44),
-  proof: z.hash("sha256"),
-});
-
-// The copy can unlock itself. Bind its random data key to this exact envelope;
-// never persist the user's passphrase or derive a key from a device or Vault ID.
-function proof(item: Envelope, key: Buffer) {
-  return createHmac("sha256", key)
-    .update(JSON.stringify(["huhu/ssh/unlock/v1", item.id, item.checksum]))
-    .digest("hex");
 }
 
 export function readUnlock(files: Files, item: Envelope | undefined) {
@@ -89,13 +56,7 @@ export function readUnlock(files: Files, item: Envelope | undefined) {
       corrupt();
     const bytes = readFileSync(fd);
     try {
-      const record = unlockRecord.parse(JSON.parse(bytes.toString("utf8")));
-      if (record.id !== item.id) corrupt();
-      const key = Buffer.from(record.key, "base64");
-      if (key.length !== 32 || key.toString("base64") !== record.key || record.proof !== proof(item, key)) {
-        key.fill(0);
-        corrupt();
-      }
+      const key = parseUnlock(bytes, item);
       return { key, sha256: createHash("sha256").update(bytes).digest("hex") };
     } catch {
       return corrupt();

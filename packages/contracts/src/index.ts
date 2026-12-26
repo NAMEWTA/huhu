@@ -1,4 +1,5 @@
 export * from "./capability.js";
+export * as sshCredentialPolicy from "./ssh-credential.js";
 export * from "./errors.js";
 export * from "./events.js";
 export * from "./package-progress.js";

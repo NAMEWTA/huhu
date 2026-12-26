@@ -77,7 +77,7 @@ export function seal(key: Buffer, value: string, aad: string): Buffer {
 export function isCredentialEnvelope(envelope: Buffer, payloadBytes?: number): boolean {
   const header = MAGIC.length + IV_LENGTH + TAG_LENGTH;
   return (
-    envelope.length > header &&
+    envelope.length >= header + 2 &&
     (payloadBytes === undefined || envelope.length === header + payloadBytes) &&
     envelope.subarray(0, MAGIC.length).equals(MAGIC)
   );

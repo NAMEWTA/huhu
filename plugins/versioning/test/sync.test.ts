@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { taskSyncValidation } from "../../tasks/src/engine/task-sync-validation.js";
 import { VaultGit } from "../src/engine/repo.js";
 import { DEFAULT_SYNC, VaultSync, classify } from "../src/engine/sync.js";
+import { sshCredentials, sshFiles } from "./fixtures/ssh-credentials.js";
 
 // Windows 上每次 git 调用都要几百毫秒，一个用例里有几十次：默认的 5 秒不够
 vi.setConfig({ testTimeout: 60_000 });
@@ -425,18 +426,37 @@ test("真实普通快进因本地未提交正文被拒绝，保留旧HEAD和暂�
 describe("纳入范围（ACC-VS-06）", () => {
   test("同步携带 SSH 主机配置、密文和解锁文件，排除本地目录与其他凭据文件", async () => {
     const { a, b } = await twoVaults();
-    const shared = [
-      ".huhu/ssh/credentials/key.json",
-      ".huhu/ssh/credentials/unlock.json",
-      ".huhu/ssh/hosts/index.json",
-    ];
+    const shared = sshFiles(await sshCredentials());
     const local = [".huhu/local/ssh/passphrase", ".huhu/local/deep/backup.dat", ".huhu/ssh/credentials/other.json"];
-    for (const rel of [...shared, ...local]) put(a.root, rel, "fixture");
+    for (const [rel, bytes] of shared) put(a.root, rel, bytes.toString("utf8"));
+    for (const rel of local) put(a.root, rel, "fixture");
     await a.sync.run("sync");
     await b.sync.run("sync");
-    for (const rel of shared) expect(existsSync(path.join(b.root, rel))).toBe(true);
+    for (const [rel, bytes] of shared) expect(readFileSync(path.join(b.root, rel)).equals(bytes), rel).toBe(true);
     for (const rel of local) expect(existsSync(path.join(b.root, rel))).toBe(false);
     expect(classify(".HUHU/Local/other", []).include).toBe(false);
+  });
+  test("排除一项时 SSH 主机与凭据整组跳过，不影响同一次笔记同步", async () => {
+    const { a, b, remote } = await twoVaults();
+    const shared = sshFiles(await sshCredentials());
+    for (const [file, bytes] of shared) put(a.root, file, bytes.toString("utf8"));
+    put(a.root, "Wiki/only.md", "普通笔记");
+    a.sync.update({ remote, branch: "main", mode: "full", exclude: [".huhu/ssh/credentials/key.json"] });
+    const preview = await a.sync.preview();
+    for (const file of shared.keys()) {
+      expect(preview.push).not.toContain(file);
+      expect(preview.skipped).toContainEqual({ path: file, reason: expect.stringContaining("整组") });
+    }
+    await a.sync.run("sync");
+    await b.sync.run("pull");
+    expect(readFileSync(path.join(b.root, "Wiki/only.md"), "utf8")).toBe("普通笔记");
+    for (const file of shared.keys()) expect(existsSync(path.join(b.root, file))).toBe(false);
+    a.sync.update({ remote, branch: "main", mode: "full", exclude: [] });
+    await a.sync.run("push");
+    const head = git(remote, "rev-parse", "main");
+    rmSync(path.join(a.root, ".huhu/ssh/credentials/key.json"));
+    await expect(a.sync.run("push")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(git(remote, "rev-parse", "main")).toBe(head);
   });
   test("旧 Vault 默认同步实际远端树不包含账本正文、附件与 MCP 配置", async () => {
     const { a, b, remote } = await twoVaults();
