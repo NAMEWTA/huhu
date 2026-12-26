@@ -1,5 +1,5 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Button, useNarrowNavigation } from "@huhu/ui";
+import { useNarrowNavigation } from "@huhu/ui";
 import {
   host as desktopHost,
   queryKey,
@@ -17,35 +17,38 @@ import type { z } from "zod";
 import type { ConfigureHost } from "../engine/auth-profile.js";
 import type { DirectoryView } from "../engine/directory-schema.js";
 import type { FileSession } from "../shared/files.js";
-import { directoryGroupPath, hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
+import { directoryGroupPath } from "../shared/host-directory.js";
 import type { SshFileWindowHost } from "../shared/file-window.js";
 import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
 import type { TransferLocation } from "../shared/transfers.js";
 import type { WorkspaceRun } from "../shared/workspace.js";
 import type { ConnectionStatus, HostKeyPrompt, KnownHostKey } from "../shared/trust.js";
-import { runningConnectionShells, type ResumeSession, type Shell } from "./ConnectionWorkspace.js";
+import { type ResumeSession, type Shell } from "./ConnectionWorkspace.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
 import type { DirectoryReturnFocus } from "./HostDirectory.js";
-import { renderSshDirectoryDrawer, renderSshDirectoryToggle } from "./SshDirectoryNavigation.js";
 import { routeForHost } from "../shared/route.js";
 import type { HostCreateDraft } from "./HostEditorDialog.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 import type { SshAuditEntry } from "./HostOverview.js";
 import type { HostAction } from "./HostSidebar.js";
-import { renderSshSidebar, renderSshSettingsFrame, settingsLabels, type Setting } from "./SshWorkbenchChrome.js";
-import type { QuickStatus } from "./QuickConnectionDialog.js";
+import { type Setting } from "./SshWorkbenchChrome.js";
 import { useDevicePreferences } from "./device-preferences.js";
 import type { Host } from "./host-record.js";
 import {
-  CONNECTIONS, connectionState, connectionTarget, lastView, message, ownedStatus, workspaceSessionLinks,
-  workspaceShellIds, type DisconnectScope, type WorkspaceTab,
+  CONNECTIONS,
+  connectionTarget,
+  lastView,
+  message,
+  ownedStatus,
+  workspaceShellIds,
+  type DisconnectScope,
+  type WorkspaceTab,
 } from "./ssh-module-sessions.js";
-import { renderSshSettingsContent, type Tool } from "./SshModuleSettings.js";
-import { renderSshWorkspaceTab, renderSshHostOverview } from "./SshModuleWorkspaceViews.js";
-import { renderSshAuxiliaryOverlays, renderSshConnectionOverlays, renderSshHostOverlays } from "./SshModuleOverlays.js";
+import { type Tool } from "./SshModuleSettings.js";
 import { useSshRemoteExec } from "./useSshRemoteExec.js";
+import { renderSshModule } from "./SshModuleView.js";
 
-export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNavigate" | "active">) {
+function useSshModuleModel({ onNavigate, active = true }: Pick<ModuleProps, "onNavigate" | "active">) {
   const engine = useEngine();
   const qc = useQueryClient();
   const desktop = Boolean(desktopHost());
@@ -547,246 +550,122 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     return <ForwardingPanel hosts={hosts} hostId={hostId} shown={shown} onReview={openReview} onPlan={forwardPlan} />;
   }
 
-  const settingsPages = (Object.keys(settingsLabels) as Setting[]).filter(
-    (page) => desktop || !["routes", "keys"].includes(page),
-  );
-  const commands = [
-    { label: "快速连接", run: () => setQuickTarget("") },
-    { label: "新建主机", run: () => setHostAction({ kind: "create" }) },
-    { label: "打开传输中心", run: () => showTransfers(true) },
-    ...(desktop
-      ? [{ label: importResult?.pending ? "补齐导入分组" : "导入主机", run: () => openImport(paletteInvoker.current) }]
-      : []),
-    ...(fileSessions.data ?? []).map((session) => ({
-      label: `${session.source === "external" ? "外部文件会话" : "独立文件会话"} · ${session.name}`,
-      run: () => void openFiles(session, true),
-    })),
-    ...settingsPages.map((page) => ({ label: settingsLabels[page], run: () => openSetting(page) })),
-    ...hosts
-      .filter((host) => matchesHostSearch(host, hostSearchTerms(commandQuery)))
-      .map((host) => ({ label: `连接 ${host.name}`, run: () => void connect(host), host: true })),
-  ];
-  const commandResults = commands.filter((command) => "host" in command || command.label.includes(commandQuery.trim()));
-  const settingsContent = renderSshSettingsContent({
-    settings, settingsPage, desktop, knownReview, hosts, connections, routeTargets, refresh, audit, tool,
-    setTool, setWorkspaceSeed, directory, monitorPanelId, onNavigate, setMonitorPanelId, openReview,
-    active, openFiles, workspaceSeed, tunnels, byHost, directoryHost, directoryRef, directoryReturnFocus,
-    setDirectoryHost, connect, openHostFiles, openSetting, setRouteTargets, setHostAction, hostOverview,
-  });
-
-  const getConnectionState = (tab: WorkspaceTab) => connectionState(tab, { hosts, byHost, pending, ready });
-
-  const currentSession = currentTab && getConnectionState(currentTab);
-  const sessionVisible =
-    !settings &&
-    currentTab &&
-    !currentTab.quick &&
-    !currentTab.file &&
-    currentSession?.host &&
-    currentSession.isReady &&
-    !currentSession.mismatched;
-  const sidebarHidden = Boolean(sessionVisible && collapsed);
-  const sidebarToggle = renderSshDirectoryToggle({
+  return {
+    onNavigate,
+    active,
+    engine,
+    desktop,
+    unlockHostId,
+    setUnlockHostId,
+    hostQuery,
+    hosts,
+    directory,
+    connections,
+    audit,
+    fileSessions,
+    workspaceShells,
+    shells,
+    refetchConnections,
+    root,
     drawerButton,
-    narrow,
-    sidebarHidden,
-    drawerOpen: drawer === "open",
-    onToggle: () => (narrow ? setDrawer("open") : setCollapsed(!collapsed)),
-  });
-
-  function workspaceTab(tab: WorkspaceTab) {
-    return renderSshWorkspaceTab(tab, {
-      connectionState: getConnectionState, settings, activeTab, tabsId, active, transfers, palette, hostAction,
-      quickTarget, closeTabs, setQuickTarget, openReview, removeTab, fileFocus, ready, hostOverview,
-      sessionVisible, sidebarToggle, setTabs, narrow, workspaceShells, tunnels, disconnectTab,
-      connect, openFiles, showTransfers, openTransferOrigin, setHostAction, openExec: remoteExec.open,
-      hosts, trust, auth, setDismissed, disconnect, setError,
-    });
-  }
-
-  function hostOverview(host: Host | null) {
-    return renderSshHostOverview(host, {
-      overviewHostId, knownKeys, hosts, group, byHost, outbound, openCommands, drawerButton, commandButton,
-      desktop, showTransfers, audit, tunnels, connections, disconnect, setError, shells, engine,
-      connect, chooseHost, resumeHost, openHostFiles, setHostAction, openImport,
-    });
-  }
-
-  const linked = workspaceSessionLinks({
-    hosts, byHost, tabs, workspaceShells, shells: shells.data, fileSessions: fileSessions.data,
-    narrow, settings, activeTab, fromDirectory, resumeHost, openTab,
-  });
-
-  const sidebar = renderSshSidebar({
-    tabs,
     tabsId,
+    drawer,
+    setDrawer,
+    afterDirectoryClose,
+    narrow,
+    collapsed,
+    setCollapsed,
+    directoryHost,
+    setDirectoryHost,
+    directoryRef,
+    directoryReturnFocus,
+    palette,
+    showPalette,
+    commandQuery,
+    setCommandQuery,
+    commandButton,
+    paletteInvoker,
+    importInvoker,
+    transfers,
+    showTransfers,
+    tabs,
+    setTabs,
     activeTab,
-    shells: shells.data,
-    connectionRead: connections,
+    ready,
+    settings,
+    lastSetting,
+    settingsPage,
+    tool,
+    setTool,
+    workspaceSeed,
+    setWorkspaceSeed,
+    routeTargets,
+    setRouteTargets,
+    monitorPanelId,
+    setMonitorPanelId,
+    dismissed,
+    setDismissed,
+    rounds,
+    knownReview,
+    error,
+    setError,
+    closeScopes,
+    pending,
+    openingFiles,
+    fileFocus,
+    hostAction,
+    setHostAction,
+    hostDraft,
+    setHostDraft,
+    quickTarget,
+    setQuickTarget,
+    importOpen,
+    setImportOpen,
+    importResult,
+    setImportResult,
+    remoteExec,
+    byHost,
+    currentTab,
+    currentHost,
+    overviewHostId,
+    outbound,
+    knownKeys,
+    currentStatus,
+    challenge,
+    trust,
+    auth,
+    recent,
     connectedCount,
-    onActivate: (id) => {
-      const tab = tabs.find((item) => item.id === id);
-      if (tab) fromDirectory(() => openTab(tab));
-    },
-    onClose: closeTabs,
-    closeImpact: async (stripTab) => {
-      const tab = tabs.find(({ id }) => id === stripTab.id);
-      if (tab?.quick) {
-        const quick = await engine.call<QuickStatus>("ssh.quickConnections.status", { id: tab.quick.id });
-        return quick?.shellId ? "结束临时终端并释放临时口令。" : undefined;
-      }
-      if (!tab || tab.file) return undefined;
-      const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId: tab.hostId });
-      const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
-      const ids = runningConnectionShells(currentShells, workspaceShellIds(runs)).map(({ id }) => id);
-      const status = byHost.get(tab.hostId);
-      closeScopes.current.set(tab.id, { connection: status?.connectionId ?? status?.attemptId ?? null, ids });
-      const impact = ids.length ? `断开连接并结束 ${ids.length} 个运行中的终端。` : "";
-      const attached =
-        status?.state === "connected" &&
-        fileSessions.data?.some((file) => file.connectionId === status.connectionId && file.state === "ready");
-      return attached ? impact + "正在进行的文件传输可能中断。" : impact || undefined;
-    },
-    onTransfers: () => fromDirectory(() => showTransfers(true)),
-    sidebar: {
-      connected: linked,
-      hidden: !narrow && sidebarHidden,
-      temporary: tabs.flatMap((tab) =>
-        tab.quick
-          ? [
-              {
-                id: tab.id,
-                name: tab.quick.endpoint,
-                selected: !settings && activeTab === tab.id,
-                activate: () => fromDirectory(() => openTab(tab)),
-              },
-            ]
-          : [],
-      ),
-      hosts,
-      directory: directory.data,
-      statuses: byHost,
-      pending,
-      recent,
-      selected: settings ? undefined : currentHost?.id,
-      settings: Boolean(settings),
-      onSelect: (host) => fromDirectory(() => chooseHost(host)),
-      onConnect: (host) => fromDirectory(() => void connect(host)),
-      onAction: (action) => fromDirectory(() => setHostAction(action)),
-      onQuick: () => fromDirectory(() => setQuickTarget("")),
-      onSettings: () => fromDirectory(() => openSetting(lastSetting ?? "grants")),
-      commandRef: commandButton,
-      onCommands: () => fromDirectory(() => openCommands(drawerButton.current ?? commandButton.current)),
-    },
-  });
+    latestHost,
+    refresh,
+    group,
+    closeDirectory,
+    fromDirectory,
+    openCommands,
+    openImport,
+    openSetting,
+    openReview,
+    openTab,
+    resumeHost,
+    returnFromSettings,
+    chooseHost,
+    connect,
+    disconnect,
+    disconnectTab,
+    removeTab,
+    closeTabs,
+    openTransferOrigin,
+    openFiles,
+    openHostFiles,
+    hostApplied,
+    connectTemporary,
+    tunnels,
+  };
+}
 
-  const reviewAllowed =
-    active &&
-    !drawer &&
-    !transfers &&
-    !palette &&
-    !remoteExec.hostId &&
-    !settings &&
-    !hostAction &&
-    !importOpen &&
-    quickTarget === undefined &&
-    Boolean(openingFiles || (currentTab && !currentTab.quick && !currentTab.file));
-  const auxiliary = renderSshAuxiliaryOverlays({
-    palette, commandQuery, setCommandQuery, commandResults, showPalette, transfers, showTransfers,
-    desktop, openTransferOrigin, vaultId: engine.vaultId, importOpen, importInvoker, drawerButton,
-    commandButton, setImportOpen, setImportResult, refresh,
-  });
-  const reviews = renderSshConnectionOverlays({
-    reviewAllowed, trust, dismissed, root, currentHost, challenge, setDismissed, openReview,
-    refetchConnections, openingFiles, engine, disconnect, setError, unlockHostId, setUnlockHostId,
-    hostQuery, connect, auth, rounds,
-  });
-  const hostDialogs = renderSshHostOverlays({
-    hostAction, latestHost, hosts, directory, hostDraft, setHostDraft, setHostAction,
-    hostApplied, connect, setError, connectTemporary, refresh, quickTarget, setQuickTarget, openTab,
-  });
-  return (
-    <div
-      ref={root}
-      className="ssh-workbench"
-      data-testid="ssh-module"
-      data-narrow={narrow}
-      data-collapsed={sidebarHidden}
-    >
-      <div className="ssh-workbench-grid">
-        {!narrow && sidebar}
-        <main className="ssh-workbench-main">
-          {narrow && !sessionVisible && (
-            <div className="ssh-sidebar-toggle" data-control-toolbar>
-              {sidebarToggle}
-            </div>
-          )}
-          {hostQuery.error && (
-            <p className="hu-callout danger" role="alert">
-              {hostQuery.error.message}
-            </p>
-          )}
-          {importResult && (
-            <p role="status" className="ssh-module-notice">
-              {importResult.text}
-            </p>
-          )}
-          {error && (
-            <p className="hu-callout danger" role="alert">
-              {error}
-            </p>
-          )}
-          {openingFiles && (
-            <div className="ssh-module-notice ssh-workspace-controls">
-              <span role="status">正在打开文件会话…</span>
-              {(trust || auth) && <Button onClick={() => setDismissed(null)}>继续打开文件</Button>}
-              <Button onClick={() => openingFiles.controller.abort()}>取消打开文件</Button>
-            </div>
-          )}
-          <div className="ssh-workbench-content">
-            {renderSshSettingsFrame({
-              page: settingsPage,
-              current: settings,
-              pages: settingsPages,
-              returnLabel:
-                currentTab && (currentTab.file || currentTab.quick || currentStatus?.state === "connected")
-                  ? "返回会话"
-                  : "返回主机",
-              onReturn: returnFromSettings,
-              onSelect: (page) => {
-                setRouteTargets(undefined);
-                openSetting(page);
-              },
-              content: settingsContent,
-            })}
-            {!settings && !currentTab && hostOverview(currentHost)}
-            {tabs.map(workspaceTab)}
-          </div>
-        </main>
-      </div>
-      {narrow &&
-        renderSshDirectoryDrawer({
-          open: active && drawer === "open",
-          onClose: closeDirectory,
-          onClosed: () => {
-            setDrawer(null);
-            const action = afterDirectoryClose.current;
-            afterDirectoryClose.current = null;
-            if (active && narrow) action?.();
-          },
-          returnFocusRef: drawerButton,
-          content: sidebar,
-        })}
-      {auxiliary.command}
-      {auxiliary.transfer}
-      {auxiliary.hostImport}
-      {reviews.hostKey}
-      {reviews.unlock}
-      {reviews.authentication}
-      {hostDialogs.editor}
-      {hostDialogs.record}
-      {hostDialogs.quick}
-      {remoteExec.renderDialog()}
-    </div>
-  );
+export type SshModuleModel = ReturnType<typeof useSshModuleModel>;
+
+export function SshModule(props: Pick<ModuleProps, "onNavigate" | "active">) {
+  const model = useSshModuleModel(props);
+  return renderSshModule(model);
 }

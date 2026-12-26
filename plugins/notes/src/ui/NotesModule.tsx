@@ -13,12 +13,7 @@ import {
   CrossfadeSwitch,
   useRetainedValue,
 } from "@huhu/ui";
-import {
-  ARCHIVE_ROOT,
-  isKnowledgeWikiPath,
-  type EventPayload,
-  type Settings,
-} from "@huhu/contracts";
+import { ARCHIVE_ROOT, isKnowledgeWikiPath, type EventPayload, type Settings } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import {
   host,
@@ -50,13 +45,7 @@ import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
 import { notesDialogActions } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
-import {
-  archiveRecordTab,
-  loadTabs,
-  restoreShellState,
-  saveTabs,
-  shellReducer,
-} from "./tabs/shellState.js";
+import { archiveRecordTab, loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
 import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
@@ -76,13 +65,13 @@ import {
   useNotesInspectorComments,
   useNotesInspectorHeadings,
 } from "./NotesModuleInspector.js";
-import { ArchivesHome } from "./archives/ArchivesHome.js";
-import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
-import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { dailyNotePath } from "../shared/daily.js";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
 import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
+import { ArchivesHome } from "./archives/ArchivesHome.js";
+import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
+import { renderNotesArchiveRecord } from "./NotesArchivePane.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
 const AgentsTextViewer = lazy(() =>
@@ -152,8 +141,17 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [error, setError] = useState<string | null>(null);
   const secondaryViews = useNotesSecondaryViews(engine, active, paneActive, selected, setError);
   const {
-    knowledgeView, setKnowledgeView, inspectorIntent, writable, vault, rememberPending,
-    setSearchRequest, setMemoryRef, setWikiPage, setWikiProject, views,
+    knowledgeView,
+    setKnowledgeView,
+    inspectorIntent,
+    writable,
+    vault,
+    rememberPending,
+    setSearchRequest,
+    setMemoryRef,
+    setWikiPage,
+    setWikiProject,
+    views,
   } = secondaryViews;
   const [historyGeneration, invalidateHistory] = useReducer((n: number) => n + 1, 0);
   const [sourceLocation, setSourceLocation] = useState<{ path: string; quote: string }>();
@@ -328,26 +326,21 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
     !indexEntries.error;
   const documentSourceKey = tab ? tabKey(tab) : null;
-  const {
-    viewerOpenIntent,
-    documentImageSource,
-    prepareViewerOpen,
-    openDocumentResource,
-    renderDocumentImageOverlay,
-  } = useNotesAssetPresentation({
-    vaultId,
-    generation: engine.connectionGeneration,
-    documentSourceKey,
-    selected,
-    active,
-    paneActive,
-    knowledgeView,
-    restrictedFile,
-    documentCanRead,
-    vaultRef,
-    notesRoot,
-    fileRefs,
-  });
+  const { viewerOpenIntent, documentImageSource, prepareViewerOpen, openDocumentResource, renderDocumentImageOverlay } =
+    useNotesAssetPresentation({
+      vaultId,
+      generation: engine.connectionGeneration,
+      documentSourceKey,
+      selected,
+      active,
+      paneActive,
+      knowledgeView,
+      restrictedFile,
+      documentCanRead,
+      vaultRef,
+      notesRoot,
+      fileRefs,
+    });
   const folderOptions = useMemo(() => {
     const dirs = [
       ...(folders.data ?? []),
@@ -466,10 +459,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const {
     activeTabRef,
     archiveTab,
-    recordRoot,
-    browseState,
-    directory,
-    rememberDirectory,
     currentFolder,
     clearTreeRequest,
     resetDirectories,
@@ -479,19 +468,16 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     remapSelected,
     expandTo,
     showDocuments,
-    openArchivesHome,
-    openArchiveType,
     openArchive,
-    openTarget,
     openNote,
     openLinked,
     focusTab,
-    openAsMarkdown,
     archiveReturn,
     archiveIndexOfTab,
     restoreWebSelection,
     openRequestedPath,
   } = navigation;
+  const archiveNavigation = { shell, dispatch, vaultRef, holdOpenPaths, remapSelected };
   const clipboard = useTextCopy(host()?.copyText);
   const allowCreate = canCreate && !vault.isError && vault.data?.readOnly === false;
   useLayoutEffect(() => {
@@ -536,8 +522,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
   }
 
-
-  useWebSelection("notes", browse ? null : selected, (path) => restoreWebSelection(path, fileRefs), active && listsReady);
+  useWebSelection(
+    "notes",
+    browse ? null : selected,
+    (path) => restoreWebSelection(path, fileRefs),
+    active && listsReady,
+  );
   const openKnowledgePath = (path: string, quote?: string) => {
     if (quote && /\.md$/i.test(path)) {
       setSourceLocation({ path, quote });
@@ -585,22 +575,40 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const availableViews = secondaryViews.availableViews();
   const secondaryStatus = secondaryViews.renderStatus(onNavigate);
   const detail = renderNotesInspector(inspectorOwner, {
-    selected, tab, restrictedFile, inspectorActive, headings, every, flushForComments, historyGeneration,
-    editorPort, vaultId, vault, openLinked, onNavigate,
+    selected,
+    tab,
+    restrictedFile,
+    inspectorActive,
+    headings,
+    every,
+    flushForComments,
+    historyGeneration,
+    editorPort,
+    vaultId,
+    vault,
+    openLinked,
+    onNavigate,
   });
-  const explorer = renderNotesExplorer(explorerFilters, explorerLists, explorerSearch, navigation, {
-    dispatch,
-    beforeMutate: (paths) => documentSessions.flushPaths(vaultId, paths),
-    holdOpenPaths,
-    run,
-    refresh,
-    setDialog,
-    setMenu,
-    createNote,
-    selectDaily,
-    engine,
-    feedback,
-  }, { tab, allowCreate, menu, locale, calendarWeekStart: settings.data?.dateTime.weekStartsOn ?? 1 });
+  const explorer = renderNotesExplorer(
+    explorerFilters,
+    explorerLists,
+    explorerSearch,
+    navigation,
+    {
+      dispatch,
+      beforeMutate: (paths) => documentSessions.flushPaths(vaultId, paths),
+      holdOpenPaths,
+      run,
+      refresh,
+      setDialog,
+      setMenu,
+      createNote,
+      selectDaily,
+      engine,
+      feedback,
+    },
+    { tab, allowCreate, menu, locale, calendarWeekStart: settings.data?.dateTime.weekStartsOn ?? 1 },
+  );
   function chooseView(view: typeof knowledgeView) {
     cancelPendingArchive();
     setKnowledgeView(view);
@@ -676,11 +684,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                 >
                   {archiveTab ? (
                     archiveTab.kind === "archives-home" ? (
-                      <ArchivesHome onOpenType={openArchiveType} />
+                      <ArchivesHome onOpenType={navigation.openArchiveType} />
                     ) : (
                       <ArchiveBrowser
                         key={`archive-browser:${archiveTab.type}`}
-                        navigation={{ shell, dispatch, vaultRef, holdOpenPaths, remapSelected }}
+                        navigation={archiveNavigation}
                         typePath={`${ARCHIVE_ROOT}/${archiveTab.type}/`}
                         activePath={
                           archiveTab.kind === "archive-record"
@@ -688,64 +696,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                             : null
                         }
                         onOpenArchive={openArchive}
-                        onOpenHome={openArchivesHome}
+                        onOpenHome={navigation.openArchivesHome}
                         onArchiveRemoved={(removed) => {
                           const gone = archiveRecordTab(vaultRef.current, removed);
                           if (gone) dispatch({ type: "close", key: tabKey(gone) });
                         }}
-                        onBack={() => openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`)}
-                        record={
-                          archiveTab.kind === "archive-record" ? (
-                            <>
-                              <div className="notes-archive-crumb-bar">
-                                <Folder size={13} aria-hidden />
-                                <ContentButton
-                                  variant="link"
-                                  data-testid="archive-open-markdown"
-                                  onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}
-                                >
-                                  {a.openAsMarkdown}
-                                </ContentButton>
-                              </div>
-                              <ArchiveRecordView
-                                key={tabKey(archiveTab)}
-                                indexPath={tabFilePath(archiveTab) ?? ""}
-                                path={recordRoot}
-                                directory={{
-                                  path: directory,
-                                  expanded: browseState?.expanded ?? [],
-                                  navigate: (path, expanded) => rememberDirectory(recordRoot, path, expanded),
-                                  rename: (entry) =>
-                                    setDialog({
-                                      kind: "rename",
-                                      note: {
-                                        id: null,
-                                        path: entry.path,
-                                        title: entry.name,
-                                        folder: entry.kind === "folder",
-                                      },
-                                    }),
-                                  remove: (path) => setDialog({ kind: "delete", paths: [path] }),
-                                  open: openNote,
-                                }}
-                                onOpenType={openArchiveType}
-                                onOpenFile={openTarget}
-                                onOpenFolder={(p) => {
-                                  // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
-                                  const next = archiveRecordTab(vaultRef.current, p);
-                                  if (next && tabKey(next) !== tabKey(archiveTab)) {
-                                    remapSelected(recordRoot.slice(0, -1), p.replace(/\/+$/, ""));
-                                    openArchive(p);
-                                  } else openTarget(p);
-                                }}
-                                onGone={() => {
-                                  dispatch({ type: "close", key: tabKey(archiveTab) });
-                                  openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`);
-                                }}
-                              />
-                            </>
-                          ) : null
-                        }
+                        onBack={() => navigation.openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`)}
+                        record={renderNotesArchiveRecord(archiveTab, navigation, archiveNavigation, setDialog)}
                       />
                     )
                   ) : tab?.kind === "file" && tab.view === "agents" ? (
@@ -819,7 +776,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onToggleFavorite={() =>
                           void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })
                         }
-                        onOpen={(target, origin) => openDocumentResource(documentImageSource, target, origin, openLinked)}
+                        onOpen={(target, origin) =>
+                          openDocumentResource(documentImageSource, target, origin, openLinked)
+                        }
                         onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
                         onMenu={(el, actions) => {
@@ -890,8 +849,21 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         }}
         onCreateDaily={createDaily}
         {...notesDialogActions({
-          allowCreate, creatingNote, newNote, vaultRef, vaultId, run, setDialog, setError, openNote, expandTo,
-          holdOpenPaths, beforeMove, remapSelected, feedback, refresh,
+          allowCreate,
+          creatingNote,
+          newNote,
+          vaultRef,
+          vaultId,
+          run,
+          setDialog,
+          setError,
+          openNote,
+          expandTo,
+          holdOpenPaths,
+          beforeMove,
+          remapSelected,
+          feedback,
+          refresh,
         })}
         beforeDelete={(paths) => documentSessions.flushPaths(vaultId, paths)}
       />
