@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "./editor-range-geometry.js";
+import { browserDraftEntries, switchBrowserDraftScope } from "@huhu/workbench";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -141,7 +142,7 @@ beforeEach(() => {
     },
   );
   cache.clear();
-  engine = { ...engine, connectionGeneration: 1 };
+  engine = { ...engine, connectionGeneration: 1, endpoint: { host: { kind: "desktop" } } };
   autosave = false;
   bridge = undefined;
   draft = null;
@@ -182,7 +183,40 @@ afterEach(async () => {
   vi.useRealTimers();
   cleanup();
   await waitFor(() => expect(documentSessions.get(vaultId, props.path)).toBeUndefined());
+  if (engine.endpoint.host.kind === "browser") switchBrowserDraftScope(null);
   vi.unstubAllGlobals();
+});
+
+test("Web 当前路径重查断线时只读，原页重试获准后仍能保存同版草稿", async () => {
+  const endpoint = {
+    vaultId,
+    baseUrl: location.origin,
+    host: { kind: "browser" as const, generation: "test", sessionId: "test", draftScopeId: props.path },
+  };
+  switchBrowserDraftScope(endpoint);
+  engine = { ...engine, endpoint };
+  await renderDocument();
+  const original = session();
+  fireEvent.change(editor(), { target: { value: "原文以及末字" } });
+  expect(browserDraftEntries(endpoint)[0]?.value).toContain("原文以及末字");
+  const read = Promise.withResolvers<unknown>();
+  call.mockImplementationOnce(() => read.promise);
+  act(() => original.revalidateBrowserAccess());
+  const paused = editor().readOnly;
+  await act(async () => { read.reject(new Error("offline")); });
+  expect(paused).toBe(true);
+  expect(editor().readOnly).toBe(true);
+  await save();
+  expect(writes()).toEqual([]);
+  fireEvent.click(await screen.findByRole("button", { name: "重试" }));
+  await waitFor(() => expect(editor().readOnly).toBe(false));
+  expect(session()).toBe(original);
+  expect(original.currentText()).toBe("原文以及末字");
+  expect(retry).not.toHaveBeenCalled();
+  expect(call.mock.calls.filter(([name]) => name === "notes.read")).toHaveLength(3);
+  await save();
+  expect(writes()).toEqual([expect.objectContaining({ text: "原文以及末字", expectedVersion: "v1" })]);
+  expect(browserDraftEntries(endpoint)).toEqual([]);
 });
 
 test.each([
