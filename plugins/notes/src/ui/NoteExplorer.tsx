@@ -1,4 +1,14 @@
-import { AnchoredPopover, Badge, Button, CompactTabs, EmptyState, IconButton, SearchBox } from "@huhu/ui";
+import {
+  AnchoredPopover,
+  Badge,
+  Button,
+  CompactTabs,
+  EmptyState,
+  IconButton,
+  SearchBox,
+  VirtualRowGroups,
+  useStableRowGroups,
+} from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
 import { ContentButton } from "@huhu/ui/controls";
 import {
@@ -92,6 +102,34 @@ export interface ExplorerProps {
   calendarLanguage: string;
   calendarWeekStart: 0 | 1;
   calendarAvailableDates: ReadonlySet<string>;
+}
+
+function FlatResults({
+  notes,
+  selected,
+  renderRow,
+}: {
+  notes: ExplorerProps["notes"];
+  selected: ExplorerProps["selected"];
+  renderRow(note: NoteRef): React.ReactNode;
+}) {
+  // A note ID can be absent for files. The explorer and its selection are keyed by path.
+  const keys = useMemo(() => notes.map(({ path }) => ({ id: path })), [notes]);
+  const batches = useStableRowGroups(keys, 12, 18);
+  if (notes.length <= 80) return notes.map(renderRow);
+  return (
+    <VirtualRowGroups
+      batches={batches}
+      windowed
+      containerRole="presentation"
+      groupClassName=""
+      selectedIndex={notes.findIndex((note) => note.path === selected)}
+      estimatedRowHeight={44}
+      scrollSelector=".notes-explorer-tree"
+      rowSelector=".notes-search-tree-line"
+      renderBatch={({ start, end }) => notes.slice(start, end).map(renderRow)}
+    />
+  );
 }
 
 /** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（树操作 / 搜索 / 分类）→ 文件树 / 日记选择 → 底部标签筛选和导入。 */
@@ -258,7 +296,7 @@ export function NoteExplorer(p: ExplorerProps) {
               isFavorite={p.isFavorite}
             />
           ) : (
-            p.notes.map(fileRow)
+            <FlatResults notes={p.notes} selected={p.selected} renderRow={fileRow} />
           )}
           {!p.searchStatus && !p.searchError && p.notes.length === 0 && (p.query.trim() || p.section !== "all") ? (
             p.section === "tags" && !p.tags.length ? (

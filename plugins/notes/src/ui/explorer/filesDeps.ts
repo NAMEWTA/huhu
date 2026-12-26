@@ -96,6 +96,7 @@ export interface FilesDepsOptions {
   onMoved(moved: Record<string, string>): void;
   /** 一层列举完成（计数用）。 */
   onListed?(dir: string, state: ListedDirState): void;
+  isCurrent?(): boolean;
   getRoot(): string;
 }
 
@@ -128,6 +129,9 @@ const toFs = (e: VaultListEntry): HostFsEntry => ({
 });
 
 export function createFilesDeps(o: FilesDepsOptions) {
+  const checkAccess = () => {
+    if (o.isCurrent && !o.isCurrent()) throw new Error("目录读取已失效，请重新打开。");
+  };
   const ensureFlushed = async (paths: string[]): Promise<void> => {
     if (!(await o.beforeMutate(paths))) throw new Error("打开的文档有未保存的修改且无法落盘，已取消操作（草稿未丢失）");
   };
@@ -138,6 +142,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
       let truncated = false;
       let repeated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
+        checkAccess();
         const r = await o.engine.call<VaultListOutput>("vault.list", {
           dir,
           includeProtected: false,
@@ -145,6 +150,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
           limit: LIST_PAGE_LIMIT,
           ...(cursor ? { cursor } : {}),
         });
+        checkAccess();
         for (const entry of r.entries) {
           if (entriesByPath.has(entry.path)) {
             // The same path may change kind between cursor pages. Even a
@@ -173,7 +179,9 @@ export function createFilesDeps(o: FilesDepsOptions) {
       return { entries, truncated };
     },
     async listDocumentPaths(): Promise<HostFsEntry[]> {
+      checkAccess();
       const notes = await o.engine.call<{ path: string }[]>("notes.list", { filter: "all" });
+      checkAccess();
       return notes
         .filter(
           (n) =>

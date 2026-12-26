@@ -1,3 +1,4 @@
+import { refreshNoteReads } from "./note-read-models.js";
 import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, type DialogPresentation, AnchoredPopover, Button, Dialog, Field } from "@huhu/ui";
@@ -317,7 +318,7 @@ function ModelForm({
         { write: true },
       );
       close();
-      void qc.invalidateQueries({ queryKey: [engine.vaultId] });
+      void refreshNoteReads(qc, engine.vaultId, "model");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
