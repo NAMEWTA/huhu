@@ -1,5 +1,5 @@
 import { DOMAIN_AUTOMATION_ACTIONS } from "@huhu/contracts";
-import { Badge, Button, Dialog, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { Badge, Button, Dialog, useRetainedValue } from "@huhu/ui";
 import { captureTransientIntentSource, useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import {
   AutomationPlanFields,
@@ -20,7 +20,7 @@ import {
   type Operation,
   type OperationRequest,
 } from "./plan-directory-model.js";
-import { usePlanUndo, type InlineUndo } from "./plan-undo.js";
+import type { PlanActions, InlineUndo } from "./plan-undo.js";
 
 type Confirmation = OperationRequest & { fromRow?: boolean };
 
@@ -38,7 +38,7 @@ export function PlanInspector({
   targetName,
   history,
   registerLeaveGuard,
-  feedback,
+  actions: { feedback, offerUndo },
   request,
   handled,
   closeAfterAction,
@@ -56,14 +56,13 @@ export function PlanInspector({
   sourceName: string;
   targetName: string;
   history(): void;
-  feedback: ReturnType<typeof useWorkbenchFeedback>;
+  actions: PlanActions;
   request: OperationRequest | null;
   handled(): void;
   closeAfterAction?(offer: () => void): Promise<boolean>;
 }) {
   const write = usePlanSubmission("operate:" + plan.planId);
   const engine = useEngine();
-  const offerUndo = usePlanUndo(feedback);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   const [undo, setUndo] = useState<InlineUndo | null>(null);
   const displayed = useRetainedValue(confirm);
@@ -140,7 +139,7 @@ export function PlanInspector({
         // Submission has already refreshed the queries for this vault.
         if (await closeAfterAction(() => offerUndo(action, result.plan))) return;
       }
-      offerUndo(action, result.plan, setUndo);
+      void offerUndo(action, result.plan, setUndo);
     } else {
       feedback(operationSuccess[input.operation]);
     }
@@ -289,7 +288,7 @@ export function PlanInspector({
         )}
       {writable && operations.length > 0 && (
         <div className="automations-plan-actions" data-control-toolbar>
-          {active && undo && undo.revision === plan.revision && (
+          {active && undo && undo.revision === plan.revision && operations.includes(undo.inverse) && (
             <Button disabled={write.busy || !!write.original} onClick={undo.run}>
               撤销
             </Button>

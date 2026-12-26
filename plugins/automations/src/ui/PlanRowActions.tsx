@@ -1,18 +1,18 @@
 import { type PlanListPageSchema } from "@huhu/contracts";
-import { ActionMenu, IconButton, type useWorkbenchFeedback } from "@huhu/ui";
+import { ActionMenu, IconButton } from "@huhu/ui";
 import { useState } from "react";
 import { MoreHorizontal, Pause } from "lucide-react";
 import type { z } from "zod";
 import { operationLabel, type OperationRequest } from "./plan-directory-model.js";
 import { usePlanSubmission } from "@huhu/workbench/automation-plan-fields";
-import { usePlanUndo } from "./plan-undo.js";
+import type { PlanActions } from "./plan-undo.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 type Row = Page["plans"][number];
 export function PlanRowActions({
   row,
   writable,
-  feedback,
+  actions: { feedback, offerUndo },
   beforeLeave,
   permission,
   openPlan,
@@ -21,7 +21,7 @@ export function PlanRowActions({
 }: {
   row: Row;
   writable: boolean;
-  feedback: ReturnType<typeof useWorkbenchFeedback>;
+  actions: PlanActions;
   beforeLeave: (() => Promise<boolean>) | undefined;
   permission: Page["permissions"][number] | undefined;
   openPlan(): void;
@@ -37,7 +37,6 @@ export function PlanRowActions({
       : [];
 
   const write = usePlanSubmission("operate:" + row.planId);
-  const offerUndo = usePlanUndo(feedback);
   async function pause() {
     if (!operations.includes("pause") || write.busy || write.original || (beforeLeave && !(await beforeLeave())))
       return;
@@ -58,7 +57,7 @@ export function PlanRowActions({
       feedback("暂停未确认，请重新读取计划", "error");
       return;
     }
-    offerUndo("pause", result.plan);
+    void offerUndo("pause", result.plan);
   }
   return (
     <>

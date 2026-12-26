@@ -1,5 +1,5 @@
 import { type ActionDescriptor, type PluginStatus, type PlanListPageSchema } from "@huhu/contracts";
-import { Button, SlideDrawer, SearchBox, Select, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { Button, SlideDrawer, SearchBox, Select, useRetainedValue } from "@huhu/ui";
 import {
   readAutomationPlanLink,
   useCapability,
@@ -18,7 +18,7 @@ import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
 import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
-import { usePlanDrawer } from "./plan-undo.js";
+import { usePlanDrawer, usePlanActions } from "./plan-undo.js";
 import { PlanInspector } from "./PlanInspector.js";
 import { sortPlanPage, type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
@@ -80,6 +80,9 @@ export function PlanDirectory({
   const created = useRef<string | null>(null);
   const [filterOpen, setFilterOpen] = useState<"open" | "closing" | null>(null);
   const [operation, setOperation] = useState<OperationRequest | null>(null);
+  useLayoutEffect(() => {
+    if (operation && (!active || !hostActive || operation.id !== id)) setOperation(null);
+  }, [active, hostActive, operation, id]);
   const shownId = useRetainedValue(id);
   const showingRecord = record && record.planId === id ? record : null;
   useLayoutEffect(() => {
@@ -88,7 +91,7 @@ export function PlanDirectory({
       recordBack.current?.focus({ preventScroll: true });
     }
   }, [showingRecord]);
-  const feedback = useWorkbenchFeedback(`automations:${engine.vaultId}`);
+  const actionsForPlan = usePlanActions();
   const clearOperation = () => setOperation(null);
   const count = [filter.managementKind, filter.actionId, filter.sourcePlugin, filter.state].filter(Boolean).length;
   const filterLabels = useId();
@@ -150,6 +153,7 @@ export function PlanDirectory({
     if (!id) (control ?? fallback.current)?.focus({ preventScroll: true });
   }, [active, engine, list.isPending, id, invoker, fallback]);
   function select(value: string | null) {
+    setOperation(null);
     setRecord(null);
     setSourceError("");
     setId(value);
@@ -157,6 +161,7 @@ export function PlanDirectory({
   }
   useEffect(() => {
     if (!active || !requestedPlan) return;
+    setOperation(null);
     if (requestedPlan.id) {
       invoker.current = null;
       setId(requestedPlan.id);
@@ -342,7 +347,7 @@ export function PlanDirectory({
 
             rowActions={(row) => (
               <PlanRowActions
-                feedback={feedback}
+                actions={actionsForPlan}
                 beforeLeave={beforeLeave}
                 row={row}
                 writable={writable}
@@ -438,7 +443,7 @@ export function PlanDirectory({
                   sourceName={sourceTitle(detail.data.source.plugin)}
                   targetName={targetName}
                   writable={writable && !detail.error}
-                  feedback={feedback}
+                  actions={actionsForPlan}
                   request={operation?.id === id ? operation : null}
                   handled={clearOperation}
                   closeAfterAction={drawer.close}
@@ -476,7 +481,7 @@ export function PlanDirectory({
           saved={(p) => {
             created.current = p;
             setCreating("closing");
-            feedback("计划已创建");
+            actionsForPlan.feedback("计划已创建");
             void list.refetch();
           }}
         />
