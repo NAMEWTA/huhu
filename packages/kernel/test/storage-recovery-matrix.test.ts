@@ -130,6 +130,29 @@ test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "
   },
 );
 
+test("重开遇到不同意图共用同一操作 ID 时保留原回执，双标识一致且拒绝新受理", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-intent-collision-"));
+  const file = path.join(dir.path, "invocation-intents.ndjson");
+  const ledger = new OperationReceipts(file);
+  const owner = "desktop",
+    capability = "fixture.write";
+  const { entry } = ledger.claim(owner, capability, "first", {});
+  if (entry.phase !== "accepted") throw new Error("expected admission");
+  const completed = ledger.complete(entry, "completed", { ok: true, data: { done: true } });
+  const other = new OperationReceipts(path.join(dir.path, "other.ndjson")).claim(owner, capability, "second", {});
+  writeFileSync(file, JSON.stringify({ ...other.entry, operationId: entry.operationId }) + "\n", { flag: "a" });
+  const bytes = readFileSync(file);
+  const reopened = new OperationReceipts(file);
+  expect(reopened.lookup(owner, { operationId: entry.operationId })).toEqual(completed);
+  expect(reopened.lookup(owner, { capability, intentKey: "first" })).toEqual(completed);
+  expect(reopened.lookup(owner, { capability, intentKey: "second" })).toBeUndefined();
+  expect(reopened.available).toBe(false);
+  expect(() => reopened.claim(owner, capability, "second", {})).toThrow(
+    expect.objectContaining({ details: { outcome: "not-accepted" } }),
+  );
+  expect(readFileSync(file)).toEqual(bytes);
+});
+
 test("首次持久化失败明确未受理，不能误报执行结果未知", () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-intent-rejected-"));
   const ledger = new OperationReceipts(path.join(dir.path, "invocation-intents.ndjson"));
