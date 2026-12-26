@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 import { Vault, VaultIndex } from "../src/index.js";
+import { InitialIndexReaders } from "../src/index/initial-index-readers.js";
 import { takeSnapshot } from "../src/watch/snapshot.js";
 
 const entry = (code: string) => new URL("data:text/javascript," + encodeURIComponent(code));
@@ -48,7 +49,14 @@ test("按快照顺序交给同一写入者，笔记元数据、超限、路径�
     add("kind.md", "---\nhuhu: {kind: task, id: test}\n---\nCommon");
     const snap = takeSnapshot(root);
     // Place the special files outside the first main-thread slice.
-    const ordered = new Map([...snap].sort(([a], [b]) => a.localeCompare(b)));
+    const ordinary = [...snap].filter(([name]) => name.startsWith("Foxtrot/note-"));
+    const special = [...snap].filter(([name]) => !name.startsWith("Foxtrot/note-"));
+    const ordered = new Map([...ordinary.slice(0, 12), ...special, ...ordinary.slice(12)]);
+    expect([...ordered.keys()].slice(12, 31)).toEqual(
+      expect.arrayContaining(
+        ["big.md", "kind.md", "index.md", "plain.txt", "oversize.txt", "raw.json"].map((n) => "Foxtrot/" + n),
+      ),
+    );
     expect(await index.build(undefined, ordered, reader)).toBe(true);
     const current = () => ({
       counts: index.counts(),
@@ -71,6 +79,10 @@ test("按快照顺序交给同一写入者，笔记元数据、超限、路径�
 }, 30000);
 
 test.each([
+  [
+    "回包伪造来源",
+    "import {parentPort} from 'node:worker_threads';parentPort.on('message',paths=>parentPort.postMessage(paths.map(path=>({path,kind:'ready',doc:{path,kind:'note',title:'fake',body:'fake',tags:''},source:{}}))))",
+  ],
   ["首建线程提前退出", "process.exit(0)"],
   ["首建线程报错", "throw Error('broken reader')"],
   [
@@ -104,3 +116,41 @@ test.each(["cancel", "abort", "withdraw"] as const)(
   },
   20000,
 );
+
+const silentReader = entry(
+  "import {parentPort} from 'node:worker_threads';parentPort.on('message',()=>{});setTimeout(()=>process.exit(0),2500)",
+);
+
+test("线程存活且无回复也必须能中止，宿主不等线程自行退出", async () => {
+  await withLibrary(async (root, index) => {
+    const controller = new AbortController();
+    const pending = index.build(controller.signal, takeSnapshot(root), silentReader);
+    controller.abort();
+    await expect(pending).resolves.toBe(false);
+    expect(index.hasContentIndex).toBe(false);
+    expect(await index.build()).toBe(true);
+  });
+});
+
+test.each(["local", "reply"] as const)("同步 %s 首行触发取消后立即停止余行", async (kind) => {
+  const readers = new InitialIndexReaders();
+  const rows: string[] = [];
+  const emit = (path: string) => {
+    rows.push(path);
+    readers.cancel();
+  };
+  const echo = entry(
+    "import {parentPort} from 'node:worker_threads';parentPort.on('message',paths=>parentPort.postMessage(paths.map(path=>({path,kind:'local'}))))",
+  );
+  const done = await readers.run(
+    echo,
+    "",
+    Array.from({ length: 50 }, (_, i) => String(i)),
+    undefined,
+    (path) => {
+      if (kind === "local") emit(path);
+    },
+    (row) => emit(row.path),
+  );
+  expect({ done, rows }).toEqual({ done: false, rows: [kind === "local" ? "0" : "12"] });
+});
