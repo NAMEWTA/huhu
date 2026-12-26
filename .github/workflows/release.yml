@@ -48,6 +48,8 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @huhu/desktop exec electron-builder --publish never
       - run: node scripts/checksums.mjs apps/desktop/release ${{ matrix.target }}
+      - name: 核对实际发行 ASAR、extraResources、包文件和版本提交
+        run: node scripts/verify-release-packaging.mjs ${{ matrix.target }}
       - name: 冒烟（Linux）
         if: runner.os == 'Linux'
         run: sh scripts/smoke-linux.sh apps/desktop/release/HUHU-*-linux-x64.AppImage
@@ -62,16 +64,43 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-keyring dbus-x11
           exe="$(find apps/desktop/release/linux-unpacked -maxdepth 1 -type f -iname 'huhu' | head -1)"
           test -n "$exe"
-          HUHU_PACKAGED_EXE="$PWD/$exe" dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e:packaged --reporter=list,json'
+          HUHU_PACKAGED_EXE="$PWD/$exe" dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e:packaged --grep-invert "CLI 与 HTTP MCP" --workers=1 --forbid-only --reporter=list,json'
       - name: 打包后 E2E 子集（macOS）
         if: runner.os == 'macOS'
         run: |
           export TMPDIR=/tmp
-          HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU" pnpm e2e:packaged --reporter=list,json
+          HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU" pnpm e2e:packaged --grep-invert "CLI 与 HTTP MCP" --workers=1 --forbid-only --reporter=list,json
       - name: 打包后 E2E 子集（Windows）
         if: runner.os == 'Windows'
         shell: bash
-        run: HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/win-unpacked/HUHU.exe" pnpm e2e:packaged --reporter=list,json
+        run: HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/win-unpacked/HUHU.exe" pnpm e2e:packaged --grep-invert "CLI 与 HTTP MCP" --workers=1 --forbid-only --reporter=list,json
+      - name: 严格核对六项常规安装包旅程（无 skip）
+        run: node scripts/check-candidate-report.mjs test-results/packaged-journeys.json package-stock
+      - name: 独立的 Linux 真实 AppImage 原生凭据旅程
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          dir="$RUNNER_TEMP/codex-0.170.0"
+          mkdir -p "$dir"
+          curl -fsSL https://github.com/openai/codex/releases/download/rust-v0.170.0/codex-x86_64-unknown-linux-musl.tar.gz | tar -xz -C "$dir"
+          codex="$dir/codex-x86_64-unknown-linux-musl"
+          echo "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971  $codex" | sha256sum -c -
+          version="$(node -p "require('./package.json').version")"
+          appimage="apps/desktop/release/HUHU-$version-linux-x64.AppImage"
+          sha="$(sha256sum "$appimage" | cut -d ' ' -f 1)"
+          bash scripts/accept-linux-candidate.sh credentials "$appimage" "$sha" "$GITHUB_SHA" "$codex"
+          shopt -s nullglob
+          reports=(temp/candidate-acceptance/credentials.*/result.json)
+          test "${#reports[@]}" -eq 1
+          cp "${reports[0]}" test-results/credential-journey.json
+          node scripts/check-candidate-report.mjs test-results/credential-journey.json credentials
+      - name: 独立的 macOS 或 Windows 原生凭据旅程（一次性托管 runner）
+        if: runner.os != 'Linux'
+        run: node scripts/run-release-credentials.mjs
+      - name: 发行凭据报告必须为真实一项通过（无 skip）
+        run: node scripts/check-candidate-report.mjs test-results/credential-journey.json credentials
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
@@ -79,6 +108,7 @@ jobs:
           path: |
             apps/desktop/out/build-info.json
             test-results
+            temp/candidate-acceptance/credentials.*/result.json
           retention-days: 14
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
@@ -112,9 +142,17 @@ jobs:
           test "v$(node -p "require('./apps/server/package.json').version")" = "$GITHUB_REF_NAME"
       - run: pnpm notices
       - run: pnpm --filter @huhu/server run package:linux
+      - name: 独立核对实际无桌面服务器归档和校验和
+        run: node scripts/verify-release-packaging.mjs server-linux-amd64
       - run: pnpm exec playwright install --with-deps chromium
       - name: 解包验证无桌面服务、Web 登录和公开 MCP
         run: pnpm e2e tests/e2e/workflows/linux-server-package.spec.ts --workers=1
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-packaging-diagnostics-${{ github.sha }}
+          path: test-results/release-packaging-server-linux-amd64.json
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: HUHU-server-linux-amd64
@@ -142,7 +180,11 @@ jobs:
           cd dist
           cat SHA256SUMS-*.txt > SHA256SUMS.txt
           rm SHA256SUMS-*.txt
-          test -s "HUHU-${GITHUB_REF_NAME#v}-server-linux-amd64.tar.gz"
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          expected="$(printf '%s\n' "HUHU-$version-win32-x64.exe" "HUHU-$version-darwin-arm64.dmg" "HUHU-$version-linux-x64.AppImage" "HUHU-$version-linux-x64.deb" "HUHU-$version-server-linux-amd64.tar.gz" | sort)"
+          test "$(awk '{print $2}' SHA256SUMS.txt | sort)" = "$expected"
+          test "$(find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort)" = "$expected"
           sha256sum -c SHA256SUMS.txt
       - name: 创建 Release 草稿（人工审阅后发布）
         env:
