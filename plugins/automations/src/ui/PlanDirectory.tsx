@@ -1,26 +1,7 @@
 import { type ActionDescriptor, type PluginStatus, type PlanListPageSchema } from "@huhu/contracts";
+import { Button, SlideDrawer, SearchBox, Select, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
-  ActionMenu,
-  AnchoredPopover,
-  Badge,
-  Button,
-  Field,
-  IconButton,
-  SlideDrawer,
-  SearchBox,
-  Select,
-  controlMotion,
-  useRetainedValue,
-  useWorkbenchFeedback,
-} from "@huhu/ui";
-import { DataTable } from "@huhu/ui/data-table";
-import {
-  useWorkbenchTimeZone,
   readAutomationPlanLink,
-  requestAutomationSource,
-  requestOpenAgentSession,
-  captureOpenRequestSource,
-  requestOpenTask,
   useCapability,
   useEngine,
   useModuleIcons,
@@ -30,22 +11,24 @@ import {
 } from "@huhu/workbench";
 import { useAutomationPlanTargetName, type AutomationPlanDetail } from "@huhu/workbench/automation-plan-fields";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ListFilter, MoreHorizontal, Plus } from "lucide-react";
+import { ListFilter, Plus } from "lucide-react";
 import { z } from "zod";
-import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { PlanBatch } from "./PlanBatch.js";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
-import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { planSourceName } from "../shared/plan-directory.js";
-import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
+import { OccurrenceDetail } from "./OccurrenceDetail.js";
 import { PlanInspector } from "./PlanInspector.js";
-import { stateLabel, operationLabel, type OperationRequest } from "./plan-directory-model.js";
+import { type OperationRequest } from "./plan-directory-model.js";
+import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
+import { PlanRowActions } from "./PlanRowActions.js";
+import { usePlanSource } from "./plan-source.js";
+import { PlanDirectoryList } from "./PlanDirectoryList.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
-type Filters = { managementKind: string; actionId: string; sourcePlugin: string; state: string; query: string };
+
 type Row = Page["plans"][number];
-const empty: Filters = { managementKind: "", actionId: "", sourcePlugin: "", state: "", query: "" };
+
 const navigation = new WeakMap<
   ReturnType<typeof useEngine>,
   { filter: Filters; cursors: string[]; order: string; scroll: number; tableScroll: number; planId: string }
@@ -91,7 +74,7 @@ export function PlanDirectory({
   onPlanClosed?(): void;
 }) {
   const engine = useEngine();
-  const { zone } = useWorkbenchTimeZone();
+
   const [filter, setFilter] = useState(navigation.get(engine)?.filter ?? empty);
   const [cursors, setCursors] = useState<string[]>(navigation.get(engine)?.cursors ?? []);
   const [order, setOrder] = useState(navigation.get(engine)?.order ?? "default");
@@ -121,6 +104,7 @@ export function PlanDirectory({
   }, [showingRecord]);
   const feedback = useWorkbenchFeedback(`automations:${engine.vaultId}`);
   const clearOperation = () => setOperation(null);
+  const count = [filter.managementKind, filter.actionId, filter.sourcePlugin, filter.state].filter(Boolean).length;
   const filterLabels = useId();
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
   const fallback = useRef<HTMLInputElement>(null);
@@ -135,6 +119,7 @@ export function PlanDirectory({
     "automations.plans.list",
     {
       limit: 20,
+      includeSources: true,
       ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)),
       ...(cursors.length > 0 && { cursor: cursors.at(-1) }),
     },
@@ -154,10 +139,19 @@ export function PlanDirectory({
   const writable = !vault.error && vault.data?.readOnly === false;
   const canCreate = writable && actions.some((a) => a.userCreationAllowed);
   const modules = useModuleIcons();
-  const [sourceError, setSourceError] = useState("");
+
   const settingsPages = useSettingsPages();
   const hasSource = (plugin: string) =>
     !!modules[plugin] || (plugin === "versioning" && settingsPages.some((p) => p.id === plugin));
+
+  const { sourceError, setSourceError, openSource } = usePlanSource({
+    engine,
+    active: active && hostActive && !showingRecord,
+    id,
+    available: !!detail.data && !detail.error && hasSource(detail.data.source.plugin),
+    beforeLeave,
+    onNavigate,
+  });
   useLayoutEffect(() => {
     const saved = navigation.get(engine);
     if (!active || !saved || !panel.current || list.isPending) return;
@@ -165,10 +159,10 @@ export function PlanDirectory({
     panel.current.scrollTop = saved.scroll;
     const table = panel.current.querySelector<HTMLElement>(".hu-data-table-scroll");
     if (table) table.scrollTop = saved.tableScroll;
-    const row = [...panel.current.querySelectorAll<HTMLElement>("tr[data-plan-id]")].find(
+    const row = [...panel.current.querySelectorAll<HTMLElement>("[data-plan-id]")].find(
       (element) => element.dataset.planId === saved.planId,
     );
-    invoker.current = row ?? fallback.current;
+    invoker.current = row?.querySelector<HTMLElement>('[data-testid="rule-row"]') ?? row ?? fallback.current;
     if (!id) invoker.current?.focus({ preventScroll: true });
   }, [active, engine, list.isPending, id]);
   function select(value: string | null) {
@@ -185,14 +179,39 @@ export function PlanDirectory({
     } else setCreating("open");
     onPlanRequestHandled?.();
   }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId]);
-  const change = async (values: Partial<Filters>) => {
-    if (beforeLeave && !(await beforeLeave())) return false;
-    setFilter((current) => ({ ...current, ...values }));
+
+  const [search, setSearch] = useState(filter.query);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const generation = useRef(0);
+  function cancelSearch() {
+    clearTimeout(timer.current);
+    generation.current++;
+  }
+  useLayoutEffect(() => {
+    if (!active || !hostActive || id) setSearch(filter.query);
+    return cancelSearch;
+  }, [active, hostActive, id, filter.query]);
+  async function change(values: Partial<Filters>) {
+    cancelSearch();
+    const version = generation.current;
+    const allowed = !beforeLeave || (await beforeLeave());
+    if (version !== generation.current) return false;
+    if (!allowed) {
+      setSearch(filter.query);
+      return false;
+    }
+    setFilter((current) => ({ ...current, ...values, query: values.query ?? search }));
     setCursors([]);
     setSelected([]);
     select(null);
     return true;
-  };
+  }
+  function scheduleSearch(query: string) {
+    cancelSearch();
+    setSearch(query);
+    if (query !== filter.query) timer.current = setTimeout(() => void change({ query }), 250);
+  }
+
   const selectPlan = async (value: string) => {
     if (beforeLeave && !(await beforeLeave())) return false;
     if (document.activeElement instanceof HTMLElement && panel.current?.contains(document.activeElement))
@@ -204,9 +223,7 @@ export function PlanDirectory({
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
   };
-  async function openSource(plan: AutomationPlanDetail) {
-    const { plugin, object } = plan.source;
-    setSourceError("");
+  function goToSource(plan: AutomationPlanDetail) {
     const remember = () =>
       navigation.set(engine, {
         filter,
@@ -216,31 +233,7 @@ export function PlanDirectory({
         tableScroll: panel.current?.querySelector(".hu-data-table-scroll")?.scrollTop ?? 0,
         planId: plan.planId,
       });
-    if (plugin === "homecli" && object.kind === "homecli-observation" && !object.id.startsWith("[")) {
-      const current = captureOpenRequestSource(engine, "homecli");
-      if (!current()) return;
-      try {
-        const sessions = await engine.call<{ id: string; spaceId: string }[]>("homecli.sessions.list", {});
-        if (!current()) return;
-        const session = sessions.find((s) => s.id === object.id);
-        if (!session) {
-          setSourceError("原会话已不可用。");
-          return;
-        }
-        remember();
-        requestOpenAgentSession({ vaultId: engine.vaultId, spaceId: session.spaceId, sessionId: session.id });
-        onNavigate?.("homecli");
-      } catch (e) {
-        setSourceError(e instanceof Error ? e.message : "无法读取原会话。");
-      }
-      return;
-    }
-    remember();
-    if (plugin === "tasks" && object.kind === "task") requestOpenTask(object.id);
-    else requestAutomationSource(engine, plan);
-    if (plugin === "versioning") onNavigate?.("settings", "versioning");
-    else if (plugin === "ledger") onNavigate?.("ledger", "recurring");
-    else onNavigate?.(plugin === "kernel" ? "home" : plugin);
+    void openSource(plan, remember);
   }
   return (
     <section className="automations-plan-directory" data-testid="plan-directory">
@@ -258,17 +251,20 @@ export function PlanDirectory({
           label="搜索计划"
           placeholder="搜索计划"
           maxLength={256}
-          value={filter.query}
-          onChange={(query) => void change({ query })}
+          value={search}
+          onChange={scheduleSearch}
         />
-        <IconButton
+        <Button
+          variant="ghost"
           ref={setFilterAnchor}
           icon={ListFilter}
-          label="筛选计划"
+          aria-label={count ? "筛选计划，已应用 " + count + " 项" : "筛选计划"}
           aria-haspopup="dialog"
           aria-expanded={filterOpen === "open"}
           onClick={() => setFilterOpen("open")}
-        />
+        >
+          {count ? "筛选 " + count : "筛选"}
+        </Button>
         <Select aria-label="本页计划排序" value={order} onChange={(event) => setOrder(event.currentTarget.value)}>
           <option value="default">默认排序</option>
           <option value="title">本页按名称</option>
@@ -293,7 +289,7 @@ export function PlanDirectory({
         <PlanFilterDialog
           initial={filter}
           actions={actions}
-          sources={list.data?.plans.map((plan) => plan.source.plugin) ?? []}
+          sources={list.error ? [] : (list.data?.sources ?? [])}
           labelId={filterLabels}
           anchor={filterAnchor}
           open={filterOpen === "open"}
@@ -315,8 +311,15 @@ export function PlanDirectory({
               <PlanBatch rows={selected} clear={() => setSelected([])} beforeLeave={beforeLeave} />
             </div>
           )}
-          <DataTable
-            label="计划列表"
+          <PlanDirectoryList
+            panel={panel}
+            active={active && hostActive}
+            paused={paused}
+            vaultName={vault.data?.name}
+            detailId={detail.data?.planId}
+            targetName={targetName}
+            sourceTitle={sourceTitle}
+
             rows={rows}
             {...(selecting &&
               writable && {
@@ -325,8 +328,7 @@ export function PlanDirectory({
                   onChange: (keys: ReadonlySet<string>) => setSelected(rows.filter((row) => keys.has(row.planId))),
                 },
               })}
-            rowKey={(p) => p.planId}
-            rowAttrs={(p) => ({ "data-plan-id": p.planId })}
+
             selectedKey={id}
             onActivate={openRow}
             loading={list.isPending}
@@ -341,92 +343,11 @@ export function PlanDirectory({
                 "尚无计划"
               )
             }
-            columns={[
-              {
-                id: "title",
-                header: "计划",
 
-                cell: (p) => {
-                  const vaultName = p.target.kind === "vault" ? vault.data?.name : undefined;
-                  const rowTarget = p.planId === detail.data?.planId ? targetName : vaultName;
-                  const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
-                  return (
-                    <>
-                      <Button
-                        variant="ghost"
-                        layout="item"
-                        data-testid="rule-row"
-                        aria-haspopup="dialog"
-                        aria-label={`打开计划 ${title}`}
-                        onClick={() => void selectPlan(p.planId)}
-                      >
-                        {title}
-                      </Button>
-                      <small className="automations-directory-source">
-                        {sourceTitle(p.source.plugin)} · {p.managementKind === "builtin" ? "内置计划" : "用户计划"}
-                      </small>
-                    </>
-                  );
-                },
-              },
-              {
-                id: "schedule",
-                header: "触发方式与下次时间",
-                cell: (p) => {
-                  const next = p.nextAt && formatVaultInstant(p.nextAt, zone);
-                  const once = next && p.scheduleSummary === `一次性 · ${next}`;
-                  return (
-                    <div className="automations-directory-schedule">
-                      <span>{once ? "一次性" : p.scheduleSummary}</span>
-                      {p.nextAt && (
-                        <time dateTime={p.nextAt}>
-                          {paused ? "原排期 " : isConsolidation(p) ? "下次检查 " : ""}
-                          {next}
-                        </time>
-                      )}
-                    </div>
-                  );
-                },
-              },
-              {
-                id: "state",
-                header: "状态与最近结果",
-                cell: (p) => (
-                  <>
-                    <span className={controlMotion.fadeIn} key={p.state + String(paused)}>
-                      <Badge
-                        tone={
-                          p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"
-                        }
-                      >
-                        {paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}
-                      </Badge>
-                    </span>
-                    <span>
-                      {" "}
-                      ·{" "}
-                      {p.lastOccurrence ? (
-                        isConsolidation(p) && active ? (
-                          <KnowledgeReceipt
-                            compact
-                            planId={p.planId}
-                            occurrenceId={p.lastOccurrence.occurrenceId}
-                            state={p.lastOccurrence.state}
-                          />
-                        ) : (
-                          occurrenceStateLabel[p.lastOccurrence.state]
-                        )
-                      ) : (
-                        "尚未运行"
-                      )}
-                    </span>
-                  </>
-                ),
-              },
-            ]}
-            rowActionsWidth={52}
             rowActions={(row) => (
               <PlanRowActions
+                feedback={feedback}
+                beforeLeave={beforeLeave}
                 row={row}
                 writable={writable}
                 permission={rowPermissions.get(row.planId)}
@@ -505,7 +426,11 @@ export function PlanDirectory({
           )}
           {shownId && !showingRecord && (
             <section className="automations-plan-inspector" data-testid="rule-detail">
-              {sourceError && <p role="alert">{sourceError}</p>}
+              {sourceError && (
+                <p role="alert">
+                  {sourceError} <Button onClick={() => void detail.refetch()}>重新读取计划</Button>
+                </p>
+              )}
               {detail.error ? (
                 <p role="alert">
                   {detail.error.message}
@@ -536,7 +461,7 @@ export function PlanDirectory({
                   }}
                   source={
                     !detail.error && onNavigate && hasSource(detail.data.source.plugin)
-                      ? () => openSource(detail.data!)
+                      ? () => goToSource(detail.data!)
                       : undefined
                   }
                 />
@@ -570,151 +495,5 @@ export function PlanDirectory({
         />
       )}
     </section>
-  );
-}
-
-function PlanFilterDialog({
-  initial,
-  actions,
-  sources,
-  labelId,
-  anchor,
-  open,
-  close,
-  closed,
-  apply,
-}: {
-  initial: Filters;
-  actions: readonly ActionDescriptor[];
-  sources: string[];
-  labelId: string;
-  anchor: HTMLElement | null;
-  open: boolean;
-  close(): void;
-  closed(): void;
-  apply(values: Partial<Filters>): Promise<boolean>;
-}) {
-  const [draft, setDraft] = useState(initial);
-  const fields = [
-    {
-      key: "managementKind",
-      label: "管理方式",
-      entries: [
-        ["builtin", "内置"],
-        ["user", "用户创建"],
-      ],
-    },
-    {
-      key: "sourcePlugin",
-      label: "来源",
-      entries: [
-        ...new Set([...actions.map(({ pluginId }) => pluginId), ...sources, initial.sourcePlugin].filter(Boolean)),
-      ].map((id) => [id, planSourceName(id)]),
-    },
-    { key: "actionId", label: "动作", entries: actions.map(({ actionId, title }) => [actionId, title]) },
-    { key: "state", label: "状态", entries: Object.entries(stateLabel) },
-  ] as const;
-  const applyDraft = async (values: Filters) => {
-    const { query: _query, ...filters } = values;
-    if (open && (await apply(filters))) close();
-  };
-  return (
-    <AnchoredPopover
-      anchor={anchor}
-      open={open}
-      onOpenChange={(next) => !next && close()}
-      onClosed={closed}
-      align="end"
-      autoFocus
-      role="dialog"
-      aria-label="筛选计划"
-      variant="panel"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void applyDraft(draft);
-        }}
-      >
-        <div className="hu-form-body">
-          {fields.map(({ key, label, entries }) => (
-            <Field key={key} label={label} htmlFor={labelId + key}>
-              <Select
-                id={labelId + key}
-                value={draft[key]}
-                onChange={(event) => setDraft({ ...draft, [key]: event.currentTarget.value })}
-              >
-                <option value="">全部</option>
-                {entries.map(([id, name]) => (
-                  <option value={id} key={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ))}
-        </div>
-        <div className="automations-filter-actions" data-control-toolbar>
-          <Button variant="ghost" onClick={() => void applyDraft(empty)}>
-            清除筛选
-          </Button>
-          <Button type="submit" variant="primary">
-            应用筛选
-          </Button>
-        </div>
-      </form>
-    </AnchoredPopover>
-  );
-}
-
-function PlanRowActions({
-  row,
-  writable,
-  permission,
-  openPlan,
-  openHistory,
-  operate,
-}: {
-  row: Row;
-  writable: boolean;
-  permission: Page["permissions"][number] | undefined;
-  openPlan(): void;
-  openHistory(): void;
-  operate(request: OperationRequest): void;
-}) {
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const label = `更多操作 ${row.title}`;
-  const operations =
-    writable && permission?.planId === row.planId && permission.revision === row.revision
-      ? permission.allowedOperations.filter((op) => op !== "update")
-      : [];
-  return (
-    <>
-      <IconButton
-        ref={setAnchor}
-        icon={MoreHorizontal}
-        label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      />
-      <ActionMenu
-        open={open}
-        anchor={anchor}
-        align="end"
-        label={label}
-        onOpenChange={setOpen}
-        items={[
-          { id: "open", label: "打开计划", run: openPlan },
-          { id: "history", label: "查看触发记录", run: openHistory },
-          ...operations.map((operation) => ({
-            id: operation,
-            label: operationLabel[operation],
-            run: () => operate({ id: row.planId, revision: row.revision, operation }),
-          })),
-        ]}
-      />
-    </>
   );
 }

@@ -280,6 +280,7 @@ export interface AutomationPlanHost extends AutomationRegistration {
 
 export type OwnedAutomationPlan = { detail: z.infer<typeof PlanDetailSchema>; configuration: PlanDefaults | null };
 export type OwnedOccurrenceFilter =
+  | { pairs: readonly { planId: string; occurrenceId: string }[] }
   | { planId: string; latestCompletedBatch?: boolean }
   | { occurrenceId: string }
   | { operationRef: string };
@@ -350,6 +351,7 @@ export const PlanDetailSchema = planRow.extend({
 
 const page = { cursor: automationId.optional(), limit: z.int().min(1).max(100) };
 export const PlanListInputSchema = z.strictObject({
+  includeSources: z.boolean().optional(),
   ...page,
   managementKind: PlanManagementKindSchema.optional(),
   sourcePlugin: automationId.optional(),
@@ -369,6 +371,7 @@ export const PlanListPageSchema = z.strictObject({
   plans: z.array(planRow),
   nextCursor: automationId.nullable(),
   permissions: z.array(PlanPagePermissionSchema),
+  sources: z.array(automationId).optional(),
 });
 export const PlanHistoryInputSchema = z.strictObject({
   ...page,

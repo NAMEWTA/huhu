@@ -99,12 +99,10 @@ export function KnowledgeReceipt({
   planId,
   occurrenceId,
   state,
-  compact = false,
 }: {
   planId: string;
   occurrenceId: string;
   state: Occurrence["state"];
-  compact?: boolean;
 }) {
   const allowed = useHasCapability("knowledge.jobs.read");
   const job = useCapability<Job>("knowledge.jobs.read", { jobId: occurrenceId, planId }, { enabled: allowed });
@@ -117,7 +115,6 @@ export function KnowledgeReceipt({
     if (allowed && changed) void job.refetch();
   }, [allowed, state, occurrenceId, job.refetch]);
   if (!allowed) return <span>整理回执不可访问</span>;
-  if (job.error && compact) return <span>整理回执读取失败</span>;
   if (job.error)
     return (
       <span>
@@ -130,7 +127,6 @@ export function KnowledgeReceipt({
   if (job.isPending) return <span>正在读取整理回执…</span>;
   const result = job.data && consolidationResult(job.data, planId, occurrenceId, state);
   if (!result) return <span>无法核对本次整理回执</span>;
-  if (compact) return <span>{result.label}</span>;
   const { work, committedAt } = result;
   return (
     <section

@@ -10,6 +10,14 @@ const harness = vi.hoisted(() => ({
   readOnly: false,
   planReads: [] as string[],
   historyFixture: false,
+  receipts: false,
+  receiptPage: "a",
+  knowledgeAllowed: true,
+  sourceAccess: null as "allowed" | "revoked" | null,
+  jobReads: 0,
+  focusRead: "changed" as "same" | "changed" | "revoked",
+  searchInputs: [] as string[],
+  panelWidth: 1000,
   hasHistory: false,
   historical: null as "completed" | "failed" | "skipped" | null,
   revision: "r1",
@@ -85,8 +93,27 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     },
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
+      if (capability === "knowledge.jobs.list") {
+        const pairs = (input as { pairs: { planId: string; occurrenceId: string }[] }).pairs;
+        return Promise.resolve({
+          jobs: pairs.map(({ planId, occurrenceId }) => ({
+            planId: occurrenceId.endsWith("-2") ? "foreign" : planId,
+            occurrenceId,
+            jobId: occurrenceId,
+            stage: "consolidate",
+            state: "no-op",
+            reason: "no-material",
+          })),
+        });
+      }
       if (capability === "automations.plans.read") {
         const selected = plans.find(({ planId }) => planId === (input as { planId: string }).planId);
+        if (selected?.planId === "plan-2" && harness.focusRead !== "changed")
+          return Promise.resolve(
+            harness.focusRead === "revoked"
+              ? null
+              : { ...selected, source: { plugin: "kernel", object: { kind: "focus-session", id: "session" } } },
+          );
         return Promise.resolve(selected?.planId === "plan-2" ? { ...selected, revision: "changed" } : selected);
       }
       if (capability === "automations.plans.pause")
@@ -119,11 +146,22 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     }),
     WorkbenchTimeZoneStatus: () => null,
     useModuleIcons: () => ({ kernel: true }),
-    useHasCapability: () => true,
+    useHasCapability: (name: string) => name !== "knowledge.jobs.read" || harness.knowledgeAllowed,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
     useCapability: (name: string, input?: { planId?: string | null }, options?: { enabled?: boolean }) => {
       switch (name) {
+        case "automations.terminal.approval.review":
+          return result({
+            revision: "r1",
+            target: "target",
+            command: "printf example",
+            shell: "sh",
+            space: { root: "fixture" },
+            approved: false,
+            approvalId: null,
+            rejected: harness.calls.some(({ capability }) => capability === "automations.terminal.approval.reject"),
+          });
         case "automations.plans.readOccurrence":
           if (harness.historical) {
             return result({
@@ -142,8 +180,29 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
               effects: [],
             });
           }
+          if (harness.sourceAccess)
+            return result({
+              ...occurrence,
+              effects: ["task-automation", "homecli-session", "task"].map((kind, i) => ({
+                ...occurrence.effects[i],
+                domainRef: { kind, id: "cached" },
+              })),
+            });
           return result(occurrence);
+        case "knowledge.jobs.read":
+          if (options?.enabled !== false) harness.jobReads++;
+          return result(undefined);
         case "automations.plans.history":
+          if (harness.receipts)
+            return result({
+              occurrences: [1, 2].map((n) => ({
+                ...occurrence.occurrence,
+                state: "no-change",
+                occurrenceId: harness.receiptPage + "-" + n,
+              })),
+              nextCursor: null,
+              planTitles: [{ planId: "plan-1", title: "当前整理", knowledgeConsolidation: true }],
+            });
           return result({
             occurrences: harness.historyFixture
               ? [
@@ -155,8 +214,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
             planTitles: [{ planId: "plan-1", title: "晨间提醒", knowledgeConsolidation: false }],
           });
         case "automations.plans.list":
+          harness.searchInputs.push((input as { query?: string }).query ?? "");
           return result({
             plans,
+            sources: ["automations", "kernel"],
             nextCursor: null,
             permissions: plans.map((row) => ({
               planId: row.planId,
@@ -188,7 +249,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         }
         case "vault.info":
           return result({ readOnly: harness.readOnly });
+        case "tasks.automation.receipt":
+          return result({ createdTaskId: "cached", executions: [] });
+        case "homecli.sessions.list":
+          return {
+            ...result([{ id: "cached", spaceId: "example" }]),
+            error: harness.sourceAccess === "revoked" ? new Error("denied") : null,
+          };
         case "tasks.read":
+          if (harness.sourceAccess)
+            return {
+              ...result({ id: "cached", title: "撤权前任务名" }),
+              error: harness.sourceAccess === "revoked" ? new Error("denied") : null,
+            };
           return result(
             (input as { id?: string } | undefined)?.id === "t1"
               ? { id: "t1", title: "核对采购", status: "open", readOnly: false }
@@ -296,12 +369,24 @@ beforeEach(() => {
     },
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const w = this.getAttribute("data-testid") === "plan-pane" ? width : 0;
+    const w = this.classList.contains("automations-plan-list-panel")
+      ? harness.panelWidth
+      : this.getAttribute("data-testid") === "plan-pane"
+        ? width
+        : 0;
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   harness.calls = [];
   harness.planReads = [];
   harness.historyFixture = false;
+  harness.receipts = false;
+  harness.receiptPage = "a";
+  harness.knowledgeAllowed = true;
+  harness.sourceAccess = null;
+  harness.jobReads = 0;
+  harness.focusRead = "changed";
+  harness.searchInputs = [];
+  harness.panelWidth = 1000;
   harness.readOnly = false;
   harness.hasHistory = false;
   harness.historical = null;
@@ -522,6 +607,7 @@ test("预览分别展示候选、真实跳过原因和超出展示范围的数�
 });
 
 test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 home 并保留原计划", async () => {
+  harness.focusRead = "same";
   const navigate = vi.fn();
   await act(() =>
     root.render(
@@ -550,6 +636,14 @@ test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 
   );
   await click(source);
   expect(navigate).toHaveBeenCalledWith("home");
+  expect(harness.calls).toContainEqual({ capability: "automations.plans.read", input: { planId: "plan-2" } });
+  navigate.mockClear();
+  for (const reason of ["revoked", "changed"] as const) {
+    harness.focusRead = reason;
+    await click(source);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="rule-detail"] [role="alert"]')).not.toBeNull();
+  }
 });
 
 test("创建弹窗的动作、目标、排期与领域选择器由可见标签精确命名", async () => {
@@ -1178,4 +1272,167 @@ test("保留挂载的自动化中心由来源账本再次打开同一计划时�
   expect(heading()?.textContent).toContain("晨间提醒");
   expect(document.activeElement).toBe(heading());
   expect(harness.calls).toEqual([]);
+});
+
+test("行内暂停只向有权计划开放，不打开详情并用返回修订撤销一次", async () => {
+  await mountDirectory();
+  expect(host.querySelector('button[aria-label="暂停计划 周报整理"]')).toBeNull();
+  const pause = host.querySelector('button[aria-label="暂停计划 晨间提醒"]');
+  expect(pause).not.toBeNull();
+  await click(pause);
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(
+    harness.calls.filter(({ capability }) => capability === "automations.plans.pause").map(({ input }) => input),
+  ).toEqual([expect.objectContaining({ planId: "plan-1", expectedRevision: "r1" })]);
+  const action = harness.feedback.mock.calls.find(([text]) => text === "计划已暂停")?.[2];
+  expect(action).toMatchObject({ duration: 5000, action: { label: "撤销" } });
+  await act(async () => {
+    action!.action!.onClick();
+    action!.action!.onClick();
+  });
+  expect(
+    harness.calls.filter(({ capability }) => capability === "automations.plans.resume").map(({ input }) => input),
+  ).toEqual([expect.objectContaining({ planId: "plan-1", expectedRevision: "pause-r2" })]);
+});
+test("只读资料库的行内操作不提供暂停", async () => {
+  harness.readOnly = true;
+  await mountDirectory();
+  expect(host.querySelector('button[aria-label="暂停计划 晨间提醒"]')).toBeNull();
+});
+test("目录筛选提供本页外的授权来源，显示已应用条件数并可清除", async () => {
+  await mountDirectory();
+  const trigger = () => host.querySelector('button[aria-label^="筛选计划"]')!;
+  const dialog = () => document.querySelector('[role="dialog"][aria-label="筛选计划"]')!;
+  await click(trigger());
+  const field = (name: string) =>
+    Array.from(dialog().querySelectorAll("select")).find((el) => el.labels?.[0]?.textContent === name)!;
+  expect(Array.from(field("来源").options).map((o) => o.value)).toEqual(["", "automations", "kernel"]);
+  for (const [name, value] of [
+    ["来源", "kernel"],
+    ["管理方式", "user"],
+  ] as const) {
+    await act(async () => {
+      const select = field(name);
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await click([...dialog().querySelectorAll("button")].find((el) => el.textContent === "应用筛选"));
+  expect(trigger().getAttribute("aria-label")).toContain("2");
+  await click(trigger());
+  expect(field("来源").value).toBe("kernel");
+  await click([...dialog().querySelectorAll("button")].find((el) => el.textContent === "清除筛选"));
+  expect(trigger().getAttribute("aria-label")).toBe("筛选计划");
+});
+
+test("计划检索即时回显，防抖后只提交最终关键词", async () => {
+  await mountDirectory();
+  vi.useFakeTimers();
+  try {
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="搜索计划"]')!;
+    const type = async (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    harness.searchInputs = [];
+    await type("晨");
+    await type("晨间");
+    expect(input.value).toBe("晨间");
+    expect(harness.searchInputs.filter(Boolean)).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    expect([...new Set(harness.searchInputs.filter(Boolean))]).toEqual(["晨间"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test("窄屏计划用标准卡片保留批量全选和可聚焦入口，宽屏保留表格", async () => {
+  harness.panelWidth = 390;
+  await mountDirectory();
+  expect(host.querySelector("table")).toBeNull();
+  expect(rowOf("晨间提醒").closest("article.hu-card")).not.toBeNull();
+  expect(host.querySelector('button[aria-label="暂停计划 晨间提醒"]')).not.toBeNull();
+  await click([...host.querySelectorAll("button")].find((el) => el.textContent === "批量操作"));
+  await click(host.querySelector('[aria-label="选择全部行"]'));
+  expect(host.textContent).toContain("已选择 2 项");
+  const opener = rowOf("晨间提醒");
+  opener.focus();
+  await click(opener);
+  expect(planDrawer()?.textContent).toContain("晨间提醒");
+});
+
+test("桌面审批可拒绝已核对的命令，旧修订禁用决策且拒绝不会批准", async () => {
+  const { TerminalPlanApproval } = await import("../src/ui/TerminalApproval.js");
+  const render = (revision: string) =>
+    act(async () => root.render(<TerminalPlanApproval planId="plan-1" revision={revision} />));
+  const reject = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "拒绝此命令");
+  await render("stale");
+  expect(reject()?.disabled).toBe(true);
+  await render("r1");
+  await click(reject());
+  expect(harness.calls).toEqual([
+    {
+      capability: "automations.terminal.approval.reject",
+      input: { planId: "plan-1", expectedRevision: "r1", target: "target", expectedApprovalId: null },
+    },
+  ]);
+  expect(host.textContent).toContain("本机已拒绝此命令");
+  expect(reject()).toBeUndefined();
+});
+
+test("同页整理回执仅一次查询精确计划与发生配对，拒绝错配并在撤权时清空", async () => {
+  harness.receipts = true;
+  const { OccurrenceHistory } = await import("../src/ui/OccurrenceHistory.js");
+  const render = () =>
+    act(async () =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <OccurrenceHistory active planId={null} openPlan={() => {}} back={() => {}} onNavigate={() => {}} />
+        </MotionProvider>,
+      ),
+    );
+  for (const page of ["a", "b"]) {
+    harness.receiptPage = page;
+    harness.calls = [];
+    await render();
+    expect(harness.calls).toEqual([
+      {
+        capability: "knowledge.jobs.list",
+        input: {
+          pairs: [
+            { planId: "plan-1", occurrenceId: page + "-1" },
+            { planId: "plan-1", occurrenceId: page + "-2" },
+          ],
+        },
+      },
+    ]);
+    expect(host.querySelector('[data-occurrence-id="' + page + '-1"]')?.textContent).toContain("无变化 · 暂无材料");
+    expect(host.querySelector('[data-occurrence-id="' + page + '-2"]')?.textContent).toContain("无法核对本次整理回执");
+  }
+  harness.calls = [];
+  harness.knowledgeAllowed = false;
+  await render();
+  expect(host.textContent).not.toContain("暂无材料");
+  expect(host.textContent).toContain("整理回执不可访问");
+  expect(harness.calls).toEqual([]);
+  expect(harness.jobReads).toBe(0);
+});
+
+test("任务和会话撤权后即使有缓存也不再显示来源标题和跳转", async () => {
+  const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
+  const render = () =>
+    act(async () =>
+      root.render(<OccurrenceDetail id="original-occurrence" expectedPlanId="plan-1" onNavigate={() => {}} />),
+    );
+  harness.sourceAccess = "allowed";
+  await render();
+  expect(host.textContent).toContain("撤权前任务名");
+  expect(host.textContent).toContain("打开原会话");
+  expect(host.textContent).toContain("打开原任务");
+  harness.sourceAccess = "revoked";
+  await render();
+  expect(host.textContent).not.toMatch(/撤权前任务名|打开原会话|打开原任务/);
+  expect(host.textContent).toContain("原任务不可访问");
 });

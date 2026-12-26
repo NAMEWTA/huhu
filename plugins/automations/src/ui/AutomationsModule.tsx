@@ -204,6 +204,7 @@ function AutomationCenter({
                   <OccurrenceHistory
                     key={historyPlan ?? "all-plans"}
                     active={view === "activations"}
+                    hostActive={hostActive}
                     planId={historyPlan}
                     showAll={() => setHistoryPlan(null)}
                     openPlan={(id) => {
@@ -220,6 +221,7 @@ function AutomationCenter({
                 node: (
                   <AutomationRuns
                     active={view === "runs"}
+                    hostActive={hostActive}
                     openPlan={openPlan}
                     onNavigate={onNavigate}
                     create={() => {
@@ -265,6 +267,7 @@ function AutomationCenter({
 type RunResultView = "execution" | "occurrences";
 
 function AutomationRuns({
+  hostActive,
   active,
   onNavigate,
   create,
@@ -272,6 +275,7 @@ function AutomationRuns({
 }: {
   active: boolean;
   openPlan(id: string): void;
+  hostActive: boolean;
   onNavigate: ModuleProps["onNavigate"];
   create(): void;
 }) {
@@ -312,6 +316,7 @@ function AutomationRuns({
             node: (
               <OccurrenceHistory
                 active={active && tab === "occurrences"}
+                hostActive={hostActive}
                 runs
                 planId={null}
                 openPlan={openPlan}

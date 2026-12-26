@@ -67,28 +67,58 @@ export function getBuiltinPlan(
   return row && decodePlanRecord(row);
 }
 
-export function readPlanPage(
-  database: DatabaseSync,
-  input: ListInput,
-  key: { at: string; id: string } | undefined,
-  sources: CurrentPlanSources,
-): PlanRecord[] {
+function planVisibility(sources: CurrentPlanSources, retired: boolean) {
   const where = ["vault_instance = ?"];
   const args: SQLInputValue[] = [sources.instance];
-  if (input.state !== "retired") where.push("state <> 'retired'");
+  if (!retired) where.push("state <> 'retired'");
   if (sources.external) {
     where.push(
       "json_extract(payload, '$.actionSnapshot.externalUse') <> 'none' AND action_id NOT IN (SELECT value FROM json_each(?))",
     );
     args.push(JSON.stringify(sources.externalDenied));
   }
+
+  if (sources.actingPlugin !== null) {
+    where.push("source_plugin = ?");
+    args.push(sources.actingPlugin);
+  }
+  return { where, args };
+}
+
+// Only the directory asks for facets. Exclude foreign owners before grouping,
+// then check one witness per source with the same policy as the page.
+export function readPlanSources(
+  database: DatabaseSync,
+  sources: CurrentPlanSources,
+  vaultId: string,
+  retired: boolean,
+  canRead: (plan: Plan) => boolean,
+): string[] {
+  const { where, args } = planVisibility(sources, retired);
+  if (retired) where.push("state = 'retired'");
+  where.push("json_extract(payload, '$.owner.vaultId') = ?");
+  args.push(vaultId);
+  return database
+    .prepare(`SELECT payload FROM plans WHERE ${where.join(" AND ")} GROUP BY source_plugin ORDER BY source_plugin`)
+    .all(...args)
+    .flatMap((row) => {
+      const plan = PlanSchema.parse(JSON.parse(String(row["payload"])));
+      return canRead(plan) ? [plan.source.plugin] : [];
+    });
+}
+export function readPlanPage(
+  database: DatabaseSync,
+  input: ListInput,
+  key: { at: string; id: string } | undefined,
+  sources: CurrentPlanSources,
+): PlanRecord[] {
+  const { where, args } = planVisibility(sources, input.state === "retired");
   const equal = (column: string, value: string | undefined) => {
     if (value !== undefined) {
       where.push(`${column} = ?`);
       args.push(value);
     }
   };
-  equal("source_plugin", sources.actingPlugin ?? undefined);
   equal("source_plugin", input.sourcePlugin);
   equal("object_kind", input.sourceObject?.kind);
   equal("object_id", input.sourceObject?.id);

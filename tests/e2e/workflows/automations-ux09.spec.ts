@@ -192,6 +192,14 @@ test("UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和�
       for (const width of [320, 390, 800, 1280]) {
         await page.setViewportSize({ width, height: 650 });
         await expect(target).toBeVisible();
+        if (width <= 390) {
+          await expect(directory.getByRole("table", { name: "计划列表" })).toHaveCount(0);
+          await expect(row(page, plan.planId).getByRole("article")).toBeVisible();
+          await expect(row(page, plan.planId).getByRole("button", { name: /^更多操作/ })).toBeVisible();
+        } else if (width === 1280) {
+          await expect(directory.getByRole("table", { name: "计划列表" })).toBeVisible();
+          await expect(row(page, plan.planId).getByRole("article")).toHaveCount(0);
+        }
         const geometry = await directory.evaluate((shell) => ({
           outerScroll: shell.scrollHeight - shell.clientHeight,
           pageScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,

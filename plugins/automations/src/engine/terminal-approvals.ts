@@ -7,7 +7,10 @@ import { z } from "zod";
 import { fixedTerminalSettings, terminalPlanTarget } from "./terminal-plan.js";
 
 const target = z.string().regex(/^[a-f0-9]{64}$/);
-const grant = z.strictObject({ id: z.uuidv4(), target });
+const grant = z.union([
+  z.strictObject({ id: z.uuidv4(), target }),
+  z.strictObject({ id: z.uuidv4(), rejectedTarget: target }),
+]);
 const plan = z.strictObject({ planId: z.uuidv4() });
 const expected = plan.extend({ expectedRevision: z.uuidv4() });
 const base = {
@@ -32,6 +35,7 @@ export const terminalApprovalDescriptors = {
       space: z.strictObject({ id: z.string(), revision: z.number().int(), root: z.string() }),
       approvalId: z.uuidv4().nullable(),
       approved: z.boolean(),
+      rejected: z.boolean(),
     }),
   }),
   approve: defineCapabilityDescriptor({
@@ -40,6 +44,15 @@ export const terminalApprovalDescriptors = {
     scope: "admin",
     title: "批准固定终端计划",
     description: "在本机批准所核对的计划修订和工作区。",
+    input: expected.extend({ target, expectedApprovalId: z.uuidv4().nullable() }),
+    output: z.strictObject({ approvalId: z.uuidv4() }),
+  }),
+  reject: defineCapabilityDescriptor({
+    ...base,
+    name: "automations.terminal.approval.reject",
+    scope: "admin",
+    title: "拒绝固定终端计划",
+    description: "在本机拒绝所核对的命令与工作区，不允许执行。",
     input: expected.extend({ target, expectedApprovalId: z.uuidv4().nullable() }),
     output: z.strictObject({ approvalId: z.uuidv4() }),
   }),
@@ -103,7 +116,7 @@ export function registerTerminalApprovals(
       const current = original(input.planId);
       if (
         current.revision !== input.expectedRevision ||
-        (next && terminalPlanTarget(api, current).target !== next.target)
+        (next && terminalPlanTarget(api, current).target !== ("target" in next ? next.target : next.rejectedTarget))
       )
         throw errors.versionConflict(current.revision);
     };
@@ -128,7 +141,8 @@ export function registerTerminalApprovals(
 
   function approved(plan: Plan) {
     const current = terminalPlanTarget(api, plan);
-    if (read(plan.planId)?.grant?.target !== current.target)
+    const decision = read(plan.planId)?.grant;
+    if (!decision || !("target" in decision) || decision.target !== current.target)
       throw errors.permissionDenied("固定终端计划尚未获得本机批准");
     return current;
   }
@@ -138,13 +152,25 @@ export function registerTerminalApprovals(
       assertDesktop(ctx);
       const current = terminalPlanTarget(api, original(planId));
       const prior = read(planId)?.grant;
-      return { ...current, approvalId: prior?.id ?? null, approved: prior?.target === current.target };
+      return {
+        ...current,
+        approvalId: prior?.id ?? null,
+        approved: !!prior && "target" in prior && prior.target === current.target,
+        rejected: !!prior && "rejectedTarget" in prior && prior.rejectedTarget === current.target,
+      };
     }),
   );
   api.defineCapability(
     bindCapability(terminalApprovalDescriptors.approve, async (ctx, input) => {
       const approvalId = randomUUID();
       await change(ctx, input, { id: approvalId, target: input.target });
+      return { approvalId };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(terminalApprovalDescriptors.reject, async (ctx, input) => {
+      const approvalId = randomUUID();
+      await change(ctx, input, { id: approvalId, rejectedTarget: input.target });
       return { approvalId };
     }),
   );

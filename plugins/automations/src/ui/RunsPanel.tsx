@@ -12,6 +12,7 @@ import {
   requestOpenTask,
   useCapability,
   useTaskAutomationViews,
+  useHasCapability,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
 } from "@huhu/workbench";
@@ -254,13 +255,15 @@ function ManagedRun({ row, onNavigate }: { row: RecentTaskRun; onNavigate: Navig
   const { dispatch, run } = row;
   const views = useTaskAutomationViews();
   const TaskRunDetails = views?.TaskRunDetails;
-  const task = useCapability<TaskDto>("tasks.read", { id: dispatch.taskId });
+  const allowed = useHasCapability("tasks.read");
+  const task = useCapability<TaskDto>("tasks.read", { id: dispatch.taskId }, { enabled: allowed });
+  const readable = allowed && !task.error && task.data?.id === dispatch.taskId;
   return (
     <section data-run-id={dispatch.runId}>
       <p role="status" data-testid="run-state">
         {views?.taskRunLabel(dispatch, run) ?? run?.state ?? dispatch.state}
       </p>
-      {onNavigate ? (
+      {onNavigate && readable ? (
         <Button
           onClick={() => {
             requestOpenTask(dispatch.taskId, { runId: dispatch.runId });
@@ -276,7 +279,7 @@ function ManagedRun({ row, onNavigate }: { row: RecentTaskRun; onNavigate: Navig
         </p>
       ) : null}
       {task.isPending ? <p role="status">正在读取原任务…</p> : null}
-      {task.data && !task.error && TaskRunDetails ? (
+      {task.data && readable && TaskRunDetails ? (
         <TaskRunDetails
           task={task.data}
           taskRefreshing={task.isFetching}

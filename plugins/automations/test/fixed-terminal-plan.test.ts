@@ -295,7 +295,33 @@ test("固定终端只接受桌面批准，拒绝额外指令或环境，命令�
         expectedApprovalId: null,
       }),
     ).toMatchObject({ ok: false });
+    const decision = {
+      planId: plan.planId,
+      expectedRevision: plan.revision,
+      target: review.target,
+      expectedApprovalId: null,
+    };
+    expect(await invoke("web:fixture", approvalName + "reject", decision)).toMatchObject({ ok: false });
+    expect(await invoke(desktop, approvalName + "reject", { ...decision, target: "f".repeat(64) })).toMatchObject({
+      ok: false,
+    });
+    const rejection = (await call(approvalName + "reject", decision)) as { approvalId: string };
+    expect(rejection.approvalId).toBeTruthy();
+    expect(await call(approvalName + "review", { planId: plan.planId })).toMatchObject({
+      approved: false,
+      rejected: true,
+      approvalId: rejection.approvalId,
+    });
+    expect(await call(planName + "runNow", request(plan))).toMatchObject({ outcome: "not-accepted" });
+    expect(await invoke(desktop, approvalName + "approve", decision)).toMatchObject({ ok: false });
     await approve(plan);
+    expect(
+      await invoke(desktop, approvalName + "reject", { ...decision, expectedApprovalId: rejection.approvalId }),
+    ).toMatchObject({ ok: false });
+    expect(await call(approvalName + "review", { planId: plan.planId })).toMatchObject({
+      approved: true,
+      rejected: false,
+    });
     const permitted = request(plan);
     expect(await call(planName + "runNow", permitted, "mcp")).toMatchObject({ outcome: "not-accepted" });
     expect(await invoke(desktop, planName + "runNow", { ...permitted, command: "printf forged" })).toMatchObject({

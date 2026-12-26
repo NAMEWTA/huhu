@@ -204,6 +204,11 @@ export class ScopedPlanManagement {
         if (filter && "planId" in filter) {
           match = "AND o.plan_id = ?";
           args.push(filter.planId);
+        } else if (filter && "pairs" in filter) {
+          match = `AND (o.occurrence_id, o.plan_id) IN (
+            SELECT value ->> '$.occurrenceId', value ->> '$.planId' FROM json_each(?)
+          )`;
+          args.push(JSON.stringify(filter.pairs));
         } else if (filter && "occurrenceId" in filter) {
           match = "AND o.occurrence_id = ?";
           args.push(filter.occurrenceId);
