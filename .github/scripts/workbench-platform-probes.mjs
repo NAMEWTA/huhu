@@ -1,25 +1,24 @@
-// Scoped disposable Linux A15 CI. No version, release, deployment, or whole-ticket acceptance.
+// Scoped, disposable Linux QA; no release, no 10k performance, no final acceptance.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { verifiedPalette } from "./workbench-a15-disabled-palette.mjs";
+import { cohorts, summarizeA22, unavailableA22 } from "./workbench-imap-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-a15-disabled-palette-fix-20261225";
-const b = "38fb1c345c992a14c21af01004625efceb208246";
-const original="ccb734a4dbae5a91e7ff2b88c66573800d35426e";
-const base = "998c51c56c18e4960feaee4a94ce745e60cafa1c";
-const mid = "e397dd3f296d51bb6860b936f9c241b0bccac1db";
-const tree = "252add211d4d57cc08c9cd00c16a45154cacf1cc";
+const ref = "refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225";
+const old = "46b3d18b2ff4cfb65af1e6bf88c7a66a707c71e0";
+const mid = "b76f503ac052b043b27355edf76d430f8a7e39f5";
+const b = "15c584dceece763109c13e298bba23f863638b4a";
+const origin = "4f86d2e146bf63c513ad229fbd73a044c1d0ee75";
 const approved = [
   ".github/workflows/ci.yml",
   ".github/scripts/workbench-admission.mjs",
   ".github/scripts/workbench-owned-command.py",
   ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-a15-disabled-palette.mjs",
+  ".github/scripts/workbench-a22-history-report.mjs",
 ].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -39,8 +38,8 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "verify all 20 synchronized palettes on the exact two-file A15 fix against the #461 red diagnostic; not the full acceptance",
-  productSource: b, productTree: tree, productBase: base,
+  purpose: "scoped A22 history UI exact old-red and new-green plus neighboring files, not final acceptance",
+  origin, old, mid, b,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
@@ -90,23 +89,26 @@ function validate() {
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  parent(e.GITHUB_SHA,b);
-  parent(b,original);
-  parent(original,mid);
-  parent(mid,base);
-  requirePaths(b,e.GITHUB_SHA,approved);
-  requirePaths(base,mid,["packages/workbench/src/shell/shell.css"]);
-  requirePaths(original,b,["packages/ui/src/styles/components/btn.css","packages/ui/src/styles/components/swipe-categories.css"]);
-  requirePaths(mid,original,["plugins/homecli/src/ui/TerminalPreferences.tsx","plugins/homecli/test/terminal-font.test.ts"]);
-  if(git(qa,"show","-s","--format=%T",b)!==tree) throw fail("A15 source tree differs");
-  report.workflowOnlyPaths=approved;
-  report.ancestry=[base,mid,original,b,e.GITHUB_SHA];
+  parent(e.GITHUB_SHA, b);
+  parent(b, mid);
+  parent(mid, old);
+  parent(old, origin);
+  requirePaths(b, e.GITHUB_SHA, approved);
+  requirePaths(origin, old, [cohorts[0].file, "packages/ui/test/review-line-spy.ts"]);
+  requirePaths(old, mid, [
+    "packages/ui/src/components/ReviewDiff.tsx",
+    "packages/ui/src/components/review-diff-model.ts",
+    "plugins/versioning/src/ui/VersioningModule.tsx",
+  ]);
+  requirePaths(mid, b, ["plugins/versioning/test/sync.test.ts"]);
+  report.workflowOnlyPaths = approved;
+  report.ancestry = [origin, old, mid, b, e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a15-palette-fix-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a22-history-first-pass-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
@@ -137,7 +139,6 @@ function initDirectory(mode) {
   e.TMPDIR = scratch;
   e.TMP = scratch;
   e.TEMP = scratch;
-  e.PLAYWRIGHT_BROWSERS_PATH = path.join(own,"browsers");
   checkProduct(null);
 }
 const writePublic = (name, value) => fs.writeFileSync(path.join(publicDir, name), JSON.stringify(value, null, 2) + "\n");
@@ -196,11 +197,29 @@ function stages() {
     { name: "pnpm-store", before: b, after: b, args: ["pnpm", "store", "path", "--store-dir=" + storeBase], seconds: 60 },
     { name: "frozen-install", before: b, after: b,
       args: ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + storeBase], seconds: 40 * 60 },
+    { name: "vitest-version", before: b, after: b, args: ["pnpm", "exec", "vitest", "--version"], seconds: 60 },
   ];
-  items.push({ name:"chromium", before:b, after:b, args:["pnpm","exec","playwright","install","chromium"], seconds:25*60, needs:["frozen-install"] });
-  items.push({ name:"real-palette-matrix", before:b, after:b, palette:true, data:path.join(own,"palette-private.json"),
-    args:["node",path.join(qa,".github/scripts/workbench-a15-disabled-palette.mjs"),"--diagnose",path.join(own,"palette-private.json")],
-    seconds:300, needs:["chromium"] });
+  const move = (name, before, after) => items.push({
+    name, before, after, args: ["git", "switch", "--detach", after], seconds: 120,
+  });
+  const tests = (label, sha, selection, expectedRed = false) => {
+    for (const cohort of selection) {
+      const name = label + "-" + cohort.key;
+      items.push({
+        name, before: sha, after: sha, cohort, expectedRed, seconds: cohort.seconds,
+        args: ["pnpm", "exec", "vitest", "run", cohort.file, "--maxWorkers=1", "--minWorkers=1",
+          "--reporter=default", "--reporter=json",
+          "--reporter=" + path.join(qa, ".github/scripts/workbench-a22-history-report.mjs"),
+          "--outputFile.json=" + path.join(own, name + ".json")],
+        privateReport: path.join(own, name + ".json"),
+        receiptFile: path.join(own, name + "-vitest-receipt.json"),
+      });
+    }
+  };
+  move("switch-old", b, old);
+  tests("old", old, [cohorts[0]], true);
+  move("switch-b", old, b);
+  tests("b", b, cohorts);
   return items;
 }
 function configureStore(log) {
@@ -215,7 +234,7 @@ function configureStore(log) {
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
-    selection: stage.palette ? "original shared control fixture (5 elements x 4 palettes)" : null,
+    selection: stage.cohort?.file ?? null, expectedRed: !!stage.expectedRed,
     status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
@@ -225,7 +244,6 @@ async function runStage(stage) {
     persist();
     return;
   }
-  if(stage.needs?.some(n=>report.stages.find(v=>v.name===n)?.status!=="passed")){record.reason="failed prerequisite";persist();return;}
   const log = path.join(own, stage.name + ".log");
   const stopFile = path.join(own, stage.name + ".stop");
   const supervisorFile = path.join(own, stage.name + "-supervisor.json");
@@ -260,7 +278,14 @@ async function runStage(stage) {
     if (stage.before && report.lockfile &&
         digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
       throw fail("frozen product lockfile changed between revisions");
-    if(stage.palette && fs.existsSync(stage.data))throw fail("unexpected previous palette report");
+    if (stage.cohort) {
+      if (report.vitest !== "3.2.7" ||
+          JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
+        throw fail("actual pinned Vitest version unverified before test");
+      if (fs.existsSync(stage.privateReport) || fs.existsSync(stage.receiptFile))
+        throw fail("unexpected previous private test report or receipt");
+      record.testSourceSha256 = digest(fs.readFileSync(path.join(product, stage.cohort.file)));
+    }
     if (!stage.args.every(safeToken)) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
     previous = samplePlatformResources(preflight);
@@ -272,6 +297,10 @@ async function runStage(stage) {
         cwd: stage.before ? product : qa,
         env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
           HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
+          ...(stage.cohort && {
+            HUHU_QA_CASE_FILE: stage.cohort.file, HUHU_QA_CASE_STAGE: stage.name, HUHU_QA_CASE_SHA: stage.before,
+            HUHU_QA_VITEST_RECEIPT: stage.receiptFile,
+          }),
         },
         detached: true,
         stdio: ["ignore", fd, fd],
@@ -311,7 +340,8 @@ async function runStage(stage) {
     record.exit = exit ?? null;
     if (!childError && !exit?.signal && Number.isInteger(exit?.code)) {
       if (!fs.existsSync(supervisorFile)) {
-        record.receiptPresence = { supervisor: false, palette: !!stage.data && fs.existsSync(stage.data) };
+        record.receiptPresence = { supervisor: false, vitest: !!stage.receiptFile && fs.existsSync(stage.receiptFile),
+          json: !!stage.privateReport && fs.existsSync(stage.privateReport) };
         throw fail("independent supervisor receipt missing; no case can be certified");
       }
       record.supervisor = readReceipt(supervisorFile, exit);
@@ -328,21 +358,35 @@ async function runStage(stage) {
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
     record.observedAfter = stage.after;
-    if(stage.palette){
-      try{record.tests=verifiedPalette(stage,exit.code,product);}
-      catch{record.tests={verdict:"incomplete",reason:"bound 20-row source fixture palette/method/cleanup not verified"};}
-      record.status=record.tests.verdict;record.reason=record.tests.reason;
-      writePublic("disabled-palette.json",record.tests);
-    } else {
-      if (exit.code !== 0) {
-        if(["product-build","chromium"].includes(stage.name)){ record.status="failed";record.reason="original bounded build or browser install failed";return; }
-        throw fail("owned setup or git command failed");
+    if (stage.cohort) {
+      // Missing/malformed JSON cannot establish even the designated red.
+      // Continue independent cohorts only because the owned child drained,
+      // resource observations passed, and the precise product remains clean.
+      try {
+        record.tests = summarizeA22(
+          stage.privateReport, log, stage.receiptFile, product, stage.name, stage.before,
+          stage.cohort, stage.expectedRed, exit.code,
+        );
+      } catch {
+        record.tests = unavailableA22(log, stage.cohort);
       }
+      record.status = record.tests.verdict;
+      record.reason = record.tests.reason;
+      writePublic(stage.name + "-cases.json", record.tests);
+    } else {
+      if (exit.code !== 0) throw fail("owned setup or git command failed");
       if (stage.name === "pnpm-version") {
         if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
         report.pnpm = "12.10.1";
       }
       if (stage.name === "pnpm-store") configureStore(log);
+      if (stage.name === "vitest-version") {
+        const actual = fs.readFileSync(log, "utf8").trim();
+        if (!/^vitest\/3\.2\.7(?: +[^\r\n]+)?$/.test(actual) ||
+            JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
+          throw fail("executed and installed Vitest versions differ from 3.2.7");
+        report.vitest = "3.2.7";
+      }
       if (stage.name === "frozen-install") {
         if (!e.HUHU_QA_PNPM_STORE_PATH || !fs.existsSync(path.join(product, "node_modules")))
           throw fail("actual frozen dependency installation unverified");
@@ -388,8 +432,8 @@ try {
     for (const stage of stages()) await runStage(stage);
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
-      report.stages.every((stage) => stage.status === "passed");
-    report.status = complete ? "isolated source fixture palette observations matched all 20 rows; not full acceptance" : "incomplete";
+      report.stages.every((stage) => stage.name === "old-ui" ? stage.status === "specified-old-red-confirmed" : stage.status === "passed");
+    report.status = complete ? "specified old UI red and five scoped product files green; not final acceptance" : "incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
     if (!complete) process.exitCode = 1;
   }

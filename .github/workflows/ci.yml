@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a15-palette-fix:
-    name: Scoped A15 corrected control palette versus the red baseline (not full acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a15-disabled-palette-fix-20261225'
+  a22-history-first-pass:
+    name: Scoped A22 old-red, history UI and neighboring tests (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 80
+    timeout-minutes: 120
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -31,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial bounded A15 20-row original control palette diagnosis
+      - name: Serial A22 exact UI red/green and four neighbor files
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a15-palette-fix-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a15-palette-fix-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a22-history-first-pass-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a22-history-first-pass-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a15-disabled-palette-fix-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a15-disabled-palette-fix-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

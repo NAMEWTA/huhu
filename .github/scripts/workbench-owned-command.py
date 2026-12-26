@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a15-disabled-palette-fix-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -147,23 +147,54 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    scope_for_stage = {
+        "old-ui": ("46b3d18b2ff4cfb65af1e6bf88c7a66a707c71e0", "plugins/versioning/test/workbench-motion.test.tsx"),
+        "b-ui": ("15c584dceece763109c13e298bba23f863638b4a", "plugins/versioning/test/workbench-motion.test.tsx"),
+        "b-graph": ("15c584dceece763109c13e298bba23f863638b4a", "packages/ui/test/commit-graph.test.ts"),
+        "b-history": ("15c584dceece763109c13e298bba23f863638b4a", "plugins/versioning/test/history.test.ts"),
+        "b-authorization": ("15c584dceece763109c13e298bba23f863638b4a", "plugins/versioning/test/domain-exposure.engine.test.ts"),
+        "b-sync": ("15c584dceece763109c13e298bba23f863638b4a", "plugins/versioning/test/sync.test.ts"),
+    }
+    revisions = {scope[0] for scope in scope_for_stage.values()}
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    out = root / "palette-private.json"
-    driver = qa / ".github/scripts/workbench-a15-disabled-palette.mjs"
-    setup = {"pnpm-version":["pnpm","--version"],"pnpm-store":["pnpm","store","path",store],
-             "frozen-install":["pnpm","install","--frozen-lockfile",store],
-             "chromium":["pnpm","exec","playwright","install","chromium"]}
-    new = (Path.cwd() == qa and argv == ["git","worktree","add","--detach",product,"38fb1c345c992a14c21af01004625efceb208246"]
-           and supervisor_receipt == root / "create-product-supervisor.json")
-    configured = any(argv == args and supervisor_receipt == root / (name + "-supervisor.json") for name,args in setup.items())
-    matrix = (argv == ["node",str(driver),"--diagnose",str(out)] and supervisor_receipt == root / "real-palette-matrix-supervisor.json"
-              and not out.exists() and not out.is_symlink() and driver.is_file() and driver.resolve() == driver)
-    if not (new or (Path.cwd() == Path(product) and (configured or matrix))):
+    expected_files = {scope[1] for scope in scope_for_stage.values()}
+    safe_test = False
+    reporter = "--reporter=" + str(Path(os.environ["GITHUB_WORKSPACE"]).resolve() /
+                                   ".github/scripts/workbench-a22-history-report.mjs")
+    if (
+        len(argv) == 11 and argv[:4] == ["pnpm", "exec", "vitest", "run"] and argv[4] in expected_files
+        and argv[5:10] == ["--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json", reporter]
+        and argv[10].startswith("--outputFile.json=")
+    ):
+        output = Path(argv[10].split("=", 1)[1])
+        vitest_receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
+        report_dir = Path(os.environ["HUHU_QA_REPORT_DIR"])
+        stage = os.environ["HUHU_QA_CASE_STAGE"]
+        safe_test = (
+            output == report_dir / (stage + ".json")
+            and vitest_receipt == report_dir / (stage + "-vitest-receipt.json")
+            and supervisor_receipt == report_dir / (stage + "-supervisor.json")
+            and len({output, vitest_receipt, supervisor_receipt}) == 3
+            and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
+            and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
+            and scope_for_stage.get(stage) == (os.environ["HUHU_QA_CASE_SHA"], argv[4])
+            and not output.exists() and not output.is_symlink()
+            and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
+        )
+    safe = (
+        (argv == ["git", "worktree", "add", "--detach", product, "15c584dceece763109c13e298bba23f863638b4a"]
+         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+        or (len(argv) == 4 and argv[:3] == ["git", "switch", "--detach"] and argv[3] in revisions
+            and Path.cwd() == Path(product))
+        or (Path.cwd() == Path(product) and (
+            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
+                     ["pnpm", "install", "--frozen-lockfile", store],
+                     ["pnpm", "exec", "vitest", "--version"]) or safe_test
+        ))
+    )
+    if not safe:
         finish("setup-failed", 125, True)
-    child_env = os.environ.copy()
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
