@@ -10,6 +10,9 @@ const harness = vi.hoisted(() => ({
   readOnly: false,
   planReads: [] as string[],
   historyFixture: false,
+  focusRead: "changed" as "same" | "changed" | "revoked",
+  searchInputs: [] as string[],
+  panelWidth: 1000,
   hasHistory: false,
   historical: null as "completed" | "failed" | "skipped" | null,
   revision: "r1",
@@ -87,6 +90,12 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       harness.calls.push({ capability, input });
       if (capability === "automations.plans.read") {
         const selected = plans.find(({ planId }) => planId === (input as { planId: string }).planId);
+        if (selected?.planId === "plan-2" && harness.focusRead !== "changed")
+          return Promise.resolve(
+            harness.focusRead === "revoked"
+              ? null
+              : { ...selected, source: { plugin: "kernel", object: { kind: "focus-session", id: "session" } } },
+          );
         return Promise.resolve(selected?.planId === "plan-2" ? { ...selected, revision: "changed" } : selected);
       }
       if (capability === "automations.plans.pause")
@@ -155,6 +164,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
             planTitles: [{ planId: "plan-1", title: "晨间提醒", knowledgeConsolidation: false }],
           });
         case "automations.plans.list":
+          harness.searchInputs.push((input as { query?: string }).query ?? "");
           return result({
             plans,
             sources: ["automations", "kernel"],
@@ -297,12 +307,19 @@ beforeEach(() => {
     },
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const w = this.getAttribute("data-testid") === "plan-pane" ? width : 0;
+    const w = this.classList.contains("automations-plan-list-panel")
+      ? harness.panelWidth
+      : this.getAttribute("data-testid") === "plan-pane"
+        ? width
+        : 0;
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   harness.calls = [];
   harness.planReads = [];
   harness.historyFixture = false;
+  harness.focusRead = "changed";
+  harness.searchInputs = [];
+  harness.panelWidth = 1000;
   harness.readOnly = false;
   harness.hasHistory = false;
   harness.historical = null;
@@ -523,6 +540,7 @@ test("预览分别展示候选、真实跳过原因和超出展示范围的数�
 });
 
 test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 home 并保留原计划", async () => {
+  harness.focusRead = "same";
   const navigate = vi.fn();
   await act(() =>
     root.render(
@@ -551,6 +569,14 @@ test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 
   );
   await click(source);
   expect(navigate).toHaveBeenCalledWith("home");
+  expect(harness.calls).toContainEqual({ capability: "automations.plans.read", input: { planId: "plan-2" } });
+  navigate.mockClear();
+  for (const reason of ["revoked", "changed"] as const) {
+    harness.focusRead = reason;
+    await click(source);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="rule-detail"] [role="alert"]')).not.toBeNull();
+  }
 });
 
 test("创建弹窗的动作、目标、排期与领域选择器由可见标签精确命名", async () => {
@@ -1230,4 +1256,42 @@ test("目录筛选提供本页外的授权来源，显示已应用条件数并�
   expect(field("来源").value).toBe("kernel");
   await click([...dialog().querySelectorAll("button")].find((el) => el.textContent === "清除筛选"));
   expect(trigger().getAttribute("aria-label")).toBe("筛选计划");
+});
+
+test("计划检索即时回显，防抖后只提交最终关键词", async () => {
+  await mountDirectory();
+  vi.useFakeTimers();
+  try {
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="搜索计划"]')!;
+    const type = async (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    harness.searchInputs = [];
+    await type("晨");
+    await type("晨间");
+    expect(input.value).toBe("晨间");
+    expect(harness.searchInputs.filter(Boolean)).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    expect([...new Set(harness.searchInputs.filter(Boolean))]).toEqual(["晨间"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test("窄屏计划用标准卡片保留批量全选和可聚焦入口，宽屏保留表格", async () => {
+  harness.panelWidth = 390;
+  await mountDirectory();
+  expect(host.querySelector("table")).toBeNull();
+  expect(rowOf("晨间提醒").closest("article.hu-card")).not.toBeNull();
+  expect(host.querySelector('button[aria-label="暂停计划 晨间提醒"]')).not.toBeNull();
+  await click([...host.querySelectorAll("button")].find((el) => el.textContent === "批量操作"));
+  await click(host.querySelector('[aria-label="选择全部行"]'));
+  expect(host.textContent).toContain("已选择 2 项");
+  const opener = rowOf("晨间提醒");
+  opener.focus();
+  await click(opener);
+  expect(planDrawer()?.textContent).toContain("晨间提醒");
 });
