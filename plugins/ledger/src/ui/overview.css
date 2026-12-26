@@ -1,4 +1,29 @@
 @layer modules {
+  .ledger-analysis-guide {
+    grid-column: 1 / -1;
+  }
+  .ledger-activity-guide {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-block: 1px solid var(--line);
+  }
+  .ledger-activity-guide article {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .ledger-analysis-guide h3,
+  .ledger-activity-guide h3 {
+    margin: 0;
+    font-size: inherit;
+  }
+  .ledger-activity-guide button {
+    margin-inline-start: auto;
+  }
+
   .ledger-overview-grid,
   .ledger-overview-analysis {
     display: grid;

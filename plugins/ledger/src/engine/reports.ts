@@ -1,8 +1,14 @@
-import { ledgerBusinessDate, type LedgerRecord } from "@huhu/contracts";
+import { errors, ledgerBusinessDate, type LedgerRecord } from "@huhu/contracts";
 import type { z } from "zod";
 import { financialHealth, scoreSavings } from "../shared/financial-health.js";
 import { loanSchedule } from "../shared/loan-schedule.js";
-import { reportPeriods, type ReportQuery, type ReportView } from "../shared/reports.js";
+import {
+  defaultHealthCategories,
+  type SaveReportsPreferences,
+  reportPeriods,
+  type ReportQuery,
+  type ReportView,
+} from "../shared/reports.js";
 import { balanceCheckpoints } from "./accounts.js";
 import { expenseBudgetTotals } from "./budgets.js";
 import { filteredRecords, legs } from "./records.js";
@@ -70,6 +76,22 @@ function chartLoans(state: BookState, currency: Currency, through: string) {
   });
 }
 
+export function reportPreferences(state: BookState) {
+  return { revision: state.book.revision, cards: state.reportCards, healthCategories: state.healthCategories };
+}
+export function saveReportPreferences(state: BookState, input: z.infer<typeof SaveReportsPreferences>) {
+  if (input.healthCategories !== undefined) {
+    const mapping = input.healthCategories;
+    if (mapping) {
+      const categories = new Set(state.dictionary.filter((row) => row.kind === "category").map((row) => row.id));
+      if ([...mapping.passiveIncome, ...mapping.insurance].some((id) => !categories.has(id)))
+        throw errors.invalidInput("财务健康分类不属于当前账本");
+    }
+    state.healthCategories = mapping;
+  }
+  if (input.cards) state.reportCards = input.cards;
+  return reportPreferences(state);
+}
 export function report(
   state: BookState,
   { from, to, currency, includeOffset, chartDetail }: z.output<typeof ReportQuery>,
@@ -144,6 +166,9 @@ export function report(
   const categories = new Map(
     state.dictionary.filter(({ kind }) => kind === "category").map(({ id, name }) => [id, name]),
   );
+  const mapping = state.healthCategories ?? defaultHealthCategories(categories);
+  const passive = new Set(mapping.passiveIncome);
+  const insurance = new Set(mapping.insurance);
   function categoryTotals(entries: Map<string, Category> | undefined) {
     return [...(entries?.values() ?? [])]
       .sort((a, b) => (a.amount === b.amount ? (a.id ?? "").localeCompare(b.id ?? "") : a.amount > b.amount ? -1 : 1))
@@ -214,12 +239,9 @@ export function report(
         };
       });
       const closing = netWorth.at(-1)!;
-      const byCategory = (kind: Category["kind"], names: string[]) =>
+      const byCategory = (kind: Category["kind"], ids: ReadonlySet<string>) =>
         [...group.categories.values()].reduce(
-          (sum, entry) =>
-            entry.kind === kind && entry.id && names.includes(categories.get(entry.id) ?? "")
-              ? sum + entry.amount
-              : sum,
+          (sum, entry) => (entry.kind === kind && entry.id && ids.has(entry.id) ? sum + entry.amount : sum),
           0n,
         );
       const sumBalances = (types: string[]) =>
@@ -264,8 +286,8 @@ export function report(
             liquid: sumBalances(["cash", "bank", "wallet"]),
             investment: sumBalances(["investment"]),
             monthlyPayment,
-            passiveIncome: byCategory("income", ["投资收益", "分红"]),
-            insurance: byCategory("expense", ["保险"]),
+            passiveIncome: byCategory("income", passive),
+            insurance: byCategory("expense", insurance),
             ...expenseBudgetTotals(state, group.flows, currency, from, to),
           }),
         },

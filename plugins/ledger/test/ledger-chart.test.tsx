@@ -56,6 +56,7 @@ test("未改变的月序列共用绘图参数和事件绑定，点击用最新�
       });
     const first = vi.fn(),
       next = vi.fn();
+    await import("../src/ui/LedgerCanvas.js");
     await render("CNY", first);
     await vi.waitFor(() => expect(harness.last).toBeDefined());
     const initial = harness.last!;

@@ -1,9 +1,9 @@
 import { LedgerAccount, ledgerDecimalToMinor } from "@huhu/contracts";
-import { Button, Dialog, DialogPresence, Select } from "@huhu/ui";
+import { Field, Button, Dialog, DialogPresence, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
 import { useId, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
-import { bookVersion, currencies, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
+import { bookVersion, currencies, fieldValue, useLedgerAction } from "./primitives.js";
 
 type AccountRow = AccountsView["accounts"][number];
 export const accountTypes: Record<AccountRow["type"], string> = {
@@ -16,16 +16,17 @@ export const accountTypes: Record<AccountRow["type"], string> = {
 };
 
 export function AccountTypeField({ type }: { type?: AccountRow["type"] | undefined }) {
+  const fieldId = useId();
   return (
-    <LedgerField label="账户类型">
-      <Select name="type" defaultValue={type ?? "bank"}>
+    <Field htmlFor={fieldId + "-type"} label="账户类型">
+      <Select id={fieldId + "-type"} name="type" defaultValue={type ?? "bank"}>
         {LedgerAccount.shape.type.options.map((key) => (
           <option key={key} value={key}>
             {accountTypes[key]}
           </option>
         ))}
       </Select>
-    </LedgerField>
+    </Field>
   );
 }
 
@@ -104,26 +105,32 @@ export function useAccountEditor(view: AccountsView | undefined, disabled: boole
               <p className="ledger-form-book" title={book.name}>
                 所属账本 · {book.name}
               </p>
-              <LedgerField label="账户名称">
+              <Field htmlFor={formId + "-name"} label="账户名称">
                 <input
+                  id={formId + "-name"}
                   name="name"
                   required
                   maxLength={100}
                   defaultValue={row?.name}
                   placeholder="例如工资卡、微信、现金"
                 />
-              </LedgerField>
+              </Field>
               <div className="ledger-account-fields">
                 <AccountTypeField type={row?.type} />
-                <LedgerField label="账户币种">
-                  <Select name="currency" defaultValue={row?.currency ?? book.defaultCurrency} disabled={!!row}>
+                <Field htmlFor={formId + "-currency"} label="账户币种">
+                  <Select
+                    id={formId + "-currency"}
+                    name="currency"
+                    defaultValue={row?.currency ?? book.defaultCurrency}
+                    disabled={!!row}
+                  >
                     {[...new Set([book.defaultCurrency, row?.currency ?? book.defaultCurrency, ...currencies])].map(
                       (value) => (
                         <option key={value}>{value}</option>
                       ),
                     )}
                   </Select>
-                </LedgerField>
+                </Field>
               </div>
               {(["accountTypeId", "bankId"] as const).map((key) => {
                 const kind = key === "accountTypeId" ? "account-type" : "bank";
@@ -132,8 +139,12 @@ export function useAccountEditor(view: AccountsView | undefined, disabled: boole
                 );
                 if (!choices.length) return null;
                 return (
-                  <LedgerField key={key} label={key === "accountTypeId" ? "自定义账户类型" : "银行"}>
-                    <Select name={key} defaultValue={row?.labels[key] ?? ""}>
+                  <Field
+                    htmlFor={formId + "-label-" + key}
+                    key={key}
+                    label={key === "accountTypeId" ? "自定义账户类型" : "银行"}
+                  >
+                    <Select id={formId + "-label-" + key} name={key} defaultValue={row?.labels[key] ?? ""}>
                       <option value="">未选择</option>
                       {choices.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -141,14 +152,14 @@ export function useAccountEditor(view: AccountsView | undefined, disabled: boole
                         </option>
                       ))}
                     </Select>
-                  </LedgerField>
+                  </Field>
                 );
               })}
               {!row && (
                 <div className="ledger-account-fields">
-                  <LedgerField label="期初余额">
-                    <input name="balance" inputMode="decimal" required defaultValue="0" />
-                  </LedgerField>
+                  <Field htmlFor={formId + "-balance"} label="期初余额">
+                    <input id={formId + "-balance"} name="balance" inputMode="decimal" required defaultValue="0" />
+                  </Field>
                   <CalendarDateField
                     label="期初业务日"
                     showLabel

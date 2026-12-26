@@ -1,4 +1,4 @@
-import { type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
+import { Field, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
 import { useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useState, type FormEvent } from "react";
@@ -6,7 +6,7 @@ import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import type { ReviewDraft, ReviewNote } from "../shared/references.js";
 import { ReportQuery, type ReportView } from "../shared/reports.js";
-import { fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
+import { fieldValue, useLedgerAction } from "./primitives.js";
 import { useNotesState, type OpenResource } from "./useNotesState.js";
 
 type ReviewQuery = z.infer<typeof ReportQuery>;
@@ -135,14 +135,18 @@ export function PeriodReview({
                 required
                 onChange={(value) => change({ to: value ?? "" })}
               />
-              <LedgerField label="复盘币种">
-                <Select value={fields.currency} onChange={(event) => change({ currency: event.currentTarget.value })}>
+              <Field htmlFor={formId + "-currency"} label="复盘币种">
+                <Select
+                  id={formId + "-currency"}
+                  value={fields.currency}
+                  onChange={(event) => change({ currency: event.currentTarget.value })}
+                >
                   <option value="">分别汇总所有币种</option>
                   {currencies.map((currency) => (
                     <option key={currency}>{currency}</option>
                   ))}
                 </Select>
-              </LedgerField>
+              </Field>
             </div>
             <div className="ledger-budget-options">
               <label>
@@ -166,8 +170,9 @@ export function PeriodReview({
             <pre className="ledger-review-markdown" aria-label="Markdown 预览正文">
               {draft.markdown}
             </pre>
-            <LedgerField label="复盘笔记名称">
+            <Field htmlFor={formId + "-name"} label="复盘笔记名称">
               <input
+                id={formId + "-name"}
                 name="name"
                 required
                 maxLength={100}
@@ -175,7 +180,7 @@ export function PeriodReview({
                 onChange={(event) => setName(event.currentTarget.value)}
                 disabled={locked || busy || !notes.available || !!result}
               />
-            </LedgerField>
+            </Field>
           </form>
         )}
         {result && (

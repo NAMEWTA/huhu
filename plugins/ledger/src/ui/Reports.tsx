@@ -1,25 +1,25 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { FileInput, DialogPresence, Banner, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import { Field, FileInput, DialogPresence, Banner, Card, ChoiceSwitch, Select, useRetainedValue } from "@huhu/ui";
 import { CalendarDateRangeField } from "@huhu/ui/date-controls";
 import { Button } from "@huhu/ui/controls";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
-import { useContext, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useId, useContext, useState } from "react";
 import type { Book } from "../shared/books.js";
 import type { RecordFilters, RecordsPage } from "../shared/entries.js";
 import { calendarMonth, HolidayData, ReportQuery, type ReportView } from "../shared/reports.js";
+import { HealthCategoryDialog } from "./HealthCategoryDialog.js";
 import { PeriodReview } from "./PeriodReview.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMoneySummary, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { ReportTable } from "./LedgerChart.js";
 import { ReportActivity } from "./ReportActivity.js";
-import { BalanceCharts, HealthChart } from "./ReportCharts.js";
-
-import { displayMoney, LedgerField, useLedgerAction } from "./primitives.js";
-
+import { HealthChart } from "./ReportCharts.js";
+import { displayMoney, useLedgerAction } from "./primitives.js";
+import { useRecordDrill } from "./RecordDrill.js";
+import { BalanceCharts } from "./BalanceCharts.js";
 type Currency = ReportView["currencies"][number];
 type Filter = { currency: Currency; includeOffset: boolean };
-export type Drill = { title: string; filters: RecordFilters };
 const day = 86_400_000;
 
 function useScope(book: Book) {
@@ -39,9 +39,11 @@ function ScopeFields({
   setScope(scope: Filter): void;
   currencies: Currency[];
 }) {
+  const fieldId = useId();
   return (
-    <LedgerField label="报表币种">
+    <Field htmlFor={fieldId + "-currency"} label="报表币种">
       <Select
+        id={fieldId + "-currency"}
         value={scope.currency}
         onChange={(event) => {
           const currency = currencies.find((value) => value === event.currentTarget.value);
@@ -52,7 +54,7 @@ function ScopeFields({
           <option key={value}>{value}</option>
         ))}
       </Select>
-    </LedgerField>
+    </Field>
   );
 }
 
@@ -67,81 +69,6 @@ function OffsetSwitch({ scope, setScope }: { scope: Filter; setScope(scope: Filt
       <span aria-hidden>包含已平账流水</span>
     </div>
   );
-}
-
-function RecordDrill({ book, controller }: { book: Book; controller: Ref<(drill: Drill) => void> }) {
-  const [drill, setDrill] = useState<Drill | null>(null);
-  const [open, setOpen] = useState(false);
-  const [page, setPage] = useState(1);
-  useImperativeHandle(
-    controller,
-    () => (next: Drill) => {
-      setDrill(next);
-      setPage(1);
-      setOpen(true);
-    },
-    [],
-  );
-  const data = useCapability<RecordsPage>(
-    "ledger.records.list",
-    { bookId: book.id, filters: drill?.filters, page },
-    { enabled: open },
-  );
-  return (
-    <Dialog
-      open={open}
-      title={drill?.title ?? "流水明细"}
-      wide
-      onClose={() => setOpen(false)}
-      onClosed={() => setDrill(null)}
-    >
-      {data.isPending ? <p role="status">正在读取明细…</p> : null}
-      {data.error ? <p role="alert">{data.error.message}</p> : null}
-      {data.data && drill ? (
-        <>
-          <p role="status">{data.data.total} 笔</p>
-          <ReportTable title={drill.title}>
-            <thead>
-              <tr>
-                <th scope="col">业务日期</th>
-                <th scope="col">事项</th>
-                <th scope="col">金额</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.data.rows.map(({ businessDate, title, record }) => (
-                <tr key={record.id} data-row-key={record.id}>
-                  <td>{businessDate}</td>
-                  <th scope="row">{title}</th>
-                  <td className="ledger-amount">
-                    <RecordAmount record={record} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </ReportTable>
-          {data.data.total > data.data.pageSize ? (
-            <nav className="hu-toolbar" aria-label="流水明细分页">
-              <Button disabled={page === 1} onClick={() => setPage(page - 1)}>
-                上一页
-              </Button>
-              <Button disabled={page * data.data.pageSize >= data.data.total} onClick={() => setPage(page + 1)}>
-                下一页
-              </Button>
-            </nav>
-          ) : null}
-        </>
-      ) : null}
-    </Dialog>
-  );
-}
-
-export function useRecordDrill(book: Book) {
-  const controller = useRef<((drill: Drill) => void) | null>(null);
-  return {
-    showDrill: (drill: Drill) => controller.current?.(drill),
-    drillDialog: <RecordDrill book={book} controller={controller} />,
-  };
 }
 
 export function LedgerReports({
@@ -160,6 +87,7 @@ export function LedgerReports({
     selectedDates ??
     (today ? ledgerMonthRange(today, selectedDates === null ? undefined : navigation?.month) : { from: "", to: "" });
   const { showDrill, drillDialog } = useRecordDrill(book);
+  const [mapping, setMapping] = useState(false);
   const [review, setReview] = useState(false);
   const input = { bookId: book.id, ...dates, ...scope, chartDetail: true };
   const valid = Boolean(zone) && ReportQuery.safeParse(input).success;
@@ -179,6 +107,7 @@ export function LedgerReports({
           {row && (row.transferInMinor !== "0" || row.transferOutMinor !== "0") && (
             <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>
           )}
+          {!readOnly && book.status === "active" && <Button onClick={() => setMapping(true)}>财务健康分类</Button>}
           <Button onClick={() => setReview(true)}>期间复盘</Button>
         </>
       }
@@ -199,6 +128,15 @@ export function LedgerReports({
       }
       toolbarEnd={<OffsetSwitch scope={scope} setScope={setScope} />}
     >
+      <DialogPresence>
+        {(presentation) =>
+          mapping &&
+          !readOnly &&
+          book.status === "active" && (
+            <HealthCategoryDialog bookId={book.id} presentation={presentation} close={() => setMapping(false)} />
+          )
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           review && (
@@ -275,6 +213,7 @@ export function LedgerReports({
 }
 
 export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boolean }) {
+  const fieldId = useId();
   const { today, zone, settings, scope, setScope } = useScope(book);
   const navigation = useContext(LedgerNavigationContext);
   const [selectedMonth, setMonth] = useState<string>(navigation?.month ?? "");
@@ -463,8 +402,9 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
             </p>
           ) : null}
           {!readOnly && book.status === "active" ? (
-            <LedgerField label="导入离线节假日 JSON">
+            <Field htmlFor={fieldId + "-holidays"} label="导入离线节假日 JSON">
               <FileInput
+                id={fieldId + "-holidays"}
                 accept=".json,application/json"
                 disabled={action.working}
                 onChange={(event) => {
@@ -473,7 +413,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
                   if (file) void importHolidays(file);
                 }}
               />
-            </LedgerField>
+            </Field>
           ) : null}
           {feedback ? <Banner tone="blue">{feedback}</Banner> : null}
         </div>

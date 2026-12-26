@@ -1,5 +1,5 @@
 import { useEngine, useQueryClient } from "@huhu/workbench";
-import { cloneElement, useId, useLayoutEffect, useState, type ReactElement } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { Book } from "../shared/books.js";
 export { displayMoney } from "../shared/money.js";
 
@@ -23,19 +23,6 @@ export function downloadFile(fileName: string, content: Blob) {
   link.download = fileName;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
-}
-
-export function LedgerField({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
-  const fallback = useId();
-  const id = children.props.id ?? fallback;
-  return (
-    <div className="hu-field">
-      <label className="hu-field-label" htmlFor={id}>
-        {label}
-      </label>
-      {cloneElement(children, { id })}
-    </div>
-  );
 }
 
 /**
@@ -63,6 +50,19 @@ export function useNarrowContainer(maxWidth: number) {
   return { narrow, attach };
 }
 
+// 每次写入都会改变账本版本，包括使用它做并发检查的明细和偏好。
+export function refreshBook(queries: ReturnType<typeof useQueryClient>, vaultId: string, input: unknown) {
+  const bookId = (input as { bookId?: string } | undefined)?.bookId;
+  return queries.invalidateQueries({
+    predicate: ({ queryKey: [vault, name, params] }) =>
+      vault === vaultId &&
+      (name === "ledger.books.list" ||
+        (!!bookId &&
+          typeof name === "string" &&
+          name.startsWith("ledger.") &&
+          (params as { bookId?: string } | undefined)?.bookId === bookId)),
+  });
+}
 export function useLedgerAction() {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -76,11 +76,7 @@ export function useLedgerAction() {
         write,
         ...(intentKey && { intentKey, idempotencyKey: intentKey }),
       });
-      if (write)
-        await queries.invalidateQueries({
-          predicate: ({ queryKey: [vault, name] }) =>
-            vault === engine.vaultId && typeof name === "string" && name.startsWith("ledger."),
-        });
+      if (write) await refreshBook(queries, engine.vaultId, input);
       return reply;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "账本操作失败");

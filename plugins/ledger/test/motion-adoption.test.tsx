@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
 import { LedgerMoneySummary, RecordAmount, ledgerMonthRange } from "../src/ui/presentation.js";
-import { LedgerCalendar, useRecordDrill } from "../src/ui/Reports.js";
+import { LedgerCalendar } from "../src/ui/Reports.js";
+import { useRecordDrill } from "../src/ui/RecordDrill.js";
 import { HealthChart, MonthlyTrend } from "../src/ui/ReportCharts.js";
 import type { DictionaryItem } from "../src/shared/entries.js";
 import type { RecordFilterDraft } from "../src/ui/Records.js";
@@ -19,6 +20,7 @@ const harness = vi.hoisted(() => ({
   cancelFailure: false,
   calendarResponseLost: false,
   recordQueries: [] as unknown[],
+  budgetQueries: [] as unknown[],
   reads: [] as string[],
   records: undefined as unknown,
   recordSearchPending: false,
@@ -64,6 +66,17 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         { id: "summary", visible: false },
       ],
     },
+    "ledger.budgets.list": {
+      revision: "1",
+      budgets: [],
+      totals: ["CNY", "USD"].map((currency) => ({
+        type: "fixed",
+        direction: "expense",
+        currency,
+        actualMinor: "200",
+        limitMinor: "300",
+      })),
+    },
     "ledger.overview.activity": {
       budgetTotals: [],
       recurring: { rules: 0, enabled: 0, failedPeriods: 0 },
@@ -99,6 +112,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useCapability: (capability: string, input: unknown, options?: { enabled?: boolean }) => {
       if (options?.enabled !== false) harness.reads.push(capability);
       if (capability === "ledger.records.list") harness.recordQueries.push(input);
+      if (capability === "ledger.budgets.list" && options?.enabled !== false) harness.budgetQueries.push(input);
       const isPending =
         capability === "ledger.records.list" &&
         harness.recordSearchPending &&
@@ -187,6 +201,7 @@ beforeEach(() => {
   harness.calendarResponseLost = false;
   harness.saved = undefined;
   harness.recordQueries = [];
+  harness.budgetQueries = [];
   harness.reads = [];
   harness.recordSearchPending = false;
   harness.recordDictionary = [];
@@ -982,14 +997,14 @@ test("U07 按业务日截取当月，其他月份包含闰日和跨年边界", (
 
 test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值并支持减少动效", async () => {
   const open = vi.fn();
-  const render = (net: string, label: string, reduced = false) =>
+  const render = (net: string, label: string, reduced = false, balance = "900719925474099301") =>
     act(() =>
       root.render(
         <MotionProvider preference={reduced ? "reduced" : "full"}>
           <LedgerMoneySummary
             label={label}
             currency="CNY"
-            balanceMinor="900719925474099301"
+            balanceMinor={balance}
             incomeMinor="0"
             expenseMinor="120"
             netMinor={net}
@@ -1028,6 +1043,9 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
   await render("0", "本月");
   expect(action.getAttribute("aria-label")).toBe("本月结余 CNY 0.00，查看流水");
   expect(animations[3]).toHaveBeenCalledOnce();
+  await render("0", "本月", false, "900719925474099302");
+  expect(digits[0]?.textContent).toBe("9,007,199,254,740,993.02");
+  expect(animations.map((animate) => animate.mock.calls.length)).toEqual([1, 0, 0, 1]);
 });
 
 test("U07 跨币种转账两端分别保留零位和三位小数以及方向", async () => {
@@ -1152,4 +1170,41 @@ test("总览三项都为空时保留一条指引和三种操作", async () => {
   }
   expect(onSection).toHaveBeenCalledWith("budgets");
   expect(onCycle.mock.calls).toEqual([["fixed"], ["loan"]]);
+});
+
+test("预算标签指向原生控件，币种切换复用同一期间的完整汇总", async () => {
+  const { LedgerBudgets } = await import("../src/ui/Budgets.js");
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <LedgerBudgets
+          book={{
+            id: "b1",
+            name: "个人账本",
+            status: "active",
+            defaultCurrency: "CNY",
+            revision: "1",
+            schemaVersion: 1,
+          }}
+          readOnly={false}
+          openResource={vi.fn()}
+        />
+      </MotionProvider>,
+    ),
+  );
+  const labels = [...host.querySelectorAll<HTMLLabelElement>('form[aria-label="筛选预算"] label')];
+  expect(labels.map((label) => label.textContent)).toEqual(["预算年份", "预算月份", "预算币种"]);
+  expect(new Set(labels.map((label) => label.control?.id)).size).toBe(3);
+  for (const label of labels) expect(label.control).not.toBeNull();
+  const currency = labels[2]!.control as HTMLSelectElement;
+  expect(host.textContent).toContain("CNY 2.00");
+  await act(async () => {
+    currency.value = "USD";
+    currency.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const totals = host.querySelector(".ledger-budget-totals");
+  expect(totals?.textContent).not.toContain("CNY");
+  expect(totals?.textContent).toContain("USD 2.00");
+  expect(harness.budgetQueries.length).toBeGreaterThan(0);
+  for (const input of harness.budgetQueries) expect(input).toEqual({ bookId: "b1", year: "2026", month: "12" });
 });

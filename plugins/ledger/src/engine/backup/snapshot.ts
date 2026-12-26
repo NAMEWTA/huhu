@@ -55,6 +55,13 @@ export function validateBookRelations(state: StoredBookState) {
   const hasAccount = (id: string, currency: string) => accounts.get(id)?.currency === currency;
   const dimension = (id: string | null, kind: string) => id === null || dictionary.get(id)?.kind === kind;
   if (
+    state.healthCategories &&
+    [...state.healthCategories.passiveIncome, ...state.healthCategories.insurance].some(
+      (id) => !dimension(id, "category"),
+    )
+  )
+    throw invalid("财务健康分类不存在");
+  if (
     state.bases.some(({ accountId }) => !accounts.has(accountId)) ||
     Object.entries(state.accountLabels).some(
       ([id, row]) =>
@@ -157,6 +164,7 @@ export function selectModules(state: StoredBookState, modules: readonly BackupMo
     accounts: has("accounts") ? state.accounts : [],
     bases: has("accounts") ? state.bases : [],
     dictionary: has("accounts") ? state.dictionary : [],
+    healthCategories: has("accounts") ? state.healthCategories : null,
     accountLabels: has("accounts") ? state.accountLabels : {},
     records: includeRecords ? state.records.map((row) => (includeFiles ? row : { ...row, attachmentIds: [] })) : [],
     recordTitles: includeRecords ? state.recordTitles : {},
@@ -200,6 +208,11 @@ export function remapBook(source: StoredBookState, sourceAttachments: ReadonlyMa
   state.accounts = state.accounts.map((row) => ({ ...row, id: idFor(row.id), bookId }));
   state.bases = state.bases.map((row) => ({ ...row, bookId, accountId: idFor(row.accountId), revision: randomUUID() }));
   state.dictionary = state.dictionary.map((row) => ({ ...row, id: idFor(row.id), bookId }));
+  if (state.healthCategories)
+    state.healthCategories = {
+      passiveIncome: state.healthCategories.passiveIncome.map(idFor),
+      insurance: state.healthCategories.insurance.map(idFor),
+    };
   state.records = state.records.map((row) => {
     const common = {
       id: idFor(row.id),

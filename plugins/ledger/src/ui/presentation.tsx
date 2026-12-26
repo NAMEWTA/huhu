@@ -79,7 +79,7 @@ function SummaryValue({ amount, currency }: { amount: string; currency: string }
   const value = displayGroupedMoney(amount, currency).slice(currency.length + 1);
   const [integer, fraction] = value.split(".");
   const digits = useRef<HTMLSpanElement>(null);
-  useValueChangeMotion(digits, value);
+  useValueChangeMotion(digits, currency + value);
   return (
     <strong className="ledger-amount" data-minor={amount}>
       <span className="ledger-unit">{currency}</span>{" "}

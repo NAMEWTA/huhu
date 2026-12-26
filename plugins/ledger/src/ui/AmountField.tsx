@@ -1,4 +1,5 @@
 import { ledgerMinorToDecimal } from "@huhu/contracts";
+import { Field } from "@huhu/ui";
 import { useId } from "react";
 
 export type AmountName = "amount" | "toAmount";
@@ -19,10 +20,7 @@ export function AmountField({
   const id = useId();
   const incoming = name === "toAmount";
   return (
-    <div className="hu-field">
-      <label className="hu-field-label" htmlFor={id}>
-        {incoming ? "转入实际金额" : "金额"}
-      </label>
+    <Field label={incoming ? "转入实际金额" : "金额"} htmlFor={id}>
       <div className="ledger-amount-input">
         <input
           id={id}
@@ -37,6 +35,6 @@ export function AmountField({
         />
         {currency && <span id={id + "-currency"}>{currency}</span>}
       </div>
-    </div>
+    </Field>
   );
 }

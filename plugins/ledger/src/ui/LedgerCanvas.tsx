@@ -3,7 +3,7 @@ import { GridComponent, LegendComponent, RadarComponent, TooltipComponent } from
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
-import type { RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import ReactECharts from "echarts-for-react/esm/core.js";
 
 echarts.use([
@@ -18,6 +18,8 @@ echarts.use([
   CanvasRenderer,
 ]);
 
+const replaceMerge = ["series"];
+const style = { width: "100%", height: "100%" };
 export type ChartSelection = { componentType: string; dataIndex: number; seriesIndex: number };
 
 export default function LedgerCanvas({
@@ -29,24 +31,32 @@ export default function LedgerCanvas({
   chartRef: RefObject<ReactECharts | null>;
   onSelect?: ((point: ChartSelection) => void) | undefined;
 }) {
+  const current = useRef(onSelect);
+  useLayoutEffect(() => {
+    current.current = onSelect;
+  }, [onSelect]);
+  const selectable = !!onSelect;
+  const onEvents = useMemo(
+    () =>
+      selectable
+        ? {
+            click: (point: ChartSelection) => {
+              if (point.componentType === "series") current.current?.(point);
+            },
+          }
+        : {},
+    [selectable],
+  );
   return (
     <ReactECharts
       echarts={echarts}
       option={option}
-      replaceMerge={["series"]}
+      replaceMerge={replaceMerge}
       lazyUpdate
       autoResize={false}
       ref={chartRef}
-      onEvents={
-        onSelect
-          ? {
-              click: (point: ChartSelection) => {
-                if (point.componentType === "series") onSelect(point);
-              },
-            }
-          : {}
-      }
-      style={{ width: "100%", height: "100%" }}
+      onEvents={onEvents}
+      style={style}
     />
   );
 }

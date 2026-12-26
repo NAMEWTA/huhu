@@ -1,4 +1,4 @@
-import { FileInput, DialogPresence, type DialogPresentation, Card, Dialog, Select } from "@huhu/ui";
+import { Field, FileInput, DialogPresence, type DialogPresentation, Card, Dialog, Select } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import {
   useCapability,
@@ -8,21 +8,18 @@ import {
 } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import {
-  backupModuleLabels,
-  backupModules,
   maxLedgerArchiveBytes,
   missingBackupModules,
   type BackupDecision,
   type BackupModule,
   type BackupPreview,
-  type ExportedBackup,
 } from "../shared/backups.js";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
 import { LedgerLayout } from "./LedgerLayout.js";
 import { ImportWizard } from "./ImportWizard.js";
-import { downloadFile, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
-
+import { fileBase64, useLedgerAction } from "./primitives.js";
+import { ModuleFields, Dependencies, ExportDialog } from "./BackupModules.js";
 type DialogKind = "export" | "restore" | "import";
 const choices: Record<BackupDecision, string> = {
   "skip-row": "跳过该条",
@@ -115,99 +112,6 @@ export function LedgerBackupsSection({
         }
       </DialogPresence>
     </LedgerLayout>
-  );
-}
-
-function ModuleFields({
-  available,
-  selected,
-  onChange,
-  disabled,
-}: {
-  available: readonly BackupModule[];
-  selected: BackupModule[];
-  onChange(next: BackupModule[]): void;
-  disabled?: boolean;
-}) {
-  const required = new Set(
-    selected.filter((module) => missingBackupModules(selected.filter((entry) => entry !== module)).includes(module)),
-  );
-  function change(module: BackupModule, checked: boolean) {
-    if (!checked) {
-      if (!required.has(module)) onChange(selected.filter((value) => value !== module));
-      return;
-    }
-    const next = [...selected, module];
-    onChange([...next, ...missingBackupModules(next).filter((entry) => available.includes(entry))]);
-  }
-  return (
-    <fieldset className="hu-stack" disabled={disabled}>
-      <legend>选择模块</legend>
-      {available.map((module) => (
-        <label key={module}>
-          <input
-            type="checkbox"
-            checked={selected.includes(module)}
-            disabled={required.has(module)}
-            onChange={(event) => change(module, event.currentTarget.checked)}
-          />{" "}
-          {backupModuleLabels[module]}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-function Dependencies({ modules }: { modules: readonly BackupModule[] }) {
-  const missing = missingBackupModules(modules);
-  return missing.length ? (
-    <p role="status">请补选 {missing.map((module) => backupModuleLabels[module]).join("、")}。</p>
-  ) : null;
-}
-
-function ExportDialog({
-  presentation,
-  book,
-  close,
-}: { book: Book; close(): void } & { presentation?: DialogPresentation }) {
-  const action = useLedgerAction();
-  const [modules, setModules] = useState<BackupModule[]>([...backupModules]);
-  async function save() {
-    const archive = await action.run<ExportedBackup>("ledger.backups.export", { bookId: book.id, modules }, false);
-    if (!archive) return;
-    const bytes = Uint8Array.from(atob(archive.base64), (value) => value.charCodeAt(0));
-    downloadFile(archive.fileName, new Blob([bytes], { type: "application/zip" }));
-    close();
-  }
-  return (
-    <Dialog
-      {...(presentation ?? { open: true })}
-      title="导出账本包"
-      description={"导出「" + book.name + "」 · " + book.defaultCurrency}
-      busy={action.working}
-      error={action.error}
-      onClose={() => {
-        if (!action.working) close();
-      }}
-      actions={
-        <>
-          <Button disabled={action.working} onClick={close}>
-            取消
-          </Button>
-          <Button
-            variant="primary"
-            loading={action.working}
-            disabled={modules.length === 0 || Boolean(missingBackupModules(modules).length)}
-            onClick={() => void save()}
-          >
-            下载账本包
-          </Button>
-        </>
-      }
-    >
-      <ModuleFields available={backupModules} selected={modules} onChange={setModules} disabled={action.working} />
-      <Dependencies modules={modules} />
-    </Dialog>
   );
 }
 
@@ -346,17 +250,19 @@ function RestoreDialog({
       <form id={formId} className="hu-stack" onSubmit={(event) => void submit(event)}>
         {!confirmStage ? (
           <>
-            <LedgerField label="本地账本包">
+            <Field htmlFor={formId + "-archive"} label="本地账本包">
               <FileInput
+                id={formId + "-archive"}
                 accept=".zip,application/zip"
                 required
                 disabled={busy}
                 onChange={(event) => setFile(event.currentTarget.files?.[0])}
               />
-            </LedgerField>
+            </Field>
             <div className="ledger-import-source">
-              <LedgerField label="导入数据来源时区">
+              <Field htmlFor={formId + "-zone"} label="导入数据来源时区">
                 <Select
+                  id={formId + "-zone"}
                   value={zoneValue}
                   onChange={(event) => setZone(event.currentTarget.value)}
                   disabled={busy || !settings.zone}
@@ -368,7 +274,7 @@ function RestoreDialog({
                     </option>
                   ))}
                 </Select>
-              </LedgerField>
+              </Field>
               <div className="ledger-import-zone-hint">
                 <small className="muted">仅用于解释 HomiBook 未标时区的时间。账本业务日按资料库时区确定。</small>
                 {zone !== undefined && (
@@ -401,8 +307,9 @@ function RestoreDialog({
             </div>
             {preview.sourceBooks.length === 1 && <p>原账本「{preview.sourceBooks[0]?.name}」</p>}
             {preview.sourceBooks.length > 1 && (
-              <LedgerField label="原账本">
+              <Field htmlFor={formId + "-book"} label="原账本">
                 <Select
+                  id={formId + "-book"}
                   value={preview.sourceBookId}
                   disabled={busy}
                   onChange={(event) => void inspect(event.currentTarget.value)}
@@ -413,17 +320,18 @@ function RestoreDialog({
                     </option>
                   ))}
                 </Select>
-              </LedgerField>
+              </Field>
             )}
-            <LedgerField label="恢复到新账本">
+            <Field htmlFor={formId + "-name"} label="恢复到新账本">
               <input
+                id={formId + "-name"}
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
                 required
                 maxLength={100}
                 disabled={busy}
               />
-            </LedgerField>
+            </Field>
             <p role="status" className="ledger-restore-target">
               {name.trim() ? "确认后切换到新账本「" + name.trim() + "」" : "请填写新账本名称"}
             </p>
@@ -441,8 +349,9 @@ function RestoreDialog({
               <fieldset className="hu-stack" disabled={busy}>
                 <legend>逐项处理</legend>
                 {issues.map(({ id, row, message, choices: available }) => (
-                  <LedgerField key={id} label={row + " · " + message}>
+                  <Field htmlFor={formId + "-decision-" + id} key={id} label={row + " · " + message}>
                     <Select
+                      id={formId + "-decision-" + id}
                       value={decisions[id] ?? ""}
                       onChange={(event) =>
                         setDecisions({ ...decisions, [id]: event.currentTarget.value as BackupDecision })
@@ -458,7 +367,7 @@ function RestoreDialog({
                         </option>
                       ))}
                     </Select>
-                  </LedgerField>
+                  </Field>
                 ))}
               </fieldset>
             )}

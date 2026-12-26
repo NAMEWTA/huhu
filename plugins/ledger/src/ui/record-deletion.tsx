@@ -1,3 +1,4 @@
+import { refreshBook } from "./primitives.js";
 import { EVENT_PAYLOADS, type CapabilityResult, type LedgerRecord } from "@huhu/contracts";
 import { Dialog, dismissWorkbenchFeedback, showWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
@@ -567,10 +568,7 @@ class RecordDeletion {
     this.lastReviewed = undefined;
     this.withdraw(failure === undefined);
     if (failure !== undefined) showWorkbenchFeedback(failure, "error");
-    void this.queries.invalidateQueries({
-      predicate: ({ queryKey: [vault, name] }) =>
-        vault === vaultId && typeof name === "string" && name.startsWith("ledger."),
-    });
+    void refreshBook(this.queries, vaultId, notice.target);
   }
 
   leave = async (request: ExitRequest) => {

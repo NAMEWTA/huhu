@@ -29,7 +29,7 @@ import { exportCsv } from "./csv-export.js";
 import { duplicateCandidates, offsetCandidates } from "./reconciliation-matches.js";
 import { addOffset, groupView, merge, previewMerge, previewOffset, undoOffset } from "./reconciliation.js";
 import { ReportView } from "../shared/reports.js";
-import { report } from "./reports.js";
+import { report, reportPreferences, saveReportPreferences } from "./reports.js";
 import { aggregate } from "./derived-index.js";
 import { LedgerRecurring } from "./recurring.js";
 import { budgetDetail, budgetOverview, copyBudgets, removeBudget, saveBudgets } from "./budgets.js";
@@ -235,17 +235,13 @@ export function apply(
     ),
   );
   api.defineCapability(
-    bindCapability(descriptors.reportPreferences, async (_context, { bookId }) => {
-      const state = await snapshot(bookId);
-      return { revision: state.book.revision, cards: state.reportCards };
-    }),
+    bindCapability(descriptors.reportPreferences, async (_context, { bookId }) =>
+      reportPreferences(await snapshot(bookId)),
+    ),
   );
   api.defineCapability(
     bindCapability(descriptors.saveReportPreferences, (context, input) =>
-      change(context, input, (state) => {
-        state.reportCards = input.cards;
-        return { revision: state.book.revision, cards: state.reportCards };
-      }),
+      change(context, input, (state) => saveReportPreferences(state, input)),
     ),
   );
   api.defineCapability(

@@ -1,11 +1,11 @@
-import { DialogPresence, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
+import { Field, DialogPresence, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
 import { useCapability } from "@huhu/workbench";
-import { useState, type RefObject } from "react";
+import { useId, useState, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
 import type { Loan, LoanHistory, LoanList, LoanPayment } from "../shared/loans.js";
-import { displayMoney, LedgerField, useLedgerAction } from "./primitives.js";
+import { displayMoney, useLedgerAction } from "./primitives.js";
 
 export function LedgerLoans({
   book,
@@ -80,6 +80,7 @@ function History({
 }: { loan: Loan; readOnly: boolean; close(): void; onRecord(recordId: string): void } & {
   presentation?: DialogPresentation;
 }) {
+  const fieldId = useId();
   const { bookId, id, definition } = loan;
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId });
   const [accountId, setAccountId] = useState(definition.accountId);
@@ -139,8 +140,9 @@ function History({
         {!readOnly && (
           <>
             <p>选中需要补记的到期期次。流水按各期原业务日入账。</p>
-            <LedgerField label="入账账户">
+            <Field htmlFor={fieldId + "-account"} label="入账账户">
               <Select
+                id={fieldId + "-account"}
                 value={accountId}
                 disabled={action.working || accounts.isPending}
                 onChange={(event) => {
@@ -161,7 +163,7 @@ function History({
                   </option>
                 ))}
               </Select>
-            </LedgerField>
+            </Field>
             {history.data && !history.data.accountAvailable && <p role="status">请选择可用的同币种账户。</p>}
           </>
         )}

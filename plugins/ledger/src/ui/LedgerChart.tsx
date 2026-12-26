@@ -1,7 +1,7 @@
 import { APPEARANCE_CHANGED, MOTION_TOKENS, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import type { EChartsOption } from "echarts";
 import type ReactECharts from "echarts-for-react/esm/core.js";
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChartSelection } from "./LedgerCanvas.js";
 import type { ChartTheme } from "./report-chart-options.js";
 
@@ -63,6 +63,20 @@ export function LedgerChart({
     };
   }, [active]);
 
+  const option = useMemo<EChartsOption | undefined>(
+    () =>
+      sized && theme
+        ? {
+            ...build(theme),
+            animation: !reduced,
+            animationDuration: MOTION_TOKENS.enter,
+            animationDurationUpdate: MOTION_TOKENS.peer,
+            animationEasing: "cubicOut",
+            animationEasingUpdate: "cubicOut",
+          }
+        : undefined,
+    [build, sized, theme, reduced],
+  );
   return (
     <div
       ref={container}
@@ -70,20 +84,9 @@ export function LedgerChart({
       data-testid={`ledger-chart-${id}`}
       aria-hidden="true"
     >
-      {sized && theme && (
+      {option && (
         <Suspense fallback={null}>
-          <LedgerCanvas
-            option={{
-              ...build(theme),
-              animation: !reduced,
-              animationDuration: MOTION_TOKENS.enter,
-              animationDurationUpdate: MOTION_TOKENS.peer,
-              animationEasing: "cubicOut",
-              animationEasingUpdate: "cubicOut",
-            }}
-            chartRef={chartRef}
-            onSelect={onSelect}
-          />
+          <LedgerCanvas option={option} chartRef={chartRef} onSelect={onSelect} />
         </Suspense>
       )}
     </div>

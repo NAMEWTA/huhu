@@ -1,21 +1,11 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import {
-  DialogPresence,
-  Banner,
-  Card,
-  CrossfadeSwitch,
-  Dialog,
-  EmptyState,
-  Select,
-  useWorkbenchFeedback,
-} from "@huhu/ui";
+import { DialogPresence, Banner, Card, CrossfadeSwitch, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { BookOpen, Plus } from "lucide-react";
 import { ledgerSections, type QuickEntry } from "./ledger-navigation.js";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
-import { AccountTypeField } from "./AccountEditor.js";
 import { Overview } from "./Overview.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
@@ -28,11 +18,10 @@ import { LedgerHeader, LedgerLayout, LedgerNavigationContext, type LedgerNavigat
 import { LedgerLoans } from "./Loans.js";
 import type { CycleTarget } from "./OverviewActivity.js";
 import { LedgerBackupsSection } from "./Backups.js";
-import { bookVersion as version, currencies, LedgerField, useLedgerAction } from "./primitives.js";
+import { bookVersion as version, useLedgerAction } from "./primitives.js";
+import { BookDialog, type Editor } from "./BookDialog.js";
 import "./ledger.css";
-
-type Editor = { mode: "create" } | { mode: "rename"; book: Book } | { mode: "remove"; preview: RemovalPreview };
-
+import "./reporting.css";
 export function LedgerModule(props: ModuleProps & { quick: QuickEntry }) {
   const engine = useEngine();
   return <LedgerPage key={engine.vaultId} {...props} />;
@@ -57,8 +46,6 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const cycleHeading = useRef<HTMLHeadingElement>(null);
   const [editor, setEditor] = useState<Editor>();
   const [confirmedName, setConfirmedName] = useState("");
-  const cancel = useRef<HTMLButtonElement>(null);
-  const formId = useId();
   const selectedBookId =
     (section === "records" ? linkedRecord?.bookId : undefined) ??
     source?.bookId ??
@@ -431,75 +418,18 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       <DialogPresence>
         {(presentation) =>
           editor && (
-            <Dialog
-              {...presentation}
-              title={editor.mode === "create" ? "新建账本" : editor.mode === "rename" ? "重命名账本" : "删除账本"}
-              onClose={() => {
-                if (!working) setEditor(undefined);
-              }}
+            <BookDialog
+              presentation={presentation}
+              editor={editor}
+              hasBooks={books.length > 0}
               error={error}
-              {...(editor.mode === "remove" && { initialFocusRef: cancel })}
-              actions={
-                <>
-                  <Button ref={cancel} disabled={working} onClick={() => setEditor(undefined)}>
-                    取消
-                  </Button>
-                  <Button
-                    type="submit"
-                    form={formId}
-                    variant={editor.mode === "remove" ? "danger" : "primary"}
-                    disabled={locked || (editor.mode === "remove" && confirmedName !== editor.preview.book.name)}
-                  >
-                    {editor.mode === "create" ? "创建账本" : editor.mode === "rename" ? "保存名称" : "确认删除"}
-                  </Button>
-                </>
-              }
-            >
-              <form key={editor.mode} id={formId} className="hu-stack" onSubmit={submit}>
-                {editor.mode === "remove" ? (
-                  <>
-                    <p>
-                      「{editor.preview.book.name}」有 {editor.preview.accounts} 个账户、{editor.preview.records}{" "}
-                      笔流水和 {editor.preview.attachments} 份凭证。
-                    </p>
-                    <LedgerField label="输入完整账本名称">
-                      <input
-                        required
-                        value={confirmedName}
-                        onChange={(event) => setConfirmedName(event.currentTarget.value)}
-                      />
-                    </LedgerField>
-                  </>
-                ) : (
-                  <>
-                    <LedgerField label="账本名称">
-                      <input
-                        name="name"
-                        maxLength={100}
-                        required
-                        defaultValue={editor.mode === "rename" ? editor.book.name : books.length ? "" : "个人账本"}
-                      />
-                    </LedgerField>
-                    {editor.mode === "create" && (
-                      <>
-                        <LedgerField label="默认币种">
-                          <Select name="currency" defaultValue="CNY">
-                            {currencies.map((value) => (
-                              <option key={value}>{value}</option>
-                            ))}
-                          </Select>
-                        </LedgerField>
-                        <LedgerField label="首个资金账户">
-                          <input name="account" maxLength={100} required placeholder="例如工资卡、现金、微信" />
-                        </LedgerField>
-                        <AccountTypeField />
-                        <p className="muted">创建后，可在总览里继续添加银行卡、现金或电子钱包。</p>
-                      </>
-                    )}
-                  </>
-                )}
-              </form>
-            </Dialog>
+              working={working}
+              locked={locked}
+              submit={submit}
+              close={() => setEditor(undefined)}
+              confirmedName={confirmedName}
+              setConfirmedName={setConfirmedName}
+            />
           )
         }
       </DialogPresence>

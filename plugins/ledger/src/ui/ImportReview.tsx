@@ -25,8 +25,8 @@ export function ImportReview({
   preview: ImportPreview;
   formId: string;
   submit(event: FormEvent<HTMLFormElement>): Promise<void>;
-  selected: string[];
-  setSelected(ids: string[]): void;
+  selected: ReadonlySet<string>;
+  setSelected(ids: ReadonlySet<string>): void;
   openFix(row: Row): void;
 }) {
   return (
@@ -52,13 +52,14 @@ export function ImportReview({
               <input
                 type="checkbox"
                 aria-label={`导入第 ${row.line} 行`}
-                checked={selected.includes(row.rowId)}
+                checked={selected.has(row.rowId)}
                 disabled={!canSelect(row)}
-                onChange={(event) =>
-                  setSelected(
-                    event.currentTarget.checked ? [...selected, row.rowId] : selected.filter((id) => id !== row.rowId),
-                  )
-                }
+                onChange={(event) => {
+                  const next = new Set(selected);
+                  if (event.currentTarget.checked) next.add(row.rowId);
+                  else next.delete(row.rowId);
+                  setSelected(next);
+                }}
               />
             ),
           },
