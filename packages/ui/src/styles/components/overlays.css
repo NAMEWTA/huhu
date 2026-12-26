@@ -112,3 +112,10 @@ dialog.hu-modal[data-closing] {
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
+
+.hu-modal[data-dialog-layout="steps"] > .hu-modal-body {
+  padding-block-end: 0;
+}
+.hu-modal[data-dialog-layout="steps"] > .hu-modal-footer {
+  padding-block-start: 18px;
+}

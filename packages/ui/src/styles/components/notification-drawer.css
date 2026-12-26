@@ -1,3 +1,43 @@
+/* Read/unread navigation is visually distinct from the ordinary compact navigation row. */
+.hu-control-content[data-content-variant="navigation"][data-content-read] {
+  padding: 11px 12px;
+  gap: var(--space-3);
+  border-radius: 15px;
+  color: var(--muted);
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read="unread"] {
+  color: var(--text);
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--hover);
+  outline-offset: -2px;
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read]:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+/* Compact footer actions let labels survive narrow viewports while retaining busy feedback. */
+.hu-btn:is([data-button-layout="footer-action"], [data-button-layout="footer-link"]) {
+  padding-inline: var(--space-2);
+  gap: 5px;
+}
+.hu-btn[data-button-layout="footer-action"] {
+  color: var(--text);
+}
+.hu-btn[data-button-layout="footer-link"] {
+  color: var(--accent-text);
+  font-weight: var(--strong-weight);
+}
+@media (max-width: 400px) {
+  .hu-btn:is([data-button-layout="footer-action"], [data-button-layout="footer-link"]) {
+    padding-inline: 5px;
+  }
+  .hu-btn:is([data-button-layout="footer-action"], [data-button-layout="footer-link"]):not([aria-busy="true"])
+    > .hu-control-icon {
+    display: none;
+  }
+}
+
 /* A compact island grows down from the center of the title bar. */
 .hu-slide-drawer[data-side="top"] {
   --hu-drawer-top: max(

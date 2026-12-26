@@ -67,12 +67,6 @@ dialog.hu-modal[data-dialog-layout="media-viewer"] > .hu-modal-body {
   padding: 0;
   overflow: hidden;
 }
-.hu-modal[data-dialog-layout="steps"] > .hu-modal-body {
-  padding-block-end: 0;
-}
-.hu-modal[data-dialog-layout="steps"] > .hu-modal-footer {
-  padding-block-start: 18px;
-}
 .hu-modal[data-dialog-layout="confirmation"] {
   min-inline-size: 0;
   overflow-wrap: anywhere;

@@ -10,5 +10,4 @@
 @import "../components/module-layout.css";
 @import "../components/native-select.css";
 @import "../components/hint-text.css";
-@import "../components/combobox-popup.css";
 @import "../components/theme-switch.css" layer(components);

@@ -362,7 +362,9 @@ export function builtinUiModules(
     ),
     ssh: deferredUi("远程连接", () => import("@huhu/plugin-ssh/ui").then(({ SshModule }) => SshModule)),
     versioning: deferredUi("版本", () =>
-      import("@huhu/plugin-versioning/ui").then(({ VersioningModule }) => VersioningModule),
+      withFeatureSkin("versioning", import("@huhu/plugin-versioning/ui")).then(
+        ({ VersioningModule }) => VersioningModule,
+      ),
     ),
     mcp: deferredUi("MCP 管理", () =>
       withFeatureSkin("mcp", import("@huhu/plugin-mcp/ui")).then(({ McpModule }) => McpModule),

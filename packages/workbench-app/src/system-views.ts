@@ -14,7 +14,7 @@ export const PluginCenterModule = deferredUi("插件中心", () =>
   ),
 ).component;
 export const SettingsModule = deferredUi("设置", () =>
-  withFeatureSkin("system", import("@huhu/workbench/settings-module")).then(({ SettingsModule }) => SettingsModule),
+  withFeatureSkin("settings", import("@huhu/workbench/settings-module")).then(({ SettingsModule }) => SettingsModule),
 ).component;
 export const SshHostGrants = deferredUi("SSH 主机授权", () =>
   import("@huhu/workbench/ssh-host-grants").then(({ SshHostGrants }) => SshHostGrants),
