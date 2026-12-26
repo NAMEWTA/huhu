@@ -195,9 +195,10 @@ test("launch and workbench share one native caption at minimum size with a long 
     await search.click();
     const expanded = titlebar(page).getByRole("search", { name: "搜索与命令" });
     await expect(expanded.getByRole("combobox")).toBeFocused();
-    await expanded
-      .locator(".hu-palette-search")
-      .evaluate((field) => Promise.allSettled(field.getAnimations().map((animation) => animation.finished)));
+    const dialog = page.getByTestId("palette-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((field) => Promise.allSettled(field.getAnimations().map((animation) => animation.finished)));
+    expect(await dialog.evaluate((node) => node.matches(":modal"))).toBe(true);
     const expandedHits = await nativeHits(app, page, "search");
     expect(expandedHits.hits).toMatchObject({ searchToggle: 1, searchInput: 1, minimize: 8, maximize: 9, close: 20 });
     await page.keyboard.press("Escape");
@@ -536,6 +537,7 @@ test("loopback browser title bar keeps command search without desktop chrome", a
     await expect(title.getByTestId("app-menu-button")).toHaveCount(0);
     await title.getByRole("button", { name: "搜索与命令", exact: true }).click();
     await expect(title.getByRole("search", { name: "搜索与命令" }).getByRole("combobox")).toBeFocused();
+    expect(await page.getByTestId("palette-dialog").evaluate((node) => node.matches(":modal"))).toBe(true);
   } finally {
     await browser?.close();
     await fixture.close();

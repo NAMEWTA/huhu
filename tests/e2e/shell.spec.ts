@@ -4196,7 +4196,7 @@ test("命令面板：Ctrl+K 打开，搜索并跳转模块，Esc 关闭；内容
   }
 });
 
-test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部点击干净收起，输入法合成保护回车和退出，窄窗不溢出", async () => {
+test("08 命令面板：放大镜保持原位，居中搜索框聚焦，Esc 与外部点击干净收起，输入法合成保护回车和退出，窄窗不溢出", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -4222,11 +4222,13 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
       })
       .toBeLessThanOrEqual(1);
     const field = (await panel.locator(".hu-palette-search").boundingBox())!;
-    const bar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
-    expect(field.x + field.width).toBeGreaterThan(collapsed.x + collapsed.width - 2);
-    expect(field.x).toBeLessThan(collapsed.x - 100);
-    expect(field.x).toBeGreaterThanOrEqual(bar.x);
-    expect(field.x + field.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
+    const modal = page.getByTestId("palette-dialog");
+    await expect(modal).toBeVisible();
+    const bounds = (await modal.boundingBox())!;
+    expect(bounds.width).toBeCloseTo(640, 0);
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(await page.evaluate(() => innerWidth / 2), 0);
+    expect(field.x).toBeGreaterThan(bounds.x);
+    expect(field.x + field.width).toBeLessThan(bounds.x + bounds.width);
 
     // 输入法合成：回车和 Esc 归输入法，面板与输入内容保持不变。
     await input.fill("任务");
@@ -4246,17 +4248,22 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
     await expect(panel).toHaveCount(0);
     await expect(toggle).toBeFocused();
 
-    // 外部点击：收起，不抢焦点，临时输入不残留。
+    // 模态遮罩应截下点击，保持主题并把焦点还给原入口。
+    const theme = page.getByRole("button", { name: "切换明暗主题", exact: true });
+    const hit = (await theme.boundingBox())!;
+    const before = await page.locator("html").getAttribute("data-mode");
     await page.keyboard.press("Control+K");
     await input.fill("残留");
-    await page.getByRole("button", { name: "切换明暗主题", exact: true }).click();
+    await page.mouse.click(hit.x + hit.width / 2, hit.y + hit.height / 2);
     await expect(panel).toHaveCount(0);
-    await expect(toggle).not.toBeFocused();
+    expect(await page.locator("html").getAttribute("data-mode")).toBe(before);
+    await expect(toggle).toBeFocused();
+    await expect(theme).toBeEnabled();
     await page.keyboard.press("Control+K");
     await expect(input).toHaveValue("");
     await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
 
-    // 窄窗：输入框随标题栏容器收缩，不越过原生窗控。
+    // 窄窗：模态层适配窗口，避开原生窗控。
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0]!;
       win.setMinimumSize(480, 720);
@@ -4265,12 +4272,19 @@ test("08 展开搜索：放大镜在原位向左展开并聚焦，Esc 与外部�
     await expect
       .poll(async () => (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!.width)
       .toBeLessThanOrEqual(480);
-    // 输入框宽度在标题栏收缩后的下一次布局才跟上，按两者的最终几何判断。
+    // 按调整后的最终几何判断。
     await expect
       .poll(async () => {
         const field = (await panel.locator(".hu-palette-search").boundingBox())!;
         const bar = (await titlebar.locator(".shell-window-titlebar-content").boundingBox())!;
-        return field.x >= bar.x && field.x + field.width <= bar.x + bar.width + 1;
+        const rect = (await modal.boundingBox())!;
+        return (
+          rect.x >= 0 &&
+          rect.x + rect.width <= 480 &&
+          field.y > bar.y + bar.height &&
+          field.x >= rect.x &&
+          field.x + field.width <= rect.x + rect.width
+        );
       })
       .toBe(true);
   } finally {
