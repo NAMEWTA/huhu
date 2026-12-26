@@ -315,13 +315,9 @@ function nearestDirectory(input) {
 function resourcePaths() {
   const e = process.env;
   const home = os.homedir();
-  // Keep both distinct physical workspaces and every real build/cache path in the guard.
-  const qa = e.GITHUB_WORKSPACE;
-  const workspace = e.GITHUB_refs/heads/qa/workbench-delivery-a14-quality-r6-20261225 === "refs/heads/qa/workbench-delivery-a14-quality-r6-20261225" && e.HUHU_QA_REPORT_DIR
-    ? path.join(e.HUHU_QA_REPORT_DIR, "product") : qa;
+  const workspace = e.GITHUB_WORKSPACE;
   const actual = [
     ["workspace", workspace],
-    ["qa-checkout", qa],
     ["home", home],
     ["os-temp", os.tmpdir()],
     ["runner-temp", e.RUNNER_TEMP],
@@ -411,6 +407,13 @@ function resourcePaths() {
       );
   }
   if (e.PNPM_HOME) add("pnpm-home-store", e.PNPM_HOME, "store");
+  if (e.HUHU_QA_PRODUCT_DIR) {
+    actual.push(["probe-product-worktree", e.HUHU_QA_PRODUCT_DIR]);
+    add("probe-product-dependencies", e.HUHU_QA_PRODUCT_DIR, "node_modules");
+    for (const directory of ["apps/cli/dist","apps/desktop/out","apps/web/dist","test-results"]) add("probe-product:"+directory,e.HUHU_QA_PRODUCT_DIR,directory);
+    if (process.platform === "linux") actual.push(["native-ipc-temp", "/tmp"]);
+  }
+  if (e.HUHU_QA_SCRATCH_DIR) actual.push(["probe-private-fixtures", e.HUHU_QA_SCRATCH_DIR]);
   if (e.HUHU_QA_PNPM_STORE_PATH) actual.push(["pnpm-actual-store", e.HUHU_QA_PNPM_STORE_PATH]);
   if (e.HUHU_QA_REPORT_DIR) actual.push(["probe-report-root", e.HUHU_QA_REPORT_DIR]);
   if (e.HUHU_QA_PUBLIC_DIR) actual.push(["probe-public-artifact", e.HUHU_QA_PUBLIC_DIR]);
