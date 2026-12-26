@@ -195,14 +195,7 @@ export function OccurrenceDetail({
                   <EffectRecovery planId={row.plan.planId} effect={effect} refresh={query.refetch} />
                 )}
               {effect.domainRef?.kind === "task" && onNavigate && (
-                <Button
-                  onClick={() => {
-                    requestOpenTask(effect.domainRef!.id);
-                    onNavigate("tasks");
-                  }}
-                >
-                  打开原任务
-                </Button>
+                <TaskResult id={effect.domainRef.id} navigate={onNavigate} direct />
               )}
               {effect.domainRef?.kind === "task-automation" && (
                 <TaskEffect operationRef={effect.domainRef.id} onNavigate={onNavigate} />
@@ -217,18 +210,31 @@ export function OccurrenceDetail({
   );
 }
 function TaskEffect({ operationRef, onNavigate }: { operationRef: string; onNavigate: ModuleProps["onNavigate"] }) {
+  const allowed = useHasCapability("tasks.automation.receipt");
   const receipt = useCapability<{ createdTaskId: string | null; executions: { receipt: TaskDispatchView }[] } | null>(
     "tasks.automation.receipt",
     { operationRef },
+    { enabled: allowed },
   );
+  if (!allowed) return <p role="status">原任务不可访问。</p>;
   if (receipt.error) return <p role="alert">{receipt.error.message}</p>;
   const ids = new Set([receipt.data?.createdTaskId, ...(receipt.data?.executions.map((r) => r.receipt.taskId) ?? [])]);
   return <>{[...ids].map((id) => id && onNavigate && <TaskResult key={id} id={id} navigate={onNavigate} />)}</>;
 }
 
-function TaskResult({ id, navigate }: { id: string; navigate: NonNullable<ModuleProps["onNavigate"]> }) {
-  const task = useCapability<{ title: string }>("tasks.read", { id });
-  if (!task.data) return <p role="status">{task.isPending ? "正在读取原任务…" : "原任务不可访问。"}</p>;
+function TaskResult({
+  id,
+  navigate,
+  direct,
+}: {
+  id: string;
+  navigate: NonNullable<ModuleProps["onNavigate"]>;
+  direct?: boolean;
+}) {
+  const allowed = useHasCapability("tasks.read");
+  const task = useCapability<{ id: string; title: string }>("tasks.read", { id }, { enabled: allowed });
+  if (!allowed || task.error || task.data?.id !== id)
+    return <p role="status">{allowed && task.isPending ? "正在读取原任务…" : "原任务不可访问。"}</p>;
   return (
     <Button
       onClick={() => {
@@ -236,7 +242,7 @@ function TaskResult({ id, navigate }: { id: string; navigate: NonNullable<Module
         navigate("tasks");
       }}
     >
-      查看任务 {task.data.title}
+      {direct ? "打开原任务" : "查看任务 " + task.data.title}
     </Button>
   );
 }
@@ -290,8 +296,9 @@ function EffectRecovery({ planId, effect, refresh }: { planId: string; effect: E
 
 function SessionEffect({ id, navigate }: { id: string; navigate: NonNullable<ModuleProps["onNavigate"]> }) {
   const engine = useEngine();
-  const sessions = useCapability<{ id: string; spaceId: string }[]>("homecli.sessions.list");
-  const session = sessions.data?.find((s) => s.id === id);
+  const allowed = useHasCapability("homecli.sessions.list");
+  const sessions = useCapability<{ id: string; spaceId: string }[]>("homecli.sessions.list", {}, { enabled: allowed });
+  const session = allowed && !sessions.error && sessions.data?.find((s) => s.id === id);
   return session ? (
     <Button
       onClick={() => {
@@ -302,6 +309,6 @@ function SessionEffect({ id, navigate }: { id: string; navigate: NonNullable<Mod
       打开原会话
     </Button>
   ) : (
-    <p role="status">{sessions.error?.message ?? (sessions.isPending ? "正在读取原会话…" : "原会话已不可用。")}</p>
+    <p role="status">{allowed && sessions.isPending ? "正在读取原会话…" : "原会话已不可用。"}</p>
   );
 }
