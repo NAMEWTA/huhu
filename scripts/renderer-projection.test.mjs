@@ -416,11 +416,25 @@ async function asarFixture(t) {
   cpSync(f.packedDesktop, path.join(app, "out/renderer"), { recursive: true });
   f.write(app, "package.json", JSON.stringify({ name: "@huhu/desktop", version: "0.0.23" }));
   f.write(app, "out/build-info.json", JSON.stringify({ version: "0.0.23", commit: "abc" }));
-  for (const file of ["out/main/index.js", "out/main/engine.js", "out/main/serve.js", "out/preload/index.cjs"])
+  for (const file of [
+    "out/main/index.js",
+    "out/main/engine.js",
+    "out/main/serve.js",
+    "out/main/index-reader.js",
+    "out/preload/index.cjs",
+  ])
     f.write(app, file, "/* fixture */");
   await asar.createPackage(app, archive);
   return { f, app, resources, archive, asar };
 }
+
+test("ASAR missing the initial index reader is rejected", async (t) => {
+  const { app, resources, asar } = await asarFixture(t);
+  const incomplete = path.join(resources, "incomplete.asar");
+  rmSync(path.join(app, "out/main/index-reader.js"));
+  await asar.createPackage(app, incomplete);
+  assert.throws(() => verifyDesktopAsar(incomplete), /Missing Desktop runtime: out\/main\/index-reader/);
+});
 
 test("ASAR renderer manifest cannot be unpacked even if the external bytes match", async (t) => {
   const { app, resources, asar } = await asarFixture(t);
