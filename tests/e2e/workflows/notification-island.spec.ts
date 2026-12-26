@@ -123,9 +123,31 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         const titlebar = page.getByTestId("window-titlebar");
         const vault = titlebar.getByTestId("vault-name");
         await expect(vault).toHaveAttribute("title", path.basename(vaultPath));
-        expect(await vault.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThan(
-          (await trigger.boundingBox())!.x,
-        );
+        await expect(vault).toBeVisible();
+        const [bar, name, bell] = await Promise.all([
+          titlebar.boundingBox(),
+          vault.boundingBox(),
+          trigger.boundingBox(),
+        ]);
+        if (!bar || !name || !bell) throw new Error("标题栏、资料库名或通知未显示");
+        await info.attach(touch ? "touch-title-geometry" : "wide-title-geometry", {
+          body: JSON.stringify({ bar, name, bell }),
+          contentType: "application/json",
+        });
+        expect(name.x).toBeGreaterThanOrEqual(bar.x);
+        expect(name.x + name.width).toBeLessThanOrEqual(bar.x + bar.width);
+        expect(name.y + name.height).toBeLessThanOrEqual(bar.y + bar.height);
+        if (touch) {
+          // The 320px workbench puts the document strip below the centered island.
+          expect(name.y).toBeGreaterThanOrEqual(bell.y + bell.height);
+          expect(Math.min(bell.width, bell.height)).toBeGreaterThanOrEqual(44);
+          const label = vault.locator("span").last();
+          await expect(label).toHaveCSS("text-overflow", "ellipsis");
+          expect(await label.evaluate((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth)).toBe(true);
+        } else {
+          expect(name.x + name.width).toBeLessThan(bell.x);
+          expect(Math.max(name.y, bell.y)).toBeLessThan(Math.min(name.y + name.height, bell.y + bell.height));
+        }
         await titlebar.getByTestId("workbench-nav-button").click({ trial: true });
         await titlebar.getByTestId("search-toggle").click({ trial: true });
         await page.evaluate(() => document.fonts.ready);
