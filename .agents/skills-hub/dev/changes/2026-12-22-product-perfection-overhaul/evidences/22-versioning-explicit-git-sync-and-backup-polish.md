@@ -30,3 +30,7 @@
 ## 2026-12-26 · Windows 实机与故障复核
 
 Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.ts 和 agents/homecli-machines.spec.ts 的同路径双机用例。[首次与单跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 双机独立通过。组合首轮在提交后 5 秒未看到详情，关闭时到 90 秒总限。同提交同用例原时限复跑约 42.75 秒通过。双亲比较和改名、两台同路径合成 Core 的 Git 只读访问与回到原选择、暂存后同路径再编辑、只提交原 index、纯推送、禁止历史拒绝、默认关闭项、范围取消和冲突取消都核对。实际 Git 只接临时裸库。另有 [bed9c957b 双库收发](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)，尚待最终同提交串联。
+
+## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
+
+按[最新存放决定](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)核验整库复制、备份、分享和 Git。桌面真实写入器 ZIP 重建 ID 后仍取得相同凭据，原副本清除不影响新副本，见[首轮回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json)。同版 Git、SSH 和分享还待通过。

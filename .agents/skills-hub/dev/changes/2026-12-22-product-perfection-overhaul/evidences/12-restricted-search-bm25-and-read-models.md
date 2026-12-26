@@ -105,3 +105,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-26 · Windows 整合版 62aff085f
 
 [L3 普通单读](../../2026-12-22-workbench-delivery-program/source/windows-e2-reads-62aff085f.json) 75 成 0 败 0 超时 0 跳过。笔记和任务各 30/30，p95 分别为 14.6869 和 9.9887 ms。本轮低于 15 ms。先前笔记 18.6694 ms 仍记录。此处不含四档非空受限检索、监听、撤权与链接回归。
+
+## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
+
+[定向回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 的 matrix33 共通过 160 例、跳过 1 例。Windows 五类文件占用通过。十六个测试文件并不覆盖全部性能门槛，布尔搜索与监听仍需优化。

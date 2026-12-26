@@ -41,3 +41,7 @@
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [Windows 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 原证据结构失败为 B13 六图放入仅收 Markdown 的报告目录。656f14fbe 逐一复核 SHA-256，将六图原样移动到 B 的 source/13-time-arc，更新六个相对引用。node scripts/check-development-evidence.mjs 再次通过 52 个变更与 730 对票据及报告。CSS 复检见 A16。未触发 Actions。
+
+## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
+
+[独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json) 退出和主题 4/4，公开示例及启动页 2/2，两尺寸整页仍在 SSH 入口失败。未用局部试拍替代主页面验收。

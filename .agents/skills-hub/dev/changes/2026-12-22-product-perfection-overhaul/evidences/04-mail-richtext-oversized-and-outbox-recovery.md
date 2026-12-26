@@ -83,3 +83,7 @@ Windows 独立桌面，e67894e5a 双端产物加 686fd6eaf 测试。[原三条�
 ## 2026-12-26 · Windows 整合版 62aff085f
 
 [Windows 独立桌面第三轮复查](../../2026-12-22-workbench-delivery-program/source/windows-build-62aff085f.json)。2026-12-26 21:45 全新合成目标初查为空，使用桌面实际 @napi-rs/keyring 写入 32 字节时仍返回 GenericFailure、Win32 8，随后原位核实为空。未读取或清退其他凭据。不能据此判断具体系统原因。恢复条件为同一隔离方法可成功创建、读回与删除，再重跑邮件两条分栏及依赖凭据的 UI09。
+
+## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
+
+[整合线 c4bf15152 的定向回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 中，邮件保存及恢复 2/2，账号 22/22，AI 1/1。草稿清理用了已关闭的写入器，普通分享两组断言用到了已改名的变量，均待修正后复验。

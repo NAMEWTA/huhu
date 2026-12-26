@@ -62,3 +62,7 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-26 · Windows 整合版 62aff085f
 
 [Windows 真实过滤](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 1024 像素下仅留 tasks.list，名称实测 10 行、表格溢出，开关右边界超出滚动区。截图流程另在 1024 与 1440 两档命中两个同名计划。比对 versioning.sync-pull 和 versioning.sync-push，周期分别是 30 秒和 1 分钟。待检两个独立计划标识、文本索引和所有操作。不能通过去掉长描述、缩小开关或仅取第一行解决。
+
+## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
+
+[MCP 来源](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 55/55。独立桌面[网关 4/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)，停用 MCP 后的 CLI 概览仍需定位。按[凭据存储决定](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)继续核对完整副本与临时设备授权。
