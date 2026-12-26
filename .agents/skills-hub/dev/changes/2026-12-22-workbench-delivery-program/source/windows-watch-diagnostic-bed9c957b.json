@@ -1,0 +1,1687 @@
+{
+  "commit": "bed9c957b823ddb5c2a8e7b4148557f7ccd66df9",
+  "platform": "Windows x64",
+  "id": "diag24-20261226T081627609Z-8820831c",
+  "mode": "仅诊断。预加载本地调用计时，原探针及实现不改。嵌套值不可相加，不计入正式耗时验收。",
+  "sha256": "4ef0377914dff243a0b68eb30456b9d1d5b19518147e1b37347adb81f87202be",
+  "preloadSha256": "e68029246aa89910cb8564011326abb1ed59196ff63e481eb0c372957fe815a0",
+  "totals": {
+    "ok": 11,
+    "failed": 0,
+    "timeout": 0,
+    "skipped": 0
+  },
+  "ticks": [
+    {
+      "atMs": 33.12250000000495,
+      "intervalMs": 33.12250000000495,
+      "lagMs": 13.122500000004948
+    },
+    {
+      "atMs": 64.15720000000147,
+      "intervalMs": 31.03469999999652,
+      "lagMs": 11.03469999999652
+    },
+    {
+      "atMs": 95.2896000000037,
+      "intervalMs": 31.132400000002235,
+      "lagMs": 11.132400000002235
+    },
+    {
+      "atMs": 125.44250000000466,
+      "intervalMs": 30.152900000000955,
+      "lagMs": 10.152900000000955
+    },
+    {
+      "atMs": 157.12080000000424,
+      "intervalMs": 31.67829999999958,
+      "lagMs": 11.678299999999581
+    },
+    {
+      "atMs": 189.20330000000104,
+      "intervalMs": 32.0824999999968,
+      "lagMs": 12.082499999996799
+    },
+    {
+      "atMs": 219.64940000000206,
+      "intervalMs": 30.446100000001024,
+      "lagMs": 10.446100000001024
+    },
+    {
+      "atMs": 250.46740000000136,
+      "intervalMs": 30.8179999999993,
+      "lagMs": 10.817999999999302
+    },
+    {
+      "atMs": 280.22810000000027,
+      "intervalMs": 29.760699999998906,
+      "lagMs": 9.760699999998906
+    },
+    {
+      "atMs": 311.13550000000396,
+      "intervalMs": 30.90740000000369,
+      "lagMs": 10.90740000000369
+    },
+    {
+      "atMs": 343.008600000001,
+      "intervalMs": 31.873099999997066,
+      "lagMs": 11.873099999997066
+    },
+    {
+      "atMs": 373.21340000000055,
+      "intervalMs": 30.204799999999523,
+      "lagMs": 10.204799999999523
+    },
+    {
+      "atMs": 405.9300000000003,
+      "intervalMs": 32.716599999999744,
+      "lagMs": 12.716599999999744
+    },
+    {
+      "atMs": 436.41560000000027,
+      "intervalMs": 30.485599999999977,
+      "lagMs": 10.485599999999977
+    },
+    {
+      "atMs": 467.8758999999991,
+      "intervalMs": 31.460299999998824,
+      "lagMs": 11.460299999998824
+    },
+    {
+      "atMs": 498.8608999999997,
+      "intervalMs": 30.985000000000582,
+      "lagMs": 10.985000000000582
+    },
+    {
+      "atMs": 525.344600000004,
+      "intervalMs": 26.48370000000432,
+      "lagMs": 6.483700000004319
+    },
+    {
+      "atMs": 547.2027999999991,
+      "intervalMs": 21.858199999995122,
+      "lagMs": 1.8581999999951222
+    },
+    {
+      "atMs": 574.1284999999989,
+      "intervalMs": 26.92569999999978,
+      "lagMs": 6.925699999999779
+    },
+    {
+      "atMs": 597.5433000000048,
+      "intervalMs": 23.414800000005926,
+      "lagMs": 3.4148000000059255
+    },
+    {
+      "atMs": 620.1347000000023,
+      "intervalMs": 22.59139999999752,
+      "lagMs": 2.5913999999975204
+    },
+    {
+      "atMs": 644.630600000004,
+      "intervalMs": 24.49590000000171,
+      "lagMs": 4.495900000001711
+    },
+    {
+      "atMs": 674.4722000000038,
+      "intervalMs": 29.841599999999744,
+      "lagMs": 9.841599999999744
+    },
+    {
+      "atMs": 694.5532999999996,
+      "intervalMs": 20.081099999995786,
+      "lagMs": 0.08109999999578577
+    },
+    {
+      "atMs": 720.328300000001,
+      "intervalMs": 25.775000000001455,
+      "lagMs": 5.775000000001455
+    },
+    {
+      "atMs": 747.6736999999994,
+      "intervalMs": 27.345399999998335,
+      "lagMs": 7.345399999998335
+    },
+    {
+      "atMs": 851.6776000000027,
+      "intervalMs": 104.00390000000334,
+      "lagMs": 84.00390000000334
+    },
+    {
+      "atMs": 1793.9406000000017,
+      "intervalMs": 942.262999999999,
+      "lagMs": 922.262999999999
+    },
+    {
+      "atMs": 1828.0328000000009,
+      "intervalMs": 34.09219999999914,
+      "lagMs": 14.092199999999139
+    },
+    {
+      "atMs": 1849.7850000000035,
+      "intervalMs": 21.75220000000263,
+      "lagMs": 1.752200000002631
+    },
+    {
+      "atMs": 1871.652200000004,
+      "intervalMs": 21.867200000000594,
+      "lagMs": 1.8672000000005937
+    },
+    {
+      "atMs": 1891.8596000000034,
+      "intervalMs": 20.207399999999325,
+      "lagMs": 0.2073999999993248
+    },
+    {
+      "atMs": 1912.6058000000048,
+      "intervalMs": 20.74620000000141,
+      "lagMs": 0.7462000000014086
+    },
+    {
+      "atMs": 1933.6819000000032,
+      "intervalMs": 21.076099999998405,
+      "lagMs": 1.076099999998405
+    },
+    {
+      "atMs": 1961.5313999999998,
+      "intervalMs": 27.849499999996624,
+      "lagMs": 7.849499999996624
+    },
+    {
+      "atMs": 2174.8289000000004,
+      "intervalMs": 213.29750000000058,
+      "lagMs": 193.29750000000058
+    },
+    {
+      "atMs": 2198.5674,
+      "intervalMs": 23.738499999999476,
+      "lagMs": 3.738499999999476
+    },
+    {
+      "atMs": 2229.9138999999996,
+      "intervalMs": 31.34649999999965,
+      "lagMs": 11.34649999999965
+    },
+    {
+      "atMs": 2261.312700000002,
+      "intervalMs": 31.398800000002666,
+      "lagMs": 11.398800000002666
+    },
+    {
+      "atMs": 2292.7827000000034,
+      "intervalMs": 31.470000000001164,
+      "lagMs": 11.470000000001164
+    },
+    {
+      "atMs": 2323.684300000001,
+      "intervalMs": 30.901599999997416,
+      "lagMs": 10.901599999997416
+    },
+    {
+      "atMs": 2355.1519000000044,
+      "intervalMs": 31.467600000003586,
+      "lagMs": 11.467600000003586
+    },
+    {
+      "atMs": 2386.451700000005,
+      "intervalMs": 31.299800000000687,
+      "lagMs": 11.299800000000687
+    },
+    {
+      "atMs": 2418.1849,
+      "intervalMs": 31.733199999995122,
+      "lagMs": 11.733199999995122
+    },
+    {
+      "atMs": 2465.7669000000024,
+      "intervalMs": 47.582000000002154,
+      "lagMs": 27.582000000002154
+    },
+    {
+      "atMs": 2490.7729000000036,
+      "intervalMs": 25.006000000001222,
+      "lagMs": 5.006000000001222
+    },
+    {
+      "atMs": 2517.060000000005,
+      "intervalMs": 26.287100000001374,
+      "lagMs": 6.287100000001374
+    },
+    {
+      "atMs": 2543.9585000000006,
+      "intervalMs": 26.898499999995693,
+      "lagMs": 6.898499999995693
+    },
+    {
+      "atMs": 2568.5324000000037,
+      "intervalMs": 24.57390000000305,
+      "lagMs": 4.57390000000305
+    },
+    {
+      "atMs": 2594.2467000000033,
+      "intervalMs": 25.71429999999964,
+      "lagMs": 5.714299999999639
+    },
+    {
+      "atMs": 2724.7862000000023,
+      "intervalMs": 130.53949999999895,
+      "lagMs": 110.53949999999895
+    },
+    {
+      "atMs": 2749.238799999999,
+      "intervalMs": 24.45259999999689,
+      "lagMs": 4.452599999996892
+    },
+    {
+      "atMs": 2774.7681999999986,
+      "intervalMs": 25.52939999999944,
+      "lagMs": 5.529399999999441
+    },
+    {
+      "atMs": 2801.9820000000036,
+      "intervalMs": 27.213800000004994,
+      "lagMs": 7.213800000004994
+    },
+    {
+      "atMs": 2828.0152000000016,
+      "intervalMs": 26.033199999998033,
+      "lagMs": 6.033199999998033
+    },
+    {
+      "atMs": 2853.1252999999997,
+      "intervalMs": 25.110099999998056,
+      "lagMs": 5.110099999998056
+    },
+    {
+      "atMs": 2881.4856,
+      "intervalMs": 28.36030000000028,
+      "lagMs": 8.36030000000028
+    },
+    {
+      "atMs": 2907.0633000000016,
+      "intervalMs": 25.57770000000164,
+      "lagMs": 5.5777000000016415
+    },
+    {
+      "atMs": 2932.021700000005,
+      "intervalMs": 24.958400000003166,
+      "lagMs": 4.9584000000031665
+    },
+    {
+      "atMs": 2957.1386000000057,
+      "intervalMs": 25.116900000000896,
+      "lagMs": 5.116900000000896
+    },
+    {
+      "atMs": 2982.8271000000022,
+      "intervalMs": 25.688499999996566,
+      "lagMs": 5.688499999996566
+    },
+    {
+      "atMs": 3007.612200000003,
+      "intervalMs": 24.785100000000966,
+      "lagMs": 4.785100000000966
+    },
+    {
+      "atMs": 3033.334800000004,
+      "intervalMs": 25.722600000000966,
+      "lagMs": 5.722600000000966
+    },
+    {
+      "atMs": 3059.287500000006,
+      "intervalMs": 25.95270000000164,
+      "lagMs": 5.9527000000016415
+    },
+    {
+      "atMs": 3085.4709000000003,
+      "intervalMs": 26.183399999994435,
+      "lagMs": 6.183399999994435
+    },
+    {
+      "atMs": 3112.8796,
+      "intervalMs": 27.408699999999953,
+      "lagMs": 7.408699999999953
+    },
+    {
+      "atMs": 3139.1483000000007,
+      "intervalMs": 26.268700000000536,
+      "lagMs": 6.2687000000005355
+    },
+    {
+      "atMs": 3165.0818,
+      "intervalMs": 25.933499999999185,
+      "lagMs": 5.933499999999185
+    },
+    {
+      "atMs": 3190.159400000004,
+      "intervalMs": 25.077600000004168,
+      "lagMs": 5.077600000004168
+    },
+    {
+      "atMs": 3215.2574000000022,
+      "intervalMs": 25.097999999998137,
+      "lagMs": 5.097999999998137
+    },
+    {
+      "atMs": 3236.1935999999987,
+      "intervalMs": 20.93619999999646,
+      "lagMs": 0.936199999996461
+    },
+    {
+      "atMs": 3261.582000000002,
+      "intervalMs": 25.388400000003458,
+      "lagMs": 5.3884000000034575
+    },
+    {
+      "atMs": 3287.5652000000046,
+      "intervalMs": 25.983200000002398,
+      "lagMs": 5.983200000002398
+    },
+    {
+      "atMs": 3313.3394000000044,
+      "intervalMs": 25.774199999999837,
+      "lagMs": 5.774199999999837
+    },
+    {
+      "atMs": 3339.309000000001,
+      "intervalMs": 25.969599999996717,
+      "lagMs": 5.969599999996717
+    },
+    {
+      "atMs": 3364.825100000002,
+      "intervalMs": 25.516100000000733,
+      "lagMs": 5.516100000000733
+    },
+    {
+      "atMs": 3390.669600000001,
+      "intervalMs": 25.844499999999243,
+      "lagMs": 5.844499999999243
+    },
+    {
+      "atMs": 3416.8467999999993,
+      "intervalMs": 26.177199999998265,
+      "lagMs": 6.177199999998265
+    },
+    {
+      "atMs": 3442.178,
+      "intervalMs": 25.331200000000536,
+      "lagMs": 5.3312000000005355
+    },
+    {
+      "atMs": 3467.1563000000024,
+      "intervalMs": 24.97830000000249,
+      "lagMs": 4.978300000002491
+    },
+    {
+      "atMs": 3492.4333000000042,
+      "intervalMs": 25.277000000001863,
+      "lagMs": 5.277000000001863
+    },
+    {
+      "atMs": 3517.4228000000003,
+      "intervalMs": 24.989499999996042,
+      "lagMs": 4.989499999996042
+    },
+    {
+      "atMs": 3542.3354000000036,
+      "intervalMs": 24.912600000003295,
+      "lagMs": 4.9126000000032946
+    },
+    {
+      "atMs": 3567.4328000000023,
+      "intervalMs": 25.097399999998743,
+      "lagMs": 5.097399999998743
+    },
+    {
+      "atMs": 3592.358,
+      "intervalMs": 24.925199999997858,
+      "lagMs": 4.925199999997858
+    },
+    {
+      "atMs": 3617.907299999999,
+      "intervalMs": 25.549299999998766,
+      "lagMs": 5.549299999998766
+    },
+    {
+      "atMs": 3642.3151,
+      "intervalMs": 24.40780000000086,
+      "lagMs": 4.4078000000008615
+    },
+    {
+      "atMs": 3666.965600000003,
+      "intervalMs": 24.650500000003376,
+      "lagMs": 4.650500000003376
+    },
+    {
+      "atMs": 3688.3101000000024,
+      "intervalMs": 21.344499999999243,
+      "lagMs": 1.3444999999992433
+    },
+    {
+      "atMs": 4525.653699999995,
+      "intervalMs": 837.3435999999929,
+      "lagMs": 817.3435999999929
+    },
+    {
+      "atMs": 4552.832500000004,
+      "intervalMs": 27.178800000008778,
+      "lagMs": 7.178800000008778
+    },
+    {
+      "atMs": 4579.050100000008,
+      "intervalMs": 26.217600000003586,
+      "lagMs": 6.217600000003586
+    },
+    {
+      "atMs": 4599.0129000000015,
+      "intervalMs": 19.962799999993877,
+      "lagMs": 0
+    },
+    {
+      "atMs": 4628.1005000000005,
+      "intervalMs": 29.08759999999893,
+      "lagMs": 9.087599999998929
+    },
+    {
+      "atMs": 4653.413400000005,
+      "intervalMs": 25.312900000004447,
+      "lagMs": 5.312900000004447
+    },
+    {
+      "atMs": 4680.393599999996,
+      "intervalMs": 26.980199999990873,
+      "lagMs": 6.980199999990873
+    },
+    {
+      "atMs": 4707.0743000000075,
+      "intervalMs": 26.68070000001171,
+      "lagMs": 6.680700000011711
+    },
+    {
+      "atMs": 4732.1610999999975,
+      "intervalMs": 25.086799999990035,
+      "lagMs": 5.086799999990035
+    },
+    {
+      "atMs": 4758.784599999999,
+      "intervalMs": 26.623500000001513,
+      "lagMs": 6.623500000001513
+    },
+    {
+      "atMs": 4784.174700000003,
+      "intervalMs": 25.390100000004168,
+      "lagMs": 5.390100000004168
+    },
+    {
+      "atMs": 4809.3736999999965,
+      "intervalMs": 25.198999999993248,
+      "lagMs": 5.198999999993248
+    },
+    {
+      "atMs": 4834.803100000005,
+      "intervalMs": 25.429400000008172,
+      "lagMs": 5.429400000008172
+    },
+    {
+      "atMs": 4859.822500000009,
+      "intervalMs": 25.01940000000468,
+      "lagMs": 5.01940000000468
+    },
+    {
+      "atMs": 4886.981200000009,
+      "intervalMs": 27.158699999999953,
+      "lagMs": 7.158699999999953
+    },
+    {
+      "atMs": 4913.936300000001,
+      "intervalMs": 26.955099999991944,
+      "lagMs": 6.955099999991944
+    },
+    {
+      "atMs": 4939.083700000003,
+      "intervalMs": 25.147400000001653,
+      "lagMs": 5.147400000001653
+    },
+    {
+      "atMs": 4964.593800000002,
+      "intervalMs": 25.51009999999951,
+      "lagMs": 5.510099999999511
+    },
+    {
+      "atMs": 4989.561900000001,
+      "intervalMs": 24.96809999999823,
+      "lagMs": 4.9680999999982305
+    },
+    {
+      "atMs": 5015.578600000008,
+      "intervalMs": 26.016700000007404,
+      "lagMs": 6.016700000007404
+    },
+    {
+      "atMs": 5040.400900000008,
+      "intervalMs": 24.822299999999814,
+      "lagMs": 4.822299999999814
+    },
+    {
+      "atMs": 5066.204800000007,
+      "intervalMs": 25.803899999998976,
+      "lagMs": 5.8038999999989755
+    },
+    {
+      "atMs": 5092.656700000007,
+      "intervalMs": 26.451900000000023,
+      "lagMs": 6.451900000000023
+    },
+    {
+      "atMs": 5118.724300000002,
+      "intervalMs": 26.067599999994854,
+      "lagMs": 6.067599999994854
+    },
+    {
+      "atMs": 5143.698600000003,
+      "intervalMs": 24.974300000001676,
+      "lagMs": 4.974300000001676
+    },
+    {
+      "atMs": 5169.439299999998,
+      "intervalMs": 25.74069999999483,
+      "lagMs": 5.740699999994831
+    },
+    {
+      "atMs": 5194.3868000000075,
+      "intervalMs": 24.947500000009313,
+      "lagMs": 4.947500000009313
+    },
+    {
+      "atMs": 5221.676300000006,
+      "intervalMs": 27.289499999998952,
+      "lagMs": 7.289499999998952
+    },
+    {
+      "atMs": 5249.760200000004,
+      "intervalMs": 28.08389999999781,
+      "lagMs": 8.083899999997811
+    },
+    {
+      "atMs": 5275.428,
+      "intervalMs": 25.667799999995623,
+      "lagMs": 5.667799999995623
+    },
+    {
+      "atMs": 5300.6437000000005,
+      "intervalMs": 25.215700000000652,
+      "lagMs": 5.215700000000652
+    },
+    {
+      "atMs": 5325.6918000000005,
+      "intervalMs": 25.048099999999977,
+      "lagMs": 5.048099999999977
+    },
+    {
+      "atMs": 5350.851699999999,
+      "intervalMs": 25.159899999998743,
+      "lagMs": 5.159899999998743
+    },
+    {
+      "atMs": 5376.005799999999,
+      "intervalMs": 25.154099999999744,
+      "lagMs": 5.154099999999744
+    },
+    {
+      "atMs": 5400.914700000008,
+      "intervalMs": 24.908900000009453,
+      "lagMs": 4.908900000009453
+    },
+    {
+      "atMs": 5428.399700000009,
+      "intervalMs": 27.485000000000582,
+      "lagMs": 7.485000000000582
+    },
+    {
+      "atMs": 5454.376400000008,
+      "intervalMs": 25.976699999999255,
+      "lagMs": 5.976699999999255
+    },
+    {
+      "atMs": 5480.8608000000095,
+      "intervalMs": 26.484400000001187,
+      "lagMs": 6.484400000001187
+    },
+    {
+      "atMs": 5508.851600000009,
+      "intervalMs": 27.99079999999958,
+      "lagMs": 7.990799999999581
+    },
+    {
+      "atMs": 5537.827400000009,
+      "intervalMs": 28.975800000000163,
+      "lagMs": 8.975800000000163
+    },
+    {
+      "atMs": 5562.423699999999,
+      "intervalMs": 24.59629999999015,
+      "lagMs": 4.596299999990151
+    },
+    {
+      "atMs": 5589.512700000007,
+      "intervalMs": 27.089000000007218,
+      "lagMs": 7.089000000007218
+    },
+    {
+      "atMs": 5616.083500000008,
+      "intervalMs": 26.570800000001327,
+      "lagMs": 6.570800000001327
+    },
+    {
+      "atMs": 5642.108999999997,
+      "intervalMs": 26.025499999988824,
+      "lagMs": 6.025499999988824
+    },
+    {
+      "atMs": 5668.607900000003,
+      "intervalMs": 26.49890000000596,
+      "lagMs": 6.4989000000059605
+    },
+    {
+      "atMs": 5694.653699999995,
+      "intervalMs": 26.045799999992596,
+      "lagMs": 6.045799999992596
+    },
+    {
+      "atMs": 5721.253400000001,
+      "intervalMs": 26.599700000006123,
+      "lagMs": 6.5997000000061234
+    },
+    {
+      "atMs": 5747.9133,
+      "intervalMs": 26.659899999998743,
+      "lagMs": 6.659899999998743
+    },
+    {
+      "atMs": 5775.353700000007,
+      "intervalMs": 27.440400000006775,
+      "lagMs": 7.440400000006775
+    },
+    {
+      "atMs": 5800.013000000006,
+      "intervalMs": 24.659299999999348,
+      "lagMs": 4.659299999999348
+    },
+    {
+      "atMs": 5826.012700000007,
+      "intervalMs": 25.999700000000303,
+      "lagMs": 5.999700000000303
+    },
+    {
+      "atMs": 5850.917799999996,
+      "intervalMs": 24.905099999989034,
+      "lagMs": 4.905099999989034
+    },
+    {
+      "atMs": 5875.9014000000025,
+      "intervalMs": 24.983600000006845,
+      "lagMs": 4.983600000006845
+    },
+    {
+      "atMs": 5901.1777,
+      "intervalMs": 25.27629999999772,
+      "lagMs": 5.276299999997718
+    },
+    {
+      "atMs": 5926.610700000005,
+      "intervalMs": 25.43300000000454,
+      "lagMs": 5.43300000000454
+    },
+    {
+      "atMs": 5951.990099999995,
+      "intervalMs": 25.37939999999071,
+      "lagMs": 5.37939999999071
+    },
+    {
+      "atMs": 5975.590500000006,
+      "intervalMs": 23.600400000010268,
+      "lagMs": 3.600400000010268
+    },
+    {
+      "atMs": 6001.3318,
+      "intervalMs": 25.741299999994226,
+      "lagMs": 5.741299999994226
+    },
+    {
+      "atMs": 6026.647899999996,
+      "intervalMs": 25.316099999996368,
+      "lagMs": 5.316099999996368
+    },
+    {
+      "atMs": 6051.756300000008,
+      "intervalMs": 25.108400000011898,
+      "lagMs": 5.108400000011898
+    },
+    {
+      "atMs": 6076.560599999997,
+      "intervalMs": 24.80429999998887,
+      "lagMs": 4.804299999988871
+    },
+    {
+      "atMs": 6101.127600000007,
+      "intervalMs": 24.56700000001001,
+      "lagMs": 4.567000000010012
+    },
+    {
+      "atMs": 6126.958800000008,
+      "intervalMs": 25.831200000000536,
+      "lagMs": 5.8312000000005355
+    },
+    {
+      "atMs": 6151.4187999999995,
+      "intervalMs": 24.45999999999185,
+      "lagMs": 4.459999999991851
+    },
+    {
+      "atMs": 6176.295700000002,
+      "intervalMs": 24.876900000002934,
+      "lagMs": 4.876900000002934
+    },
+    {
+      "atMs": 6201.1152,
+      "intervalMs": 24.819499999997788,
+      "lagMs": 4.819499999997788
+    },
+    {
+      "atMs": 6225.097099999999,
+      "intervalMs": 23.98189999999886,
+      "lagMs": 3.981899999998859
+    },
+    {
+      "atMs": 6719.353799999997,
+      "intervalMs": 494.2566999999981,
+      "lagMs": 474.2566999999981
+    },
+    {
+      "atMs": 6744.834499999997,
+      "intervalMs": 25.48070000000007,
+      "lagMs": 5.48070000000007
+    },
+    {
+      "atMs": 6771.206000000006,
+      "intervalMs": 26.371500000008382,
+      "lagMs": 6.371500000008382
+    },
+    {
+      "atMs": 6796.687000000005,
+      "intervalMs": 25.480999999999767,
+      "lagMs": 5.480999999999767
+    },
+    {
+      "atMs": 6821.8283999999985,
+      "intervalMs": 25.141399999993155,
+      "lagMs": 5.141399999993155
+    },
+    {
+      "atMs": 6847.037299999996,
+      "intervalMs": 25.20889999999781,
+      "lagMs": 5.208899999997811
+    },
+    {
+      "atMs": 6872.886500000008,
+      "intervalMs": 25.84920000001148,
+      "lagMs": 5.8492000000114786
+    },
+    {
+      "atMs": 6897.821800000005,
+      "intervalMs": 24.93529999999737,
+      "lagMs": 4.935299999997369
+    },
+    {
+      "atMs": 6923.593999999997,
+      "intervalMs": 25.772199999992154,
+      "lagMs": 5.772199999992154
+    },
+    {
+      "atMs": 6948.888200000001,
+      "intervalMs": 25.29420000000391,
+      "lagMs": 5.2942000000039116
+    },
+    {
+      "atMs": 6973.982499999998,
+      "intervalMs": 25.09429999999702,
+      "lagMs": 5.09429999999702
+    },
+    {
+      "atMs": 7000.2137000000075,
+      "intervalMs": 26.231200000009267,
+      "lagMs": 6.231200000009267
+    },
+    {
+      "atMs": 7025.085500000001,
+      "intervalMs": 24.871799999993527,
+      "lagMs": 4.871799999993527
+    },
+    {
+      "atMs": 7050.762700000007,
+      "intervalMs": 25.67720000000554,
+      "lagMs": 5.677200000005541
+    },
+    {
+      "atMs": 7081.119399999996,
+      "intervalMs": 30.35669999998936,
+      "lagMs": 10.35669999998936
+    }
+  ],
+  "diagnostic": {
+    "startEpochMs": 1798273049292.6367,
+    "wallMs": 7081.603,
+    "processCpuMs": 4656,
+    "diagnosticOnly": true,
+    "installed": [
+      "VaultWatcher.flush",
+      "VaultChangeBatch.prepareFreshObservations",
+      "VaultChangeBatch.flushChanges",
+      "VaultIndex.prepareWatchChanges",
+      "VaultIndex.applyChanges",
+      "IndexWatchPreparation.stageFreshCreation",
+      "IndexWatchPreparation.stageCreationProjection",
+      "IndexWatchPreparation.confirmPreparedCreationRows",
+      "IndexPublication.freshCreationBatch",
+      "IndexPublication.syncProjections",
+      "IndexProjection.applyBatch",
+      "IndexProjection.commitCreationBatch",
+      "IndexSourceReader.statPath",
+      "IndexSourceReader.indexFile",
+      "IndexSourceReader.confirmedSourceKey",
+      "SearchIndex.commitCreationBatch",
+      "SearchCorpus.finish",
+      "SemanticRepository.invalidatePaths",
+      "EventBus.publishPreparedFiles",
+      "EventBus.deliver",
+      "fs.readFileSync",
+      "fs.lstatSync",
+      "fs.openSync",
+      "fs.readSync",
+      "fs.fstatSync",
+      "fs.realpathSync.native"
+    ],
+    "stats": {
+      "fs.lstatSync": {
+        "n": 28135,
+        "total": 630.477,
+        "max": 1.64,
+        "at": 1832.808
+      },
+      "fs.openSync": {
+        "n": 4061,
+        "total": 113.013,
+        "max": 2.462,
+        "at": 2063.091
+      },
+      "fs.readSync": {
+        "n": 6122,
+        "total": 85.985,
+        "max": 0.954,
+        "at": 2056.16
+      },
+      "fs.readFileSync": {
+        "n": 2006,
+        "total": 132.731,
+        "max": 2.589,
+        "at": 2063.088
+      },
+      "fs.realpathSync.native": {
+        "n": 20372,
+        "total": 1787.058,
+        "max": 119.181,
+        "at": 2604.002
+      },
+      "IndexSourceReader.statPath": {
+        "n": 2061,
+        "total": 541.107,
+        "max": 119.464,
+        "at": 2603.999
+      },
+      "fs.fstatSync": {
+        "n": 4122,
+        "total": 27.61,
+        "max": 0.447,
+        "at": 723.275
+      },
+      "IndexSourceReader.indexFile": {
+        "n": 2061,
+        "total": 1395.447,
+        "max": 88.697,
+        "at": 763.122
+      },
+      "EventBus.deliver": {
+        "n": 2000,
+        "total": 1928.843,
+        "max": 6.848,
+        "at": 1988.24
+      },
+      "IndexSourceReader.confirmedSourceKey": {
+        "n": 1942,
+        "total": 2.487,
+        "max": 0.083,
+        "at": 3695.006
+      }
+    },
+    "spans": [
+      {
+        "name": "VaultWatcher.flush",
+        "at": 251.266,
+        "pending": 58,
+        "creates": 58,
+        "revision": 60,
+        "sinceFlush": 59,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 12.481,
+        "cpu": 16
+      },
+      {
+        "name": "VaultChangeBatch.prepareFreshObservations",
+        "at": 251.571,
+        "parent": "VaultWatcher.flush",
+        "pending": 58,
+        "creates": 58,
+        "revision": 60,
+        "sinceFlush": 59,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.043,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.flushChanges",
+        "at": 251.687,
+        "parent": "VaultWatcher.flush",
+        "pending": 58,
+        "creates": 58,
+        "revision": 60,
+        "sinceFlush": 59,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 12.012,
+        "cpu": 16
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 514.972,
+        "pending": 0,
+        "creates": 0,
+        "revision": 60,
+        "sinceFlush": 0,
+        "held": 58,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 1.199,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.prepareFreshObservations",
+        "at": 515.043,
+        "parent": "VaultWatcher.flush",
+        "pending": 0,
+        "creates": 0,
+        "revision": 60,
+        "sinceFlush": 0,
+        "held": 58,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.036,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.flushChanges",
+        "at": 515.104,
+        "parent": "VaultWatcher.flush",
+        "pending": 0,
+        "creates": 0,
+        "revision": 60,
+        "sinceFlush": 0,
+        "held": 58,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "async": true,
+        "sync": 1.051,
+        "cpu": 0,
+        "wall": 1487.498,
+        "settled": true
+      },
+      {
+        "name": "VaultIndex.prepareWatchChanges",
+        "at": 515.465,
+        "parent": "VaultChangeBatch.flushChanges",
+        "rows": 58,
+        "async": true,
+        "sync": 0.682,
+        "cpu": 0,
+        "wall": 1267.601,
+        "settled": true
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 515.592,
+        "parent": "VaultIndex.prepareWatchChanges",
+        "rows": 58,
+        "accepted": true,
+        "sync": 0.23,
+        "cpu": 0
+      },
+      {
+        "name": "IndexWatchPreparation.stageFreshCreation",
+        "at": 515.965,
+        "parent": "VaultIndex.prepareWatchChanges",
+        "rows": 58,
+        "async": true,
+        "sync": 0.162,
+        "cpu": 0,
+        "wall": 192.917,
+        "settled": true,
+        "staged": false
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 708.982,
+        "rows": 58,
+        "accepted": true,
+        "sync": 0.643,
+        "cpu": 0
+      },
+      {
+        "name": "IndexWatchPreparation.stageFreshCreation",
+        "at": 709.948,
+        "rows": 58,
+        "async": true,
+        "sync": 0.085,
+        "cpu": 0,
+        "wall": 146.381,
+        "settled": true,
+        "staged": false
+      },
+      {
+        "name": "SemanticRepository.invalidatePaths",
+        "at": 856.674,
+        "rows": 58,
+        "sync": 0.175,
+        "cpu": 0
+      },
+      {
+        "name": "VaultIndex.applyChanges",
+        "at": 856.902,
+        "rows": 58,
+        "sync": 926.007,
+        "cpu": 298
+      },
+      {
+        "name": "IndexPublication.syncProjections",
+        "at": 856.987,
+        "parent": "VaultIndex.applyChanges",
+        "rows": 58,
+        "admittedRows": 0,
+        "sync": 925.86,
+        "cpu": 298
+      },
+      {
+        "name": "IndexProjection.commitCreationBatch",
+        "at": 857.483,
+        "parent": "IndexPublication.syncProjections",
+        "rows": 58,
+        "sync": 232.372,
+        "cpu": 235
+      },
+      {
+        "name": "SearchIndex.commitCreationBatch",
+        "at": 857.761,
+        "parent": "IndexProjection.commitCreationBatch",
+        "sync": 232.053,
+        "cpu": 235
+      },
+      {
+        "name": "IndexProjection.applyBatch",
+        "at": 857.969,
+        "parent": "SearchIndex.commitCreationBatch",
+        "rows": 58,
+        "sync": 231.632,
+        "cpu": 235
+      },
+      {
+        "name": "SearchCorpus.finish",
+        "at": 1089.877,
+        "parent": "IndexPublication.syncProjections",
+        "accepted": true,
+        "sync": 691.871,
+        "cpu": 63
+      },
+      {
+        "name": "EventBus.publishPreparedFiles",
+        "at": 1783.802,
+        "rows": 58,
+        "async": true,
+        "sync": 10.199,
+        "cpu": 0,
+        "wall": 215.23,
+        "settled": true
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 1794.315,
+        "pending": 720,
+        "creates": 720,
+        "revision": 781,
+        "sinceFlush": 721,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": true,
+        "sync": 0.079,
+        "cpu": 0
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 2003.714,
+        "pending": 1480,
+        "creates": 1480,
+        "revision": 1542,
+        "sinceFlush": 1482,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 171.365,
+        "cpu": 203
+      },
+      {
+        "name": "VaultChangeBatch.prepareFreshObservations",
+        "at": 2003.775,
+        "parent": "VaultWatcher.flush",
+        "pending": 1480,
+        "creates": 1480,
+        "revision": 1542,
+        "sinceFlush": 1482,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.017,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.flushChanges",
+        "at": 2003.801,
+        "parent": "VaultWatcher.flush",
+        "pending": 1480,
+        "creates": 1480,
+        "revision": 1542,
+        "sinceFlush": 1482,
+        "held": 0,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 171.255,
+        "cpu": 203
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 2175.144,
+        "pending": 0,
+        "creates": 0,
+        "revision": 1542,
+        "sinceFlush": 0,
+        "held": 1480,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.386,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.prepareFreshObservations",
+        "at": 2175.152,
+        "parent": "VaultWatcher.flush",
+        "pending": 0,
+        "creates": 0,
+        "revision": 1542,
+        "sinceFlush": 0,
+        "held": 1480,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.006,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.flushChanges",
+        "at": 2175.162,
+        "parent": "VaultWatcher.flush",
+        "pending": 0,
+        "creates": 0,
+        "revision": 1542,
+        "sinceFlush": 0,
+        "held": 1480,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.36,
+        "cpu": 0
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 2433.553,
+        "pending": 462,
+        "creates": 462,
+        "revision": 2004,
+        "sinceFlush": 462,
+        "held": 1480,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 23.84,
+        "cpu": 31
+      },
+      {
+        "name": "VaultChangeBatch.prepareFreshObservations",
+        "at": 2433.594,
+        "parent": "VaultWatcher.flush",
+        "pending": 462,
+        "creates": 462,
+        "revision": 2004,
+        "sinceFlush": 462,
+        "held": 1480,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.013,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.flushChanges",
+        "at": 2433.613,
+        "parent": "VaultWatcher.flush",
+        "pending": 462,
+        "creates": 462,
+        "revision": 2004,
+        "sinceFlush": 462,
+        "held": 1480,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "async": true,
+        "sync": 23.765,
+        "cpu": 31,
+        "wall": 3533.405,
+        "settled": true
+      },
+      {
+        "name": "VaultIndex.prepareWatchChanges",
+        "at": 2455.304,
+        "parent": "VaultChangeBatch.flushChanges",
+        "rows": 1480,
+        "async": true,
+        "sync": 2.067,
+        "cpu": 0,
+        "wall": 2062.005,
+        "settled": true
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 2455.336,
+        "parent": "VaultIndex.prepareWatchChanges",
+        "rows": 1480,
+        "accepted": true,
+        "sync": 1.919,
+        "cpu": 0
+      },
+      {
+        "name": "IndexWatchPreparation.stageFreshCreation",
+        "at": 2457.331,
+        "parent": "VaultIndex.prepareWatchChanges",
+        "rows": 1480,
+        "async": true,
+        "sync": 0.032,
+        "cpu": 0,
+        "wall": 1230.818,
+        "settled": true,
+        "staged": true
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 2457.417,
+        "pending": 0,
+        "creates": 0,
+        "revision": 2004,
+        "sinceFlush": 0,
+        "held": 462,
+        "removed": 0,
+        "mode": "native",
+        "applying": true,
+        "sync": 0.006,
+        "cpu": 0
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 2725.082,
+        "pending": 0,
+        "creates": 0,
+        "revision": 2004,
+        "sinceFlush": 0,
+        "held": 462,
+        "removed": 0,
+        "mode": "native",
+        "applying": true,
+        "sync": 0.02,
+        "cpu": 0
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 3567.737,
+        "pending": 0,
+        "creates": 0,
+        "revision": 2004,
+        "sinceFlush": 0,
+        "held": 462,
+        "removed": 0,
+        "mode": "native",
+        "applying": true,
+        "sync": 0.036,
+        "cpu": 0
+      },
+      {
+        "name": "IndexWatchPreparation.stageCreationProjection",
+        "at": 3688.155,
+        "rows": 1480,
+        "async": true,
+        "sync": 0.397,
+        "cpu": 0,
+        "wall": 4.228,
+        "settled": true,
+        "staged": true
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 3692.389,
+        "rows": 1480,
+        "accepted": true,
+        "sync": 2.085,
+        "cpu": 0
+      },
+      {
+        "name": "IndexWatchPreparation.confirmPreparedCreationRows",
+        "at": 3694.49,
+        "rows": 1480,
+        "accepted": true,
+        "sync": 176.442,
+        "cpu": 172
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 3870.964,
+        "rows": 1480,
+        "accepted": true,
+        "sync": 1.675,
+        "cpu": 16
+      },
+      {
+        "name": "SemanticRepository.invalidatePaths",
+        "at": 3872.743,
+        "rows": 1480,
+        "sync": 0.122,
+        "cpu": 0
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 3872.873,
+        "rows": 1480,
+        "accepted": true,
+        "sync": 1.579,
+        "cpu": 0
+      },
+      {
+        "name": "IndexPublication.syncProjections",
+        "at": 3874.465,
+        "rows": 1480,
+        "admittedRows": 1480,
+        "sync": 642.817,
+        "cpu": 16
+      },
+      {
+        "name": "IndexProjection.commitCreationBatch",
+        "at": 3874.917,
+        "parent": "IndexPublication.syncProjections",
+        "rows": 1480,
+        "sync": 21.817,
+        "cpu": 16
+      },
+      {
+        "name": "SearchIndex.commitCreationBatch",
+        "at": 3876.243,
+        "parent": "IndexProjection.commitCreationBatch",
+        "sync": 20.465,
+        "cpu": 16
+      },
+      {
+        "name": "SearchCorpus.finish",
+        "at": 3896.746,
+        "parent": "IndexPublication.syncProjections",
+        "accepted": true,
+        "sync": 618.182,
+        "cpu": 0
+      },
+      {
+        "name": "EventBus.publishPreparedFiles",
+        "at": 4517.377,
+        "rows": 1480,
+        "async": true,
+        "sync": 8.42,
+        "cpu": 0,
+        "wall": 1448.854,
+        "settled": true
+      },
+      {
+        "name": "VaultWatcher.flush",
+        "at": 5967.026,
+        "pending": 0,
+        "creates": 0,
+        "revision": 2004,
+        "sinceFlush": 0,
+        "held": 462,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.632,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.prepareFreshObservations",
+        "at": 5967.049,
+        "parent": "VaultWatcher.flush",
+        "pending": 0,
+        "creates": 0,
+        "revision": 2004,
+        "sinceFlush": 0,
+        "held": 462,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "sync": 0.005,
+        "cpu": 0
+      },
+      {
+        "name": "VaultChangeBatch.flushChanges",
+        "at": 5967.059,
+        "parent": "VaultWatcher.flush",
+        "pending": 0,
+        "creates": 0,
+        "revision": 2004,
+        "sinceFlush": 0,
+        "held": 462,
+        "removed": 0,
+        "mode": "native",
+        "applying": false,
+        "async": true,
+        "sync": 0.594,
+        "cpu": 0,
+        "wall": 1069.589,
+        "settled": true
+      },
+      {
+        "name": "VaultIndex.prepareWatchChanges",
+        "at": 5967.141,
+        "parent": "VaultChangeBatch.flushChanges",
+        "rows": 462,
+        "async": true,
+        "sync": 0.509,
+        "cpu": 0,
+        "wall": 744.01,
+        "settled": true
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 5967.145,
+        "parent": "VaultIndex.prepareWatchChanges",
+        "rows": 462,
+        "accepted": true,
+        "sync": 0.482,
+        "cpu": 0
+      },
+      {
+        "name": "IndexWatchPreparation.stageFreshCreation",
+        "at": 5967.64,
+        "parent": "VaultIndex.prepareWatchChanges",
+        "rows": 462,
+        "async": true,
+        "sync": 0.007,
+        "cpu": 0,
+        "wall": 257.53,
+        "settled": true,
+        "staged": true
+      },
+      {
+        "name": "IndexWatchPreparation.stageCreationProjection",
+        "at": 6225.188,
+        "rows": 462,
+        "async": true,
+        "sync": 0.162,
+        "cpu": 0,
+        "wall": 5.205,
+        "settled": true,
+        "staged": true
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 6230.399,
+        "rows": 462,
+        "accepted": true,
+        "sync": 0.466,
+        "cpu": 16
+      },
+      {
+        "name": "IndexWatchPreparation.confirmPreparedCreationRows",
+        "at": 6230.872,
+        "rows": 462,
+        "accepted": true,
+        "sync": 52.493,
+        "cpu": 47
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 6283.397,
+        "rows": 462,
+        "accepted": true,
+        "sync": 0.519,
+        "cpu": 0
+      },
+      {
+        "name": "SemanticRepository.invalidatePaths",
+        "at": 6283.942,
+        "rows": 462,
+        "sync": 0.021,
+        "cpu": 0
+      },
+      {
+        "name": "IndexPublication.freshCreationBatch",
+        "at": 6283.967,
+        "rows": 462,
+        "accepted": true,
+        "sync": 0.42,
+        "cpu": 0
+      },
+      {
+        "name": "IndexPublication.syncProjections",
+        "at": 6284.396,
+        "rows": 462,
+        "admittedRows": 462,
+        "sync": 426.739,
+        "cpu": 31
+      },
+      {
+        "name": "IndexProjection.commitCreationBatch",
+        "at": 6284.637,
+        "parent": "IndexPublication.syncProjections",
+        "rows": 462,
+        "sync": 24.794,
+        "cpu": 31
+      },
+      {
+        "name": "SearchIndex.commitCreationBatch",
+        "at": 6285.178,
+        "parent": "IndexProjection.commitCreationBatch",
+        "sync": 24.22,
+        "cpu": 31
+      },
+      {
+        "name": "SearchCorpus.finish",
+        "at": 6309.461,
+        "parent": "IndexPublication.syncProjections",
+        "accepted": true,
+        "sync": 401.117,
+        "cpu": 0
+      },
+      {
+        "name": "EventBus.publishPreparedFiles",
+        "at": 6711.163,
+        "rows": 462,
+        "async": true,
+        "sync": 8.432,
+        "cpu": 16,
+        "wall": 324.699,
+        "settled": true
+      }
+    ],
+    "slow": [
+      {
+        "name": "fs.realpathSync.native",
+        "at": 763.145,
+        "ms": 86.404
+      },
+      {
+        "name": "IndexSourceReader.indexFile",
+        "at": 763.122,
+        "ms": 88.697
+      },
+      {
+        "name": "IndexSourceReader.indexFile",
+        "at": 859.269,
+        "ms": 17.266,
+        "parent": "IndexProjection.applyBatch"
+      },
+      {
+        "name": "fs.realpathSync.native",
+        "at": 2604.002,
+        "ms": 119.181
+      },
+      {
+        "name": "IndexSourceReader.statPath",
+        "at": 2603.999,
+        "ms": 119.464
+      }
+    ]
+  }
+}

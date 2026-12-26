@@ -590,6 +590,227 @@
           "attempt": 1
         }
       ]
+    },
+    {
+      "label": "b10-01",
+      "stats": {
+        "startTime": "2026-12-26T07:53:31.839Z",
+        "duration": 413322.17000000004,
+        "expected": 22,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "f70782669f890d4362326deedad0a205036f7719fd667fdd26b99e4ffa2e1813",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/a23-image-viewer-shared-controls.spec.ts",
+          "specBlob": "e075c2c58d2a1d53a5f10db53cdebb417f46f3d0",
+          "line": 73,
+          "name": "A23 共享图片Dialog布局、焦点和原生Summary：独立桌面旅程",
+          "result": "passed",
+          "ms": 16739,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/a23-image-viewer-shared-controls.spec.ts",
+          "specBlob": "e075c2c58d2a1d53a5f10db53cdebb417f46f3d0",
+          "line": 93,
+          "name": "A23 共享图片Dialog布局、焦点和原生Summary：独立 Web 旅程",
+          "result": "passed",
+          "ms": 18412,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/attachment-viewer.spec.ts",
+          "specBlob": "802b66ec6dceb478842545366c8ae39b72a119c3",
+          "line": 414,
+          "name": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+          "result": "passed",
+          "ms": 24258,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/attachment-viewer.spec.ts",
+          "specBlob": "802b66ec6dceb478842545366c8ae39b72a119c3",
+          "line": 633,
+          "name": "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置",
+          "result": "passed",
+          "ms": 16137,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 48,
+          "name": "F01 / F02：TXT / JSON 编辑写回原文件；无效 JSON 不被清空；格式化是显式动作；BOM / CRLF 保真；非 UTF-8 只读",
+          "result": "failed",
+          "ms": 55419,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 126,
+          "name": "F02：外部修改与冲突——有未保存编辑时外部改了文件，走冲突流程，不静默覆盖",
+          "result": "passed",
+          "ms": 56355,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 172,
+          "name": "F03：PDF 浏览 / 缩放 / 查找 / 选择；> 10 MiB 经 vault.readRange 分段读取；损坏有明确反馈",
+          "result": "passed",
+          "ms": 11112,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 269,
+          "name": "附件分段下载拒绝两段之间的同尺寸替换",
+          "result": "passed",
+          "ms": 13040,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 308,
+          "name": "F03：密码保护的 PDF 显示原因，不渲染空白页",
+          "result": "passed",
+          "ms": 9596,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 323,
+          "name": "F03：PDF 被外部修改——出现“已被外部修改”提示或直接显示新内容，不继续展示旧页面",
+          "result": "passed",
+          "ms": 10375,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 355,
+          "name": "F04：HTML 整页隔离渲染（head / style / 相对 CSS / 图片 / 脚本）；源码修改保存后预览更新 [prod]",
+          "result": "passed",
+          "ms": 9709,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 410,
+          "name": "F05：HTML 预览无 Engine 凭据，预览来源的下载由主进程取消",
+          "result": "passed",
+          "ms": 8975,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 473,
+          "name": "F04 / F10：关闭旧 HTML 后迟到签发被撤销，新页的 iframe 与内容保持",
+          "result": "passed",
+          "ms": 11264,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 525,
+          "name": "F05：恶意 HTML 在隔离预览里的越权尝试全部被拦（fetch / XHR / import() / postMessage / top 导航 / 自导航 / window.open / WebRTC / 权限 / file:// / 路径穿越 / 符号链接 / 受保护目录） [prod]",
+          "result": "passed",
+          "ms": 12241,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 631,
+          "name": "F05：预览 iframe 自导航到外部 URL（脚本 / 链接 / meta refresh）被拦，工作台不受影响 [prod]",
+          "result": "passed",
+          "ms": 19156,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 666,
+          "name": "F06：树、标签、引用与详情的本地图标一致，搜索打开对应文件",
+          "result": "passed",
+          "ms": 10994,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 750,
+          "name": "图片查看器：直接原生查看、同层信息和返回目录恢复缩略图焦点，两张图轮流打开不串图，超限图有稳定说明",
+          "result": "passed",
+          "ms": 13303,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 877,
+          "name": "F10（查看器部分）：反复打开 / 关闭 PDF 与 HTML，DOM 里的 pdfViewer / iframe 不持续增长",
+          "result": "passed",
+          "ms": 13764,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 925,
+          "name": "OP-D09 PDF 查找快捷键归属当前知识库分栏，焦点和文件重开可用",
+          "result": "passed",
+          "ms": 11276,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 978,
+          "name": "OP-D08 原生预览链接动作只在确认后转交 HTTP(S) 给宿主",
+          "result": "passed",
+          "ms": 8398,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 1018,
+          "name": "G04 ORCA：PDF 查找计数和活动高亮随导航及查询更新，关闭时清除高亮",
+          "result": "passed",
+          "ms": 11534,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 1081,
+          "name": "G04 ORCA：重新打开 PDF 查找保留查询并读取缓存，清空后隐藏计数",
+          "result": "passed",
+          "ms": 10085,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/viewers.spec.ts",
+          "specBlob": "e3e6a623a4e6614f4bb5c04550eba202393fc6b9",
+          "line": 1110,
+          "name": "G04 ORCA：重复加载坏 PDF 后恢复，错误时不会保留旧页",
+          "result": "passed",
+          "ms": 11168,
+          "attempt": 1
+        }
+      ]
     }
   ]
 }
