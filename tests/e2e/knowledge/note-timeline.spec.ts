@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { devNull } from "node:os";
 import path from "node:path";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
@@ -24,7 +23,14 @@ const ordinary = (root: string, ...args: string[]) =>
       "commit.gpgSign=false",
       ...args,
     ],
-    { encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1" } },
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
+    },
   ).trim();
 for (const mode of ["实时预览", "源码", "阅读"] as const) {
   test("文档详情原位比较草稿与提交 · " + mode, async () => {
