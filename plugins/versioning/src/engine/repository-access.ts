@@ -5,6 +5,8 @@ import {
   AUTOMATION_DATABASE_FILES,
   CREATION_STAGE_PREFIX,
   directoryInstance,
+  isAutomationDatabasePath,
+  isVaultLocalPath,
   LOCAL_VAULT_DIR,
   normalizeRelPath,
   protectedKindOf,
@@ -39,9 +41,55 @@ export const DEFAULT_GITIGNORE = [
   ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`),
   "",
 ].join("\n");
-export const localExclusions = [...AUTOMATION_DATABASE_FILES, LOCAL_VAULT_DIR].map(
-  (file) => `:(top,literal,icase,exclude)${file}`,
-);
+// These directories must stay out of ordinary staging and content previews,
+// including unreferenced keys and interrupted writes. VaultSync selects its own
+// snapshot, so do not hide them from Git itself via .gitignore.
+const privateRoots = [
+  LOCAL_VAULT_DIR,
+  ".huhu/module-credentials",
+  ".huhu/module-credential-definitions",
+  ".huhu/module-credential-keys",
+  ".huhu/module-credential-values",
+  ".huhu/ssh/credentials",
+  ".huhu/ssh/hosts",
+];
+export function isPrivateGitPath(relative: string): boolean {
+  const name = relative
+    .replaceAll("\\", "/")
+    .toLowerCase()
+    .split("/")
+    .filter((part) => part && part !== ".")
+    .join("/");
+  return privateRoots.some((root) => name === root || name.startsWith(root + "/"));
+}
+
+export function visibleGitStatus({ path, from, index }: { path: string; from?: string; index: string }): boolean {
+  if (isVaultLocalPath(path) || (from && isVaultLocalPath(from))) return false;
+  // Allow cancellation if a separate Git client has already staged a credential.
+  return (index !== " " && index !== "?") || (!isPrivateGitPath(path) && (!from || !isPrivateGitPath(from)));
+}
+
+const exclude = (file: string) => `:(top,literal,icase,exclude)${file}`;
+export const diffExclusions = privateRoots.map(exclude);
+
+export function stagePathspecs(paths: readonly string[]) {
+  const requested = paths.map(normalizeRelPath);
+  const selected = requested.filter((file) => !isAutomationDatabasePath(file) && !isPrivateGitPath(file));
+  // With only excludes Git would stage everything else. Do not report a
+  // successful manual stage when the selection contains only credentials.
+  if (!selected.length) {
+    if (requested.some((file) => !isVaultLocalPath(file) && isPrivateGitPath(file)))
+      throw errors.permissionDenied("凭据文件只能通过专用同步处理");
+    return [];
+  }
+  // Unrelated exclusions can make Git reject a normal add when .huhu is ignored.
+  const ancestors = selected.map((file) => file.toLowerCase() + "/");
+  const covered = [...privateRoots, ...AUTOMATION_DATABASE_FILES].filter((file) =>
+    ancestors.some((prefix) => file.startsWith(prefix)),
+  );
+  return [...selected.map((file) => ":(top,literal)" + file), ...covered.map(exclude)];
+}
+
 // Git for Windows accepts /dev/null but rejects the Windows device path returned by os.devNull.
 export const toolReadOptions = {
   env: {

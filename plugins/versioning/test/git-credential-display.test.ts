@@ -194,8 +194,10 @@ test("先保存认证、工作台全部暂存并提交普通文件，再同步�
 
 test("密钥的三方文本冲突与双新增冲突只显示文件状态，普通正文仍可逐块预览", async () => {
   const { root } = fixture();
+  const local = ".huhu/local/fixture";
   const commit = (name: string) => {
     put(root, ssh, "fixture-secret-" + name + "\n");
+    put(root, local, "fixture-local-" + name + "\n");
     if (name !== "base") put(root, moduleKey, "fixture-secret-" + name + "\n");
     put(root, "ordinary.md", name + " note\n");
     git(root, "add", "-f", "--", ".huhu", "ordinary.md");
@@ -211,7 +213,7 @@ test("密钥的三方文本冲突与双新增冲突只显示文件状态，普�
   expect(await conflicts.detect(ours, theirs, "refs/heads/other")).toHaveProperty("conflict");
   const sync = new VaultSync(root);
   const listing = await sync.conflicts();
-  for (const file of [ssh, moduleKey]) {
+  for (const file of [ssh, moduleKey, local]) {
     expect(listing?.files).toContainEqual({ path: file, kind: "whole", blocks: 0, reason: expect.any(String) });
     const side = { exists: true, mode: "100644", binary: true };
     expect(await sync.conflictFile(file)).toEqual({

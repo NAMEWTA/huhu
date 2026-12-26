@@ -14,7 +14,8 @@ import { copyFile, mkdir, mkdtemp, open } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { HuhuError, errors } from "@huhu/contracts";
-import { filesystemIdentity, isVaultLocalPath, normalizeRelPath } from "@huhu/vault";
+import { filesystemIdentity, normalizeRelPath } from "@huhu/vault";
+import { isPrivateGitPath } from "./repository-access.js";
 import { GitRunner, gitSignal } from "./git.js";
 import {
   observeWorkbenchRepository,
@@ -250,7 +251,7 @@ export async function commitWorkbenchIndex(
   const approved = [...chosen].sort();
   if (
     new Set(approved).size !== approved.length ||
-    approved.some((name) => normalizeRelPath(name) !== name || isVaultLocalPath(name))
+    approved.some((name) => normalizeRelPath(name) !== name || isPrivateGitPath(name))
   )
     throw supported();
   const layout = await workbenchIndexLayout(root, git, signal);
