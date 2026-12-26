@@ -12,6 +12,7 @@ import type { NoteEditorSurfaceProps } from "../src/ui/documents/NoteEditorSurfa
 const fault = vi.hoisted(() => ({
   pending: undefined as Promise<void> | undefined,
   attempts: vi.fn(),
+  paint: vi.fn(),
   requests: vi.fn(),
 }));
 vi.mock("../src/ui/notes-feature-intent.js", async (original) => {
@@ -43,6 +44,7 @@ let bridge: { pending: string | null } | undefined;
 vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
   preloadSourceMode: async () => {},
   default: function Surface({ readOnly, value, onChange, mode, onPort }: NoteEditorSurfaceProps) {
+    fault.paint(mode);
     // RichMarkdownEditor renders the new callback before swapping the port in a passive effect.
     const latest = useRef(onChange);
     latest.current = onChange;
@@ -199,6 +201,7 @@ beforeEach(() => {
     registerFlush: vi.fn(),
     registerEditor: vi.fn(),
   };
+  fault.paint.mockClear();
   call.mockReset().mockImplementation(async (name: string, input: { path: string }) => {
     if (name === "notes.read") return { path: input.path, text: "原文", version: "v1" };
     if (name === "notes.draft.get") return draft;
@@ -239,6 +242,30 @@ test("预载和正文共用的首个编辑器请求失败，原页重试保留�
   fireEvent.change(editor(), { target: { value: "原文重试" } });
   await save();
   expect(writes()).toEqual([expect.objectContaining({ text: "原文重试" })]);
+});
+
+test.each([256 * 1024, 256 * 1024 + 1])("热预载后 %i 字符文档首挂即选对模式，保留显式切换", async (length) => {
+  preloadEditorSurface();
+  await vi.dynamicImportSettled();
+  const text = "# 标题" + "文".repeat(length - 4);
+  call.mockImplementation(async (name: string) => {
+    if (name === "notes.read") return { path: props.path, text, version: "v1" };
+    if (name === "notes.draft.get") return null;
+    throw new Error(name);
+  });
+  const update = await renderDocument();
+  const large = length > 256 * 1024;
+  const initial = large ? "source" : "rich";
+  expect(fault.paint).toHaveBeenCalled();
+  expect(new Set(fault.paint.mock.calls.map(([mode]) => mode))).toEqual(new Set([initial]));
+  const chosen = large ? "live" : "source";
+  await act(async () => {
+    fireEvent.change(screen.getByTestId("note-toolbar").querySelector("select")!, { target: { value: chosen } });
+  });
+  update();
+  expect(editor().dataset.mode).toBe(large ? "rich" : "source");
+  expect(editor().value).toBe(text);
+  expect(writes()).toEqual([]);
 });
 
 test("Web 当前路径重查断线时只读，原页重试获准后仍能保存同版草稿", async () => {
