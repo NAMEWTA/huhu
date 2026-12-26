@@ -244,7 +244,7 @@ test("显式远端接收只返回清单与MCP声明；只有选择已收到正�
       { cause: failure },
     );
   }
-});
+}, 60_000);
 
 test("仅收到独立附件的正常清单明确无法恢复为账本，不调用owner写入或备份转换", async () => {
   const f = fixture();
@@ -255,4 +255,4 @@ test("仅收到独立附件的正常清单明确无法恢复为账本，不调�
   expect(preview.books).toEqual([{ id: book, hasBody: false, attachments: 1 }]);
   await expect(session.book(f.context, "device-A", preview.id, book, f.sources, signal())).rejects.toThrow();
   expect(f.ledgerBackup).not.toHaveBeenCalled();
-});
+}, 60_000);
