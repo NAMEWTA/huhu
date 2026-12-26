@@ -1,0 +1,588 @@
+{
+  "status": "BOUND-REVIEWED",
+  "productSource": "990c0f0cb89839b7a973fcf4d12e986e147baf71",
+  "productTree": "97d14d7c4eb98df8ad221c262e154a95e8a8df06",
+  "productParents": [
+    "63d2ab0440e6f0f9e9f9e68ae1a33867873387b6",
+    "7643fa1f798a98a3ad1fa4400d2a6e045ce1c7fc"
+  ],
+  "sourceTips": [
+    "80c12efa428c2071eeac3251451f0975f97d4f99",
+    "22effed11e4c45681920c2623a2434d29886b2d0",
+    "59770168e871a4d0b2ffc32371aee664e2a5fc93",
+    "fea6fdb58849d524b6bd31a8683d548552987cc4",
+    "3da18c0af2ad2213de4a7b7c7d12872c885616aa",
+    "7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac",
+    "6212accac047b94b97221285759f0c495e80fdd0",
+    "b790b2f81246d1601bbc89ca7f7dc0f9e717d59d",
+    "f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979",
+    "51b087dc3a127f38fd7d024095584b3cecb791b0",
+    "f408436248a2a06e5a6f124af4bb8e7e545061ba",
+    "6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a",
+    "5da47343608ccba15eaaa6106fd970d52f3c8e9c",
+    "f7ed0eb1583f55e57e0a08c6da4825eef32c27d6",
+    "959b42d68862e02ec2b3e28aa34b5282a1331125",
+    "691f2767a076fed6d8e4add86ac93ca90ef68753",
+    "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+    "f542d45abaeb841534f616477c29c57863d7afee",
+    "500a17a88b40227c894b69363b58041c4365e60a",
+    "7a2b767d7119a66306372100c14388a1a261f04c",
+    "7284db6c08ec0749913eb593866a6e375a9c66a2",
+    "6b2f68f20b80755389242ac9fdc096d8d0e5303d",
+    "75ae32d64b9b39b9d538a7074e8f4fd2cd2e0f70",
+    "d8f315a62d4c554173df8721a95f448f3f5fdbc7",
+    "9482cb2009bc83090b52035ec4801847c66eed67",
+    "1db08ade06bb19e61459abe7044f4abf21f6f192",
+    "4d5d6496fd095e26d6582ae4c8734291a454b261",
+    "291a35ba320d3fd175e82cc7a03e87e05c80db24",
+    "e1276a9960c55cb0a2b052ca0ff77fcefbaa6484",
+    "7ef0907f15a07c8174f6197a18d290400fd451f4",
+    "2672fc7c097b240031103b6647aeb37cf5b48aad",
+    "482d294c559abac364b8a6398883b223d47e2ef3",
+    "1ab66141dc05136aed6960e6caea5959dd70915c",
+    "07abef11627571325301fd075c380dd4dff42a6e",
+    "52fcb1b1c96320f443584f8ce81b183b7c55becf",
+    "083fecf26c6e67d7e5a150427e6ecb80783ca685",
+    "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+    "88cdafbc33cdba11a7365ca6f802da943fa7c0a9",
+    "02a2e622658fd3fae286bce06396b32ef5d487ff",
+    "54613ae042b63d9e172ce70cee24ba14f30e9ea5",
+    "87b907344dfe141dc0f0cd0c2938f9f993660f95",
+    "1ffccc01d952df6f1192a0919d5d8559724b63db",
+    "4142d5a7be1f9903659aed27d2fb0e524e56114c",
+    "ae91e8658bd6006e13c4a7896f5806bf09d2eecb",
+    "fb98c8ea447ace192d149dcb36cdd4dec219f43b",
+    "6a947120a50491d79a5a276b983d11c1f9c7b137",
+    "46af1e295e8ead9216fdd0a5a598a40570a287dc",
+    "91b11d171982e1570ad201b3be27d695799a8722",
+    "8c46801dcb911e0789d4ba606a1b9e0324d1b9c4",
+    "e481647a8f565b766352d1d343da875d184f7529",
+    "b24244c15e5153a94f911e259b32e824f9b8bb8d",
+    "bbeb2503e9518b8af9a802615205847a57236e10",
+    "bdfdb80ea7ebd0a0f24de58f7f7d710b81c3bd41",
+    "7643fa1f798a98a3ad1fa4400d2a6e045ce1c7fc",
+    "6bac09efb1435cda9561785c1658e2d5a5750675",
+    "e4af7be0585c9a089521b8027ed5dfe9d8b50fd1",
+    "4047ce92236342bfbc19f3101b27ba8003f75f36",
+    "8bbb5a64055766a05cd7049f2ffa01e14a123615",
+    "9fa4742ec575cd402b33d3fd9d757c7ffcda9f0f",
+    "19775566b20c8b0e809700f080a0d8229008c617",
+    "8834c1d0fd1da4d1f11a5f117e4488754c0be3c9",
+    "35eea4d2b635eba3da75de41a3fb8417e1c322c3",
+    "577a4984b5dba22e32532f4991d47d070241023a",
+    "1f1a89d32bc0da27a6342902ae0bbbd3660d4abf",
+    "e6071e62277c85964da73d81d5767da556a8611f",
+    "fca0ffce625ad3bec538d36032d28712297093ef",
+    "acc72de8ccc443931aa1a06ae77a15b9e6601b3b",
+    "766f894be0ebf5bd7c86a11246e82352a75fff8b",
+    "a6f1484a6fb5ea850b91ec30a093c6c9b4ade207",
+    "7133dcc60a2a7ccfcd2b3783d8534c028f1b908d",
+    "663dd60ebe4660d0e5dafc6dce65b61f31ec4164",
+    "da8c3e1acc6a8850a876bced30fa9c34b3590cd1",
+    "748c2ee070772dfbbb2baaf988c17ceaeaa7685b"
+  ],
+  "expectedCounts": {
+    "vitestIntended": 117,
+    "node": 14,
+    "browser": 12
+  },
+  "qualification": "R4 requalification of the 12 original selected browser entries (four previously not launched first, B15 last), current Git/B10 unit inventory, original Node and all quality. #491 remains failed; not A24 or release.",
+  "cohorts": [
+    {
+      "key": "versioning-motion",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "titles": [
+        "文件历史把含井号的确切路径交给 Notes 并在返回时保留所选修订",
+        "从 Notes 导航到当前文件的确切保存版本，旧路径记录仍保留当前文件选择",
+        "桌面取消恢复后把焦点还给所选历史修订",
+        "从无历史保存命名版本，首版没有前版，比较保留代码区位置，确认不覆盖外部修改",
+        "Git 提交列出筛选外的暂存文件，取消保留草稿，分支或实际暂存内容变化需重新核对",
+        "整组提交展示并传递已核对的原生路径、HEAD/index、原意图，成功只刷新一次真实结果",
+        "提交结果未知只读原意图，当前状态又变化时保留说明且不降级重发",
+        "提交原回执刷新失败只重读；同Engine离开再入仍保留说明，换Engine不继承",
+        "原提交确认遇实时只读或未解决冲突不发送批准",
+        "Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替换选中提交",
+        "只推送仅在明确确认后调用固定预览，取消不推送，原按范围推送入口保留",
+        "只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引、同步或冲突写入",
+        "Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧",
+        "取消暂存回执未知仅回查原意图，已受理时不因暂存基线变化发起第二笔写入",
+        "确定成功后的 Git 状态刷新失败不变成写失败，仅可重新读取状态",
+        "离开后旧回查即使迟到成功也不会结算，新页面只读原意图",
+        "切换 Engine 后，旧回执既不能显示也不会在新资料库发起查询",
+        "刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽灵",
+        "一次保存远端及认证，认证失败后只重试原远端的认证",
+        "版本历史与 Git、同步切换即时落位，历史草稿和冲突手工编辑保持同一节点",
+        "同步对比按方向显示领先数和待同步文件，为受保护文件展示状态",
+        "远端离线且未配置认证时显示服务状态，打开设置不会启动同步",
+        "未配置同步时聚焦设置入口，配置后只有当前操作显示加载",
+        "离开版本管理后恢复同步子页、原预览与非首个文件，另一 Vault 不使用该预览",
+        "重开仍在预览中的同步页时共用原请求，旧配置的响应无法替换新配置的预览",
+        "冲突选择删除文件时应用前先确认，取消保留选择且不提交",
+        "文件历史同一真实正文只计算一次排序行，忽略空白与头部计数共用，读取失败不恢复旧缓存",
+        "超原有双版本字数门槛时不计算也不提供恢复批准，即使切忽略空白",
+        "正文差异计算超出精确预算后，空白视图的成功不得授予恢复权限",
+        "Git 清除认证因查询刷新失效，只有重新确认才可提交最新修订",
+        "Git 清除认证因远端切换失效，只有重新确认才可提交最新修订",
+        "Git 清除认证因写入冲突失效，只有重新确认才可提交最新修订",
+        "会话 A 的晚到 VERSION_CONFLICT 不影响会话 B 的删除确认",
+        "会话 A 的晚到 INTERNAL 不影响会话 B 的删除确认",
+        "会话 A 的 resolve 写入成功后，迟到的刷新回执保留 B 的文件与决策",
+        "会话 A 的 cancel 写入成功后，迟到的刷新回执保留 B 的文件与决策",
+        "只读资料库 仍可阅读和忽略空白，但不会提供恢复审批入口",
+        "未确认权限 仍可阅读和忽略空白，但不会提供恢复审批入口",
+        "权限读取失败 仍可阅读和忽略空白，但不会提供恢复审批入口",
+        "取消暂存 direct 只在原回执与真实刷新一致后退出暂存行",
+        "取消暂存 recovered 只在原回执与真实刷新一致后退出暂存行",
+        "Git DD 未合并状态仍可浏览但禁止所有普通索引写入",
+        "Git AU 未合并状态仍可浏览但禁止所有普通索引写入",
+        "Git UD 未合并状态仍可浏览但禁止所有普通索引写入",
+        "Git UA 未合并状态仍可浏览但禁止所有普通索引写入",
+        "Git DU 未合并状态仍可浏览但禁止所有普通索引写入",
+        "Git AA 未合并状态仍可浏览但禁止所有普通索引写入",
+        "Git UU 未合并状态仍可浏览但禁止所有普通索引写入",
+        "普通Git M  的暂存区/工作区能力不被冲突门误伤",
+        "普通Git A  的暂存区/工作区能力不被冲突门误伤",
+        "普通Git D  的暂存区/工作区能力不被冲突门误伤",
+        "普通Git R  的暂存区/工作区能力不被冲突门误伤",
+        "普通Git C  的暂存区/工作区能力不被冲突门误伤",
+        "普通Git T  的暂存区/工作区能力不被冲突门误伤",
+        "普通Git MM 的暂存区/工作区能力不被冲突门误伤",
+        "普通Git  M 的暂存区/工作区能力不被冲突门误伤",
+        "普通Git ?? 的暂存区/工作区能力不被冲突门误伤",
+        "普通Git clean 的暂存区/工作区能力不被冲突门误伤"
+      ],
+      "mode": "full",
+      "count": 58,
+      "hash": "07aad6b7512c360954144050906297aaf03719ebd863957ac8db9241f66acdef",
+      "origin": "R4 ordinary current actual registered titles, including separately enumerated test.each rows"
+    },
+    {
+      "key": "versioning-entry",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "titles": [
+        "无明确目标的真实仓库首开图谱，第一行是已有只读状态的工作区统计而非伪提交",
+        "只有已暂存内容的首开工作区行沿既有暂存页打开；刷新中不把未确认数当作零",
+        "无仓库不自动初始化；Git缺失或读取出错分别提供真实的下一步",
+        "B05 显式文件、直接 Git 页与网页目标均优先于首开 Git 默认值，重开保持同库位置",
+        "切换资料库后旧库 Git 状态晚到不会替换新库的真实首开位置",
+        "Git 状态迟到时不覆盖用户明确选择的 history",
+        "Git 状态迟到时不覆盖用户明确选择的 git"
+      ],
+      "mode": "full",
+      "count": 7,
+      "hash": "6d40a62966011f3b7b863ff866e41287ee4197a7eb75736769f7230c49506006",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    },
+    {
+      "key": "staged-preview",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "titles": [
+        "未出生分支、无index与实际暂存各有独立的只读基线",
+        "同OID不同真实分支、同状态不同暂存内容，现有签名与hooks配置不被改变",
+        "真实独立检出与关联工作树的index/分离HEAD分开绑定",
+        "真实split index还未证明共享文件时不给出误导性普通index批准凭证",
+        "同一个工作区暂存状态绑定所见完整 index，普通重新暂存后必须读取新预览",
+        "原生批准取消暂存保留另一项部分暂存与工作区，实际index/HEAD锁阻断正常并行Git修改",
+        "取消暂存批准拒绝普通再暂存及同HEAD切换分支，撤权前后留原index和工作文件",
+        "未出生分支只取消批准的新文件暂存，不删工作副本或其余新文件",
+        "批准提交拒绝重暂存、同HEAD换分支、不同选对集合及撤权；不提交也不损坏用户内容或说明",
+        "普通已配置hooks路径或签名需求不被批准提交悄然绕过",
+        "原生对象包导入后最终撤权仍不发布提交，保留正常待回收对象及全部用户状态",
+        "普通 Git 读取未提供取消令牌时不传空属性，提供时保留同一令牌和真实取消",
+        "已批准双行原生提交保持正常 strip 作者/日期/消息、真实索引及部分暂存语义",
+        "已批准双行原生提交保持正常 whitespace 作者/日期/消息、真实索引及部分暂存语义",
+        "已批准双行原生提交保持正常 verbatim 作者/日期/消息、真实索引及部分暂存语义"
+      ],
+      "mode": "full",
+      "count": 15,
+      "hash": "ac352cc806f8c74c43674c12f5348ced4caf6f8780f2baa27cdf84a1cfe93c07",
+      "origin": "R4 ordinary current actual registered titles, including separately enumerated test.each rows"
+    },
+    {
+      "key": "image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "titles": [
+        "reads the same image through vault.readBinary directly into a single labelled native viewer",
+        "keeps actual dimensions, metadata and linked notes in the native viewer right information area",
+        "never shows an earlier image after a later one was opened, whichever read answers first",
+        "drops an older answer that arrives before the newer one as well",
+        "drops the answer of the previous vault after switching vaults",
+        "ignores a read that finishes after the tab was closed",
+        "keeps a readable error, a way back and a disabled original button when the read fails",
+        "switches actual zoom in the same original dialog without opening another modal or refetching",
+        "goes back to a catalog of the images next to this one and puts focus on its own thumbnail",
+        "keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read",
+        "labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever",
+        "turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened",
+        "shows a readable error, keeps the way back and disables the original when the picture cannot be decoded",
+        "reports a catalog that cannot be listed and still lets the user get back to the picture",
+        "opens its own thumbnail back into the detail and another image through the tab opener",
+        "reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending",
+        "morphs the cover into its own thumbnail on return and restores focus there",
+        "switches directly without any view transition when motion is reduced",
+        "works the same when the browser has no view transitions",
+        "distinguishes a file fragment, a literal path and a folder",
+        "reports the cover to a waiting image transition and takes focus",
+        "B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent",
+        "B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image",
+        "B10 actual native document viewer drops the previous in-flight image before its replacement renders",
+        "B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh",
+        "B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can",
+        "returns to the exact authorised tree file after its narrow/wide row remount, never a recycled or foreign row"
+      ],
+      "mode": "full",
+      "origin": "R4 ordinary current actual registered titles, including separately enumerated test.each rows",
+      "count": 27,
+      "hash": "a2d8191a90cade200f22bdc36208d3908af015fb0f0d264823bdd443ff3dcf2c"
+    },
+    {
+      "key": "style-sheet-architecture",
+      "file": "packages/ui/test/style-sheet-architecture.test.ts",
+      "titles": [
+        "the public shell entry preserves its order but owns no view rules",
+        "shared UI imports concrete style owners, never the seven former catch-all files",
+        "terminal workbench styles are owned by ordered feature sheets, not one oversized plugin entry",
+        "a standalone commit graph reaches the master-detail style owner without visiting another module"
+      ],
+      "mode": "full",
+      "count": 4,
+      "hash": "65e5786d1c1b002f5f8dbac4cdf35f496bb32b917679a44f085315f93fee4755",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    },
+    {
+      "key": "resource-tree-feedback-link",
+      "file": "apps/desktop/test/resource-tree-feedback-link.test.ts",
+      "titles": [
+        "the shared Notes resource-tree entry statically links to its real public feedback provider",
+        "the actual Vite linker retains the same public owners through a workspace symlink or Windows junction"
+      ],
+      "mode": "full",
+      "count": 2,
+      "hash": "26df0ae45b5c6ec81cf9eb812c54b50c150a619785788db8aa9f62a78c52e980",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    },
+    {
+      "key": "task-note-delivery",
+      "file": "packages/workbench/test/ui-store.test.ts",
+      "titles": [
+        "原任务笔记请求只在真实准入后、切换页之前交付一次；拒绝或过期不投递"
+      ],
+      "mode": "selected",
+      "count": 1,
+      "hash": "a7c861c83598f961d9c4d9dad3efc2abb98b46f9659883b6d9d1d72673a66fab",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    },
+    {
+      "key": "task-links",
+      "file": "plugins/tasks/test/tasks-module.test.tsx",
+      "titles": [
+        "只读详情描述的 wiki 链接 首页文案.md 使用内嵌阅读布局并保持宿主路径",
+        "只读详情描述的 wiki 链接 项目/深层/会议 纪要.mdx 使用内嵌阅读布局并保持宿主路径",
+        "真实保留面板仅为已接收的笔记打开恢复原任务身份，普通离场仍收起"
+      ],
+      "mode": "selected",
+      "count": 3,
+      "hash": "83f4173a30e1ba86b978d98d2c6cb2e68d20462987a8415245988ac88f60a420",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    }
+  ],
+  "nodeCohorts": [
+    {
+      "key": "css-layer-rules",
+      "file": "scripts/check-css-layers.test.mjs",
+      "titles": [
+        "same-owner standalone sheet with complete order and explicit components layer is legal",
+        "workbench preserves its existing shell and components blocks without nesting another layer",
+        "a plugin may import its own actually self-layered module sheet",
+        "an existing explicit layer import still admits a bare local sheet",
+        "a sheet loaded elsewhere through layer() cannot also take the standalone exception",
+        "the exception does not recursively accept an import inside a local target",
+        "a missing or another owner's target does not receive the standalone exception",
+        "direct import rejects bare declaration",
+        "direct import rejects declaration with no layer block",
+        "direct import rejects mixed bare and layered rules",
+        "direct import rejects unknown layer",
+        "direct import rejects wrong owner layer",
+        "direct import rejects missing complete layer order"
+      ],
+      "count": 13,
+      "hash": "c6a1e4219e44684906bdbd8e8b13a42aad0d0ec680ae67abff8f54d8818a9721",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    },
+    {
+      "key": "editor-project-membership",
+      "file": "packages/editor/build/typecheck-projects.test.mjs",
+      "titles": [
+        "compact editor integration tests are typechecked by the actual strict aliased host project"
+      ],
+      "count": 1,
+      "hash": "b94df61c4966547abd922a43e51fa586f13f738802e66140756b1d17b78c1469",
+      "origin": "bdfdb80ea exact source; original current registered title set"
+    }
+  ],
+  "witnesses": [
+    {
+      "key": "versioning-partial-staging",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "B03 部分暂存与普通重新暂存后刷新同一路径的已核对差异"
+      ],
+      "host": "real Electron; independent ordinary owned Git fixture with actual index",
+      "selector": "review-line",
+      "hash": "37b6e603ea6c4de96e7e2832f362178014b731164843011f0f007b391fc9e995",
+      "line": 220
+    },
+    {
+      "key": "versioning-pure-push",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "B04 只推送已提交内容与原按范围同步入口区分"
+      ],
+      "host": "real Electron; independent ordinary local bare remote, no force or external service",
+      "selector": "review-line",
+      "hash": "37b6e603ea6c4de96e7e2832f362178014b731164843011f0f007b391fc9e995",
+      "line": 265
+    },
+    {
+      "key": "attachment-in-flight",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置"
+      ],
+      "host": "real Electron and independent Chromium, wholly owned static SVG",
+      "selector": "review-line",
+      "hash": "ee32c823a77ccf93c6f2970789583925b728e8699dc7b6ab1b8896d987f78ebd",
+      "line": 357
+    },
+    {
+      "key": "task-links-narrow",
+      "file": "workflows/task-journey.spec.ts",
+      "titles": [
+        "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务"
+      ],
+      "host": "actual narrow detail/authorized ordinary candidate on existing product host",
+      "selector": "review-line",
+      "hash": "fb2377159cd9b2175c40778bfbdf975f668c3d6c8258fc3026690a4b35032398",
+      "line": 2957
+    },
+    {
+      "key": "versioning-desktop",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "37b6e603ea6c4de96e7e2832f362178014b731164843011f0f007b391fc9e995",
+      "line": 115
+    },
+    {
+      "key": "workbench-graph",
+      "file": "agents/u01-commit-graph.spec.ts",
+      "titles": [
+        "U01 工作区提交图谱在 560px 分栏，窄栏按键返回同一节点",
+        "U01 同步提交图谱在 560px 分栏，窄栏按键返回同一节点"
+      ],
+      "host": "real Electron (two separate original cases)",
+      "selector": "review-line",
+      "hash": "1a513e8f8d60a3daf9e03a84751ae2326f517ed70a3d5531d1bd5bf9d6c16dec",
+      "line": 54
+    },
+    {
+      "key": "reminders-narrow",
+      "file": "workflows/tasks-layout.spec.ts",
+      "titles": [
+        "B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败、长列表、嵌套日期回焦"
+      ],
+      "host": "real Electron 390/320; retain original screenshot hashes",
+      "selector": "review-line",
+      "hash": "101954d482b267154e572387d34bf5a6b98b20bc3f2910b1851f36bc22c1e327",
+      "line": 1530
+    },
+    {
+      "key": "tree-desktop-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "b435ff2cc2facd9f8b10fa33cb76d725db0e76c21275cbebb23e8fdc604c091d",
+      "line": 426
+    },
+    {
+      "key": "tree-web-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位"
+      ],
+      "host": "independent Chromium Web",
+      "selector": "review-line",
+      "hash": "b435ff2cc2facd9f8b10fa33cb76d725db0e76c21275cbebb23e8fdc604c091d",
+      "line": 533
+    },
+    {
+      "key": "attachment-native-web",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "ee32c823a77ccf93c6f2970789583925b728e8699dc7b6ab1b8896d987f78ebd",
+      "line": 155
+    },
+    {
+      "key": "dashboard-native-web",
+      "file": "workflows/b15-dashboard-card-settings.spec.ts",
+      "titles": [
+        "B15 卡片设置分区与整板撤销：真实桌面和独立 Web"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "778e24f24d651126aafa37f2d2ba6fc95efd3f908b75fbcc086bd79ec63caac3",
+      "line": 6
+    }
+  ],
+  "setup": {
+    "runner": "ubuntu-22.04",
+    "resourceFloor": "reuse #477 authorized temporary guard 10GiB/40GiB initial, 3GiB two consecutive, 10GiB volume stop; same OOM and own-lifecycle invariants",
+    "commands": [
+      [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      [
+        "pnpm",
+        "lint"
+      ],
+      [
+        "pnpm",
+        "typecheck"
+      ],
+      [
+        "pnpm",
+        "format:check"
+      ],
+      [
+        "pnpm",
+        "build"
+      ],
+      [
+        "pnpm",
+        "--filter",
+        "@huhu/web",
+        "run",
+        "build"
+      ],
+      [
+        "pnpm",
+        "exec",
+        "playwright",
+        "install",
+        "chromium"
+      ]
+    ],
+    "dependencyPlan": "one detached exact product install; serial commands including both builds. Independent ordinary stage receipts; no child after failed prerequisite or resource hard stop. Desktop actual SHA build-info and Web emitted index/asset bytes; strict source SHA + exact runtime identity. Existing #477 owned subreaper and per-stage samples, redacted source lines and counts only. Selected Vitest intended titles have zero retry/skip/unhandled; excluded declarations separately not run. Playwright exact file:line/title/project/retry/case ID; original B12 screenshot digests."
+  },
+  "branch": "qa/workbench-delivery-joint-ordinary-r4-20261225",
+  "version": "0.0.23",
+  "qualityInventoryReviewed": true,
+  "ticketLabels": {
+    "lint": [
+      "A23"
+    ],
+    "typecheck": [
+      "A23"
+    ],
+    "format": [
+      "A23"
+    ],
+    "product-build": [
+      "A14",
+      "A23"
+    ],
+    "web-build": [
+      "A14",
+      "A23"
+    ],
+    "unit-versioning-motion": [
+      "B01",
+      "B02",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "unit-versioning-entry": [
+      "B01",
+      "B03",
+      "B05"
+    ],
+    "unit-staged-preview": [
+      "B03"
+    ],
+    "unit-image-view": [
+      "B10"
+    ],
+    "unit-style-sheet-architecture": [
+      "A16",
+      "A20"
+    ],
+    "unit-resource-tree-feedback-link": [
+      "A14",
+      "A19"
+    ],
+    "unit-task-note-delivery": [
+      "B11"
+    ],
+    "unit-task-links": [
+      "B11"
+    ],
+    "node-css-layer-rules": [
+      "A23",
+      "A16"
+    ],
+    "node-editor-project-membership": [
+      "A23",
+      "A14"
+    ],
+    "browser-versioning-desktop": [
+      "B02",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "browser-workbench-graph": [
+      "B01",
+      "B02"
+    ],
+    "browser-reminders-narrow": [
+      "B12"
+    ],
+    "browser-tree-desktop-paths": [
+      "B09"
+    ],
+    "browser-tree-web-paths": [
+      "B09"
+    ],
+    "browser-attachment-native-web": [
+      "B10"
+    ],
+    "browser-dashboard-native-web": [
+      "B15"
+    ],
+    "browser-attachment-in-flight": [
+      "B10"
+    ],
+    "browser-task-links-narrow": [
+      "B11"
+    ],
+    "browser-versioning-partial-staging": [
+      "B03"
+    ],
+    "browser-versioning-pure-push": [
+      "B04"
+    ]
+  }
+}
