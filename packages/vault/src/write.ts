@@ -380,8 +380,7 @@ export class VaultFiles {
     return result.value;
   }
 
-  // A fenced create runs from authorization through publication in one turn.
-  // The asynchronous driver sends failures back into this same close/finally.
+  // 带授权的创建在同一轮内完成授权和发布。异步驱动的异常也由此处关闭和清退。
   private *stageWrite(
     rel: string,
     bytes: Buffer,
@@ -467,8 +466,7 @@ export class VaultFiles {
         check();
         throw error;
       } finally {
-        // Even a lost writer must close the handle. Never let a close failure
-        // replace the first failed lease probe.
+        // 失去写权也要关闭句柄，关闭失败不得覆盖首次租约错误。
         try {
           if (typeof file === "number") closeSync(file);
           else yield file.close();
@@ -496,7 +494,8 @@ export class VaultFiles {
           transaction.accept(target);
           validate();
         }
-        this.receipts.record(rel, version);
+        // 替换可能异步，必须预记。创建同步发布后再记，原生移动的耗时不占用回执有效期。
+        if (!create) this.receipts.record(rel, version);
         try {
           check();
           if (create) {
@@ -518,9 +517,10 @@ export class VaultFiles {
             yield promisify(fs.rename)(stage, target);
           } else renameSync(stage, target);
           published = true;
+          if (create) this.receipts.record(rel, version);
           return { version };
         } catch (error) {
-          this.receipts.forget(rel, version);
+          if (!create) this.receipts.forget(rel, version);
           check();
           const code = (error as NodeJS.ErrnoException).code;
           if (create && code === "EEXIST") throw errors.nameConflict(rel);
