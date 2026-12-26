@@ -756,8 +756,10 @@ test("AW3：独立 Web 窄容器保留编辑内容和返回焦点", async () => 
     await expect
       .poll(() => readPlan(page, plan.planId))
       .toMatchObject({ policy: { fieldValues: { "params.text": { safeValue: "窄工作台输入" } } } });
+    await expect(web.locator("[data-sonner-toast]").filter({ hasText: "计划已更新" })).toBeVisible();
     await detail.getByRole("heading", { level: 2 }).focus();
     await web.keyboard.press("Escape");
+    await expect(web.locator('dialog[data-testid="plan-pane"][open]')).toHaveCount(0);
     await expect(row).toBeFocused();
   } finally {
     await browser?.close();
@@ -980,6 +982,7 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
     await detail.getByRole("button", { name: "暂停", exact: true }).click();
     await web.getByRole("button", { name: "确认暂停" }).click();
     await expect.poll(read).toMatchObject({ planId, intent: "paused", nextAt: null });
+    await expect(detail.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
 
     await call(desktop, "plugins.setEnabled", { id: "tasks", enabled: true });
     await expect(detail.getByRole("button", { name: "打开来源任务" })).toBeVisible();

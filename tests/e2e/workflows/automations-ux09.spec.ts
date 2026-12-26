@@ -102,6 +102,8 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     const paused = await persisted(page, plan!.planId);
     expect(paused.intent).toBe("paused");
     expect(paused.revision).not.toBe(plan!.revision);
+    await expect(pane).toHaveCount(0);
+    await expect(menuTrigger).toBeFocused();
     await toast(page, "计划已暂停").getByRole("button", { name: "撤销", exact: true }).click();
     await expect.poll(() => persisted(page, plan!.planId)).toMatchObject({ planId: plan!.planId, intent: "enabled" });
 
