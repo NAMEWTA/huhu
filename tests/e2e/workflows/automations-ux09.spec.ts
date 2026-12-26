@@ -75,10 +75,15 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect(toast(page, "计划已创建")).toBeVisible();
     const [plan] = (await created()).plans;
     expect(plan?.intent).toBe("enabled");
+    const pane = page.locator('dialog[data-testid="plan-pane"][open]');
+    await expect(pane).toHaveCount(1);
     await page.getByRole("button", { name: "关闭详情" }).click();
+    // The native modal still owns keyboard focus during its exit animation.
+    await expect(pane).toHaveCount(0);
     const menuTrigger = row(page, plan!.planId).getByRole("button", { name: `更多操作 ${plan!.title}`, exact: true });
     await menuTrigger.focus();
-    await menuTrigger.press("Enter");
+    await expect(menuTrigger).toBeFocused();
+    await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: `更多操作 ${plan!.title}`, exact: true });
     await expect(menu).toBeVisible();
     await expect(page.getByRole("dialog", { name: "计划操作", exact: true })).toHaveCount(0);
@@ -336,9 +341,18 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
     await expect(history.getByRole("heading", { name: "触发记录", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "计划运行回执", exact: true })).toHaveCount(0);
     await expect(history).toContainText(second.title);
-    await expect(history).toContainText("本页暂无触发记录");
+    await expect(history.getByText("尚未触发", { exact: true })).toBeVisible();
+    await expect(history).toContainText("第 1 页 · 显示 0 条");
+    await expect(history.locator("[data-occurrence-id]")).toHaveCount(0);
+    const receipt = await call(page, "automations.plans.history", { planId: second.planId, limit: 30 });
+    expect(receipt).toMatchObject({
+      occurrences: [],
+      planTitles: [{ planId: second.planId, title: second.title }],
+    });
     await history.getByRole("button", { name: "返回计划详情" }).click();
     await expect(inspector).toContainText(second.title);
+    await expect(row(page, second.planId)).toHaveAttribute("data-selected", "true");
+    await expect(row(page, first.planId)).not.toHaveAttribute("data-selected", "true");
     await page.getByRole("button", { name: "关闭详情" }).click();
     await expect(sort).toHaveValue("title");
   } finally {
