@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
+import type { WikiPages } from "../../../plugins/notes/src/shared/wiki.js";
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
@@ -47,10 +48,24 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     await call(page, "settings.update", { patch: { editor: { autosave: false } } });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const notes = page.getByTestId("notes-module");
-    await notes.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: /^Wiki/ }).click();
+    // 立即更新按钮先于首次状态读取出现，先确认本次测试从未发布的集合开始。
+    const [firstStatus] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        return (
+          request.method() === "POST" &&
+          new URL(request.url()).pathname === "/api/v1/call" &&
+          request.postDataJSON()?.capability === "wiki.status"
+        );
+      }),
+      notes.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: /^Wiki/ }).click(),
+    ]);
     const wiki = page.getByRole("tabpanel", { name: "Wiki", exact: true });
+    expect(await firstStatus.json()).toMatchObject({ ok: true, data: { latestAttempt: null, lastSuccessful: null } });
+    await expect(wiki.getByTestId("wiki-empty")).toContainText("尚未发布 Wiki");
     await wiki.getByRole("button", { name: "立即更新" }).click();
     await expect(wiki.getByRole("heading", { name: "构建状态" })).toBeVisible();
+    await expect(wiki.getByText("已安排 Wiki 构建。", { exact: true })).toBeVisible();
     await waitForWikiBuild(page, 3);
     for (const name of ["Wiki", "Evidence", "SkillDrafts"]) {
       expect(readdirSync(path.join(vault, name))).toEqual(["用户文件.json"]);
@@ -58,9 +73,11 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     }
     expect(readdirSync(path.join(vault, ".huhu", "knowledge", "evidence")).length).toBeGreaterThan(0);
     const directory = wiki.getByRole("navigation", { name: "Wiki 目录" });
-    await expect(wiki.getByRole("list", { name: "构建阶段" })).toContainText("Validate / Publish");
+    const publish = wiki.getByRole("list", { name: "构建阶段" }).getByRole("listitem").last();
+    await expect(publish).toContainText("Validate / Publish");
     const build = await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {});
-    await expect(wiki.getByRole("list", { name: "构建阶段" }).getByRole("listitem").last()).toContainText("完成");
+    await expect(publish).toContainText("完成");
+    await expect(wiki.getByRole("button", { name: "立即更新" })).toBeEnabled();
     await expect(wiki).not.toContainText(/模型用量|技术详情/);
     await expect(wiki).not.toContainText(build.latestAttempt!.occurrenceId);
     await directory.getByRole("button", { name: "总览" }).click();
@@ -88,9 +105,11 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     await expect(fullText).toHaveText(body);
     await sidebar.getByRole("button", { name: "关闭来源", exact: true }).click();
     await expect(sidebar).toBeHidden();
-    const rel = await article.locator("header .notes-wiki-path code").innerText();
+    const catalog = await call<WikiPages>(page, "wiki.pages", { sourceId: sources[0]!.sourceId });
+    const rel = catalog.pages.find(({ title }) => title === "铜湾")!.path;
     expect(rel).toMatch(/^\.huhu\/knowledge\/wiki\//u);
     await article.getByRole("button", { name: "打开笔记编辑" }).click();
+    await expect(notes.getByTestId("document-tabs").getByRole("tab", { selected: true })).toHaveAttribute("title", rel);
     const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
     await expect(editor).toBeVisible();
     await editor.click();

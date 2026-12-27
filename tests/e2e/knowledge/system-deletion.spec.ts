@@ -53,9 +53,12 @@ test("U03 Linux 笔记和文件夹进入系统回收站，系统外部还原后�
 
 const archiveRow = (page: Page, name: string) => page.getByTestId("archive-row").filter({ hasText: name });
 const openArchiveRowDelete = async (page: Page, name: string) => {
-  await page.getByRole("button", { name: `${name}的操作`, exact: true }).click();
-  await page.getByRole("button", { name: `删除 ${name}`, exact: true }).click();
-  return page.locator("dialog[open]");
+  const row = page.getByRole("listitem").filter({ has: archiveRow(page, name) });
+  await row.getByRole("button", { name: `删除 ${name}`, exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByTestId("archive-row-delete-confirm") });
+  await expect(dialog).toHaveAccessibleName("移到系统回收站？");
+  await expect(dialog.getByRole("group", { name: "删除对象" })).toContainText(name);
+  return dialog;
 };
 async function seedContacts(page: Page, names: string[]) {
   await engineReady(page);
@@ -68,7 +71,7 @@ async function seedContacts(page: Page, names: string[]) {
   await expect(archiveRow(page, names[0]!)).toBeVisible();
 }
 
-test("MO08 档案记录行删除（13 → 07）：行内「…」进入确认，初始焦点在取消，取消保留，回执后只有该行收起，打开着的记录标签随之关闭", async () => {
+test("MO08 档案记录行删除（13 → 07）：行内删除按钮进入确认，初始焦点在取消，取消保留，回执后只有该行收起，打开着的记录标签随之关闭", async () => {
   test.skip(process.platform !== "linux", "此用例核对 Linux 的 XDG Trash 目录");
   const dataHome = mkdtempSync(path.join(tmpdir(), "huhu-e2e-xdg-"));
   try {

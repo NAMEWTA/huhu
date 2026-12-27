@@ -28,10 +28,17 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     await engineReady(page);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const notes = page.getByTestId("notes-module");
-    await notes.getByText("记忆", { exact: true }).first().click();
-    await notes.getByTestId("knowledge-memory").getByRole("button", { name: "更多记忆功能" }).click();
-    await page.getByRole("menu", { name: "更多记忆功能" }).getByRole("menuitem", { name: "来源", exact: true }).click();
-    const section = notes.getByRole("region", { name: "资料范围与用途" });
+    const section = notes.getByRole("region", { name: "资料范围与用途", exact: true });
+    const openSources = async () => {
+      await notes.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
+      await notes.getByTestId("knowledge-memory").getByRole("button", { name: "更多记忆功能" }).click();
+      await page
+        .getByRole("menu", { name: "更多记忆功能" })
+        .getByRole("menuitem", { name: "来源", exact: true })
+        .click();
+      await expect(section).toBeVisible();
+    };
+    await openSources();
     await section.getByRole("button", { name: "添加目录用途…" }).click();
     let dialog = page.getByRole("dialog", { name: "添加目录用途" });
     await dialog.getByLabel("资料库内目录路径").fill("Docs");
@@ -125,8 +132,13 @@ test("M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 M
     expect(await cliRead()).toMatchObject({ ok: true, data: { text: statement } });
     expect(await mcpRead()).toMatchObject({ structuredContent: { data: { text: statement } } });
 
+    // 授权变更会重置知识库视图，重新进入来源并核对本次要撤回的目录规则。
+    await openSources();
     await section.getByRole("row").filter({ hasText: "Docs" }).click();
     dialog = page.getByRole("dialog", { name: "编辑用途 · Docs" });
+    await expect(dialog.getByLabel("授权作用域 ID（可选）")).toHaveValue(scope.scopeId);
+    await expect(dialog.getByLabel("召回", { exact: true })).toHaveValue("true");
+    await expect(dialog.getByLabel("证据读取", { exact: true })).toHaveValue("true");
     await dialog.getByLabel("召回", { exact: true }).selectOption("false");
     await dialog.getByRole("button", { name: "保存范围用途" }).click();
     await expect(dialog).toBeHidden();

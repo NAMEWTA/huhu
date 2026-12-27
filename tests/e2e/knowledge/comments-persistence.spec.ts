@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
-import { openNoteProperties, treeFolder, treeMenu, treeSettled } from "../helpers/tree.js";
+import { openNoteProperties, treeFolder, treeMenu } from "../helpers/tree.js";
 
 async function openComments(page: Page): Promise<void> {
   const toggle = page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情", exact: true });
@@ -29,14 +29,6 @@ test("D01 / D06 属性评论取消不落盘，创建后重开与移动均保留"
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const row = page.locator('[data-testid="notes-resource-tree"] [data-item-path="带批注.md"]');
     const movedRow = page.locator('[data-testid="notes-resource-tree"] [data-item-path="目标/带批注.md"]');
-    const showMoved = async () => {
-      const parent = treeFolder(page, "目标");
-      await expect(parent).toBeVisible();
-      if ((await parent.getAttribute("aria-expanded")) === "false") await parent.click();
-      await expect(movedRow).toBeVisible();
-      await treeSettled(page);
-      await movedRow.click();
-    };
     await row.click();
 
     const properties = await openNoteProperties(page);
@@ -69,7 +61,17 @@ test("D01 / D06 属性评论取消不落盘，创建后重开与移动均保留"
     await expect.poll(() => existsSync(movedPath)).toBe(true);
     expect(existsSync(originalPath)).toBe(false);
     await expect.poll(stored).toContain("documentPath: 目标/带批注.md");
-    await showMoved();
+    // 等活动标签切到新路径再定位，避免与文件树刷新交错，误把目标目录收起。
+    const movedTab = page.getByTestId("document-tabs").getByRole("tab", { name: "带批注", exact: true });
+    await expect(movedTab).toHaveAttribute("title", "目标/带批注.md");
+    await expect(movedTab).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "定位当前文件", exact: true }).click();
+    const parent = treeFolder(page, "目标");
+    await expect(parent).toBeVisible();
+    await expect(parent).toHaveAttribute("aria-expanded", "true");
+    await expect(movedRow).toBeVisible();
+    await expect(movedRow).toHaveAttribute("aria-selected", "true");
+    await movedRow.click();
     await openComments(page);
     await expect(page.getByTestId("comment-thread")).toContainText("保留属性批注");
 

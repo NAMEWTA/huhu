@@ -31,7 +31,8 @@ test("M10 工作台审核固定技能 hash，修改工作副本与撤证有可�
       sourceRefs: [hits.hits[0]!.ref],
     });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
-    await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
+    const memoryTab = page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true });
+    await memoryTab.click();
     const memory = page.getByTestId("knowledge-memory");
     await memory.getByRole("row").filter({ hasText: "本地发布验证流程" }).dblclick();
     await memory.getByRole("button", { name: "新建技能草案…" }).click();
@@ -80,7 +81,19 @@ test("M10 工作台审核固定技能 hash，修改工作副本与撤证有可�
       expectedRevision: source.configurationRevision,
       permissions: {},
     });
+    // 授权变更会卸载旧的知识库视图，重新打开同一技能检查撤证后的状态。
+    await expect(detail).toBeHidden();
+    await memoryTab.click();
+    await memory.getByRole("button", { name: "更多记忆功能" }).click();
+    await page
+      .getByRole("menu", { name: "更多记忆功能" })
+      .getByRole("menuitem", { name: /^技能草案/ })
+      .click();
     await memory.getByRole("button", { name: "刷新技能" }).click();
+    const suspended = memory.getByRole("table", { name: "技能列表" }).getByRole("row").filter({ hasText: "本地检查" });
+    await expect(suspended).toContainText("已停用");
+    await suspended.click();
+    await expect(detail.getByRole("heading", { name: "本地检查" })).toBeVisible();
     await expect(detail.getByText(/来源授权、修订或证据已不可用/)).toBeVisible();
     await expect(detail.getByRole("button", { name: "导出批准版" })).toHaveCount(0);
   } finally {
