@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "ee470ef29ae041ccae424da5bfc087095e31bf10ffea634b17b594732826b6fe",
+      "sha256": "29580c5fb3f4675c667821a2a0cf48616149cdfed22de4cf341246595f702ba0",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -4000,6 +4000,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/extensions/code-block-extension.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "36d0f4ae73ae604915ac2f7f89c353562a7838a9bb0657ac25eaed511311a77d",
+      "method": "local",
+      "description": "PATCHES.md:875 - `app/src/editor/extensions/code-block-extension.ts`：从原注册文件拆出编辑节点、视图和输入规则，按需引入语言表。"
+    },
+    {
       "target": "app/src/editor/extensions/code-block-languages.test.ts",
       "upstream": "packages/app/src/editor/extensions/code-block-languages.test.ts",
       "blob": "de8f762c2f463f33212dcf6975b5a4df334e1185",
@@ -4017,7 +4025,7 @@
       "target": "app/src/editor/extensions/code-block-lowlight-plugin.ts",
       "upstream": "packages/app/src/editor/extensions/code-block-lowlight-plugin.ts",
       "blob": "d0e980befa4eca2bef69dae7281e8e67da3c693a",
-      "sha256": "f06b062ee90fbd4f47faead8fabe6c24c43b46909ab9c01ee134974a0f0c7a03",
+      "sha256": "0c9e8c698875f60566b22ac0113841a3b602cde0e6e876d094c64d5d67fc740d",
       "method": "patch",
       "description": "PATCHES.md:321 - P-F09-05 `app/src/editor/extensions/code-block-lowlight-plugin.ts`：在普通段落插字且选区未涉及高亮块时映射已有装饰，保留可能改变高亮的事务的完整检查。"
     },
@@ -4054,8 +4062,9 @@
       "target": "app/src/editor/extensions/code-block.ts",
       "upstream": "packages/app/src/editor/extensions/code-block.ts",
       "blob": "b823c5a52745db4c28cd8db49e4f48e5f7e26dac",
-      "sha256": "5fd3e9cc47c4428207373c3d5203ed0bf93a71b9530abeb770af00bd109ce587",
-      "method": "copy"
+      "sha256": "75d2f93ac47ca531588195d00c95860d0d4ec503aab56ad5ac515c54feab1c05",
+      "method": "patch",
+      "description": "PATCHES.md:874 - `app/src/editor/extensions/code-block.ts`：保留原语言注册表和 Gherkin，仅在需要语言装饰时初始化。"
     },
     {
       "target": "app/src/editor/extensions/doc-context.ts",
@@ -4507,7 +4516,7 @@
       "target": "app/src/editor/extensions/shared.ts",
       "upstream": "packages/app/src/editor/extensions/shared.ts",
       "blob": "71f7c68a57373c7434551067183f5c84a73d2f75",
-      "sha256": "2b06312b8a149d51dc544ee2a2a30d90bf9a080faf886baedd78193a40102f05",
+      "sha256": "7be22fd903291577b45ff77d139fc8492065b8b59433ae4ccb8e2964e970ce92",
       "method": "patch",
       "description": "PATCHES.md:101 - `core/src/extensions/footnote-definition.ts`、`app/src/editor/extensions/shared.ts`：由客户端注入脚注返回链接的读屏名称。"
     },

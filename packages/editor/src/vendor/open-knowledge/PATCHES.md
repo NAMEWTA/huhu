@@ -868,3 +868,10 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/editor/awareness-heartbeat-runtime.ts` 在 HUHU 的本地文档中复用 y-protocols 的本地状态续期。窗口恢复可见、重新显示或获得焦点时沿用原过期检查。解绑当前文档时注销全部监听，旧文档的迟到解绑不影响新文档。
 - `app/src/editor/awareness-heartbeat.worker.ts` 已删除。LocalDocProvider 没有需要向远端续期的连接。保留本地用户、模式、选区和光标，同一方案不适用于需要后台保活的远端协作。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。
+
+## A14 普通正文不预取代码高亮
+
+- `app/src/editor/extensions/code-block.ts`：保留原语言注册表和 Gherkin，仅在需要语言装饰时初始化。
+- `app/src/editor/extensions/code-block-extension.ts`：从原注册文件拆出编辑节点、视图和输入规则，按需引入语言表。
+- `app/src/editor/extensions/shared.ts`：改为直接装配编辑扩展。
+- `app/src/editor/extensions/code-block-lowlight-plugin.ts`：初始及新增有语言的代码块请求高亮，加载完成仅对当前文档重算装饰，销毁或已移除则不派发事务。保留段落快路径。
