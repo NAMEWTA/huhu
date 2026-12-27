@@ -9,6 +9,7 @@ const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
   readOnly: false,
   planReads: [] as string[],
+  offPage: false,
   historyFixture: false,
   receipts: false,
   receiptPage: "a",
@@ -236,18 +237,20 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
             nextCursor: null,
             planTitles: [{ planId: "plan-1", title: "晨间提醒", knowledgeConsolidation: false }],
           });
-        case "automations.plans.list":
+        case "automations.plans.list": {
           harness.searchInputs.push((input as { query?: string }).query ?? "");
+          const listed = (harness.offPage ? plans.slice(0, 1) : plans).map(planView);
           return result({
-            plans: plans.map(planView),
+            plans: listed,
             sources: ["automations", "kernel"],
-            nextCursor: null,
-            permissions: plans.map(planView).map((row) => ({
+            nextCursor: harness.offPage ? "next" : null,
+            permissions: listed.map((row) => ({
               planId: row.planId,
               revision: row.revision,
               allowedOperations: row.planId === "plan-1" ? row.policy.allowedOperations : [],
             })),
           });
+        }
         case "automations.plans.read": {
           if (input?.planId && options?.enabled !== false) harness.planReads.push(input.planId);
           if (harness.loadingPlan) return { ...result(undefined), isPending: true };
@@ -410,6 +413,7 @@ beforeEach(() => {
   });
   harness.calls = [];
   harness.planReads = [];
+  harness.offPage = false;
   harness.historyFixture = false;
   harness.receipts = false;
   harness.receiptPage = "a";
@@ -500,6 +504,22 @@ test("由外部模块直达计划后关闭抽屉，焦点回到当前计划行",
   await settle();
   expect(planDrawer()).toBeNull();
   expect(document.activeElement).toBe(rowOf("周报整理"));
+});
+
+test("直达其他页计划，原生取消后聚焦当前目录搜索框", async () => {
+  const { writeAutomationPlanLink } = await import("@huhu/workbench");
+  harness.offPage = true;
+  writeAutomationPlanLink("vault-auto", "plan-2");
+  await mountDirectory();
+  expect(planDrawer()?.textContent).toContain("周报整理");
+  expect(rowOf("周报整理")).toBeNull();
+  await act(async () => {
+    planDrawer()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  await settle();
+  expect(planDrawer()).toBeNull();
+  expect(document.activeElement).toBe(host.querySelector('input[aria-label="搜索计划"]'));
+  expect(rowOf("晨间提醒")).not.toBeNull();
 });
 
 test("窄屏打开计划后关闭抽屉，焦点回到原行，目录滚动位置不变", async () => {
