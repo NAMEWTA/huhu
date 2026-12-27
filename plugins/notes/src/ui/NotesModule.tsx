@@ -49,7 +49,7 @@ import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shel
 import { captureDocumentProviderDrop } from "@huhu/editor/document-provider-lifetime";
 import { documentProviderScope, documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
-import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
+import { knowledgeLocale, usePreloadKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import {
@@ -181,7 +181,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
     if (change !== "deleted") documentSessions.get(vaultId, path)?.notifyExternalChange(change, writeId);
   });
-  const locale = useKnowledgeLocale();
+  const settings = useCapability<Settings>("settings.get", {});
+  const chosenLocale = knowledgeLocale(settings);
+  const locale = chosenLocale ?? "zh-Hans";
   const parkedDocument = useRef<{
     session: DocumentSession;
     locale: typeof locale;
@@ -220,7 +222,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const { inspector, setInspector, inspectorTab, setInspectorTab, inspectorId, toggleInspector, attachmentInspector } =
     inspectorOwner;
   const [docText, setDocText] = useState("");
-  const settings = useCapability<Settings>("settings.get", {});
   const calendarClock = useDailyClock(section === "daily");
   const [creatingDaily, setCreatingDaily] = useState(false);
   const dailyInFlight = useRef(false);
@@ -278,6 +279,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const inspectorActive = active && paneActive && knowledgeView === "files" && inspectable;
   const canComment = inspectorActive && !vault.error && vault.data?.readOnly === false;
   const comments = useNotesInspectorComments(inspectorOwner, scope, markdown, canComment);
+  // 文件树挂载时独立预取。读取日历文案或比较停放前后的语言无需词典。
+  const needsCatalog =
+    comments.needsEditor ||
+    tab?.kind === "archive-record" ||
+    requestedDialog?.kind === "new" ||
+    requestedDialog?.kind === "daily";
+  usePreloadKnowledgeLocale(needsCatalog ? chosenLocale : null);
   const outlineVisible = inspector && inspectorActive && inspectorTab === "outline";
   const headings = useNotesInspectorHeadings(editorPort, docText, outlineVisible);
   const selectedFile = inspectable ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;

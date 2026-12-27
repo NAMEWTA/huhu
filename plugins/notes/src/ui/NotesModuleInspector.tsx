@@ -162,6 +162,7 @@ export function useNotesInspectorComments(
   }, [scope, needed, attempt]);
 
   return {
+    needsEditor: needed,
     addComment: () => {
       if (canStart) command.current?.();
     },

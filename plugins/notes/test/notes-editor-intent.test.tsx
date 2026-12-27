@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
+import { ARCHIVE_ROOT } from "@huhu/contracts";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { bindDocumentProviderScope, releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
 import { NotesModule } from "../src/ui/NotesModule.js";
 import { docNameOf } from "../src/ui/comments/commentAdapter.js";
-import { fileTab } from "../src/ui/tabs/shellState.js";
+import { archivesHomeTab, fileTab } from "../src/ui/tabs/shellState.js";
 import { tabKey } from "../src/ui/tabs/docTabs.js";
 import type { useNotesTabNavigation } from "../src/ui/useNotesTabNavigation.js";
 
@@ -15,6 +16,8 @@ const fixture = vi.hoisted(() => ({
   create: undefined as ((folder: string) => void) | undefined,
   rich: vi.fn(),
   preload: vi.fn(),
+  catalog: vi.fn<(locale: string) => Promise<void>>().mockResolvedValue(undefined),
+  language: "en" as "en" | "zh-Hans" | null,
   dismiss: vi.fn(),
   start: vi.fn(),
   drop: vi.fn(),
@@ -59,13 +62,17 @@ vi.mock("../src/ui/viewers/AgentsTextViewer.js", () => ({ AgentsTextViewer: () =
 vi.mock("../src/ui/NotesModuleHeader.js", () => ({ NotesModuleHeader: () => null }));
 vi.mock("../src/ui/NotesModuleDialogs.js", () => ({ NotesModuleDialogs: () => null }));
 vi.mock("../src/ui/NoteContextMenu.js", () => ({ NoteContextMenu: () => null }));
-vi.mock("../src/ui/useKnowledgeLocale.js", () => ({ useKnowledgeLocale: () => "zh-Hans" }));
+vi.mock("@huhu/editor/locale-preload", () => ({ preloadKnowledgeLocale: fixture.catalog }));
+vi.mock("../src/ui/NotesArchiveGate.js", () => ({ NotesArchiveGate: () => null }));
 vi.mock("@huhu/workbench/web-location", () => ({ useWebSelection: () => undefined }));
 vi.mock("@huhu/workbench", async (original) => ({
   ...(await original<typeof import("@huhu/workbench")>()),
   useEngine: () => fixture.engine,
   useQueryClient: () => ({}),
-  useCapability: () => ({}),
+  useCapability: (name: string) =>
+    name === "settings.get" && fixture.language
+      ? { data: { editor: { knowledgeLocale: fixture.language }, dateTime: {} }, isSuccess: true }
+      : {},
   useDiscoveredCapabilities: () => ({ data: [{ name: "notes.create" }] }),
   useEngineEvents: () => undefined,
   onOpenRequest: () => () => undefined,
@@ -112,8 +119,33 @@ const settle = () => act(async () => vi.dynamicImportSettled());
 
 afterEach(() => {
   cleanup();
+  fixture.catalog.mockClear();
+  fixture.language = "en";
   releaseDocumentProviders(scope);
   localStorage.removeItem("huhu.notes.tabs.v1:" + fixture.engine.vaultId);
+});
+
+test("恢复档案首页和浏览类型不预取词典，打开档案正文后跟随已确认的语言", async () => {
+  const home = archivesHomeTab(fixture.engine.vaultId);
+  localStorage.setItem(
+    "huhu.notes.tabs.v1:" + fixture.engine.vaultId,
+    JSON.stringify({ tabs: [home], activeKey: tabKey(home) }),
+  );
+  const view = mount();
+  expect(fixture.navigation!.archiveTab).toEqual(home);
+  await act(async () => fixture.navigation!.openArchiveType(`${ARCHIVE_ROOT}/通讯录/`));
+  expect(fixture.navigation!.archiveTab?.kind).toBe("archive-type");
+  expect(fixture.catalog).not.toHaveBeenCalled();
+  fixture.language = null;
+  await act(async () => fixture.navigation!.openArchive(`${ARCHIVE_ROOT}/通讯录/示例/`));
+  expect(fixture.navigation!.archiveTab?.kind).toBe("archive-record");
+  expect(fixture.catalog).not.toHaveBeenCalled();
+  fixture.language = "en";
+  view.rerender(<NotesModule section="" onSection={() => undefined} />);
+  expect(fixture.catalog.mock.calls).toEqual([["en"]]);
+  fixture.language = "zh-Hans";
+  view.rerender(<NotesModule section="" onSection={() => undefined} />);
+  expect(fixture.catalog.mock.calls).toEqual([["en"], ["zh-Hans"]]);
 });
 
 test("空白、附件、技能和受限文件不唤醒富编辑器；正文与重开只订阅一次并按原标签释放", async () => {
@@ -134,6 +166,7 @@ test("空白、附件、技能和受限文件不唤醒富编辑器；正文与�
     await settle();
     expect(fixture.rich, path).not.toHaveBeenCalled();
     expect(fixture.preload, path).not.toHaveBeenCalled();
+    expect(fixture.catalog, path).not.toHaveBeenCalled();
   }
   const path = "正文.MD";
   const cold = Promise.withResolvers<void>();
@@ -148,6 +181,7 @@ test("空白、附件、技能和受限文件不唤醒富编辑器；正文与�
     expect(fixture.preload).toHaveBeenCalled();
   });
   await vi.waitFor(() => expect(entered).toHaveBeenCalledOnce());
+  expect(fixture.catalog.mock.calls).toEqual([["en"]]);
   await act(async () => first.getByText("添加批注").click());
   await act(async () => {
     cold.reject(new Error("synthetic editor failure"));
@@ -208,8 +242,10 @@ test("空白、附件、技能和受限文件不唤醒富编辑器；正文与�
   expect(fixture.opened.size).toBe(0);
 
   fixture.preload.mockClear();
+  fixture.catalog.mockClear();
   await act(async () => {
     fixture.create!("");
     expect(fixture.preload).toHaveBeenCalled();
   });
+  expect(fixture.catalog.mock.calls).toEqual([["en"]]);
 });
