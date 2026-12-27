@@ -26,7 +26,7 @@ const snapshotScript = `!f() {
     if [ -n "$head" ]; then git read-tree "$head"; else git read-tree --empty; fi
   }
   baseline
-  baselineTree=$(git write-tree)
+  if [ "$operation" = diff ]; then baselineTree=$(git write-tree); fi
   git update-index --add --remove -z --stdin
   git write-tree
   case "$operation" in
