@@ -8,6 +8,7 @@ import { exportPackage, importPackage } from "@huhu/vault";
 import { unzipSync } from "fflate";
 import { assert, expect, test, vi } from "vitest";
 import { z } from "zod";
+import { homecliDispatchRoots } from "../src/module-credential-host.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 
@@ -57,6 +58,12 @@ test("模块凭据独立于 Safe 锁，跨设备 ZIP 恢复并重新分配资料
     const created = vi.spyOn(protection, "create");
     const vaultId = source.vault.id;
     const { localVaultInstanceId: instanceId } = source.moduleCredentialHost;
+    assert(instanceId && source.moduleCredentialHost.localRoot);
+    for (const [provider, dir] of Object.entries(homecliDispatchRoots(source.vault, source.moduleCredentialHost))) {
+      expect(dir).toBe(
+        path.join(path.dirname(source.moduleCredentialHost.localRoot), "homecli", provider + "-dispatch", instanceId),
+      );
+    }
     await safe(source, "safe.setup", { password: "fixture-only-test-safe" });
     await safe(source, "safe.lock");
     expect(await safe(source, "safe.status")).toMatchObject({ initialized: true, locked: true });
@@ -144,6 +151,9 @@ test("设备目录不可用时凭据仍跟随 Vault，邮件可用且本机授�
     // A device store inside a Vault is never acceptable, even when the Vault is writable.
     engine = await boot({ vaultPath, create: true, moduleCredentialRoot: vaultPath });
     await checkHost(engine);
+    const roots = Object.values(homecliDispatchRoots(engine.vault, engine.moduleCredentialHost));
+    expect(new Set(roots).size).toBe(4);
+    for (const dir of roots) expect(dir.startsWith(engine.vault.runtimeDir + path.sep)).toBe(true);
     const saved = await moduleOwner(engine).save({
       entityId: "fixture",
       expectedRevision: null,
@@ -159,6 +169,9 @@ test("设备目录不可用时凭据仍跟随 Vault，邮件可用且本机授�
     expect(importPackage(archive, copy, { existingVaultIds: [vaultId] }).vaultId).not.toBe(vaultId);
     engine = await boot({ vaultPath: copy });
     await checkHost(engine);
+    for (const dir of Object.values(homecliDispatchRoots(engine.vault, engine.moduleCredentialHost))) {
+      expect(roots.map((name) => path.basename(name))).not.toContain(path.basename(dir));
+    }
     expect(
       await moduleOwner(engine).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker),
     ).toBe(true);

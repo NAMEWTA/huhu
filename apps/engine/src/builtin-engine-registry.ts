@@ -1,3 +1,4 @@
+import { homecliDispatchRoots } from "./module-credential-host.js";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -319,6 +320,7 @@ export const builtinEngineRegistry = {
     },
     create(d) {
       const { dispatchBudget, moduleCredentialHost, mcpListener, plugins, gatewayTokens, getService, taskMcp } = d;
+      const roots = homecliDispatchRoots(d.vault, moduleCredentialHost);
       const homecliBin = process.env["HUHU_HOMECLI_HC_BIN"];
       const borrowedCoreEndpoint = process.env["HUHU_HOMECLI_CORE_ENDPOINT"];
       const borrowedCoreSession = process.env["HUHU_HOMECLI_CORE_SESSION"];
@@ -335,24 +337,12 @@ export const builtinEngineRegistry = {
                 ...(borrowedCoreSession && { session: borrowedCoreSession }),
               },
             }),
-            ...(moduleCredentialHost.localRoot && {
-              ...(process.platform === "darwin" && {
-                agyDispatch: {
-                  root: path.join(
-                    path.dirname(moduleCredentialHost.localRoot),
-                    "homecli",
-                    "agy-dispatch",
-                    moduleCredentialHost.localVaultInstanceId,
-                  ),
-                },
-              }),
-              codexDispatch: {
-                root: path.join(
-                  path.dirname(moduleCredentialHost.localRoot),
-                  "homecli",
-                  "codex-dispatch",
-                  moduleCredentialHost.localVaultInstanceId,
-                ),
+            claudeDispatch: { root: roots.claude },
+            piDispatch: { root: roots.pi },
+            agyDispatch: { root: roots.agy },
+            codexDispatch: {
+              root: roots.codex,
+              ...(moduleCredentialHost.localRoot && {
                 helper: process.env["HUHU_CODEX_DISPATCH_HELPER"],
                 nodeBin: process.env["HUHU_NODE_BIN"],
                 binary: process.env["HUHU_CODEX_DISPATCH_BIN"],
@@ -378,8 +368,8 @@ export const builtinEngineRegistry = {
                     return { url: `http://127.0.0.1:${server.port}/mcp`, token };
                   },
                 },
-              },
-            }),
+              }),
+            },
           }),
       };
     },

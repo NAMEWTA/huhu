@@ -27,18 +27,24 @@ import { boot, type RunningEngine } from "../src/boot.js";
 import { fixtureCoreCli, fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 
 const bin = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];
+const providerRoots = vi.hoisted(() => new Map<string, string | undefined>());
 const fixture = vi.hoisted(() => ({ adapter: undefined as DispatchProvider | undefined, sandbox: "" }));
 vi.mock("@huhu/plugin-homecli/engine", async (original) => {
   const agent = await original<typeof import("@huhu/plugin-homecli/engine")>();
   return {
     ...agent,
-    apply: ((ctx, api, opts) =>
-      agent.apply(ctx, api, {
+    apply: ((ctx, api, opts) => {
+      providerRoots.set("codex", opts?.codexDispatch?.root);
+      providerRoots.set("claude", opts?.claudeDispatch?.root);
+      providerRoots.set("pi", opts?.piDispatch?.root);
+      providerRoots.set("agy", opts?.agyDispatch?.root);
+      return agent.apply(ctx, api, {
         ...opts,
         ...(bin && { herdrBin: bin }),
         history: { home: fixture.sandbox, env: {} },
         ...(fixture.adapter && { dispatchProviders: { claude: fixture.adapter } }),
-      })) satisfies typeof agent.apply,
+      });
+    }) satisfies typeof agent.apply,
   };
 });
 vi.mock("@huhu/plugin-tasks/engine", async (original) => {
@@ -129,9 +135,14 @@ function expectNoProviderDispatch(engine: RunningEngine, dispatchId: string) {
 test("Tasks production dispatch distinguishes missing CLIs from a manual-only AGY installation", async () => {
   await useSandbox(async (root) => {
     seedPluginPreferences(root, { mcp: true, homecli: true });
+    providerRoots.clear();
     const engine = await boot({ vaultPath: root, create: true });
     try {
       await active(engine, "automations", false);
+      expect(providerRoots.size).toBe(4);
+      for (const [agent, directory] of providerRoots) {
+        expect(path.dirname(directory!)).toBe(path.join(engine.vault.runtimeDir, "homecli", agent + "-dispatch"));
+      }
       const [space] = await call<Space[]>(engine, "homecli.workspaces.local.list", {});
       const scope = { vaultId: engine.vault.id, machineId: machineId(), spaceId: space!.id };
       const missing = { command: path.join(root, "missing-cli") };
