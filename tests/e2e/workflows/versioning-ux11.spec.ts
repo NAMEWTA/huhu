@@ -336,7 +336,11 @@ test("B04 只推送已提交内容与原按范围同步入口区分", async () =
     await expect(confirmation).toContainText(head.slice(0, 12));
     await expect(confirmation).toContainText(note);
     await expect(confirmation).not.toContainText(localOnly);
-    await expect(page.getByTestId("sync-preview-result")).toContainText(localOnly);
+    const changeTree = page.getByTestId("sync-preview-result");
+    await changeTree.getByRole("button", { name: "切换为路径列表" }).click();
+    await expect(changeTree.getByTestId("preview-push").filter({ hasText: localOnly })).toBeVisible();
+    await expect(changeTree.getByTestId("preview-push").filter({ hasText: note })).toBeVisible();
+    await changeTree.getByRole("button", { name: "切换为目录树" }).click();
     await page.getByTestId("sync-cancel").click();
     expect(git(remote, "for-each-ref", "--format=%(refname)")).toBe("");
     expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
