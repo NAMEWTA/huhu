@@ -1,13 +1,13 @@
-import { expect, test, type ElectronApplication } from "@playwright/test";
+import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, root } from "../helpers/launch.js";
+import { openApp, rmTree, root } from "../helpers/launch.js";
 import { randomUUID } from "node:crypto";
 import type { PlanRef, TaskDto } from "../../../packages/contracts/src/index.js";
-import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+import { call, engineReady, waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
 function listen(server: Server, port = 0): Promise<number> {
@@ -207,33 +207,64 @@ test("startup failure without an opened vault offers all recovery choices and re
   }
 });
 
+const openPlanPane = (page: Page) => page.locator('dialog[data-testid="plan-pane"][open]');
+const automationTab = (page: Page) => page.getByTestId("workbench-tabs").locator('[data-strip-tab="automations"]');
+
+async function expectNoPlan(page: Page) {
+  await expect(openPlanPane(page)).toHaveCount(0);
+  await expect(page).toHaveURL(
+    (url) => !url.searchParams.has("automation-plan") && !url.searchParams.has("automation-vault"),
+  );
+}
+
+async function expectHome(page: Page) {
+  await expect(page.getByTestId("home-dashboard")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("rail-module-home")).toHaveAttribute("aria-current", "page");
+  await expectNoPlan(page);
+}
+
+async function openReminderPlan(page: Page, parked = false) {
+  await engineReady(page);
+  const task = await call<TaskDto>(page, "tasks.create", { title: "A17 恢复深链夹具" });
+  const { plan } = await call<{ plan: PlanRef }>(page, "automations.plans.createUser", {
+    actionId: "tasks.todo.remind",
+    target: { kind: "task", id: task.id },
+    trigger: { kind: "once", at: "2099-04-25T11:03:00.000Z" },
+    params: {},
+    intent: "enabled",
+    intentId: randomUUID(),
+  });
+  if (parked) {
+    await openModuleFromDrawer(page, "自动化");
+    await expect(page.getByTestId("plan-directory")).toBeVisible();
+    await expectNoPlan(page);
+  }
+  await openModuleFromDrawer(page, "任务");
+  await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+  await page.getByTestId("task-reminders").click();
+  const reminders = page.getByTestId("detail-reminders");
+  await expect(reminders.locator(`[data-plan-id="${plan.planId}"]`)).toBeVisible();
+  if (parked) {
+    await expect(automationTab(page)).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByTestId("plan-directory")).toBeAttached();
+  }
+  await reminders.getByRole("button", { name: "在自动化中查看", exact: true }).click();
+  const detail = openPlanPane(page).getByTestId("rule-detail");
+  await expect(detail).toBeVisible({ timeout: 20_000 });
+  await expect(detail).toContainText(task.title);
+  // This URL comes from the real product navigation, never history injection.
+  const target = page.url();
+  expect(new URL(target).searchParams.get("automation-plan")).toBe(plan.planId);
+  expect(new URL(target).searchParams.get("automation-vault")).toBeTruthy();
+  return { task, target, detail };
+}
+
 test("已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标，原生关闭只接受明确放弃", async () => {
   test.setTimeout(150_000);
   const desktop = await openApp();
   const { app, page } = desktop;
   try {
-    await engineReady(page);
-    const task = await call<TaskDto>(page, "tasks.create", { title: "A17 恢复深链夹具" });
-    const { plan } = await call<{ plan: PlanRef }>(page, "automations.plans.createUser", {
-      actionId: "tasks.todo.remind",
-      target: { kind: "task", id: task.id },
-      trigger: { kind: "once", at: "2099-04-25T11:03:00.000Z" },
-      params: {},
-      intent: "enabled",
-      intentId: randomUUID(),
-    });
-    await openModuleFromDrawer(page, "任务");
-    await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
-    await page.getByTestId("task-reminders").click();
-    const reminders = page.getByTestId("detail-reminders");
-    await expect(reminders.locator(`[data-plan-id="${plan.planId}"]`)).toBeVisible();
-    await reminders.getByRole("button", { name: "在自动化中查看", exact: true }).click();
-    const detail = page.getByTestId("rule-detail");
-    await expect(detail).toContainText(task.title);
-    // This URL comes from the real product navigation, never history injection.
-    const target = page.url();
-    expect(new URL(target).searchParams.get("automation-plan")).toBe(plan.planId);
-    expect(new URL(target).searchParams.get("automation-vault")).toBeTruthy();
+    const { task, target } = await openReminderPlan(page);
     const observe = (phase: "recovery" | "workbench") =>
       app.evaluate(
         ({ BrowserWindow }, { phase, target }) => {
@@ -254,7 +285,10 @@ test("已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标�
             bridge: typeof window.huhuHost,
             retry: document.querySelector("main a")?.href ?? null,
             engine: document.querySelector('[data-testid="engine-state"]')?.textContent,
-            detail: document.querySelector('[data-testid="rule-detail"]')?.textContent,
+            detail: Array.from(document.querySelectorAll('dialog[data-testid="plan-pane"][open] [data-testid="rule-detail"]'))
+              .find(node => !node.closest('[hidden], [inert], [aria-hidden="true"]') &&
+                node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+                node.offsetWidth > 0 && node.offsetHeight > 0)?.innerText,
             titlebars: document.querySelectorAll('[data-testid="window-titlebar"]').length,
             address: location.href,
           })`);
@@ -315,6 +349,97 @@ test("已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标�
       .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((win) => win.destroy()))
       .catch(() => undefined);
     await desktop.close();
+  }
+});
+
+test("A17 桌面停放的自动化标签接收任务提醒，离开清空链接，返回恢复计划，关闭后重载停在首页", async () => {
+  const desktop = await openApp();
+  const { page } = desktop;
+  try {
+    const { task, target, detail } = await openReminderPlan(page, true);
+    const tab = automationTab(page);
+    const returnHome = async () => {
+      await detail.getByRole("button", { name: "打开来源任务", exact: true }).click();
+      const source = page.getByTestId("task-detail");
+      await expect(source).toBeVisible();
+      await expect(source).toHaveAttribute("data-detail-task-id", task.id);
+      await expectNoPlan(page);
+      await page.getByTestId("rail-module-home").click();
+      await expectHome(page);
+      await expect(tab).toHaveAttribute("aria-selected", "false");
+    };
+    await returnHome();
+    await tab.click();
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText(task.title);
+    await expect(page).toHaveURL(target);
+    await returnHome();
+    await tab.hover();
+    await page.getByRole("button", { name: "关闭自动化标签", exact: true }).click();
+    await expect(tab).toHaveCount(0);
+    await expectHome(page);
+    await page.reload();
+    await engineReady(page);
+    await expectHome(page);
+    await expect(tab).toHaveCount(0);
+  } finally {
+    await desktop.close();
+  }
+});
+
+test("A17 桌面计划进入触发记录后清空普通计划链接，返回同一详情恢复链接", async () => {
+  const desktop = await openApp();
+  const { page } = desktop;
+  try {
+    const { task, target, detail } = await openReminderPlan(page);
+    await detail.getByRole("button", { name: "查看触发记录", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "触发记录", exact: true })).toBeVisible();
+    await expectNoPlan(page);
+    await page.getByRole("button", { name: "返回计划详情", exact: true }).click();
+    await expect(detail).toBeVisible();
+    await expect(detail).toContainText(task.title);
+    await expect(page).toHaveURL(target);
+  } finally {
+    await desktop.close();
+  }
+});
+
+test("A17 桌面计划详情打开时显式切库 A→B→A，旧计划链接不跨库，重载不抢回页面", async () => {
+  const desktop = await openApp();
+  const { page, vault } = desktop;
+  const other = mkdtempSync(path.join(tmpdir(), "huhu-recovery-other-"));
+  try {
+    const { target } = await openReminderPlan(page);
+    const originalId = new URL(target).searchParams.get("automation-vault");
+    const currentId = async () => (await call<{ id: string }>(page, "vault.info", { view: "metadata" })).id;
+    expect(await currentId()).toBe(originalId);
+    // The native plan drawer prevents interacting with the title bar. Open the other Vault
+    // through the desktop bridge, then load the real renderer with the outgoing URL intact.
+    expect(await page.evaluate((next) => window.huhuHost.vault.open(next, { kind: "new" }), other)).toMatchObject({
+      ok: true,
+    });
+    await page.reload();
+    await waitForVaultSwitch(page, other);
+    expect(await currentId()).not.toBe(originalId);
+    await expectHome(page);
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+    await page
+      .getByTestId("vault-recent-item")
+      .filter({ hasText: path.basename(vault) })
+      .click();
+    await waitForVaultSwitch(page, vault);
+    expect(await currentId()).toBe(originalId);
+    await expectHome(page);
+    await page.reload();
+    await engineReady(page);
+    await expectHome(page);
+    await expect(automationTab(page)).toHaveCount(0);
+  } finally {
+    try {
+      await desktop.close();
+    } finally {
+      rmTree(other);
+    }
   }
 });
 
