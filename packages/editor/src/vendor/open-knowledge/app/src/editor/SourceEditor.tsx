@@ -31,6 +31,7 @@ import { useConfigContext } from '@/lib/config-provider';
 import { emitDiagnosticBreadcrumb } from '@/lib/diagnostic-breadcrumb';
 import { editorToolbarOverlapPx } from '@/lib/editor-toolbar-overlap';
 import { claimNoteWindowInitialFocus } from '@/lib/note-window-focus';
+import { useOkFetch } from '@/lib/ok-fetch';
 import { createSourceClipboardExtension } from './clipboard/index.ts';
 import {
   codeMirrorContentAttributes,
@@ -44,6 +45,7 @@ import { startSourceLanding } from './mode-switch-landing';
 import { getMountId } from './mount-id-registry';
 import { markUserTyping } from './observers';
 import { landingFlashSource } from './plugins/landing-flash-source';
+import { hostedWikiLinks, setWikiLinkHost } from './plugins/wiki-link-source';
 import { isUserIntentCmUpdate, requestPreviewTabPromotion } from './preview-tab-promotion';
 import { claimScrollerForNavigation, runScrollNavigation } from './scroll-restore-coordination';
 import { publishSelectionContext, selectionSnapshotFromSource } from './selection-context';
@@ -82,6 +84,7 @@ interface SourceEditorProps {
 
 function cleanupSourceEditorEntry(docName: string, entry: CmCacheEntry): void {
   try {
+    setWikiLinkHost(entry.view, null);
     setSourceViewUndoFlipActive(entry.view, false);
   } finally {
     try {
@@ -174,6 +177,7 @@ export function SourceEditor({
   const { t } = useLingui();
   const contentLabel = t`Markdown source`;
   const { merged } = useConfigContext();
+  const request = useOkFetch();
   const sourceModeActiveRef = useRef(isSourceModeActive);
   const wordWrap = merged?.editor?.wordWrap ?? true;
   const { data: lintConfigData } = useDocLintConfig(docName);
@@ -218,6 +222,7 @@ export function SourceEditor({
             doc: ytext.toString(),
             extensions: [
               codeMirrorContentAttributes(contentLabel),
+              hostedWikiLinks,
               sourceModeSetup,
               sourceLineDirection,
               search({
@@ -324,6 +329,11 @@ export function SourceEditor({
       cleanupSourceEditorEntry(docName, cur);
     };
   }, [ytext, provider]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view) setWikiLinkHost(view, request);
+  }, [request, ytext, provider]);
 
   useEffect(() => {
     sourceModeActiveRef.current = isSourceModeActive;

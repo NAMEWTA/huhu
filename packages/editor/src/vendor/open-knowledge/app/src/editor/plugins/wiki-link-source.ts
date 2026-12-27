@@ -1,6 +1,6 @@
-import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete';
+import { closeCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { markdownLanguage } from '@codemirror/lang-markdown';
-import { type Extension, RangeSetBuilder } from '@codemirror/state';
+import { Compartment, type Extension, Facet, RangeSetBuilder } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -19,6 +19,7 @@ import {
   type WikiLinkLookupIndex,
 } from '@inkeep/open-knowledge-core/utils/wiki-link-resolve';
 import { openExternalUrl } from '@/lib/external-link';
+import { okFetch } from '@/lib/ok-fetch';
 import { hashFromAssetPath, hashFromDocName } from '../../lib/doc-hash';
 import { resolveWikiLinkAssetTarget, toWikiLinkSlug } from '../extensions/wiki-link-helpers';
 import { fetchHeadings, fetchPages, loadWikiLinkContext } from '../extensions/wiki-link-data';
@@ -32,10 +33,42 @@ import {
 
 const PAGES_CACHE_TTL_MS = 5_000;
 
-let pagesCache: PageItem[] | null = null;
-let pagesCacheTime = 0;
-let knownTargetSet: Set<string> | null = null;
-let wikiLinkLookup: WikiLinkLookupIndex | null = null;
+function createSourceScope(transport: typeof fetch) {
+  const controller = new AbortController();
+  const request: typeof fetch = (input, init) =>
+    transport(input, { ...init, signal: controller.signal });
+  return {
+    controller,
+    request,
+    pages: null as PageItem[] | null,
+    pending: null as Promise<PageItem[]> | null,
+    pagesTime: 0,
+    knownTargets: null as Set<string> | null,
+    lookup: null as WikiLinkLookupIndex | null,
+    headings: new Map<string, { headings: HeadingEntry[]; time: number }>(),
+    contexts: new Map<string, { context: WikiLinkContext; time: number }>(),
+  };
+}
+type SourceScope = ReturnType<typeof createSourceScope>;
+
+// Standalone CodeMirror callers use OK. A hosted view has no transport while parked.
+const standalone = createSourceScope(okFetch);
+const sourceScope = Facet.define<SourceScope | null, SourceScope | null>({
+  combine: ([scope = standalone]) => scope,
+});
+const host = new Compartment();
+export const hostedWikiLinks = host.of(sourceScope.of(null));
+
+export function setWikiLinkHost(view: EditorView, request: typeof fetch | null) {
+  const previous = view.state.facet(sourceScope);
+  if (previous && previous !== standalone) {
+    previous.controller.abort();
+    closeCompletion(view);
+  }
+  const scope = request ? createSourceScope(request) : null;
+  view.dispatch({ effects: host.reconfigure(sourceScope.of(scope)) });
+}
+
 const resolvedSourceTargets = new WeakMap<WikiLinkLookupIndex, Map<string, boolean>>();
 
 const EMPTY_WIKI_LINK_LOOKUP: WikiLinkLookupIndex = {
@@ -44,42 +77,48 @@ const EMPTY_WIKI_LINK_LOOKUP: WikiLinkLookupIndex = {
   pagesByBasename: new Map(),
   assetPaths: new Set(),
 };
-const headingsCache = new Map<string, { headings: HeadingEntry[]; time: number }>();
-const contextCache = new Map<string, { context: WikiLinkContext; time: number }>();
-
-async function getWikiLinkContext(docName: string | null): Promise<WikiLinkContext> {
-  if (!docName) return loadWikiLinkContext(null);
+async function getWikiLinkContext(scope: SourceScope, docName: string | null): Promise<WikiLinkContext> {
+  if (!docName) return loadWikiLinkContext(null, scope.request);
   const now = Date.now();
-  const cached = contextCache.get(docName);
+  const cached = scope.contexts.get(docName);
   if (cached !== undefined && now - cached.time < PAGES_CACHE_TTL_MS) return cached.context;
-  const context = await loadWikiLinkContext(docName);
-  contextCache.set(docName, { context, time: now });
+  const context = await loadWikiLinkContext(docName, scope.request);
+  scope.contexts.set(docName, { context, time: now });
   return context;
 }
 
-async function getPages(): Promise<PageItem[]> {
+async function getPages(scope: SourceScope): Promise<PageItem[]> {
   const now = Date.now();
-  if (pagesCache && now - pagesCacheTime < PAGES_CACHE_TTL_MS) return pagesCache;
-  pagesCache = await fetchPages({ includeFolders: true });
-  pagesCacheTime = now;
-  knownTargetSet = buildKnownWikilinkTargetSet(pagesCache);
-  wikiLinkLookup = buildSourceWikiLinkLookup(pagesCache);
-  return pagesCache;
+  if (scope.pages && now - scope.pagesTime < PAGES_CACHE_TTL_MS) return scope.pages;
+  if (scope.pending) return scope.pending;
+  scope.pending = fetchPages({ includeFolders: true }, scope.request);
+  try {
+    const pages = await scope.pending;
+    scope.controller.signal.throwIfAborted();
+    scope.pages = pages;
+    scope.pagesTime = now;
+    scope.knownTargets = buildKnownWikilinkTargetSet(pages);
+    scope.lookup = buildSourceWikiLinkLookup(pages);
+    return pages;
+  } finally {
+    scope.pending = null;
+  }
 }
 
-async function getHeadings(docName: string): Promise<HeadingEntry[]> {
+async function getHeadings(scope: SourceScope, docName: string): Promise<HeadingEntry[]> {
   const now = Date.now();
-  const cached = headingsCache.get(docName);
+  const cached = scope.headings.get(docName);
   if (cached !== undefined && now - cached.time < PAGES_CACHE_TTL_MS) {
     return cached.headings;
   }
   try {
-    const h = await fetchHeadings(docName);
-    headingsCache.set(docName, { headings: h, time: now });
+    const h = await fetchHeadings(docName, scope.request);
+    scope.headings.set(docName, { headings: h, time: now });
     return h;
   } catch (err) {
+    if (scope.controller.signal.aborted) return [];
     console.warn('[wiki-link-source] /api/page-headings fetch failed:', err);
-    headingsCache.set(docName, { headings: [], time: now });
+    scope.headings.set(docName, { headings: [], time: now });
     return [];
   }
 }
@@ -171,14 +210,14 @@ export function wikiLinkSourceClass(
 
 function buildDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
-  const targetSet = pagesCache ? knownTargetSet : null;
+  const scope = view.state.facet(sourceScope);
 
   for (const { from, to } of view.visibleRanges) {
     const text = view.state.doc.sliceString(from, to);
     WIKI_LINK_RE.lastIndex = 0;
     let m = WIKI_LINK_RE.exec(text);
     while (m !== null) {
-      const className = wikiLinkSourceClass(m[0].slice(2, -2), wikiLinkLookup, targetSet);
+      const className = wikiLinkSourceClass(m[0].slice(2, -2), scope?.lookup ?? null, scope?.knownTargets);
       const mark = className.includes('cm-wiki-link-broken') ? wikiLinkBrokenMark : wikiLinkMark;
       builder.add(from + m.index, from + m.index + m[0].length, mark);
       m = WIKI_LINK_RE.exec(text);
@@ -190,12 +229,13 @@ function buildDecorations(view: EditorView): DecorationSet {
 const wikiLinkDecorations = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
-    private cacheWarmAtBuild: boolean;
+    private lookupAtBuild: WikiLinkLookupIndex | null;
     private validationVisibleAtBuild: boolean;
     private readonly unsubscribePolicy: () => void;
 
     constructor(view: EditorView) {
-      this.cacheWarmAtBuild = pagesCache !== null;
+      const scope = view.state.facet(sourceScope);
+      this.lookupAtBuild = scope?.lookup ?? null;
       this.validationVisibleAtBuild = isLinkValidationVisible();
       this.decorations = buildDecorations(view);
       this.unsubscribePolicy = subscribeToLinkValidationPolicy(() => {
@@ -203,33 +243,36 @@ const wikiLinkDecorations = ViewPlugin.fromClass(
           view.dispatch({});
         } catch {}
       });
-      if (!this.cacheWarmAtBuild) this.warmCache(view);
+      if (scope && !this.lookupAtBuild) this.warmCache(view, scope);
     }
 
     update(update: ViewUpdate) {
-      const cacheNowWarm = pagesCache !== null;
+      const scope = update.state.facet(sourceScope);
+      const lookup = scope?.lookup ?? null;
+      if (scope && scope !== update.startState.facet(sourceScope)) this.warmCache(update.view, scope);
       const validationVisible = isLinkValidationVisible();
       if (
         update.docChanged ||
         update.viewportChanged ||
-        (!this.cacheWarmAtBuild && cacheNowWarm) ||
+        this.lookupAtBuild !== lookup ||
         this.validationVisibleAtBuild !== validationVisible
       ) {
-        this.cacheWarmAtBuild = cacheNowWarm;
+        this.lookupAtBuild = lookup;
         this.validationVisibleAtBuild = validationVisible;
         this.decorations = buildDecorations(update.view);
       }
     }
 
-    private warmCache(view: EditorView) {
-      getPages()
+    private warmCache(view: EditorView, scope: SourceScope) {
+      getPages(scope)
         .then(() => {
+          if (scope.controller.signal.aborted) return;
           try {
             view.dispatch({});
           } catch {}
         })
         .catch((err) => {
-          console.warn('[wiki-link-source] warmCache fetch failed:', err);
+          if (!scope.controller.signal.aborted) console.warn('[wiki-link-source] warmCache fetch failed:', err);
         });
     }
 
@@ -261,7 +304,7 @@ const wikiLinkClickHandler = EditorView.domEventHandlers({
           const destination = resolveSourceWikiLinkDestination(
             target,
             anchor,
-            wikiLinkLookup ?? EMPTY_WIKI_LINK_LOOKUP,
+            view.state.facet(sourceScope)?.lookup ?? EMPTY_WIKI_LINK_LOOKUP,
           );
           if (!destination) return false;
           event.preventDefault();
@@ -289,6 +332,8 @@ async function wikiLinkCompletionSource(
 
   const match = textBefore.match(/\[\[([^\]]*)$/);
   if (!match) return null;
+  const scope = context.state.facet(sourceScope);
+  if (!scope || scope.controller.signal.aborted) return null;
 
   const query = match[1];
   const triggerPos = context.pos - query.length;
@@ -299,8 +344,8 @@ async function wikiLinkCompletionSource(
     const anchorQuery = query.slice(hashIdx + 1);
     const anchorPos = triggerPos + hashIdx + 1;
 
-    const [rank, headings] = await Promise.all([requestWikiLinkRank(anchorQuery), getHeadings(pageTarget)]);
-    if (context.aborted || !headings.length || (rank && !rank.ok)) return null;
+    const [rank, headings] = await Promise.all([requestWikiLinkRank(anchorQuery), getHeadings(scope, pageTarget)]);
+    if (context.aborted || scope.controller.signal.aborted || !headings.length || (rank && !rank.ok)) return null;
 
     const filtered = rank ? rank.ranker.filterHeadings(headings, anchorQuery) : defaultWikiLinkHeadings(headings);
     if (!filtered.length) return null;
@@ -324,13 +369,13 @@ async function wikiLinkCompletionSource(
 
   const [rank, pages, linkContext] = await Promise.all([
     requestWikiLinkRank(query),
-    getPages().catch((err) => {
-      console.warn('[wiki-link-source] Failed to fetch pages:', err);
+    getPages(scope).catch((err) => {
+      if (!scope.controller.signal.aborted) console.warn('[wiki-link-source] Failed to fetch pages:', err);
       return [] as PageItem[];
     }),
-    getWikiLinkContext(currentDocName),
+    getWikiLinkContext(scope, currentDocName),
   ]);
-  if (context.aborted || (rank && !rank.ok)) return null;
+  if (context.aborted || scope.controller.signal.aborted || (rank && !rank.ok)) return null;
   const eligible = pages.filter((page) => page.kind !== 'folder');
   const filtered = rank ? rank.ranker.filterPages(eligible, query, linkContext) : defaultWikiLinkPages(eligible, linkContext);
 

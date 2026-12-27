@@ -17,7 +17,9 @@ import {
   relabelCodeMirrorContent,
 } from '@/editor/code-mirror-content-attributes';
 import { useConfigContext } from '@/lib/config-provider';
+import { useOkFetch } from '@/lib/ok-fetch';
 import { markUserTyping } from '../observers';
+import { hostedWikiLinks, setWikiLinkHost } from '../plugins/wiki-link-source';
 import { getEditorView } from '../utils/get-editor-view';
 import { getYDoc } from '../utils/get-ydoc';
 import { RawMdxFallbackFrame, useRawMdxLabels } from './RawMdxFallbackFrame';
@@ -83,6 +85,7 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
   const wordWrapCompartmentRef = useRef(new Compartment());
   const { resolvedTheme } = useTheme();
   const { merged } = useConfigContext();
+  const request = useOkFetch();
   const wordWrap = merged?.editor?.wordWrap ?? true;
   const labels = useRawMdxLabels(node);
   const contentLabel = labels.content;
@@ -192,6 +195,7 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
       extraKeymaps: undoRedoKeymap,
     });
     extensions.push(escapeKeymap);
+    extensions.push(hostedWikiLinks);
     extensions.push(codeMirrorContentAttributes(contentLabel));
 
     extensions.push(
@@ -263,10 +267,16 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
 
     return () => {
       teardownTypingListeners();
+      setWikiLinkHost(cmView, null);
       cmView.destroy();
       cmViewRef.current = null;
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const view = cmViewRef.current;
+    if (view) setWikiLinkHost(view, request);
+  }, [request]);
 
   useEffect(() => {
     const cmView = cmViewRef.current;

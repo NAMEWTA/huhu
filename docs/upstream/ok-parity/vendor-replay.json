@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "75f340b185e0f97c0f47d35c811fbeda5a3bafa33c4c881389d321f9dfaf0567",
+      "sha256": "3b44b6282c6b2ff66ced2a40fc7748ac4e7bbf7ff14761a21eef5c69060a3aa5",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -2348,7 +2348,7 @@
       "target": "app/src/editor/SourceEditor.tsx",
       "upstream": "packages/app/src/editor/SourceEditor.tsx",
       "blob": "215ddcd7c554201341b0ee5533bc9f81b908ecee",
-      "sha256": "7a59f31879a7e4a2cd8455e4558acf8365dd9bc10aeed182e46b38321c021b95",
+      "sha256": "b42246bed20b717143cc7f7ffd4a2ca7c77092fa5f14a9749c5fd8d268849f21",
       "method": "patch",
       "description": "PATCHES.md:349 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期；大纲/检查定位同步协议不装入两个面板。"
     },
@@ -3854,7 +3854,7 @@
       "target": "app/src/editor/extensions/RawMdxFallbackCMView.tsx",
       "upstream": "packages/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
       "blob": "39e79496c0f46cf1139be4db25fe65cd691961e6",
-      "sha256": "b24d2110f4dec61468dbd72b0d72fdeb4b3f8fc4197e2ca3363b471afa49d482",
+      "sha256": "04edd50fc8d39c40a99bcf29a7a075e66928736d15aae66fdbea811fda13c990",
       "method": "patch",
       "description": "PATCHES.md:762 - `app/src/editor/extensions/RawMdxFallbackCMView.tsx`"
     },
@@ -5457,7 +5457,7 @@
       "target": "app/src/editor/plugins/wiki-link-source.ts",
       "upstream": "packages/app/src/editor/plugins/wiki-link-source.ts",
       "blob": "a9cd7d66eadebb43ab50d7a3e32fe9c2c8608406",
-      "sha256": "58ed8ad69aa0b4c90a1417d580d057b9d59aea980d8117b6489a8210c5a305f8",
+      "sha256": "f52aee1c78f7cbf0b45745fdbd52348c625de2fb814b34bdf223974b5f18d680",
       "method": "patch",
       "description": "PATCHES.md:803 - `app/src/editor/plugins/wiki-link-source.ts`"
     },

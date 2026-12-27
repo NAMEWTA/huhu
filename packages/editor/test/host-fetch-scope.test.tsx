@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
+import { CompletionContext, type CompletionSource } from "@codemirror/autocomplete";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { OkRoot } from "../src/rich/OkRoot";
 import "./vendor-jsdom-setup";
 import { expect, test, vi } from "vitest";
-import { installHostFetch, registerHostRoutes, type HostRoutes } from "../src/host/host-fetch";
+import { HostConfigProvider } from "../src/host/config-provider";
+import { setDocSource } from "../src/host/doc-source";
+import { createHostFetch, installHostFetch, registerHostRoutes, type HostRoutes } from "../src/host/host-fetch";
+import { LocalDocProvider } from "../src/host/hocuspocus-provider";
+import { coreRoutes } from "../src/host/routes/core";
 
 import {
   LocalReferenceContext,
@@ -13,7 +18,11 @@ import {
 } from "../src/vendor/open-knowledge/app/src/editor/components/live-doc-pool";
 import { Pdf } from "../src/vendor/open-knowledge/app/src/editor/components/Pdf";
 import { useMirrorSource } from "../src/vendor/open-knowledge/app/src/editor/components/use-mirror-source";
-import { okFetch, useOkFetch } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
+import { evictCmEditor } from "../src/vendor/open-knowledge/app/src/editor/editor-cache";
+import { getMarkdownSourceViewForDoc } from "../src/vendor/open-knowledge/app/src/editor/full-page-cm-views";
+import { SourceEditor } from "../src/vendor/open-knowledge/app/src/editor/SourceEditor";
+import { isHostLintAvailable, setHostLintAvailable } from "../src/vendor/open-knowledge/app/src/lib/host-features";
+import { OkFetchContext, okFetch, useOkFetch } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
 
 test("OP-D04 安装和卸载编辑器宿主不改动全局 fetch", async () => {
   const original = vi.fn(async () => new Response("network"));
@@ -135,6 +144,86 @@ test("H04 配置请求由当前宿主本地响应，不访问 OK 服务", async 
     expect(await response.json()).toMatchObject({ collabUrl: null, previewUrl: null });
   } finally {
     uninstall();
+  }
+});
+
+test("源码预载和 Wiki 补全只读取当前宿主，换库及停放时丢弃旧结果", async () => {
+  const docName = "source-host";
+  const text = "[[ ]]\n\n[[target#";
+  const network = vi.fn(async () => new Response(null, { status: 404 }));
+  const lint = isHostLintAvailable();
+  setHostLintAvailable(false);
+  vi.stubGlobal("fetch", network);
+  setDocSource({ read: async () => text });
+  const provider = new LocalDocProvider({ name: docName, lazyRich: true });
+  const ytext = provider.document.getText("source");
+  const mount = (request: typeof fetch) => (
+    <HostConfigProvider>
+      <OkFetchContext value={request}>
+        <SourceEditor docName={docName} provider={provider} ytext={ytext} isSourceModeActive />
+      </OkFetchContext>
+    </HostConfigProvider>
+  );
+  function vault(title: string, pending?: Promise<void>) {
+    const request = createHostFetch(
+      coreRoutes({
+        listPages: async () => {
+          await pending;
+          return [{ docName: "target", title, docExt: "md", size: 1, modified: "2026-01-01" }];
+        },
+        listDocuments: () => [{ kind: "asset", path: `${title}.png` }],
+        suggestions: {
+          readDocument: async (doc) => (doc === "target" ? `# ${title} heading` : ""),
+          listBacklinks: async () => [],
+        },
+      }),
+    );
+    return vi.fn((input: RequestInfo | URL, init?: RequestInit) => request(input, init));
+  }
+  const first = vault("First");
+  const second = vault("Second");
+  const delayed = Promise.withResolvers<void>();
+  const stale = vault("Stale", delayed.promise);
+  const app = render(null);
+  try {
+    await waitFor(() => expect(provider.synced).toBe(true));
+    app.rerender(mount(first));
+    await waitFor(() => expect(first.mock.calls.map(([url]) => url)).toContain("/api/documents"));
+    const view = getMarkdownSourceViewForDoc(docName)!;
+    async function labels(pos: number) {
+      const context = new CompletionContext(view.state, pos, true, view);
+      const sources = view.state.languageDataAt<CompletionSource>("autocomplete", pos);
+      const results = await Promise.all(sources.map((source) => source(context)));
+      return results.find((result) => result?.filter === false)?.options.map((item) => item.label) ?? [];
+    }
+    expect(await labels(2)).toEqual(["First", "First.png"]);
+    expect(await labels(text.length)).toEqual(["First heading"]);
+    app.rerender(mount(stale));
+    const old = labels(2);
+    app.rerender(mount(second));
+    expect(getMarkdownSourceViewForDoc(docName)).toBe(view);
+    expect(stale.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    delayed.resolve();
+    expect(await old).toEqual([]);
+    expect(await labels(2)).toEqual(["Second", "Second.png"]);
+    expect(await labels(text.length)).toEqual(["Second heading"]);
+    expect(second.mock.calls.map(([url]) => url)).toEqual(
+      expect.arrayContaining(["/api/forward-links?docName=source-host", "/api/backlinks?docName=source-host"]),
+    );
+    app.rerender(null);
+    expect(second.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    app.rerender(mount(first));
+    expect(getMarkdownSourceViewForDoc(docName)).toBe(view);
+    expect(await labels(2)).toEqual(["First", "First.png"]);
+    expect(network).not.toHaveBeenCalled();
+  } finally {
+    delayed.resolve();
+    app.unmount();
+    evictCmEditor(docName);
+    provider.destroy();
+    setDocSource(null);
+    setHostLintAvailable(lint);
+    vi.unstubAllGlobals();
   }
 });
 

@@ -876,3 +876,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/code-block-extension.ts`：从原注册文件拆出编辑节点、视图和输入规则，按需引入语言表。
 - `app/src/editor/extensions/shared.ts`：改为直接装配编辑扩展。
 - `app/src/editor/extensions/code-block-lowlight-plugin.ts`：初始及新增有语言的代码块请求高亮，加载完成仅对当前文档重算装饰，销毁或已移除则不派发事务。保留段落快路径。
+
+## 源码模式的 Wiki 链接宿主
+
+- `app/src/editor/SourceEditor.tsx` 和 `app/src/editor/extensions/RawMdxFallbackCMView.tsx` 在 CodeMirror 上绑定当前 React 宿主的请求函数。停放、卸载时解绑，复用视图时重新绑定。
+- `app/src/editor/plugins/wiki-link-source.ts` 从同一宿主预载页面和文档，按需获取标题及正反向链接。补全、失效标记和跳转共用本次绑定的索引。更换宿主时中止请求并清理旧候选。上游固定点为 [Open Knowledge 44a2e0a](https://github.com/inkeep/open-knowledge/tree/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor)。
