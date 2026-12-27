@@ -24,7 +24,7 @@ import {
   captureOpenRequestSource,
   useReferenceCandidates,
 } from "@huhu/workbench";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
 import { attachFile } from "../attach.js";
 import { useCommentsBridge } from "../comments/useCommentsBridge.js";
@@ -83,6 +83,37 @@ function assertReferencePath(path: string): void {
  * `.ok-root` 作用域 + 宿主路由（页面清单）+ RichMarkdownEditor。
  */
 export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
+  // 退场时富编辑器仍会交付最后一笔输入。重连、换路径或同路径重开都要保留原会话的回调。
+  const engine = useEngine();
+  const session = documentSessions.get(engine.vaultId, props.path);
+  const key = JSON.stringify([documentProviderScope(engine), props.path, session?.id.epoch]);
+  return <SessionSurface key={key} {...props} />;
+}
+
+function SessionSurface(props: NoteEditorSurfaceProps) {
+  // 菜单和弹窗的开合会让上层重建操作回调。只向已挂载的端口发布已提交的版本，
+  // 并在父组件的 layout effect 结算撤权前的输入之前完成交接。
+  const committed = useRef(props);
+  useLayoutEffect(() => {
+    committed.current = props;
+  });
+  const actions = useMemo<
+    Pick<NoteEditorSurfaceProps, "onChange" | "retainSession" | "onOpen" | "onRevealPath" | "onRevealSource">
+  >(
+    () => ({
+      onChange: (text, equivalent) => committed.current.onChange(text, equivalent),
+      retainSession: () => committed.current.retainSession(),
+      onOpen: (...args) => committed.current.onOpen(...args),
+      onRevealPath: (path) => committed.current.onRevealPath(path),
+      onRevealSource: () => committed.current.onRevealSource(),
+    }),
+    [],
+  );
+  return <EditorContent {...props} {...actions} />;
+}
+
+// onPort 和 flush 属于具体文档会话，和正文、权限、引用列表一样按原值比较。
+const EditorContent = memo(function EditorContent(props: NoteEditorSurfaceProps) {
   const engine = useEngine();
   const requestLive = useRef(false);
   useLayoutEffect(() => {
@@ -109,18 +140,17 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   }, [engine.vaultId, props.path]);
   // `@` 候选：全 Vault 的文件 / 文件夹（含被“隐藏”的——隐藏只作用于文件树，A02 / A04）
   const refs = useReferenceCandidates(props.referenceEntries);
+  const { onOpen, onRevealPath } = props;
   const notes = useRef(props.notes);
-  notes.current = props.notes;
-  const onOpen = useRef(props.onOpen);
-  onOpen.current = props.onOpen;
-  const onRevealPath = useRef(props.onRevealPath);
-  onRevealPath.current = props.onRevealPath;
-
-  const { commentRoutes } = useCommentsBridge({ paths: props.notes.map((x) => x.path), flush: props.flush });
   const notePath = useRef(props.path);
-  notePath.current = props.path;
   const currentText = useRef(props.value);
-  currentText.current = props.value;
+  useLayoutEffect(() => {
+    notes.current = props.notes;
+    notePath.current = props.path;
+    currentText.current = props.value;
+  }, [props.notes, props.path, props.value]);
+  const paths = useMemo(() => props.notes.map((note) => note.path), [props.notes]);
+  const { commentRoutes } = useCommentsBridge({ paths, flush: props.flush });
   const referencePath = useMemo(
     () => (docName: string) =>
       BOARD.test(docName) || PDF.test(docName)
@@ -232,11 +262,11 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
           direct?.path ?? notes.current.find((entry) => entry.path === `${docNameOf(path)}/index.md`)?.path ?? null
         );
       },
-      open: (path, origin) => (origin ? onOpen.current(path, origin) : onOpen.current(path)),
-      reveal: (path) => onRevealPath.current(path),
+      open: (path, origin) => (origin ? onOpen(path, origin) : onOpen(path)),
+      reveal: onRevealPath,
       copy: (path) => void copyPath(path),
     }),
-    [copyPath],
+    [copyPath, onOpen, onRevealPath],
   );
   const documentHost = useMemo(() => {
     const readAsset = async (path: string, requestSignal?: AbortSignal) => {
@@ -305,18 +335,18 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         const have = new Set(notes.current.map((x) => x.path));
         const direct = MD.test(docName) ? docName : `${docName}.md`;
         const folder = `${docName.replace(/\/$/, "")}/index.md`;
-        onOpen.current(have.has(direct) ? direct : have.has(folder) ? folder : direct);
+        onOpen(have.has(direct) ? direct : have.has(folder) ? folder : direct);
       },
       openTarget: (t: { kind: string; docName?: string; folderPath?: string; assetPath?: string }) => {
         if (!requestLive.current || !captureOpenRequestSource(engine, "notes")()) return;
         if ((t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file") && t.docName) {
           const path = notes.current.find((entry) => docNameOf(entry.path) === t.docName)?.path;
-          onOpen.current(path ?? `${t.docName}.md`);
+          onOpen(path ?? `${t.docName}.md`);
         } else if (t.kind === "folder" && t.folderPath) requestOpenPath(`${t.folderPath}/`);
-        else if (t.kind === "asset" && t.assetPath) onOpen.current(t.assetPath);
+        else if (t.kind === "asset" && t.assetPath) onOpen(t.assetPath);
       },
     };
-  }, [engine, props.path]);
+  }, [engine, props.path, onOpen]);
 
   const localReferences = useMemo(
     () => ({
@@ -368,4 +398,4 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
       {clipboard.dialog}
     </OkRoot>
   );
-}
+});
