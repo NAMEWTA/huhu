@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "29580c5fb3f4675c667821a2a0cf48616149cdfed22de4cf341246595f702ba0",
+      "sha256": "cd35e67b2ec64ef8292adb8d98e84a7232b4af8c878d5380828a8b96a715fc8b",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
