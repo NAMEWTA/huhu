@@ -1022,7 +1022,25 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           await nativeMouse("mouseMoved", x(810));
           await expect(slider).toHaveAttribute("aria-valuetext", "13:30");
           await expect(digits).toHaveText(["1", "3", "3", "0"]);
-          expect(await card.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+          const motion = await card.evaluate((node) =>
+            node.getAnimations({ subtree: true }).map((animation) => {
+              const effect = animation.effect;
+              const target = effect instanceof KeyframeEffect ? effect.target : null;
+              return {
+                target: target?.getAttribute("class"),
+                type:
+                  animation instanceof CSSTransition
+                    ? animation.transitionProperty
+                    : animation instanceof CSSAnimation
+                      ? animation.animationName
+                      : "animation",
+                state: animation.playState,
+                pending: animation.pending,
+                duration: effect?.getTiming().duration,
+              };
+            }),
+          );
+          expect(motion).toEqual([]);
           await expectDate(field, b13VisualDate + "T19:00");
           await nativeMouse("mouseReleased", x(810));
           await expectDate(field, b13VisualDate + "T13:30");
