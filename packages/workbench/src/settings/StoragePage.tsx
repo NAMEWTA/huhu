@@ -26,6 +26,8 @@ import { PackageTransferProgress } from "./PackageTransferProgress.js";
 import { useDesktopPackages } from "./useDesktopPackages.js";
 import "./storage.css";
 
+const ruleColumns = ["类别", "例子", "位置", "可删除"] as const;
+
 interface Info {
   name?: string;
   counts: Record<string, number>;
@@ -552,23 +554,32 @@ export function StoragePage() {
                     <table className="hu-table shell-storage-rules" data-testid="storage-rules">
                       <thead>
                         <tr>
-                          <th>类别</th>
-                          <th>例子</th>
-                          <th>位置</th>
-                          <th>可删除</th>
+                          {ruleColumns.map((label) => (
+                            <th key={label} scope="col">
+                              {label}
+                            </th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
                         {c.rules.map(([a, b, c2, d]) => (
                           <tr key={a}>
                             <td>
+                              <span>{ruleColumns[0]}</span>
                               <strong>{a}</strong>
                             </td>
-                            <td>{b}</td>
                             <td>
+                              <span>{ruleColumns[1]}</span>
+                              {b}
+                            </td>
+                            <td>
+                              <span>{ruleColumns[2]}</span>
                               <code>{c2}</code>
                             </td>
-                            <td>{d}</td>
+                            <td>
+                              <span>{ruleColumns[3]}</span>
+                              {d}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
