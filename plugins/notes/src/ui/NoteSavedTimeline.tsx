@@ -67,12 +67,8 @@ function TimelineStatus({ path, onOpenHistory, getHistoryBuffer }: TimelineProps
   );
 }
 
-function SavedVersions({ path, onOpenHistory, getHistoryBuffer }: TimelineProps) {
-  const [chosen, choose] = useState<{ version: NoteVersionSelection; session: DocumentSession } | null>(null);
-  const [notice, setNotice] = useState("");
-  const timeline = useCapability<Entry[]>("history.timeline", { path });
-  const settings = useCapability<Settings>("settings.get");
-  const zone = settings.isError || settings.isFetching ? null : settings.data?.dateTime?.zone;
+function SavedVersions(props: TimelineProps) {
+  const timeline = useCapability<Entry[]>("history.timeline", { path: props.path });
   if (timeline.isError)
     return (
       <>
@@ -83,12 +79,24 @@ function SavedVersions({ path, onOpenHistory, getHistoryBuffer }: TimelineProps)
       </>
     );
   if (timeline.isFetching || !timeline.isSuccess) return <p role="status">正在读取此文件的保存版本…</p>;
-  const entries = timeline.data ?? [];
   return (
     <>
       <Button variant="ghost" onClick={() => void timeline.refetch()}>
         刷新保存版本
       </Button>
+      <SavedVersionEntries {...props} entries={timeline.data ?? []} />
+    </>
+  );
+}
+
+// A failed or interrupted list read retires its selection, even if the same entry returns later.
+function SavedVersionEntries({ path, onOpenHistory, getHistoryBuffer, entries }: TimelineProps & { entries: Entry[] }) {
+  const [chosen, choose] = useState<{ version: NoteVersionSelection; session: DocumentSession } | null>(null);
+  const [notice, setNotice] = useState("");
+  const settings = useCapability<Settings>("settings.get");
+  const zone = settings.isError || settings.isFetching ? null : settings.data?.dateTime?.zone;
+  return (
+    <>
       {!entries.length ? <p className="small muted">此文件暂无 HUHU 保存版本。</p> : null}
       {entries.map((entry) => {
         const at = formatVaultInstant(entry.at, zone);

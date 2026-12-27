@@ -1,15 +1,27 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { EngineClient } from "@huhu/workbench";
 import { DocumentSession, type SessionEngine } from "../src/ui/documents/DocumentSession.js";
+import { NoteSavedTimeline } from "../src/ui/NoteSavedTimeline.js";
 import { NoteTimelineCompare } from "../src/ui/NoteTimelineCompare.js";
-const { read, client } = vi.hoisted(() => {
-  const read = vi.fn();
-  return { read, client: { vaultId: "v1", connectionGeneration: 7, call: read } };
-});
+const read = vi.fn();
+const client = Object.assign(
+  new EngineClient({ baseUrl: "http://timeline.test", vaultId: "v1", host: { kind: "desktop", token: "fixture" } }),
+  { call: read },
+);
+let denied = false;
 vi.mock("@huhu/workbench", async (original) => ({
   ...(await original<typeof import("@huhu/workbench")>()),
   useEngine: () => client,
+  useCapability: (name: string, input?: { path: string }) => {
+    if (name === "plugins.list")
+      return { isSuccess: true, data: [{ id: "versioning", runtimeState: "active", desiredEnabled: true }] };
+    if (name === "settings.get") return { isSuccess: true, data: { dateTime: { zone: "UTC" } } };
+    if (name !== "history.timeline") throw Error(name);
+    const entry = { id: selection.id, title: selection.label, source: "checkpoint", path, at: "2026-12-25T00:00:00Z" };
+    return { isError: denied, isSuccess: !denied, data: input?.path === path ? [entry] : [] };
+  },
   host: () => undefined,
 }));
 vi.mock("../src/ui/documents/NoteReviewDiff.js", () => ({
@@ -51,6 +63,7 @@ beforeEach(async () => {
     this.open = false;
   };
   read.mockReset();
+  denied = false;
   close.mockReset();
   calls = [];
   const engine: SessionEngine = {
@@ -120,6 +133,102 @@ test("原位选中的版本读取被卸载时取消，迟到的正文不替换�
   expect(signal.aborted).toBe(true);
   await act(async () => history.resolve({ kind: "document-saved", id: selection.id, text: "旧正文" }));
   expect(screen.queryByText(/旧正文/)).toBeNull();
+  expect(calls).toEqual([]);
+});
+const comparison = "所选版本与当前快照";
+const timeline = (file = path) => <NoteSavedTimeline open path={file} getHistoryBuffer={() => session} />;
+function project() {
+  return {
+    kind: "document-commits",
+    state: "not-repository",
+    head: null,
+    entries: [],
+    next: null,
+    boundary: "complete",
+  };
+}
+function beginSavedRead() {
+  fireEvent.click(screen.getByRole("button", { name: /原位比较保存版本 上午检查点/ }));
+}
+function changePlugin(id: string, state: "active" | "disabled") {
+  client.observeSession({
+    id: "plugin-change",
+    vaultId: client.vaultId,
+    at: new Date(0).toISOString(),
+    type: "plugin.stateChanged",
+    payload: { id, state },
+  });
+}
+test("版本插件停用立即取消原位读取，不等插件列表刷新，也不让迟到正文覆盖新输入", async () => {
+  const history = delayed<{ text: string }>();
+  read.mockResolvedValueOnce(project()).mockReturnValueOnce(history.promise);
+  render(timeline());
+  beginSavedRead();
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  expect(read.mock.calls[1]?.[0]).toBe("history.read");
+  const signal: AbortSignal = read.mock.calls[1]?.[2].signal;
+  act(() => {
+    session.setText("等待期间的新输入", "source");
+    changePlugin("tasks", "disabled");
+  });
+  expect(signal.aborted).toBe(false);
+  act(() => {
+    changePlugin("versioning", "disabled");
+    expect(signal.aborted).toBe(true);
+  });
+  expect(screen.queryByTestId("note-timeline-comparison")).toBeNull();
+  await act(async () => {
+    changePlugin("versioning", "active");
+    history.resolve({ text: "撤权前的旧正文" });
+  });
+  expect(screen.queryByLabelText(comparison)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(session.currentText()).toBe("等待期间的新输入");
+  expect(calls).toEqual([]);
+});
+test("保存版本列表拒绝后即使同一条目重新可见，也必须显式再次选择才读取正文", async () => {
+  read
+    .mockResolvedValueOnce(project())
+    .mockResolvedValueOnce({ text: "撤权前的正文" })
+    .mockResolvedValue({ text: "重选后正文" });
+  const view = render(timeline());
+  beginSavedRead();
+  expect((await screen.findByLabelText(comparison)).textContent).toContain("撤权前的正文");
+  denied = true;
+  view.rerender(timeline());
+  expect(screen.getByRole("alert").textContent).toContain("无法读取");
+  expect(screen.queryByLabelText(comparison)).toBeNull();
+  denied = false;
+  view.rerender(timeline());
+  expect(screen.queryByTestId("note-timeline-comparison")).toBeNull();
+  expect(read).toHaveBeenCalledTimes(2);
+  beginSavedRead();
+  expect((await screen.findByLabelText(comparison)).textContent).toContain("重选后正文");
+  expect(calls).toEqual([]);
+});
+test("切换文件使在途项目版本失效，迟到的旧文件不得出现在新文件的时间线", async () => {
+  const history = delayed<unknown>();
+  const id = "a".repeat(40);
+  read
+    .mockResolvedValueOnce({
+      ...project(),
+      state: "ready",
+      head: id,
+      entries: [{ id, path, oldPath: null, subject: "旧目录提交", at: "2026-12-25T00:00:00Z" }],
+    })
+    .mockReturnValueOnce(history.promise)
+    .mockResolvedValueOnce(project());
+  const view = render(timeline());
+  fireEvent.click(await screen.findByRole("button", { name: /原位比较项目提交/ }));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  expect(read.mock.calls[1]?.[1]).toMatchObject({ request: { kind: "document-file", path, id } });
+  const signal: AbortSignal = read.mock.calls[1]?.[2].signal;
+  view.rerender(timeline("另一篇.md"));
+  expect(signal.aborted).toBe(true);
+  expect(read.mock.calls[2]?.[1]).toMatchObject({ request: { kind: "document-commits", path: "另一篇.md" } });
+  await act(async () => history.resolve({ kind: "document-file", id, content: { kind: "text", text: "旧文档内容" } }));
+  expect(screen.queryByText(/旧目录提交|旧文档内容/)).toBeNull();
+  expect(screen.queryByTestId("note-timeline-comparison")).toBeNull();
   expect(calls).toEqual([]);
 });
 test("接入当前会话或正在输入法组合的资格失效时不显示旧快照，不试图保存", async () => {
