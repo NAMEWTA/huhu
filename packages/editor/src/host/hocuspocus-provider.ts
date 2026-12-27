@@ -6,6 +6,7 @@
 // 没有网络、没有 awareness 远端；`forceSync` 为空操作。保存由宿主 DocumentSession 负责（见 doc-source.ts）。
 import * as Y from "yjs";
 import { Awareness } from "y-protocols/awareness";
+import { documentHistory } from "@/editor/document-history";
 import { schema, mdManager } from "../vendor/open-knowledge/server-bridge/md-manager.ts";
 import {
   composeAndWriteRawBody,
@@ -66,6 +67,12 @@ export class LocalDocProvider {
     return this.rich;
   }
 
+  // 外部全文替换不入栈，但旧删除记录仍会把字符插回新文。只监听真源，
+  // 以免 ensureRich() 用相同来源派生富文本时丢失源码编辑历史。
+  private readonly clearHistoryOnReload = (_event: Y.YTextEvent, transaction: Y.Transaction) => {
+    if (transaction.origin === FILE_LOAD_ORIGIN) documentHistory(this.document).clear();
+  };
+
   private installObservers(): void {
     this.disposeObservers = setupServerObservers({
       doc: this.document,
@@ -121,6 +128,7 @@ export class LocalDocProvider {
           yt.insert(0, text);
         }, FILE_LOAD_ORIGIN);
       }
+      this.document.getText("source").observe(this.clearHistoryOnReload);
       this.synced = true;
       this.isSynced = true;
       this.emit("synced", { state: true });
@@ -166,6 +174,7 @@ export class LocalDocProvider {
     if (this.destroyed) return;
     this.destroyed = true;
     try {
+      if (this.synced) this.document.getText("source").unobserve(this.clearHistoryOnReload);
       this.disposeObservers?.();
     } finally {
       this.disposeObservers = null;

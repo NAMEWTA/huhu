@@ -108,10 +108,11 @@ async function withProvider(
   name: string,
   text: string,
   verify: (provider: Provider) => void | Promise<void>,
+  // Electron 以源码模式打开超过 256 Ki 字符的笔记（NoteDocument 的 LARGE_DOC_CHARS）。
+  lazyRich = text.length > largeThreshold,
 ): Promise<void> {
   host.setDocSource({ read: async () => text });
-  // Electron 以源码模式打开超过 256 Ki 字符的笔记（NoteDocument 的 LARGE_DOC_CHARS）。
-  const provider = new providerModule.LocalDocProvider({ name, lazyRich: text.length > largeThreshold });
+  const provider = new providerModule.LocalDocProvider({ name, lazyRich });
   try {
     await new Promise<void>((resolve, reject) => {
       provider.on("synced", () => resolve());
@@ -528,6 +529,72 @@ test("B05 外部文件来源的正文更新不进入实际撤销历史", async (
     expect(source.toString()).toBe("外部版本\n");
     expect(fragment.toString()).toContain("外部版本");
   });
+});
+
+test.each([
+  { mode: "源码", lazyRich: true },
+  { mode: "富文本", lazyRich: false },
+])("B05 $mode 本地替换后加载外部全文，直接撤销不会插回旧字", async ({ lazyRich }) => {
+  await withProvider(
+    "reload.md",
+    "A\n",
+    (provider) => {
+      const { document } = provider;
+      const source = document.getText("source");
+      const fragment = document.getXmlFragment("default");
+      const history = documentHistory(document);
+      const target = lazyRich ? source : ((fragment.get(0) as Y.XmlElement).get(0) as Y.XmlText);
+      const origin = lazyRich ? {} : ySyncPluginKey;
+      if (lazyRich) history.addTrackedOrigin(origin);
+      document.transact(() => {
+        target.delete(0, 1);
+        target.insert(0, "B");
+      }, origin);
+      provider.settleNow();
+      expect(source.toString()).toBe("B\n");
+      expect(history.canUndo()).toBe(true);
+
+      document.transact(() => bridge.replaceRawBody(document, "外部版本\n"), host.FILE_LOAD_ORIGIN);
+      provider.settleNow();
+      expect(source.toString()).toBe("外部版本\n");
+      history.undo();
+      provider.settleNow();
+      expect(source.toString()).toBe("外部版本\n");
+      expect(history.canRedo()).toBe(false);
+      if (!lazyRich) expect(yXmlFragmentToProseMirrorRootNode(fragment, markdown.schema).textContent).toBe("外部版本");
+    },
+    lazyRich,
+  );
+});
+
+test("B05 源码首次切到富文本保留撤销，加载外部全文后不能重做旧编辑", async () => {
+  await withProvider(
+    "lazy-history.md",
+    "A\n",
+    async (provider) => {
+      const { document } = provider;
+      const source = document.getText("source");
+      const history = documentHistory(document);
+      const cm = {};
+      history.addTrackedOrigin(cm);
+      document.transact(() => source.insert(1, "B"), cm);
+      expect(provider.richReady).toBe(false);
+      await provider.ensureRich();
+      expect(source.toString()).toBe("AB\n");
+      history.undo();
+      provider.settleNow();
+      expect(source.toString()).toBe("A\n");
+      expect(history.canRedo()).toBe(true);
+
+      document.transact(() => bridge.replaceRawBody(document, "外部版本\n"), host.FILE_LOAD_ORIGIN);
+      provider.settleNow();
+      expect(history.canRedo()).toBe(false);
+      history.redo();
+      provider.settleNow();
+      expect(source.toString()).toBe("外部版本\n");
+    },
+    true,
+  );
 });
 
 test("B05 源码与富文本交错替换同一片段可按顺序撤销和重做", async () => {
