@@ -1,0 +1,67 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v85-sync",
+      "sha256": "5c94fdf3002f05f10c9edd8f608100e31b03a0ccd783c52351f91bb930e2a722",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "dbc229898e7eba4435d3db5b387d57871f97e320",
+      "blob": "11f941f853dafe63ee835a9fcd8d1df998130246",
+      "selection": "B04 |只推送|固定 HEAD",
+      "counts": {
+        "passed": 18,
+        "skipped": 29
+      }
+    },
+    {
+      "label": "v85-ui",
+      "sha256": "5b6394c55461e4bed72ed72ce0cbb9368fb2e66ca66bfe82c903b401f5c3ff31",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "dbc229898e7eba4435d3db5b387d57871f97e320",
+      "blob": "7ea0e8223e9c1d694fb9a3f0250b172530a94b54",
+      "selection": "B04 |同步|推送",
+      "counts": {
+        "passed": 18,
+        "skipped": 82
+      }
+    },
+    {
+      "label": "v85-conflict",
+      "sha256": "2a009abf66de0cdb951737e556d3b8964b07fa19189f50d850305bef44ae56c6",
+      "file": "plugins/versioning/test/conflicts.test.ts",
+      "commit": "dbc229898e7eba4435d3db5b387d57871f97e320",
+      "blob": "7f298c3a212757b22290087a12f3dc4602a8b337",
+      "counts": {
+        "passed": 24
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c85-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dbc229898e7eba4435d3db5b387d57871f97e320",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/versioning/src/engine/conflicts/conflicts.ts plugins/versioning/src/engine/conflicts/session.ts plugins/versioning/src/engine/sync-confirmation.ts plugins/versioning/src/engine/sync-content.ts plugins/versioning/src/engine/sync-contract.ts plugins/versioning/src/engine/sync-merge-candidate.ts plugins/versioning/src/engine/sync-push-head.ts plugins/versioning/src/engine/sync-outgoing.ts plugins/versioning/src/engine/sync.ts plugins/versioning/src/ui/sync/SyncComparisonView.tsx plugins/versioning/src/ui/sync/SyncPage.tsx plugins/versioning/test/sync.test.ts plugins/versioning/test/workbench-motion.test.tsx tests/e2e/workflows/versioning-ux11.spec.ts plugins/versioning/test/conflicts.test.ts tests/e2e/workflows/tasks-motion-combo.spec.ts plugins/versioning/src/engine/sync-capabilities.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c85-size",
+      "sha256": "0592772bc8d91bab33a3858be6c2e9d30bdf6ecffa8d439cdac44e1c5ae266ae",
+      "commit": "dbc229898e7eba4435d3db5b387d57871f97e320",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c85-type",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dbc229898e7eba4435d3db5b387d57871f97e320",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

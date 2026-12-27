@@ -88,3 +88,7 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
 部分。0690ece67 四时段、夜间、精确输入、原时钟框及 DST 双端读回 2/2。dbc229898 补全天边界、反向拖动和窄屏触控滚动断言，待实跑。 [双端读回](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)
+
+## 2026-12-27 · 09:26 四槽、同步确认和减少动效
+
+部分。2cd52c811 真实四时段、分钟边界、反向和降动效共 2/2，动效令牌和时间弧单测 6/6。旧版 12 个残留颜色过渡已修。待最终同版。 [初次失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [补充观测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json) [修后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2cd52c811.json)

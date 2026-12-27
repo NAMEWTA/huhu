@@ -50,3 +50,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
 部分。1c1fae42d 实机同步与纯推送组 4/4。d3ba3add8 加测暴露同步预览、地址和冲突续推缺口，dbc229898 已整合修复，待复验。 [首败和对照](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8-regressions.json)
+
+## 2026-12-27 · 09:26 四槽、同步确认和减少动效
+
+部分。dbc229898 同步引擎、界面和冲突 60/60。实际工作区推送清单和图谱在 9f2b16efc 定向通过。待合并验收。 [三组单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-dbc229898.json) [首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)

@@ -1,0 +1,101 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v89-tokens",
+      "sha256": "aca70265ed7ad4451529dee1a5fb346ec3be7531ad26561f3fee93b0a97106c0",
+      "file": "packages/ui/test/motion-tokens.test.ts",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "a9e125058c919b21c063cedfc8ebf5ff76fb406e",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v89-time",
+      "sha256": "c0a92e93887f7de6354e041837314fc50b87803fcd4f1340d5b7dd7d1b713dbd",
+      "file": "packages/ui/test/time-arc.test.tsx",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "d980c701038cbb2dda919952313338fe6d8f9f17",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v90-search0",
+      "sha256": "eb55aa59cb8daeee8e418863dc0f693c63decf74eb9d748574af346d1d2b0506",
+      "file": "packages/vault/test/search-restricted.test.ts",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "6be39769040fe8bcd54aaae28ac074218676911b",
+      "counts": {
+        "passed": 13
+      }
+    },
+    {
+      "label": "v90-search1",
+      "sha256": "de3d4a01e215264994e8c32e4238ca798d9dce0e8f6a0cadca053d8a63a97a45",
+      "file": "packages/kernel/test/search-restricted.test.ts",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "d93eca4adff33caf68630043752f3ae969a5fe30",
+      "counts": {
+        "passed": 23
+      }
+    },
+    {
+      "label": "v90-search2",
+      "sha256": "43a1886689770f4f275c9fc37161f957d073dfeabcf5b65cd8e3aac85048479c",
+      "file": "packages/kernel/test/search-observation-lifetime.test.ts",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "8f25d1b58d3478c3a58af3173e0744961688983d",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v90-search3",
+      "sha256": "4b7b47819cbc7672d4e34d22e90ba72c1866abbb7444ee7bdd4246d76b9bd991",
+      "file": "packages/kernel/test/search-parent-denial.test.ts",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "c68d74883d06600513e05453d2cee8561f17f2e5",
+      "counts": {
+        "passed": 5
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c89-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/workflows/versioning-ux11.spec.ts tests/e2e/workflows/tasks-motion-combo.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c89-size",
+      "sha256": "75201cb2ed7e9f403e416476a00e5ba703214374f510a821ddf3902330a89679",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c90-vault",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/vault/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c90-ui",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/ui/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

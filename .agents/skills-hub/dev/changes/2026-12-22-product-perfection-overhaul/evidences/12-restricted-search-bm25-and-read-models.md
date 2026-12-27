@@ -125,3 +125,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `3a6245322` [五类存储定向复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-3a6245322.json)含参数及相邻用例 72/72、强杀前后 11/11、Windows 真实句柄 5/5。保留普通目录回退、磁盘不足注入与进程中止的边界。另见[首建重入](../../2026-12-22-workbench-delivery-program/source/windows-unit-0690ece67.json) 12/12。检索与事件心跳仍超限。
+
+## 2026-12-27 · 09:26 四槽、同步确认和减少动效
+
+部分。2cd52c811 可见性、评分、祖先和撤权 44/44。e22cac033 批量监听事务首次 5 过 1 超时，原限重跑 6/6。保留 3a6245322 故障注入与真句柄的区别。2k 阻塞与热查仍超限。 [受限语料](../../2026-12-22-workbench-delivery-program/source/windows-unit-2cd52c811.json) [批量监听中断](../../2026-12-22-workbench-delivery-program/source/windows-unit-9f2b16efc.json)

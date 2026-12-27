@@ -1,0 +1,86 @@
+{
+  "commit": "9f2b16efc1a035fa24b362b51f8f4f4fd7f06f6f",
+  "build": "916f01b2848fa77a7afee469b6f784bc56af60ef",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w88-times",
+      "stats": {
+        "startTime": "2026-12-27T01:12:57.661Z",
+        "duration": 24698.579999999998,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "010c668a1f4d035e047eaab3134f0c0c44576f0a59121ef788da5f16f999f005",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "specBlob": "3d4111024f1c0e908721f702c7e1fbb4b688fb92",
+          "line": 423,
+          "name": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
+          "result": "failed",
+          "ms": 11495,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "specBlob": "3d4111024f1c0e908721f702c7e1fbb4b688fb92",
+          "line": 1302,
+          "name": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
+          "result": "passed",
+          "ms": 7827,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w88-history",
+      "stats": {
+        "startTime": "2026-12-27T01:13:24.035Z",
+        "duration": 14313.66,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "2510f855b476074bf103d635d08d8cf768b35172ae16da920a9280f4b337d788",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "aa787c5c111ef212df506f678e3a6f6b80635d04",
+          "line": 312,
+          "name": "B04 只推送已提交内容与原按范围同步入口区分",
+          "result": "passed",
+          "ms": 13304,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w88-sync",
+      "stats": {
+        "startTime": "2026-12-27T01:13:39.852Z",
+        "duration": 65811.598,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "b005b3db756c76287a32d0183435402dcfd03a704eafc774e263720933cd6308",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "d335bad8e04fad40b7d7ad1d66d65e546d2e9117",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "passed",
+          "ms": 64993,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

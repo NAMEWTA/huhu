@@ -45,3 +45,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
 部分。d3ba3add8 加测 16 败 1 过，含误发目标和撤权。dbc229898 已整合在途历史、分叉回执、目标和续推修正，待复验。 [首败和对照](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8-regressions.json)
+
+## 2026-12-27 · 09:26 四槽、同步确认和减少动效
+
+部分。dbc229898 修正普通确认、排除历史、分叉和续推，三组定向 60/60。9f2b16efc 长路径经列表核对，图谱推送超时原限重跑通过。待最终同版。 [三组单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-dbc229898.json) [首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)
