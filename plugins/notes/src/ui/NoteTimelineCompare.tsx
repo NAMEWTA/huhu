@@ -1,5 +1,5 @@
 import { Button, Dialog } from "@huhu/ui";
-import { host, useEngine } from "@huhu/workbench";
+import { host, useEngine, type EngineClient } from "@huhu/workbench";
 import { ComparisonFocus } from "./documents/comparison-focus.js";
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentSession, SessionSnapshot } from "./documents/DocumentSession.js";
@@ -16,6 +16,26 @@ type Loaded = {
   before: string;
   snapshot: SessionSnapshot;
 };
+
+// Both the list and the selected body are imperative reads. Their replies can beat plugin rediscovery.
+export function watchHistoryAccess(engine: EngineClient, controller: AbortController, retire: () => void) {
+  return engine.onSessionObservation((event) => {
+    if (controller.signal.aborted || (event && event.vaultId !== engine.vaultId)) return;
+    if (
+      !event ||
+      event.type === "knowledge.policyChanged" ||
+      event.type === "engine.closing" ||
+      (event.type === "plugin.stateChanged" &&
+        "id" in event.payload &&
+        (event.payload.id === "versioning" || event.payload.id === "notes") &&
+        "state" in event.payload &&
+        event.payload.state !== "active")
+    ) {
+      controller.abort();
+      retire();
+    }
+  });
+}
 
 /** The historical bytes belong to this selection only. Never acquire another editor or place its body into a query cache. */
 export function NoteTimelineCompare({
@@ -52,23 +72,9 @@ export function NoteTimelineCompare({
     }
     const controller = new AbortController();
     const isCurrent = () => !controller.signal.aborted && session.getComparisonSnapshot() !== null;
-    // Direct history reads can finish before the refreshed plugin list reaches React.
-    const unsubscribe = engine.onSessionObservation((event) => {
-      if (controller.signal.aborted || (event && event.vaultId !== engine.vaultId)) return;
-      if (
-        !event ||
-        event.type === "knowledge.policyChanged" ||
-        event.type === "engine.closing" ||
-        (event.type === "plugin.stateChanged" &&
-          "id" in event.payload &&
-          (event.payload.id === "versioning" || event.payload.id === "notes") &&
-          "state" in event.payload &&
-          event.payload.state !== "active")
-      ) {
-        controller.abort();
-        attempt.current++;
-        onCloseRef.current();
-      }
+    const unsubscribe = watchHistoryAccess(engine, controller, () => {
+      attempt.current++;
+      onCloseRef.current();
     });
     setFailed("");
     setLoaded(null);

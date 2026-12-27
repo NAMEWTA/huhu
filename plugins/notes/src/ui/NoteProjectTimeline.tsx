@@ -5,7 +5,7 @@ import type { DocumentCommitsResponse } from "@huhu/contracts/git-history";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { useEffect, useState } from "react";
 import type { DocumentSession } from "./documents/DocumentSession.js";
-import { NoteTimelineCompare, type NoteVersionSelection } from "./NoteTimelineCompare.js";
+import { NoteTimelineCompare, watchHistoryAccess, type NoteVersionSelection } from "./NoteTimelineCompare.js";
 const limit = 25;
 export function NoteProjectTimeline({
   path,
@@ -34,6 +34,11 @@ export function NoteProjectTimeline({
     const key = { owner: engine, path, cursor, revision };
     choose(null);
     setNotice("");
+    const unsubscribe = watchHistoryAccess(engine, abort, () => {
+      choose(null);
+      setNotice("");
+      setResource({ ...key, page: null });
+    });
     void engine
       .call<DocumentCommitsResponse>(
         "git.history",
@@ -46,7 +51,10 @@ export function NoteProjectTimeline({
       .catch(() => {
         if (!abort.signal.aborted) setResource({ ...key, page: null });
       });
-    return () => abort.abort();
+    return () => {
+      unsubscribe();
+      abort.abort();
+    };
   }, [engine, engine.connectionGeneration, path, cursor, revision]);
   const active =
     resource?.owner === engine && resource.path === path && resource.cursor === cursor && resource.revision === revision
