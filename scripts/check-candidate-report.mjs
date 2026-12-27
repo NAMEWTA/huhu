@@ -3,14 +3,17 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const inventory = [
+const ssh = "打包后：SSH 连接回环主机、读回测试文件并在退出后回收";
+const credentials = "打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份";
+const stock = [
   "打包后：通知从顶部中央展开，关闭回焦并读回已读状态",
   "打包后：创建笔记并保存；新建任务并勾选；导出数据包",
   "打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell 会话",
   "打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.info",
-  "打包后：SSH 连接回环主机、读回测试文件并在退出后回收",
+  "打包后：看板两张卡片移除取消与整板保存回读",
+  "打包后：原生监听发现外部笔记，工作台改名后按新路径回读",
+  ssh,
   "打包后：自动化发生、运行抽屉与任务详情使用同一笔派遣",
-  "打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份",
 ];
 const dashboardInventory = [
   "候选看板：四主题明暗、减少动效、放大与键盘移动保存",
@@ -18,10 +21,10 @@ const dashboardInventory = [
   "B15 卡片设置分区与整板撤销：候选安装包",
 ];
 const selections = new Map([
-  ["package", inventory],
-  ["package-stock", inventory.slice(0, 6)],
-  ["ssh", [inventory[4]]],
-  ["credentials", [inventory[6]]],
+  ["package", [...stock, credentials]],
+  ["package-stock", stock],
+  ["ssh", [ssh]],
+  ["credentials", [credentials]],
   ["dashboard", dashboardInventory],
 ]);
 

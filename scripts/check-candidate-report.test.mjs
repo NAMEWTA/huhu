@@ -47,9 +47,9 @@ function report(selected = titles) {
   };
 }
 const check = (r, mode = "package") => verifyCandidateReport(r, mode, root);
-test("accepts the real seven declared case names independent of order", () => {
-  assert.equal(titles.length, 7);
-  assert.equal(new Set(titles).size, 7);
+test("accepts the real nine declared case names independent of order", () => {
+  assert.equal(titles.length, 9);
+  assert.equal(new Set(titles).size, 9);
   assert.ok(titles.includes(credentials) && titles.includes(ssh));
   check(report(titles.toReversed()));
 });
@@ -64,7 +64,7 @@ for (const [mode, title] of [
 }
 const first = (r) => r.suites[0].specs[0];
 for (const [desc, edit] of [
-  ["report stats claim seven but one original is absent", (r) => r.suites[0].specs.pop()],
+  ["report stats claim nine but one original is absent", (r) => r.suites[0].specs.pop()],
   ["an extra case is present", (r) => r.suites[0].specs.push(structuredClone(first(r)))],
   [
     "duplicate replaces the missing case",
@@ -173,6 +173,7 @@ for (const [desc, edit] of [
   [
     "the historical six passed plus one skipped shape",
     (r) => {
+      r.suites[0].specs.length = 7;
       r.stats.expected = 6;
       r.stats.skipped = 1;
       r.suites[0].specs[6].tests[0].expectedStatus = "skipped";
@@ -221,9 +222,18 @@ test("actual command-line entry accepts only the exact package report and reject
   }
 });
 
-test("release stock requires six distinct original non-credential cases; separate credential journey cannot replace one", () => {
+test("release stock requires every non-credential case and rejects credential substitutions", () => {
   const stock = titles.filter((title) => title !== credentials);
   check(report(stock.toReversed()), "package-stock");
+  for (const required of [
+    "打包后：原生监听发现外部笔记，工作台改名后按新路径回读",
+    "打包后：看板两张卡片移除取消与整板保存回读",
+  ]) {
+    assert.ok(stock.includes(required));
+    const partial = stock.filter((title) => title !== required);
+    assert.throws(() => check(report(partial), "package-stock"));
+    assert.throws(() => check(report([...partial, credentials])));
+  }
   assert.throws(() => check(report(stock.slice(1)), "package-stock"));
   assert.throws(() => check(report(titles), "package-stock"));
   assert.throws(() => check(report([credentials, ...stock.slice(1)]), "package-stock"));

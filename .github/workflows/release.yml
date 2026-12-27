@@ -76,13 +76,13 @@ jobs:
       - name: 命令行冒烟（Linux，真实 CLI 与原 AppImage）
         if: runner.os == 'Linux'
         run: python3 scripts/run-release-linux-owned.py cli
-      - name: 六项打包后 E2E（Linux，独立 D-Bus）
+      - name: 常规打包后 E2E（Linux，独立 D-Bus）
         if: runner.os == 'Linux'
         run: python3 scripts/run-release-linux-owned.py unpacked-stock
       - name: 独立 Linux 真实 AppImage 凭据旅程
         if: runner.os == 'Linux'
         run: python3 scripts/run-release-linux-owned.py appimage-credentials
-      - name: 六项打包后 E2E（macOS 或 Windows，一次性托管）
+      - name: 常规打包后 E2E（macOS 或 Windows，一次性托管）
         if: runner.os != 'Linux'
         run: node scripts/run-release-credentials.mjs
         env:
@@ -92,7 +92,7 @@ jobs:
         run: node scripts/run-release-credentials.mjs
         env:
           HUHU_RELEASE_OWNED_SELECTION: credentials
-      - name: 严格核对真实六项常规旅程（0 skip）
+      - name: 严格核对全部常规旅程（0 skip）
         run: node scripts/check-candidate-report.mjs test-results/owned-unpacked-stock-journey.json package-stock
       - name: 严格核对真实 Linux 凭据旅程（0 skip）
         if: runner.os == 'Linux'
