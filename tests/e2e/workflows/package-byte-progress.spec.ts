@@ -18,7 +18,7 @@ function declaredBytes(zip: string) {
   return manifest.files.reduce((sum, entry) => sum + entry.size, 0);
 }
 
-test("A22 真实数据包解包中的十二点进度与清单字节和引擎回执一致", async ({}, info) => {
+test("A22 真实数据包解包中的十二点进度与清单字节和引擎回执一致", async () => {
   test.setTimeout(180_000);
   using destination = mkdtempDisposableSync(path.join(tmpdir(), "a22-transfer-"));
   const zip = path.join(destination.path, "transfer.zip");
@@ -92,7 +92,7 @@ test("A22 真实数据包解包中的十二点进度与清单字节和引擎回�
     const samples = await trace.evaluate((read) => read());
     await trace.dispose();
     const observed = await Promise.all(receipts);
-    await info.attach("A22 解包进度", {
+    await test.info().attach("A22 解包进度", {
       contentType: "application/json",
       body: Buffer.from(JSON.stringify({ total, observed, samples })),
     });

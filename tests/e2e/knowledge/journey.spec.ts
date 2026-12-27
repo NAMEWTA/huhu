@@ -141,8 +141,8 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
       await expect(treeItem(page, name)).toHaveCount(1);
     await expect(treeFolder(page, "资料")).toHaveCount(1);
 
-    for (const dir of ["Tasks", "Comments", "空目录"]) await expect(treeFolder(page, dir)).toBeVisible();
-    for (const dir of [".obsidian", ".huhu", ".agents"]) await expect(treeFolder(page, dir)).toHaveCount(0);
+    for (const dir of ["Tasks", "Comments", "空目录", ".agents"]) await expect(treeFolder(page, dir)).toBeVisible();
+    for (const dir of [".obsidian", ".huhu"]) await expect(treeFolder(page, dir)).toHaveCount(0);
     await expect(treeItem(page, "未知")).toBeVisible();
     await treeFolder(page, "常规").click();
     await page.locator('[data-testid="notes-resource-tree"] [data-item-path="常规/Tasks/"]').click();
