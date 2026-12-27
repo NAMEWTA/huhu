@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { ARCHIVE_ROOT } from "@huhu/contracts";
 import { EngineClient } from "@huhu/workbench";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { URL as FileURL } from "node:url";
 import ts from "typescript";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { NoteRef } from "../src/ui/NoteExplorer.js";
+import { notesFeature } from "../src/ui/notes-feature-intent.js";
+import { renderNotesInspector, useNotesInspector } from "../src/ui/NotesModuleInspector.js";
+import { fileTab } from "../src/ui/tabs/shellState.js";
 import { useNotesFeatureIntent } from "../src/ui/useNotesFeatureIntent.js";
 
 const fake = vi.hoisted(() => ({
@@ -18,7 +21,7 @@ const fake = vi.hoisted(() => ({
   wiki: vi.fn<() => Promise<{ KnowledgeWiki: () => null }>>(),
   memory: vi.fn<() => Promise<{ KnowledgeMemoryPanel: () => null }>>(),
   remember: vi.fn<() => Promise<{ RememberMemory: () => null }>>(),
-  inspector: vi.fn<() => Promise<{ NoteInspector: () => null }>>(),
+  inspector: undefined as typeof import("../src/ui/knowledge-view-assets.js").inspectorViewAssets | undefined,
   refetch: vi.fn(),
 }));
 
@@ -49,9 +52,14 @@ vi.mock("../src/ui/knowledge-view-assets.js", async () => {
     wikiViewAssets: notesFeature(() => fake.wiki()),
     memoryViewAssets: notesFeature(() => fake.memory()),
     rememberViewAssets: notesFeature(() => fake.remember()),
-    inspectorViewAssets: notesFeature(() => fake.inspector()),
+    get inspectorViewAssets() {
+      return fake.inspector;
+    },
   };
 });
+
+vi.mock("../src/ui/comments/CommentsHost.js", () => ({ CommentsHost: () => <div data-testid="comments-host" /> }));
+vi.mock("../src/ui/KnowledgeSources.js", () => ({ KnowledgeSources: () => <div data-testid="sources-host" /> }));
 
 const source = () =>
   ts.createSourceFile(
@@ -295,44 +303,99 @@ test("actual secondary owner cannot reveal a stale cold Wiki request after retur
   expect(refuseNetwork).not.toHaveBeenCalled();
 });
 
-test("actual Inspector owner cancels a pending open and restores focus to the same trigger", async () => {
-  owns("useNotesInspector", "NotesModuleInspector");
-  const { useNotesInspector } = await vi.importActual<typeof import("../src/ui/NotesModuleInspector.js")>(
-    "../src/ui/NotesModuleInspector.js",
-  );
-  const pending = Promise.withResolvers<{ NoteInspector: () => null }>();
-  fake.inspector.mockImplementation(() => pending.promise);
+function mountInspector() {
+  const pending = Promise.withResolvers<typeof import("../src/ui/NoteInspector.js")>();
+  fake.inspector = notesFeature(() => pending.promise);
   const report = vi.fn();
-  const frames: FrameRequestCallback[] = [];
-  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
-    frames.push(fn);
-    return frames.length;
-  });
-  const { result } = renderHook(() => useNotesInspector(useNotesFeatureIntent("fixture", report)));
-  const trigger = document.body.appendChild(document.createElement("button"));
-  const panel = document.body.appendChild(document.createElement("div"));
-  panel.id = result.current.inspectorId;
-  const close = panel.appendChild(document.createElement("button"));
-  close.dataset.testid = "note-inspector-close";
-  try {
-    await act(async () => result.current.toggleInspector(trigger));
-    expect(result.current.inspector).toBe(false);
-    await act(async () => result.current.toggleInspector(trigger));
-    expect(document.activeElement).toBe(trigger);
-    await act(async () => pending.resolve({ NoteInspector: () => null }));
-    expect(result.current.inspector).toBe(false);
-    expect(frames).toHaveLength(0);
-    await act(async () => result.current.toggleInspector(trigger));
-    expect(result.current.inspector).toBe(true);
-    expect(frames).toHaveLength(1);
-    frames[0]!(0);
-    expect(document.activeElement).toBe(close);
-    await act(async () => result.current.closeInspector());
-    expect(document.activeElement).toBe(trigger);
-  } finally {
-    trigger.remove();
-    panel.remove();
+  function Fixture() {
+    const owner = useNotesInspector(useNotesFeatureIntent("fixture", report));
+    const show = (tab: "comments" | "sources") => {
+      owner.setInspectorTab(tab);
+      owner.setInspector(true);
+    };
+    return (
+      <>
+        <button onClick={(event) => owner.toggleInspector(event.currentTarget)}>详情</button>
+        <textarea aria-label="正文" />
+        <button onClick={() => show("comments")}>打开批注</button>
+        <button onClick={() => show("sources")}>打开来源</button>
+        {renderNotesInspector(owner, {
+          selected: "a.md",
+          tab: fileTab("fixture", "a.md"),
+          restrictedFile: false,
+          inspectorActive: true,
+          headings: [],
+          every: { data: [] },
+          flushForComments: async () => true,
+          historyGeneration: 0,
+          editorPort: null,
+          vaultId: "fixture",
+          vault: { data: { readOnly: false } },
+          openLinked: vi.fn(),
+          onNavigate: undefined,
+        })}
+      </>
+    );
   }
+  const view = render(<Fixture />, { reactStrictMode: true });
+  return {
+    ...view,
+    trigger: view.getByText("详情"),
+    editor: view.getByRole("textbox"),
+    load: () => act(async () => pending.resolve(await import("../src/ui/NoteInspector.js"))),
+  };
+}
+
+test("手动打开文档详情时，首次挂载和再次显示都聚焦关闭按钮，关闭后返回原触发器", async () => {
+  const view = mountInspector();
+  fireEvent.click(view.trigger);
+  expect(view.queryByTestId("note-inspector")).toBeNull();
+  await view.load();
+  const close = view.getByTestId("note-inspector-close");
+  expect(document.activeElement).toBe(close);
+  fireEvent.keyDown(close, { key: "Escape" });
+  expect(view.getByTestId("note-inspector").hidden).toBe(true);
+  expect(document.activeElement).toBe(view.trigger);
+  fireEvent.click(view.trigger);
+  expect(view.getByTestId("note-inspector").hidden).toBe(false);
+  expect(document.activeElement).toBe(close);
+  fireEvent.click(close);
+  expect(document.activeElement).toBe(view.trigger);
+});
+
+test("加载中取消文档详情，迟到的结果不挂载面板也不抢回焦点", async () => {
+  const view = mountInspector();
+  fireEvent.click(view.trigger);
+  fireEvent.click(view.trigger);
+  expect(document.activeElement).toBe(view.trigger);
+  view.editor.focus();
+  await view.load();
+  expect(view.queryByTestId("note-inspector")).toBeNull();
+  expect(document.activeElement).toBe(view.editor);
+  act(() => {
+    view.trigger.click();
+    view.trigger.click();
+  });
+  expect(view.getByTestId("note-inspector").hidden).toBe(true);
+  expect(document.activeElement).toBe(view.trigger);
+  fireEvent.click(view.trigger);
+  expect(document.activeElement).toBe(view.getByTestId("note-inspector-close"));
+});
+
+test("批注取代等待中的手动打开，随后自动打开来源都不抢正文焦点", async () => {
+  const view = mountInspector();
+  fireEvent.click(view.trigger);
+  view.editor.focus();
+  fireEvent.click(view.getByText("打开批注"));
+  await view.load();
+  expect(view.getByTestId("comments-host")).toBeTruthy();
+  expect(document.activeElement).toBe(view.editor);
+  fireEvent.click(view.getByTestId("note-inspector-close"));
+  view.editor.focus();
+  fireEvent.click(view.getByText("打开来源"));
+  expect(view.getByTestId("note-inspector").hidden).toBe(false);
+  expect(view.getByTestId("sources-host")).toBeTruthy();
+  expect(document.activeElement).toBe(view.editor);
 });
 
 test("actual dialog commands keep the move barrier, failed flush and stale-vault creation receipt", async () => {

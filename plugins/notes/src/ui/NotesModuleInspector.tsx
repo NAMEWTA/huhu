@@ -17,34 +17,42 @@ import type { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
 export function useNotesInspector(inspectorIntent: ReturnType<typeof useNotesFeatureIntent>) {
   const [inspector, commitInspector] = useState(false);
   const [visitedInspector, setVisitedInspector] = useState(false);
-  const setInspector = (open: boolean, onReady?: () => void) => {
+  const inspectorId = useId();
+  const inspectorTrigger = useRef<HTMLButtonElement | null>(null);
+  const focusOnOpen = useRef(false);
+  const setInspector = (open: boolean, trigger?: HTMLButtonElement) => {
     inspectorIntent.run(open ? inspectorViewAssets : null, () => {
       if (open) setVisitedInspector(true);
+      if (trigger) inspectorTrigger.current = trigger;
+      focusOnOpen.current = !!trigger;
       commitInspector(open);
-      onReady?.();
     });
   };
-  const inspectorId = useId();
-  const inspectorTrigger = useRef<HTMLElement | null>(null);
+  // 冷加载完成时面板还未挂载。只在手动打开的那次提交移交焦点。
+  useLayoutEffect(() => {
+    if (!inspector || !focusOnOpen.current) return;
+    focusOnOpen.current = false;
+    const trigger = inspectorTrigger.current;
+    if (!trigger?.isConnected) return;
+    const close = trigger.ownerDocument
+      .getElementById(inspectorId)
+      ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]');
+    if (close && !close.closest("[inert], [hidden]")) close.focus();
+  }, [inspector, inspectorId]);
+
   const closeInspector = () => {
     setInspector(false);
     inspectorTrigger.current?.focus();
+    inspectorTrigger.current = null;
   };
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("outline");
   const toggleInspector = (trigger: HTMLButtonElement) => {
-    inspectorTrigger.current = trigger;
-    if (inspector || inspectorIntent.pending()) {
+    if (inspector || inspectorIntent.pending() || focusOnOpen.current) {
+      inspectorTrigger.current = trigger;
       closeInspector();
       return;
     }
-    setInspector(true, () => {
-      requestAnimationFrame(() =>
-        document
-          .getElementById(inspectorId)
-          ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')
-          ?.focus(),
-      );
-    });
+    setInspector(true, trigger);
   };
   const attachmentInspector = (
     <Button
