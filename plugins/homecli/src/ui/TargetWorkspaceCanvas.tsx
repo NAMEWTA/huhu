@@ -317,8 +317,6 @@ export function TargetWorkspaceCanvas({
     }
   }
 
-  const versioned = { ...scope, baseVersion: view.version };
-
   function focusTerminal(workspace: WorkspaceView, id: string) {
     onView(workspace);
     const location = locatePane(workspace.layout, id);
@@ -528,7 +526,7 @@ export function TargetWorkspaceCanvas({
       const { results, ...saved } = await closeWorkspace(
         engine,
         true,
-        { ...versioned, selection, controls: controlIds, observers, generations },
+        { ...scope, baseVersion: view.version, selection, controls: controlIds, observers, generations },
         closeKey,
         inspect,
       );
