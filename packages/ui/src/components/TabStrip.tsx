@@ -106,11 +106,11 @@ export function TabStrip({
   const layout = preference?.layout ?? localLayout;
   const setLayout = preference?.setLayout ?? setLocalLayout;
   const list = useRef<HTMLDivElement>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
   const layoutButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const overflowing = hidden.length > 0;
   const [leadingFade, setLeadingFade] = useState(0);
   const [openMenu, setPopup] = useState<Popup | null>(null);
   const popup = useRetainedValue(openMenu);
@@ -168,15 +168,11 @@ export function TabStrip({
   function measure() {
     const scroll = list.current;
     if (!scroll) return;
-    const viewport = scroll.getBoundingClientRect();
-    const more = moreButton.current;
-    const reserved =
-      more && more.parentElement
-        ? more.offsetWidth + (parseFloat(getComputedStyle(more.parentElement).columnGap) || 0)
-        : 0;
     const next: string[] = [];
     let fade = 0;
-    if (!vertical && layout === "single" && scroll.clientWidth && scroll.scrollWidth > scroll.clientWidth + reserved) {
+    // 顶栏的其他控件也参与收缩，移除溢出按钮后列表未必能收回按钮的全部宽度。
+    if (!vertical && layout === "single" && scroll.scrollWidth > scroll.clientWidth) {
+      const viewport = scroll.getBoundingClientRect();
       for (const button of scroll.querySelectorAll<HTMLButtonElement>("[data-strip-tab]")) {
         const bounds = button.parentElement!.getBoundingClientRect();
         const id = button.dataset.stripTab!;
@@ -186,13 +182,12 @@ export function TabStrip({
       }
     }
     // Mounting the overflow button narrows the list. Its observer will measure the new leading edge.
-    setLeadingFade(more ? fade : 0);
+    setLeadingFade(overflowing ? fade : 0);
     setHidden((previous) =>
       previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next,
     );
   }
 
-  const overflowing = hidden.length > 0;
   useLayoutEffect(() => {
     const scroll = list.current;
     if (!scroll) return;
@@ -472,7 +467,6 @@ export function TabStrip({
       <div className="hu-tabstrip-tools">
         {layout === "single" && overflowing ? (
           <Button
-            ref={moreButton}
             variant="ghost"
             controlSize="compact"
             icon={ChevronDown}

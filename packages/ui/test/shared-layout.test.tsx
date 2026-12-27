@@ -262,7 +262,7 @@ test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
   expect(onSubmit).toHaveBeenCalledTimes(1);
 });
 
-test("溢出按钮占位后只遮罩仍被裁切的标签", async () => {
+async function renderOverflowTabs() {
   let resize!: () => void;
   vi.stubGlobal(
     "ResizeObserver",
@@ -293,7 +293,31 @@ test("溢出按钮占位后只遮罩仍被裁切的标签", async () => {
     settings!.getBoundingClientRect = () => new DOMRect(left + homeWidth, 53, settingsWidth, 44);
     await act(async () => resize());
   }
+  return { list, layout };
+}
 
+test("顶栏分摊溢出按钮的宽度时保留按钮和焦点，标签全部可见后移除按钮", async () => {
+  const { layout } = await renderOverflowTabs();
+  const more = () => host.querySelector<HTMLButtonElement>(".hu-tabstrip-more");
+  await layout(227, -10, 119, 118);
+  const trigger = more()!;
+  expect(trigger.getAttribute("aria-label")).toBe("另有 1 个标签被收起");
+  trigger.focus();
+
+  // 切库按钮也参与收缩，44px 的按钮加 5px 间距只让列表从 227px 缩到 191px。
+  Object.defineProperty(trigger, "offsetWidth", { value: 44 });
+  trigger.parentElement!.style.columnGap = "5px";
+  for (let frame = 0; frame < 3; frame++) {
+    await layout(191, -46, 119, 118);
+    expect(more()).toBe(trigger);
+    expect(document.activeElement).toBe(trigger);
+  }
+  await layout(237, 0, 119, 118);
+  expect(more()).toBeNull();
+});
+
+test("溢出按钮占位后只遮罩仍被裁切的标签", async () => {
+  const { list, layout } = await renderOverflowTabs();
   // 320px 视口：溢出按钮出现前有 17px 的前项可见，按钮出现后可见宽度变为 0。
   await layout(124, -102, 119, 107);
   expect(host.querySelector(".hu-tabstrip-more")).not.toBeNull();
