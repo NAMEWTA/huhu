@@ -138,14 +138,22 @@ async function month(cdp: CDPSession, label: string, grid: Locator) {
     await expect(scroll).toHaveCSS("overflow-x", "auto");
     const head = (await grid.locator("thead th").nth(3).boundingBox())!;
     const point = { x: head.x + head.width / 2, y: head.y + head.height / 2 };
-    // 先等这次横滑真正结束，再逐日滚动测量。到达末列时手指可能还没松开。
+    // Chromium 有时已到末列并抬手，却未派发 scrollend。独立核对手势结束和连续两帧的末列位置。
     const pan = await scroll.evaluateHandle((node) => {
-      let end = -1;
-      const recordEnd = () => {
-        end = node.scrollLeft;
+      let released = false;
+      const onEnd = (event: Event) => {
+        released = event instanceof TouchEvent && event.touches.length === 0;
       };
-      node.addEventListener("scrollend", recordEnd);
-      return { position: () => end, stop: () => node.removeEventListener("scrollend", recordEnd) };
+      node.addEventListener("touchend", onEnd, { passive: true });
+      return {
+        async position() {
+          if (!released || !node.isConnected) return -1;
+          const left = node.scrollLeft;
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          return node.isConnected ? Math.min(left, node.scrollLeft) : -1;
+        },
+        stop: () => node.removeEventListener("touchend", onEnd),
+      };
     });
     try {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
