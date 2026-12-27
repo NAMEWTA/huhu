@@ -138,31 +138,36 @@ async function month(cdp: CDPSession, label: string, grid: Locator) {
     await expect(scroll).toHaveCSS("overflow-x", "auto");
     const head = (await grid.locator("thead th").nth(3).boundingBox())!;
     const point = { x: head.x + head.width / 2, y: head.y + head.height / 2 };
-    // Chromium 有时已到末列并抬手，却未派发 scrollend。独立核对手势结束和连续两帧的末列位置。
+    // 逐帧拖到末列再松手。固定距离的快速甩动会越过短网格，让下一次点击只终止惯性滚动。
     const pan = await scroll.evaluateHandle((node) => {
-      let released = false;
-      const onEnd = (event: Event) => {
-        released = event instanceof TouchEvent && event.touches.length === 0;
+      let end = -1;
+      const recordEnd = () => {
+        end = node.scrollLeft;
       };
-      node.addEventListener("touchend", onEnd, { passive: true });
+      node.addEventListener("scrollend", recordEnd);
       return {
-        async position() {
-          if (!released || !node.isConnected) return -1;
-          const left = node.scrollLeft;
+        async frame() {
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-          return node.isConnected ? Math.min(left, node.scrollLeft) : -1;
+          return node.scrollLeft;
         },
-        stop: () => node.removeEventListener("touchend", onEnd),
+        position: () => end,
+        stop: () => node.removeEventListener("scrollend", recordEnd),
       };
     });
     try {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       try {
-        for (const dx of [24, 64, 96, 104, 108])
+        let dx = 0;
+        let remaining = overflow;
+        while (remaining >= 1 && dx < overflow + 40) {
+          dx += Math.min(8, remaining);
           await cdp.send("Input.dispatchTouchEvent", {
             type: "touchMove",
             touchPoints: [{ ...point, x: point.x - dx }],
           });
+          remaining = overflow - (await pan.evaluate((probe) => probe.frame()));
+        }
+        expect(await pan.evaluate((probe) => probe.frame())).toBeGreaterThanOrEqual(overflow - 1);
       } finally {
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       }
