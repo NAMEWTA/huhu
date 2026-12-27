@@ -260,6 +260,36 @@ describe("数据包", () => {
     importPackage(evilZip({ ".huhu/vault.json": VJ, ".huhu/local/nested/file": "omitted" }), target);
     expect(existsSync(path.join(target, ".huhu/local"))).toBe(false);
   });
+  test("SSH 凭证随库，主机指纹不进入包也不从包恢复", async () => {
+    const root = makeVault();
+    const trust = ".huhu/ssh/known_hosts";
+    const credential = ".huhu/ssh/credentials/synthetic.json";
+    const sibling = ".huhu/ssh/known_hosts_notes.md";
+    mkdirSync(path.dirname(path.join(root, credential)), { recursive: true });
+    writeFileSync(path.join(root, trust), "device-only");
+    writeFileSync(path.join(root, credential), "vault-owned");
+    writeFileSync(path.join(root, sibling), "notes");
+    const zip = path.join(tmp(), "portable.zip");
+    const manifest = await exportPackage(root, zip);
+    expect(manifest.files.map(({ path }) => path)).not.toContain(trust);
+    const names = Object.keys(unzipSync(readFileSync(zip)));
+    expect(names).not.toContain(trust);
+    expect(names).toEqual(expect.arrayContaining([credential, sibling]));
+    expect(readFileSync(path.join(root, trust), "utf8")).toBe("device-only");
+    const target = path.join(tmp(), "imported");
+    importPackage(
+      evilZip({
+        ".huhu/vault.json": VJ,
+        ".huhu/ssh/Known_Hosts": "foreign",
+        [credential]: "vault-owned",
+        [sibling]: "notes",
+      }),
+      target,
+    );
+    expect(existsSync(path.join(target, ".huhu/ssh/Known_Hosts"))).toBe(false);
+    expect(readFileSync(path.join(target, credential), "utf8")).toBe("vault-owned");
+    expect(readFileSync(path.join(target, sibling), "utf8")).toBe("notes");
+  });
   test("不含附件", async () => {
     const m = await exportPackage(makeVault(), path.join(tmp(), "o.zip"), { includeAttachments: false });
     expect(m.files.map((f) => f.path)).not.toContain("pic.png");

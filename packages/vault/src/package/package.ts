@@ -89,6 +89,7 @@ function localState(relative: string): boolean {
     /^writer\.(?:pid|lock)\.[a-f0-9-]+\.tmp$/.test(directory ?? "") ||
     (directory === "history" && detail !== undefined && detail !== "managed-versions") ||
     (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? "")) ||
+    (directory === "ssh" && detail === "known_hosts") ||
     (directory === "automations" && isAutomationDatabasePath(relative))
   );
 }
