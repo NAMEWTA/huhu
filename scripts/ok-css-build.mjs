@@ -17,7 +17,7 @@ const head = `@import "tailwindcss";
 @import "./cmd-f.css";`;
 if (!css.startsWith(head)) throw new Error("上游 globals.css 首部结构变化，请人工核对（P-S2a-css）");
 css = css.slice(head.length);
-// HUHU compares revisions with its own views. Remove only the two upstream
+// HUHU compares revisions with its own views. Remove only the upstream
 // diff surfaces. The adjacent Visimer canvas and comment selection are live.
 // This generator is replayed in an empty directory by the author check.
 // Only strip exact, reviewed upstream blocks. A new selector between the
@@ -30,6 +30,11 @@ function omitDiffSurface(start, end, digest) {
     throw new Error("上游比较样式变化，请重新核对 " + start);
   css = css.slice(0, from) + css.slice(to);
 }
+omitDiffSurface(
+  "/* Conflict surface scroller: same composer inset",
+  "/* Ease the inset + composer entrance",
+  "da9ff25086ccbf2a784f5fc3f2adfb33ba9db1067b6ee54d73140b881722da8b",
+);
 omitDiffSurface(
   "/* Rendered (WYSIWYG) Timeline diff",
   "/* Mermaid WYSIWYG canvas",
