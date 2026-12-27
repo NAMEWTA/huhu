@@ -1,4 +1,11 @@
-import { expect, type ElectronApplication, type Locator, type Page, type Request } from "@playwright/test";
+import {
+  expect,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+  type Request,
+  type Response,
+} from "@playwright/test";
 import type { CapabilityResult } from "@huhu/contracts";
 import type { GitHistoryRequest, GitHistoryResponse } from "../../../packages/contracts/src/git-history/read.js";
 import { readFileSync, readdirSync } from "node:fs";
@@ -193,15 +200,88 @@ function gitCall(request: Request) {
   return { name: history ? capability + "." + history.kind : capability, history };
 }
 
-// Include background reads and the explicit scope resets in the round ledger.
-// Only retain capability names, never store the request body or a cursor.
-export function watchGitCalls(page: Page, calls: string[]) {
+export type GitCall = {
+  name: string;
+  startedMs: number;
+  status?: number;
+  outcome: "pending" | "finished" | "failed";
+  endedMs?: number;
+};
+
+// These timestamps use the test driver's clock. Keep transport observations
+// separate from renderer timings and never persist request bodies or cursors.
+export function watchGitCalls(page: Page, calls: GitCall[]) {
+  const active = new Map<Request, GitCall>();
   const capture = (request: Request) => {
     const call = gitCall(request);
-    if (call) calls.push(call.name);
+    if (!call) return;
+    const item: GitCall = { name: call.name, startedMs: performance.now(), outcome: "pending" };
+    active.set(request, item);
+    calls.push(item);
+  };
+  const response = (res: Response) => {
+    const item = active.get(res.request());
+    if (item) item.status = res.status();
+  };
+  const finish = (request: Request) => {
+    const item = active.get(request);
+    if (!item) return;
+    item.endedMs = performance.now();
+    item.outcome = request.failure() ? "failed" : "finished";
+    active.delete(request);
   };
   page.on("request", capture);
-  return () => page.off("request", capture);
+  page.on("response", response);
+  page.on("requestfinished", finish);
+  page.on("requestfailed", finish);
+  return () => {
+    page.off("request", capture);
+    page.off("response", response);
+    page.off("requestfinished", finish);
+    page.off("requestfailed", finish);
+  };
+}
+
+async function historyResponse(request: Request) {
+  const response = await request.response();
+  if (!response?.ok()) throw new Error("图谱请求未成功返回");
+  const body = await response.body();
+  const result = JSON.parse(body.toString("utf8")) as CapabilityResult<GitHistoryResponse>;
+  if (!result.ok) throw new Error("图谱读取失败");
+  return { data: result.data, bytes: body.length };
+}
+
+// The two scopes have the same HEAD. A matching list and diff alone cannot
+// distinguish a real scope change from a stale result or an ignored select.
+export async function verifyScopeReset(
+  page: Page,
+  ref: string,
+  head: string,
+  path: string,
+  restore: () => Promise<void>,
+) {
+  const reads: { request: Request; input: GitHistoryRequest }[] = [];
+  const capture = (request: Request) => {
+    const input = gitCall(request)?.history;
+    if (input?.kind === "history" || input?.kind === "file") reads.push({ request, input });
+  };
+  page.on("request", capture);
+  try {
+    await restore();
+  } finally {
+    page.off("request", capture);
+  }
+  expect(reads).toHaveLength(2);
+  const [history, file] = reads;
+  expect(history!.input).toEqual({ kind: "history", ref, limit: 100 });
+  expect(file!.input).toMatchObject({ kind: "file", id: head, path });
+  expect((await historyResponse(history!.request)).data).toMatchObject({ kind: "history", head });
+  expect((await historyResponse(file!.request)).data).toMatchObject({
+    kind: "file",
+    id: head,
+    path,
+    after: { kind: "text", text: "对照文件\n" },
+  });
 }
 
 export async function observeGraphAction(
@@ -227,12 +307,8 @@ export async function observeGraphAction(
     sample.timing = timing;
     expect(matches.length).toBe(1);
     const { request, input } = matches[0]!;
-    const response = await request.response();
-    if (!response?.ok()) throw new Error("图谱请求未成功返回");
-    const body = await response.body();
-    sample.responseBodyBytes = body.length;
-    const result = JSON.parse(body.toString("utf8")) as CapabilityResult<GitHistoryResponse>;
-    if (!result.ok) throw new Error("图谱读取失败");
+    const result = await historyResponse(request);
+    sample.responseBodyBytes = result.bytes;
     // Playwright reports Chromium's real request start in epoch milliseconds.
     const start = request.timing().startTime;
     sample.requestEpochMs = start;

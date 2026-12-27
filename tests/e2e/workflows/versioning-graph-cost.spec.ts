@@ -15,6 +15,8 @@ import {
   graphMemory,
   observeGraphAction,
   watchGitCalls,
+  verifyScopeReset,
+  type GitCall,
   type Operation,
   type Sample,
 } from "./versioning-graph-cost-probe.js";
@@ -56,7 +58,22 @@ function prepare(root: string, count: number) {
   return { head, topology, fingerprint: digest(order), snapshot };
 }
 
-async function round(page: Page, fixture: ReturnType<typeof prepare>, samples: Sample[], iteration: number) {
+type ScopeReset = {
+  iteration: number;
+  ref: string;
+  startedMs: number;
+  rowsMs?: number;
+  diffMs?: number;
+  verified?: true;
+};
+
+async function round(
+  page: Page,
+  fixture: ReturnType<typeof prepare>,
+  samples: Sample[],
+  iteration: number,
+  resets: ScopeReset[],
+) {
   const { head, topology } = fixture;
   const sample = (operation: Operation) => {
     const item: Sample = {
@@ -139,9 +156,16 @@ async function round(page: Page, fixture: ReturnType<typeof prepare>, samples: S
     await list.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await scope.selectOption(ref);
-    await expect(total).toHaveText("100 个提交");
-    await expect(details.getByRole("region", { name: "差异 " + control })).toContainText("对照文件");
+    const reset: ScopeReset = { iteration, ref, startedMs: performance.now() };
+    resets.push(reset);
+    await verifyScopeReset(page, ref, head, control, async () => {
+      await scope.selectOption(ref);
+      await expect(total).toHaveText("100 个提交");
+      reset.rowsMs = performance.now();
+      await expect(details.getByRole("region", { name: "差异 " + control })).toContainText("对照文件");
+      reset.diffMs = performance.now();
+    });
+    reset.verified = true;
   }
   const tabs = page.getByTestId("workbench-tabs");
   await tabs.locator('[data-strip-tab="versioning"]').hover();
@@ -170,7 +194,8 @@ for (const count of [1001, 10_000]) {
     test.skip(process.env["HUHU_GRAPH_PERF"] !== "1", "按需采集真实图谱操作成本");
     test.setTimeout(120_000 + (warmRuns + 2) * 90_000);
     const samples: Sample[] = [];
-    const gitCallsByRound: string[][] = [];
+    const gitCallsByRound: GitCall[][] = [];
+    const resets: ScopeReset[] = [];
     const memory: Awaited<ReturnType<typeof graphMemory>>[] = [];
     const report = test.info().outputPath("graph-cost.json");
     const isolated = mkdtempSync(join(tmpdir(), "huhu-graph-cost-"));
@@ -197,12 +222,22 @@ for (const count of [1001, 10_000]) {
             memory,
             overBudget: overBudget(),
             gitCallsByRound,
+            resets,
+            rounds: {
+              completed,
+              incomplete: gitCallsByRound.length - completed,
+              notRun: warmRuns + 2 - gitCallsByRound.length,
+              incompleteResets: resets.filter((r) => !r.verified).length,
+            },
             boundaries: {
               entry: "版本历史可信按下至 HEAD 行可命中",
               file: "文件可信按下至首行差异文字可命中",
               nextPage: "真实续页请求发起至第 101 行可命中",
               frames: "帧间隔自按下前一帧至命中，长任务及长帧与按下到命中区间相交，均含续页请求发出前的工作",
               rows: "从按下到命中后两帧逐帧记录挂载提交行峰值，另列末次采样的视口与相交行",
+              rounds: "整轮须完成两次范围复位、关闭及内存采样。warm 仅统计三项独立操作",
+              resets:
+                "与 gitCallsByRound 共用测试进程单调时钟，列出切换、行数正确和差异匹配的时点。pending 表示观测截止时未完成，HTTP 完成不代表业务成功",
               reads: "每项采样窗口内的 Git 能力调用。整轮额外含对照与范围复位。字节数仅计目标响应的解码正文",
               memory: "每轮后每进程工作集及进程生命期峰值，KiB。缺失为 null",
             },
@@ -244,11 +279,11 @@ for (const count of [1001, 10_000]) {
       before = fixture.snapshot();
       for (let iteration = 0; iteration < warmRuns + 2; iteration++) {
         stage = "round " + iteration;
-        const calls: string[] = [];
+        const calls: GitCall[] = [];
         gitCallsByRound.push(calls);
         const stop = watchGitCalls(page, calls);
         try {
-          await round(page, fixture, samples, iteration);
+          await round(page, fixture, samples, iteration, resets);
         } finally {
           stop();
         }
