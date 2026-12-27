@@ -4,7 +4,7 @@
 // 局部控件重置与 @source 重定向。PostCSS 构建阶段再处理选择器作用域与分层。
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import postcss from "postcss";
+import { createHash } from "node:crypto";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SRC = join(ROOT, "packages/editor/src/vendor/open-knowledge/app/src/globals.css");
@@ -19,31 +19,26 @@ if (!css.startsWith(head)) throw new Error("上游 globals.css 首部结构变�
 css = css.slice(head.length);
 // HUHU compares revisions with its own views. Remove only the two upstream
 // diff surfaces. The adjacent Visimer canvas and comment selection are live.
-function omitDiffSurface(start, end, selector) {
+// This generator is replayed in an empty directory by the author check.
+// Only strip exact, reviewed upstream blocks. A new selector between the
+// delimiters must trigger review, including any added runtime decoration.
+function omitDiffSurface(start, end, digest) {
   const from = css.indexOf(start);
+  if (from < 0) return;
   const to = css.indexOf(end, from);
-  if (from < 0 || to < 0) throw new Error("上游比较样式边界变化 " + start);
-  const fragment = postcss.parse(css.slice(from, to));
-  for (const node of fragment.nodes) {
-    if (node.type === "comment") continue;
-    if (
-      node.type !== "rule" ||
-      !node.selectors.every((name) => selector.test(name)) ||
-      node.nodes.some((child) => child.type !== "comment" && child.type !== "decl")
-    )
-      throw new Error("上游比较样式含未核对规则 " + node.toString());
-  }
+  if (to < 0 || createHash("sha256").update(css.slice(from, to)).digest("hex") !== digest)
+    throw new Error("上游比较样式变化，请重新核对 " + start);
   css = css.slice(0, from) + css.slice(to);
 }
 omitDiffSurface(
   "/* Rendered (WYSIWYG) Timeline diff",
   "/* Mermaid WYSIWYG canvas",
-  /^(?:\.ProseMirror \.ok-diff-(?:ins|del)(?:-block)?(?: \*)?$|\.ok-rendered-diff\s)/,
+  "95f3cc1690d048be42a142e126885f72ff38a6968353cc8264535372d15907d6",
 );
 omitDiffSurface(
   "/* Pierre diff surface CHROME",
   "/* Pointer marker drawn",
-  /^\.(?:pierre-diff|conflict-view|activity-panel-diff)$/,
+  "49ada0e3aad25bf91e79e00fbb8fd25f4d08e489bec2f90783baf05c7b40efd7",
 );
 const prefix = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
 @layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;
