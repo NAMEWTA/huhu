@@ -68,6 +68,12 @@ export function webAssetRoutes(root: string, activeManifest?: () => RendererMani
       } catch {
         return missing();
       }
+      // Only the verified, content-hashed editor frame may be embedded by the Web workbench.
+      // The editor supplies the document's resource policy inside this sandbox.
+      if (/^assets\/preview-frame-[\w-]{8}\.html$/.test(name)) {
+        c.header("X-Frame-Options", "SAMEORIGIN");
+        c.header("Content-Security-Policy", "frame-ancestors 'self'; sandbox allow-scripts");
+      }
       // Keep the existing MIME, HEAD and Range behavior for the fixed, declared file.
       return serveStatic({ root: path.dirname(actual), path: path.basename(actual) })(c, next);
     },

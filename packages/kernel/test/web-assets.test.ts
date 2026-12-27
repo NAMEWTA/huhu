@@ -13,6 +13,9 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
   const index = fixtureEntry();
   writeWebFixture(root, index);
   writeFileSync(path.join(root, "assets/main.css"), "body { margin: 0; }");
+  const preview = "assets/preview-frame-BkDyy7do.html";
+  const other = "assets/preview-frame-extra-BkDyy7do.html";
+  for (const name of [preview, other]) writeFileSync(path.join(root, name), "<title>HTML preview</title>");
   for (const language of ["en", "zh"]) {
     const directory = path.join(root, "api", "local-emoji", language);
     mkdirSync(directory, { recursive: true });
@@ -22,6 +25,8 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
   for (const file of ["rich-CU6Ce9FY.js", "index-BG3rBmJF.css"])
     writeFileSync(path.join(root, "assets", file), "/* hashed build asset */");
   const listed = [
+    preview,
+    other,
     "web.html",
     "appearance-init.js",
     "assets/main.js",
@@ -42,9 +47,31 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
     for (const route of ["/", "/web.html", "/notes/中文.md", "/tasks/task-abc"]) {
       const response = await fetch(base + route);
       expect(response.status).toBe(200);
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
       expect(response.headers.get("content-type")).toMatch(/^text\/html\b/);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(await response.text()).toBe(index);
+    }
+
+    for (const method of ["GET", "HEAD"]) {
+      const frame = await fetch(base + "/" + preview, { method });
+      expect(frame.status).toBe(200);
+      expect(frame.headers.get("content-type")).toMatch(/^text\/html\b/);
+      expect(frame.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      const csp = frame.headers.get("content-security-policy");
+      expect(csp).toContain("frame-ancestors 'self'");
+      expect(csp).toContain("sandbox allow-scripts");
+      expect(csp).not.toContain("allow-same-origin");
+      expect(await frame.text()).toBe(method === "GET" ? "<title>HTML preview</title>" : "");
+    }
+    for (const [name, status] of [
+      [other, 200],
+      ["assets/preview-frame-missing0.html", 404],
+    ] as const) {
+      const response = await fetch(base + "/" + name);
+      expect(response.status).toBe(status);
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
+      await response.text();
     }
 
     const script = await fetch(`${base}/assets/main.js`);
