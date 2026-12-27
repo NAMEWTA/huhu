@@ -9,6 +9,8 @@ import { engineReady } from "../knowledge/session-slow-bridge.js";
 const photo = "B10-合成图.svg";
 const script = "B10-只定位.cmd";
 const note = "B10-原文.md";
+const source = "B10-图片出处.md";
+const description = "蓝底圆形图案取自合成的归档样本。";
 const zip = "B10-空归档.zip";
 const tar = "B10-空归档.tar";
 const second = "B10-另一张.svg";
@@ -31,6 +33,9 @@ function prepare(vault: string) {
   writeFileSync(path.join(vault, photo), graphic, { flag: "wx" });
   writeFileSync(path.join(vault, script), scriptText, { flag: "wx" });
   writeFileSync(path.join(vault, note), noteText, { flag: "wx" });
+  writeFileSync(path.join(vault, source), "# B10-图片出处\n\n" + description + "\n\n![[" + photo + "]]\n", {
+    flag: "wx",
+  });
   writeFileSync(path.join(vault, zip), zipBytes, { flag: "wx" });
   writeFileSync(path.join(vault, tar), tarBytes, { flag: "wx" });
   writeFileSync(path.join(vault, second), secondGraphic, { flag: "wx" });
@@ -199,6 +204,19 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   await expect(thumb).toBeFocused();
+  await thumb.click();
+  await expect(dialog).toBeVisible();
+  if ((await info.getAttribute("open")) === null) await info.locator("summary").click();
+  await expect(info.getByText(description, { exact: true })).toBeVisible();
+  await expect(info.getByRole("heading", { name: "关联记录", exact: true })).toBeVisible();
+  const original = info.getByRole("button", { name: /B10-图片出处/ });
+  await original.focus();
+  await original.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("document-tabs").getByRole("tab", { selected: true })).toHaveAttribute("title", source);
+  await expect(page.getByTestId("note-document").getByTestId("markdown-editor").locator(".ProseMirror")).toContainText(
+    description,
+  );
 }
 async function documentViewer(page: Page, host: AttachmentHost) {
   await treeItem(page, note).click();
