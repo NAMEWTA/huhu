@@ -27,11 +27,16 @@ async function reachable(control: Locator, label: string, results: Measurements)
       async () => {
         const value = await control.evaluate((node) => {
           const rect = node.getBoundingClientRect();
-          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          // Inline paths can wrap. The bounding-box center can fall between lines.
+          const fragments = [...node.getClientRects()].filter((box) => box.width && box.height);
+          const hits = fragments.map((box) =>
+            node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+          );
           return {
             parent: node.parentElement!.getBoundingClientRect().toJSON(),
             control: rect.toJSON(),
-            hit: node.contains(hit),
+            hit: hits.length > 0 && hits.every(Boolean),
+            fragments: hits.length,
             pageOverflow: document.documentElement.scrollWidth - innerWidth,
           };
         });
@@ -115,7 +120,9 @@ async function inspectStorage(page: Page, sample: AppearanceSample, results: Mea
         const stacked = getComputedStyle(table.querySelector("thead")!).display === "none";
         const rows = [...table.querySelectorAll("tbody tr")].map((row) => {
           const cells = [...row.querySelectorAll("td")];
+          const style = getComputedStyle(row);
           return {
+            available: row.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd),
             labels: cells.flatMap((cell) =>
               [...cell.querySelectorAll("span")].filter((el) => el.clientWidth > 0).map((el) => el.textContent),
             ),
@@ -133,7 +140,10 @@ async function inspectStorage(page: Page, sample: AppearanceSample, results: Mea
       for (const row of structure.rows) {
         expect(row.excess).toBeLessThanOrEqual(1);
         expect(row.labels).toEqual(structure.stacked ? structure.columns : []);
-        if (structure.stacked) expect(Math.min(...row.widths)).toBeGreaterThanOrEqual(structure.width - 1);
+        if (structure.stacked) {
+          expect(row.available).toBeGreaterThanOrEqual(structure.width * 0.8);
+          for (const width of row.widths) expect(Math.abs(width - row.available)).toBeLessThanOrEqual(1);
+        }
       }
       await reachable(rules.locator("code").filter({ hasText: ".huhu/operations/" }), "恢复文件路径", results);
       await reachable(rules.locator("tbody tr:last-child td:last-child"), "规则末格", results);

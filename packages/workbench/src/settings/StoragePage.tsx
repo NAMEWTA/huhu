@@ -24,9 +24,8 @@ import { BrowserPackages } from "./BrowserPackages.js";
 import { useSettingsData } from "./settings-data.js";
 import { PackageTransferProgress } from "./PackageTransferProgress.js";
 import { useDesktopPackages } from "./useDesktopPackages.js";
+import { StorageRules } from "./StorageRules.js";
 import "./storage.css";
-
-const ruleColumns = ["类别", "例子", "位置", "可删除"] as const;
 
 interface Info {
   name?: string;
@@ -551,39 +550,7 @@ export function StoragePage() {
                   ))}
                 {tab === "rules" ? (
                   <SettingsGroup title="文件保存与清理">
-                    <table className="hu-table shell-storage-rules" data-testid="storage-rules">
-                      <thead>
-                        <tr>
-                          {ruleColumns.map((label) => (
-                            <th key={label} scope="col">
-                              {label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {c.rules.map(([a, b, c2, d]) => (
-                          <tr key={a}>
-                            <td>
-                              <span>{ruleColumns[0]}</span>
-                              <strong>{a}</strong>
-                            </td>
-                            <td>
-                              <span>{ruleColumns[1]}</span>
-                              {b}
-                            </td>
-                            <td>
-                              <span>{ruleColumns[2]}</span>
-                              <code>{c2}</code>
-                            </td>
-                            <td>
-                              <span>{ruleColumns[3]}</span>
-                              {d}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <StorageRules />
                   </SettingsGroup>
                 ) : null}
               </>
@@ -594,5 +561,3 @@ export function StoragePage() {
     </div>
   );
 }
-
-/** 文件结构：按领域筛选 + 路径搜索 + 只读原文预览（复制内容、在文件管理器中显示）。 */
