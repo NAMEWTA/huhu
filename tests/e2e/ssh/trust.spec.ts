@@ -13,8 +13,16 @@ import {
   startFixtureAgent,
   supportsFixtureAgent,
 } from "../../../plugins/ssh/test/key-auth-fixture.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
+import { openApp, openRestartableOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import {
+  browserBinary,
+  controlledMenu,
+  desktopCall,
+  fileGoto,
+  localWebLink,
+  sshSetting,
+  sshSidebar,
+} from "./workbench.js";
 
 async function deviceTrust(app: Awaited<ReturnType<typeof openApp>>["app"], vault: string) {
   const profile = await app.evaluate(({ app }) => app.getPath("userData"));
@@ -71,6 +79,106 @@ async function fixtureHost(
   });
   return saved.hostId;
 }
+
+test("A20 两台回环主机的 SFTP 书签隔离，切换会话和重开资料库后仍定位原目录", async () => {
+  test.setTimeout(120_000);
+  const password = randomUUID();
+  const servers: Awaited<ReturnType<typeof startFakeSsh>>[] = [];
+  const home = "/home/test";
+  const hosts = [
+    { name: "A20 甲", dir: home + "/alpha", prefix: "alpha" },
+    { name: "A20 乙", dir: home + "/beta", prefix: "beta" },
+  ] as const;
+  try {
+    for (const host of hosts) {
+      const server = await startFakeSsh({ password });
+      servers.push(server);
+      server.fs.dirs.add(host.dir);
+      for (let i = 0; i < 5000; i++) {
+        const name = host.prefix + "-" + String(i).padStart(4, "0") + ".txt";
+        server.fs.files.set(host.dir + "/" + name, Buffer.alloc(1));
+      }
+    }
+    const fixture = await openRestartableOwnedApp({}, withPluginChoices({ ssh: true }));
+    try {
+      const ready = async ({ app, page }: Pick<typeof fixture, "app" | "page">) => {
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1420, 900));
+        await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+      };
+      const { page } = fixture;
+      await ready(fixture);
+      const expected: { hostId: string; paths: string[] }[] = [];
+      for (const [i, host] of hosts.entries()) {
+        const hostId = await fixtureHost(page, host.name, servers[i]!.port, password);
+        expected.push({ hostId, paths: [host.dir] });
+      }
+      const file = path.join(fixture.vault, ".huhu", "local", "ssh-bookmarks.json");
+      const read = () => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
+      const files = (p: Page) => moduleView(p).locator(".ssh-connection-workspace:visible").getByTestId("files-panel");
+      const enter = async (p: Page, i: 0 | 1) => {
+        await selectHost(p, hosts[i].name);
+        await connect(p);
+        await expect(dialog(p)).toContainText(servers[i]!.fingerprint);
+        await dialog(p).getByRole("button", { name: "仅本次信任", exact: true }).click();
+        const workspace = moduleView(p).locator(".ssh-connection-workspace:visible");
+        await expect(workspace.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+        await workspace.getByRole("tablist", { name: "会话视图" }).getByRole("tab", { name: "SFTP" }).click();
+        await expect(files(p).getByTestId("files-path")).toHaveText(home);
+      };
+      const menu = async (p: Page) => {
+        const trigger = files(p).getByRole("button", { name: "书签", exact: true });
+        await trigger.click();
+        return controlledMenu(trigger);
+      };
+      const directory = async (p: Page, i: 0 | 1) => {
+        await expect(files(p).getByTestId("files-path")).toHaveText(hosts[i].dir);
+        const table = files(p).locator("table[aria-rowcount='5001']");
+        await expect(table.getByRole("button", { name: hosts[i].prefix + "-0000.txt", exact: true })).toBeVisible();
+      };
+      const follow = async (p: Page, i: 0 | 1) => {
+        await expect(files(p).getByTestId("files-path")).toHaveText(home);
+        const list = await menu(p);
+        const target = list.getByRole("menuitem", { name: hosts[i].dir, exact: true });
+        await expect(target).toBeEnabled();
+        await expect(list.getByRole("menuitem")).toHaveCount(2);
+        await expect(list.getByRole("menuitem", { name: hosts[i === 0 ? 1 : 0].dir, exact: true })).toHaveCount(0);
+        await target.click();
+        await directory(p, i);
+      };
+      await openSsh(page);
+      for (const i of [0, 1] as const) {
+        await enter(page, i);
+        await fileGoto(files(page), hosts[i].dir);
+        await directory(page, i);
+        const list = await menu(page);
+        const add = list.getByRole("menuitem", { name: "添加当前目录书签", exact: true });
+        await expect(add).toBeEnabled();
+        await expect(list.getByRole("menuitem")).toHaveCount(1);
+        await add.click();
+        await expect.poll(read).toEqual({ version: 1, hosts: expected.slice(0, i + 1) });
+        await fileGoto(files(page), home);
+        await expect(files(page).getByTestId("files-path")).toHaveText(home);
+      }
+      for (const i of [0, 1] as const) {
+        await moduleView(page).getByRole("tab", { name: hosts[i].name, exact: true }).click();
+        await follow(page, i);
+      }
+      await fixture.park();
+      const reopened = await fixture.reopen();
+      await ready(reopened);
+      await openSsh(reopened.page);
+      for (const i of [1, 0] as const) {
+        await enter(reopened.page, i);
+        await follow(reopened.page, i);
+      }
+      expect(read()).toEqual({ version: 1, hosts: expected });
+    } finally {
+      await fixture.close();
+    }
+  } finally {
+    await Promise.all(servers.map((server) => server.close()));
+  }
+});
 
 test("H3.1 缺失本机身份可重开提示并使用一次性密码，旧回复和凭据不留存", async () => {
   const password = randomUUID();
