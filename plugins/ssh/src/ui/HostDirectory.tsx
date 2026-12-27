@@ -577,7 +577,7 @@ export function HostDirectory({
                 </>
               }
             >
-              <p>删除以下主机配置和本机认证资料。仍被引用的主机会保留。</p>
+              <p>从当前资料库删除以下主机配置和为这些主机保存的凭据。仍被引用的主机会保留。</p>
               <ul>
                 {removing.map((host) => (
                   <li key={host.id}>

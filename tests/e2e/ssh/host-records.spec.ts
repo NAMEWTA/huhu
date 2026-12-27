@@ -184,6 +184,9 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     await expect.poll(hostOrder).toEqual([gamma.hostId, beta.hostId, alpha.hostId]);
     await view.getByRole("button", { name: "删除所选", exact: true }).click();
     const confirmation = page.getByRole("dialog", { name: "删除所选主机", exact: true });
+    await expect(confirmation).toContainText(
+      "从当前资料库删除以下主机配置和为这些主机保存的凭据。仍被引用的主机会保留。",
+    );
     await expect(confirmation.getByRole("listitem")).toHaveCount(2);
     await confirmation.getByRole("button", { name: "确认删除", exact: true }).click();
     await expect(view.getByRole("alert")).toContainText(/已删除 1 台.*Alpha/);
@@ -512,6 +515,7 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     await selectHost(page, "跳板甲");
     await openRemove();
     await expect(remove).toHaveAccessibleName("删除主机");
+    await expect(remove).toContainText("从当前资料库删除「跳板甲」的主机配置和为它保存的凭据？");
     await remove.getByRole("button", { name: "取消", exact: true }).click();
     expect(await list(page)).toHaveLength(2);
     await openRemove();

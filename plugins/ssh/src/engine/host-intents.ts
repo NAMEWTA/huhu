@@ -11,7 +11,7 @@ export async function withIntentSeal<T>(
   host: SshCredentialHost | undefined,
   run: (seal: (value: unknown) => string) => T,
 ): Promise<T> {
-  if (!host) throw errors.permissionDenied("SSH 本机凭据保护不可用");
+  if (!host) throw errors.permissionDenied("当前资料库的 SSH 凭据保护不可用");
   const keyId = createHash("sha256")
     .update(JSON.stringify(["ssh-host-intents-v1", host.vault.id]))
     .digest("hex");
@@ -33,7 +33,7 @@ export async function withIntentSeal<T>(
     const secretKey = key;
     return run((value) => createHmac("sha256", secretKey).update(JSON.stringify(value)).digest("hex"));
   } catch {
-    throw new HuhuError("SSH_AUTH_FAILED", "SSH 本机凭据保护不可用");
+    throw new HuhuError("SSH_AUTH_FAILED", "当前资料库的 SSH 凭据保护不可用");
   } finally {
     key?.fill(0);
   }

@@ -140,7 +140,7 @@ export function HostRecordActionDialog({
           </ul>
         </div>
       ) : (
-        <p>删除「{host.name}」的主机配置和本机认证资料？</p>
+        <p>从当前资料库删除「{host.name}」的主机配置和为它保存的凭据？</p>
       )}
     </Dialog>
   );
