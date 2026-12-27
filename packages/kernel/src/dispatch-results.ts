@@ -41,7 +41,7 @@ export class DispatchResults {
     return this.activeOperation.has(operationId);
   }
   projectKnowledge(
-    actor: KnowledgeActor & { verifySearch?: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean },
+    actor: KnowledgeActor & { verifyVisibility?: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean },
     capability: string,
     binding: KnowledgeBinding | undefined,
     result: CapabilityResult<unknown>,
@@ -51,7 +51,7 @@ export class DispatchResults {
     if (!knowledge || !knowledgeSurface(capability)) return result;
     const guard = knowledge.guard(actor, executing);
     try {
-      if (result.ok && capability === "vault.search" && actor.verifySearch && !actor.verifySearch(guard))
+      if (result.ok && actor.verifyVisibility && !actor.verifyVisibility(guard))
         return dispatchFailure(errors.notFound("资料不存在或不可访问"));
       if (!guard.active) return result;
       if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;

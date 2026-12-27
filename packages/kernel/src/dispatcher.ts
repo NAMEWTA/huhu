@@ -59,7 +59,7 @@ const NEEDS_IDEMPOTENCY = new Set(["write", "execute"]);
 
 type Invocation = {
   readDefinition?: CapabilityDefinition;
-  verifySearch?: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean;
+  verifyVisibility?: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean;
   caller: Caller;
   subject: string;
   session?: McpSessionIdentity | undefined;
@@ -785,9 +785,9 @@ export class Dispatcher {
       ...(sshSubject && { sshManagementGrant: () => sshManagementGrant() }),
       ...(knowledge?.active && { knowledge }),
       ...(knowledge &&
-        def.name === "vault.search" && {
-          bindSearchVisibility: (verify: NonNullable<Invocation["verifySearch"]>) => {
-            invocation.verifySearch = verify;
+        (def.name === "vault.search" || def.name === "vault.list") && {
+          bindResultVisibility: (verify: NonNullable<Invocation["verifyVisibility"]>) => {
+            invocation.verifyVisibility = verify;
           },
         }),
       ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation, true) }),
