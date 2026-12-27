@@ -12,6 +12,8 @@ const retired = new Set([
   "hu-health-hero",
   "hu-health-notification",
   "hu-plugin-detail-top",
+  "notes-reading-pane",
+  "notes-source-pane",
   "shell-date-help-grid",
   "shell-desktop-layer",
   "shell-desktop-layer-grid",
@@ -22,6 +24,7 @@ const retired = new Set([
   "shell-home-main-column",
   "shell-home-side-column",
   "shell-knowledge-inline-check",
+  "shell-nav-module-description",
   "shell-permission-tags",
   "shell-task-open",
 ]);
@@ -30,9 +33,17 @@ const retired = new Set([
 function exclusivelyHistorical(selector: string) {
   return selectorParser()
     .astSync(selector)
-    .nodes.every((branch) => branch.nodes.some((node) => node.type === "class" && retired.has(node.value)));
+    .nodes.every((branch) => {
+      const classes = new Set<string>();
+      return branch.nodes.some((node) => {
+        if (node.type === "combinator") classes.clear();
+        if (node.type !== "class") return false;
+        classes.add(node.value);
+        return retired.has(node.value) || (classes.has("notes-editor-body") && classes.has("is-split"));
+      });
+    });
 }
-test("global entry no longer ships rules whose every alternative belonged to a removed view", () => {
+test("global and Notes entries no longer ship rules whose every alternative belonged to a removed view", () => {
   const extra: string[] = [];
   const visited = new Set<string>();
   function inspect(file: string) {
@@ -47,10 +58,19 @@ test("global entry no longer ships rules whose every alternative belonged to a r
       if (target) inspect(path.join(path.dirname(file), target));
     });
   }
-  for (const file of ["packages/ui/src/styles/index.css", "packages/workbench/src/shell/shell.css"]) inspect(file);
+  for (const file of [
+    "packages/ui/src/styles/index.css",
+    "packages/workbench/src/shell/shell.css",
+    "plugins/notes/src/ui/notes.css",
+  ])
+    inspect(file);
   expect(extra).toEqual([]);
   expect(exclusivelyHistorical(".live:not(.shell-home-grid)")).toBe(false);
   expect(exclusivelyHistorical(".shell-home-grid, .live")).toBe(false);
+  expect(exclusivelyHistorical(".is-split.notes-editor-body > .markdown")).toBe(true);
+  expect(exclusivelyHistorical(".notes-editor-body .is-split")).toBe(false);
+  expect(exclusivelyHistorical(".notes-editor-body:not(.is-split)")).toBe(false);
+  expect(exclusivelyHistorical('.notes-editor-surface[data-testid="notes-reading-pane"]')).toBe(false);
 });
 
 function descendants<T extends ts.Node>(root: ts.Node, guard: (node: ts.Node) => node is T): T[] {

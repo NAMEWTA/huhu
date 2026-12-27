@@ -12,12 +12,6 @@
   .hu-primary-nav .shell-section-nav {
     gap: 2px;
   }
-  .shell-nav-module-description {
-    font-size: var(--fs-meta);
-    color: var(--faint);
-    line-height: 1.65;
-    padding: 0 8px;
-  }
   .hu-module-nav-hidden .shell-system-layout > .hu-resource-pane {
     display: none;
   }

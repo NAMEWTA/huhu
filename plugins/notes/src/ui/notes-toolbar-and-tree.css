@@ -13,12 +13,6 @@
       gap: 8px;
     }
   }
-  @media (max-width: 560px) {
-    .notes-reading-pane {
-      padding-left: 20px;
-      padding-right: 20px;
-    }
-  }
   .notes-notes > .notes-main {
     container: notes-main / inline-size;
     flex: 1 1 0%;

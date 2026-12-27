@@ -59,7 +59,7 @@ function NoteLoading() {
   );
 }
 
-/** 文档区（原型 knowledge-document-area）：面包屑 + 模式切换 + 编辑工具条 → 编辑 / 阅读（含双栏）→ 状态栏。 */
+/** 文档区（原型 knowledge-document-area）包含面包屑、编辑工具条、实时预览 / 源码 / 阅读视图和状态栏。 */
 export function NoteDocument(props: NoteDocumentProps) {
   const { zone } = useWorkbenchTimeZone();
   const { path } = props;
