@@ -2,6 +2,7 @@ import { chromium, expect, test, type Browser, type Page } from "@playwright/tes
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
 import type { WebBootstrap } from "../../../packages/contracts/src/public-host.js";
 import { initGraphRepository, runGraphGit } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
@@ -222,15 +223,15 @@ test("B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文�
 });
 
 // Hold the actual decoded reply so cancelling the old fetch cannot turn this into a network error.
-async function holdProjectFile(web: Page, id: string, old: string, subject: string) {
-  return web.evaluateHandle(
-    ({ id, old, subject, before }) => {
+async function holdTimelineReply(page: Page, project?: { id: string; old: string; subject: string }) {
+  return page.evaluateHandle(
+    ({ project, before }) => {
       const decode = Response.prototype.json;
       const gate = Promise.withResolvers<void>();
       let received: number | undefined;
       let delivered = false;
       let flashed = false;
-      const stale = [old, subject, id.slice(0, 8), before];
+      const stale = project ? [project.old, project.subject, project.id.slice(0, 8), before] : [before];
       const containsOld = (value: string | null) => stale.some((token) => value?.includes(token));
       const check = () => {
         if (containsOld(document.body.textContent)) flashed = true;
@@ -248,14 +249,13 @@ async function holdProjectFile(web: Page, id: string, old: string, subject: stri
       Response.prototype.json = async function (this: Response) {
         const result = await decode.call(this);
         const data = result?.data;
-        if (
-          this.url.endsWith("/api/v1/call") &&
-          result?.ok &&
-          data?.kind === "document-file" &&
-          data.id === id &&
-          data.content?.kind === "text" &&
-          data.content.text === before
-        ) {
+        const selected = project
+          ? data?.kind === "document-file" &&
+            data.id === project.id &&
+            data.content?.kind === "text" &&
+            data.content.text === before
+          : data?.text === before;
+        if (this.url.endsWith("/api/v1/call") && result?.ok && selected) {
           received = performance.now();
           await gate.promise;
           delivered = true;
@@ -284,9 +284,75 @@ async function holdProjectFile(web: Page, id: string, old: string, subject: stri
         },
       };
     },
-    { id, old, subject, before },
+    { project, before },
   );
 }
+
+test("B05 桌面读取检查点时遗忘记忆，迟到正文不回闪且旧检查点不能恢复", async () => {
+  test.setTimeout(120_000);
+  const { page, vault, close } = await fixture();
+  try {
+    const input = await prepare(page);
+    const current = await call<{ version: string; text: string }>(page, "notes.read", { path: file });
+    expect(current.text).toBe(disk);
+    const kept = await call<{ id: string }>(page, "history.checkpoint", {
+      path: file,
+      title: "可保留的当前稿",
+      expectedVersion: current.version,
+    });
+    // Only the old checkpoint shares the forgotten statement. The same live path must remain readable.
+    const memory = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
+      statement: before,
+      type: "fact",
+      scope: {},
+    });
+    const item = await call<KnowledgeCapabilityOutput<"knowledge.read">>(page, "knowledge.read", { ref: memory.ref });
+    const { saved, compare, doc, reads, writes } = await inspect(page);
+    await saved.click();
+    await expect(compare).toContainText(before);
+    await expect(compare).toContainText(disk);
+    await compare.getByRole("button", { name: "返回文稿", exact: true }).click();
+    await expect(compare).toHaveCount(0);
+
+    const pending = await holdTimelineReply(page);
+    let observed;
+    try {
+      await saved.click();
+      await expect.poll(() => pending.evaluate((probe) => probe.ready()), { timeout: 12_000 }).toBe(true);
+      await expect(compare).toContainText("正在读取所选版本");
+      expect(reads).toEqual([input, input]);
+      const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
+        mode: "apply",
+        ref: item.ref,
+        expectedRevision: item.revision,
+      });
+      expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
+      await expect(compare).toHaveCount(0);
+      await pending.evaluate((probe) => probe.monitor());
+    } finally {
+      observed = await pending.evaluate((probe) => probe.finish());
+      await pending.dispose();
+    }
+    expect(observed).toEqual({ delivered: true, flashed: false });
+    await expect(doc.getByTestId("markdown-editor").locator(".ProseMirror:visible, .cm-content:visible")).toContainText(
+      disk,
+    );
+    await expect(compare).toHaveCount(0);
+    expect(reads).toEqual([input, input]);
+    expect(writes).toEqual([]);
+    await expect(call(page, "history.read", input)).rejects.toThrow("NOT_FOUND");
+    await expect(
+      call(page, "history.restore", { path: file, entryId: input.entryId, expectedCurrentVersion: current.version }),
+    ).rejects.toThrow("NOT_FOUND");
+    expect(await call(page, "history.read", { ...input, entryId: kept.id })).toEqual({ text: disk });
+    expect(await call(page, "notes.read", { path: file })).toMatchObject({ text: disk, version: current.version });
+    await expect(page.locator("body")).not.toContainText(before);
+    expect(writes).toEqual(["history.restore"]);
+    expect(readFileSync(path.join(vault, file), "utf8")).toBe(disk);
+  } finally {
+    await close();
+  }
+});
 
 test("B05 受邀 Web 项目提交读取在途撤权，同页换主体不回闪旧路径与正文", async () => {
   test.setTimeout(120_000);
@@ -349,7 +415,7 @@ test("B05 受邀 Web 项目提交读取在途撤权，同页换主体不回闪�
     await expect(editor).toContainText(disk);
     expect(reads).toEqual([selection]);
 
-    const pending = await holdProjectFile(web, id, old, subject);
+    const pending = await holdTimelineReply(web, { id, old, subject });
     let observed;
     try {
       await choice.click();
