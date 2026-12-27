@@ -193,7 +193,7 @@ test("批注路由在重命名渲染挂起时保留原路径和保存回调，�
   }
   const page = render(<Document />);
   const comments = probe.comments.mock.calls[0]![0];
-  fireEvent.click(page.getByRole("button", { name: "重命名" }));
+  await act(async () => page.getByRole("button", { name: "重命名" }).click());
   // The bridge has rendered new props, but the visible editor still owns the routes.
   expect(currentEditor().value).toBe("新稿");
   expect(page.getByTestId("editor").textContent).toBe("原稿");
@@ -202,7 +202,10 @@ test("批注路由在重命名渲染挂起时保留原路径和保存回调，�
   expect(original.flush).toHaveBeenCalledOnce();
   expect(renamed.flush).not.toHaveBeenCalled();
 
-  await act(async () => gate.resolve());
+  await act(async () => {
+    gate.resolve();
+    await gate.promise;
+  });
   expect(page.getByTestId("editor").textContent).toBe("新稿");
   expect(comments.pathOf("target")).toBe("target.mdx");
   await expect(comments.flush("draft")).rejects.toThrow("文档还没有保存成功");
