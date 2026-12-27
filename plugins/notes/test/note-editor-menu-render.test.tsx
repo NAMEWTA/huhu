@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { startTransition, Suspense, useLayoutEffect, useState, type ReactNode } from "react";
+import { act, startTransition, Suspense, use, useLayoutEffect, useState, type ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { CommentRouteDeps, RichMarkdownEditorProps } from "@huhu/editor/rich";
 import NoteEditorSurface, { type NoteEditorSurfaceProps } from "../src/ui/documents/NoteEditorSurface.js";
@@ -164,6 +164,50 @@ test("正文、读写权限、批注路径和会话变更仍到达编辑器，�
   expect(currentEditor()).toMatchObject({ docName: "next", mode: "source" });
   expect(probe.comments.mock.calls.at(-1)![0].pathOf("target")).toBe("target.md");
   expect(currentEditor().assetActions!.resolve("target.mdx", "wiki-link")).toBeNull();
+});
+
+test("批注路由在重命名渲染挂起时保留原路径和保存回调，提交后一起切换", async () => {
+  const original = { ...inputs(), notes: [{ path: "target.md", title: "目标" }] };
+  const renamed = {
+    ...original,
+    value: "新稿",
+    notes: [{ path: "target.mdx", title: "目标" }],
+    flush: vi.fn(async () => false),
+  };
+  const gate = Promise.withResolvers<void>();
+  function Pause() {
+    use(gate.promise);
+    return null;
+  }
+  function Document() {
+    const [pending, setPending] = useState(false);
+    return (
+      <>
+        <button onClick={() => startTransition(() => setPending(true))}>重命名</button>
+        <Suspense fallback="等待">
+          <NoteEditorSurface {...(pending ? renamed : original)} />
+          {pending && <Pause />}
+        </Suspense>
+      </>
+    );
+  }
+  const page = render(<Document />);
+  const comments = probe.comments.mock.calls[0]![0];
+  fireEvent.click(page.getByRole("button", { name: "重命名" }));
+  // The bridge has rendered new props, but the visible editor still owns the routes.
+  expect(currentEditor().value).toBe("新稿");
+  expect(page.getByTestId("editor").textContent).toBe("原稿");
+  expect(comments.pathOf("target")).toBe("target.md");
+  await comments.flush("draft");
+  expect(original.flush).toHaveBeenCalledOnce();
+  expect(renamed.flush).not.toHaveBeenCalled();
+
+  await act(async () => gate.resolve());
+  expect(page.getByTestId("editor").textContent).toBe("新稿");
+  expect(comments.pathOf("target")).toBe("target.mdx");
+  await expect(comments.flush("draft")).rejects.toThrow("文档还没有保存成功");
+  expect(renamed.flush).toHaveBeenCalledOnce();
+  expect(original.flush).toHaveBeenCalledOnce();
 });
 
 test.each(["换路径", "同路径重连", "同路径重开"])("%s后旧编辑器的结算和停放只交给原会话", (change) => {
