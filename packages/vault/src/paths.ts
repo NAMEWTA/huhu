@@ -10,7 +10,9 @@ export const CREATION_STAGE_PREFIX = ".huhu-create-";
 /** Notes keeps per-Vault display rules here. They do not belong to portable note data. */
 export const NOTES_DISPLAY_PREFERENCES_PATH = ".huhu/notes/ui-preferences.json";
 export function isNotesDisplayPreferencesPath(relative: string): boolean {
-  return relative.toLowerCase() === NOTES_DISPLAY_PREFERENCES_PATH;
+  // A nested Git or package entry would create a directory in place of the preferences file.
+  const normalized = relative.toLowerCase();
+  return normalized === NOTES_DISPLAY_PREFERENCES_PATH || normalized.startsWith(NOTES_DISPLAY_PREFERENCES_PATH + "/");
 }
 
 export const AUTOMATION_DATABASE_PATH = ".huhu/automations/automations.sqlite";
