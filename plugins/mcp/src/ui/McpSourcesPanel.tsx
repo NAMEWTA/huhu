@@ -319,6 +319,7 @@ export function McpSourcesPanel({
   const dialogAuth =
     dialogSource?.configuration.transport !== "stdio" ? dialogSource?.configuration.authentication : undefined;
   const dialogOAuth = dialogAuth?.kind === "oauth";
+  const dialogProps = { busy, error, onClose: close, onClosed: closed };
   const scopeRows = visible.filter((row) => row.sourceId !== "builtin");
 
   return (
@@ -554,25 +555,14 @@ export function McpSourcesPanel({
       {dialogPresent && (retainedDialog === "add" || (retainedDialog === "edit" && dialogSource)) ? (
         <McpSourceEditor
           key={dialogSession}
+          {...dialogProps}
           open={dialog !== null}
           {...(dialogSource && { source: dialogSource })}
-          busy={busy}
-          error={error}
           save={run}
-          onClose={close}
-          onClosed={closed}
         />
       ) : null}
       {dialogPresent && retainedDialog === "import" ? (
-        <McpImportDialog
-          key={dialogSession}
-          open={dialog === "import"}
-          busy={busy}
-          error={error}
-          run={run}
-          onClose={close}
-          onClosed={closed}
-        />
+        <McpImportDialog key={dialogSession} {...dialogProps} open={dialog === "import"} run={run} />
       ) : null}
       {dialogPresent && retainedDialog === "confirm" && confirm ? (
         <ConfirmDialog
@@ -592,12 +582,9 @@ export function McpSourcesPanel({
       ) : null}
       {dialogPresent && retainedDialog === "delete" && deleteTarget ? (
         <Dialog
+          {...dialogProps}
           open={dialog === "delete"}
-          onClosed={closed}
           title="删除 MCP 服务"
-          busy={busy}
-          onClose={close}
-          error={error}
           layout="confirmation"
           initialFocusRef={cancelAction}
           returnFocusRef={deleteAction}
@@ -657,12 +644,9 @@ export function McpSourcesPanel({
       ) : null}
       {dialogPresent && retainedDialog === "policy" && policy ? (
         <Dialog
+          {...dialogProps}
           open={dialog === "policy"}
-          onClosed={closed}
           title="预览开放变更"
-          busy={busy}
-          onClose={close}
-          error={error}
           initialFocusRef={cancelAction}
           actions={
             <>
