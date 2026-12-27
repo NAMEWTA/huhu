@@ -1,3 +1,4 @@
+import type { WikiDraft } from "./WikiDraft.js";
 import { SessionWriter } from "./SessionWriter.js";
 import type { SetTextOrigin } from "@huhu/contracts";
 import {
@@ -27,7 +28,11 @@ export { detectTextFormat, documentKindOf } from "./session-model.js";
  */
 export class DocumentSession extends SessionWriter {
   private readonly wikiPage: boolean;
-  private pendingWikiCheck: { seq: number; version: string | undefined; release(): void } | undefined;
+  private wikiDraft?: WikiDraft;
+
+  get wiki() {
+    return this.wikiDraft;
+  }
 
   constructor(options: SessionOptions & { wikiPage?: boolean }) {
     super(options);
@@ -35,18 +40,11 @@ export class DocumentSession extends SessionWriter {
   }
 
   get checkingWikiChange() {
-    return this.pendingWikiCheck !== undefined;
-  }
-
-  private finishWikiCheck() {
-    const pending = this.pendingWikiCheck;
-    if (!pending) return;
-    this.pendingWikiCheck = undefined;
-    pending.release();
+    return this.wiki?.pending !== undefined;
   }
 
   protected override acceptBaseline(file: NoteFile) {
-    this.finishWikiCheck();
+    this.wiki?.finish();
     super.acceptBaseline(file);
   }
 
@@ -86,7 +84,14 @@ export class DocumentSession extends SessionWriter {
             draftError = `读取草稿失败：${error instanceof Error ? error.message : String(error)}`;
             return null;
           });
-        [file, draft] = await Promise.all([loadFile, this.browserDraft ? loadFile.then(loadDraft) : loadDraft()]);
+        const [read, local, policy] = await Promise.all([
+          loadFile,
+          this.browserDraft ? loadFile.then(loadDraft) : loadDraft(),
+          this.wikiPage && !this.wiki ? import("./WikiDraft.js") : undefined,
+        ]);
+        file = read;
+        draft = local;
+        if (policy && canAdopt()) this.wikiDraft ??= new policy.WikiDraft();
         if (!canAdopt()) return false;
         if (expectedRevision !== undefined || (!discardEdits && this.loaded && file.text !== this.text)) {
           if (reason === "external" && this.deferExternalCheckWhileComposing(generation, seq)) return false;
@@ -536,12 +541,7 @@ export class DocumentSession extends SessionWriter {
       !this.activeFileWrite &&
       !this.lateWriteConflict;
     // 自动保存和退出结算都须等当前磁盘取样。旧查询的版本可能落后于自己的保存回执。
-    if (this.wikiPage)
-      this.pendingWikiCheck = {
-        seq: checkSeq,
-        version: observedVersion ?? this.pendingWikiCheck?.version,
-        release: this.pendingWikiCheck?.release ?? this.holdAutosave(),
-      };
+    this.wiki?.check(checkSeq, observedVersion, () => this.holdAutosave());
     try {
       const file = await this.request<NoteFile>("notes.read", { path: this.id.path });
       if (!canCheck() || this.matchesSavedFile(file)) return;
@@ -552,10 +552,10 @@ export class DocumentSession extends SessionWriter {
       this.markExternalConflict();
     } catch {
       // 已读到不同版本却无法再次确认时，不能以旧版自动提交。无版本提示仍等后续通知或轮询。
-      const version = this.pendingWikiCheck?.version;
+      const version = this.wiki?.pending?.version;
       if (version && version !== this.version && canCheck() && this.hasUnsavedText()) this.markExternalConflict();
     } finally {
-      if (this.pendingWikiCheck?.seq === checkSeq) this.finishWikiCheck();
+      if (this.wiki?.pending?.seq === checkSeq) this.wiki?.finish();
     }
   }
 
@@ -566,7 +566,7 @@ export class DocumentSession extends SessionWriter {
       this.clearAutosave();
       this.equivalentMarkdown = undefined;
       this.lateWriteConflict = { ancestor: this.savedText, unknown: false };
-      this.finishWikiCheck();
+      this.wiki?.finish();
     }
     this.state = "conflict";
     this.emit();
@@ -585,7 +585,7 @@ export class DocumentSession extends SessionWriter {
         if (this.state !== "dirty" || this.activeFileWrite) return;
         const generation = this.baselineGeneration;
         const diskRevision = this.diskRevision;
-        const check = this.pendingWikiCheck;
+        const check = this.wiki?.pending;
         void this.request<NoteFile>("notes.read", { path: this.id.path })
           .then((f) => {
             if (
@@ -593,13 +593,13 @@ export class DocumentSession extends SessionWriter {
               this.diskRevision !== diskRevision ||
               this.activeFileWrite ||
               this.state !== "dirty" ||
-              check !== this.pendingWikiCheck
+              check !== this.wiki?.pending
             )
               return;
             // A later successful poll can settle an outstanding read of this exact baseline.
             if (check && check.seq === this.externalCheckSeq && this.matchesSavedFile(f)) {
               this.externalCheckSeq++;
-              this.finishWikiCheck();
+              this.wiki?.finish();
             } else if (f.version !== this.version && f.text !== this.text) this.markExternalConflict();
           })
           .catch(() => undefined);
@@ -684,12 +684,18 @@ export class DocumentSession extends SessionWriter {
         continue;
       }
 
-      if (action === "merge") {
+      try {
         const ancestor = this.lateWriteConflict ? this.lateWriteConflict.ancestor : this.savedText;
-        const merged = mergeText(ancestor ?? "", this.text, theirs.text);
-        if (merged.conflicts > 0) return merged.conflicts;
-        this.text = merged.text;
-        this.revision++;
+        const mine = this.wiki?.reconcile(this.savedText, this.text, theirs.text, action) ?? this.text;
+        const result = action === "merge" ? mergeText(ancestor ?? "", mine, theirs.text) : { text: mine, conflicts: 0 };
+        if (result.conflicts > 0) return result.conflicts;
+        if (action === "merge" || this.text !== result.text) {
+          this.text = result.text;
+          this.revision++;
+        }
+      } catch (error) {
+        this.fail(error);
+        return -1;
       }
       this.acceptBaseline(theirs);
       this.state = this.text === theirs.text ? "saved" : "dirty";

@@ -159,7 +159,17 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     await expect(notes.getByTestId("document-tabs").getByRole("tab", { selected: true })).toHaveAttribute("title", rel);
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
     await expect(notes.getByTestId("note-save-conflict")).toBeVisible();
-    expect(readFileSync(path.join(vault, rel), "utf8")).not.toContain("尚未保存的人工草稿");
+    const published = readFileSync(path.join(vault, rel), "utf8");
+    expect(published).not.toContain("尚未保存的人工草稿");
+    const manifest = published.match(/^\s*inputManifestHash: .+$/m)?.[0]?.trim();
+    expect(manifest).toBeTruthy();
+    await notes.getByTestId("note-keep-mine").click();
+    await expect(notes.getByTestId("note-save-conflict")).toBeHidden();
+    await notes.getByTestId("note-save").click();
+    await expect.poll(() => readFileSync(path.join(vault, rel), "utf8")).toContain("尚未保存的人工草稿");
+    const saved = await call<{ text: string }>(page, "notes.read", { path: rel });
+    expect(saved.text).toContain(manifest!);
+    expect(saved.text).toContain("尚未保存的人工草稿");
   } finally {
     await desktop.close();
     await provider.close();

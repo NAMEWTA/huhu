@@ -15,7 +15,7 @@ import { isKnowledgeWikiPath, KNOWLEDGE_ROOTS } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { agentsSessionEngine } from "./agents-session-engine.js";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { archiveNoteRoute } from "../archives/route.js";
 import { DocumentSession, type SessionConnection, type SessionSnapshot } from "./DocumentSession.js";
 import { DocumentSessionRegistry, type SessionLease } from "./DocumentSessionRegistry.js";
@@ -37,19 +37,54 @@ export function desktopWikiPage(engine: Client, path: string): boolean {
   const relative = path.slice(KNOWLEDGE_ROOTS.wiki.length + 1);
   const [collection, category, name, ...rest] = relative.split("/");
   if (!collection || !/^wiki-[a-f0-9]{24}$/.test(collection) || rest.length) return false;
-  if (!name) return category === "_index.md";
-  return (
-    ["entities", "topics", "relations", "metrics", "open_questions"].includes(category!) &&
-    /\.md$/i.test(name) &&
-    !/^(?:mem-|(?:MEMORY|USAGE|_schema)\.md$)/i.test(name)
-  );
+  if (!category || (name && !["entities", "topics", "relations", "metrics", "open_questions"].includes(category)))
+    return false;
+  const filename = name ?? category;
+  return /\.md$/i.test(filename) && !/^(?:mem-|(?:MEMORY|USAGE|_schema)\.md$)/i.test(filename);
 }
 
 export function hasDesktopWikiDraft(engine: Client, path: string): boolean {
   if (!desktopWikiPage(engine, path) || !documentSessions.isBound(engine.vaultId, engine.connectionGeneration))
     return false;
-  const snap = documentSessions.get(engine.vaultId, path)?.getSnapshot();
-  return !!snap?.loaded && snap.hasUnsaved;
+  const session = documentSessions.get(engine.vaultId, path);
+  const snap = session?.getSnapshot();
+  if (!session || !snap?.loaded || !snap.hasUnsaved) return false;
+  const relative = path.slice(KNOWLEDGE_ROOTS.wiki.length + 1);
+  // A home page can move within its collection. Use the confirmed file, never the edited buffer.
+  return (
+    relative.split("/").length === 3 ||
+    relative.endsWith("/_index.md") ||
+    !!session.wiki?.isHome(session.getPersistedText())
+  );
+}
+
+type WikiRead = { version: string; text: string };
+
+function canSaveWikiDraft(engine: Client, qc: Queries, path: string) {
+  const session = documentSessions.get(engine.vaultId, path);
+  const result = qc.getQueryState<WikiRead>(queryKey(engine.vaultId, "notes.read", { path }));
+  if (!session || session.checkingWikiChange || result?.status !== "success" || !result.data) return false;
+  return session.wiki?.samePage(session.getPersistedText(), result.data.text) !== false;
+}
+
+/** Authorization belongs to the current engine. The parked session only establishes draft identity. */
+export function useWikiPageAccess(path: string, session: DocumentSession | null) {
+  const wiki = desktopWikiPage(useEngine(), path);
+  const currentPage = useCapability<WikiRead>("notes.read", { path }, { enabled: wiki });
+  const baseline = wiki ? session?.getPersistedText() : null;
+  const replaced = useMemo(
+    () => !!baseline && !!currentPage.data && session?.wiki?.samePage(baseline, currentPage.data.text) === false,
+    [session, baseline, currentPage.data],
+  );
+  const hidden = wiki && (!currentPage.isSuccess || replaced);
+  useLayoutEffect(() => {
+    if (!wiki || !session) return;
+    if (hidden) return session.holdAutosave();
+    const latest = session.getSnapshot();
+    if (latest.hasUnsaved && latest.state !== "conflict" && currentPage.data?.version !== latest.baseVersion)
+      session.notifyExternalChange("modified", undefined, currentPage.data?.version);
+  }, [wiki, session, hidden, currentPage.data?.version]);
+  return { wiki, currentPage, hidden, replaced };
 }
 
 const grantsKey = (engine: Client) =>
@@ -196,9 +231,7 @@ function bindDocument(engine: Client, qc: Queries, path: string, source: Source 
   // generation at submission, including queued saves after the editor parks.
   const canSaveBody = () =>
     !withdrawal(engine).get() &&
-    (!desktopWikiPage(engine, path) ||
-      (qc.getQueryState(queryKey(engine.vaultId, "notes.read", { path }))?.status === "success" &&
-        !documentSessions.get(engine.vaultId, path)?.checkingWikiChange)) &&
+    (!desktopWikiPage(engine, path) || canSaveWikiDraft(engine, qc, path)) &&
     bodyAccess(
       engine.vaultId,
       qc.getQueryState<VaultMetadata>(queryKey(engine.vaultId, "vault.info", metadata)),

@@ -4,12 +4,12 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, controlMotion, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
-import { useWorkbenchTimeZone, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
+import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { Save } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
 import {
-  desktopWikiPage,
+  useWikiPageAccess,
   documentSessions,
   useDocumentSession,
   useNoteEditorPort,
@@ -82,17 +82,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const ed = settings.data?.editor;
   // 保存 / 冲突 / 草稿 / flush 全部在 DocumentSession 里（按 (vaultId, path) 引用计数，生命周期长于本组件）
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
-  // 策略变更会清空读取结果。只有当前库和路径重新允许读取后，才能显示和保存原会话中的草稿。
-  const wiki = desktopWikiPage(useEngine(), path);
-  const currentPage = useCapability<{ version: string }>("notes.read", { path }, { enabled: wiki });
-  const hidden = wiki && !currentPage.isSuccess;
-  useLayoutEffect(() => {
-    if (!wiki || !session) return;
-    if (hidden) return session.holdAutosave();
-    const latest = session.getSnapshot();
-    if (latest.hasUnsaved && latest.state !== "conflict" && currentPage.data?.version !== latest.baseVersion)
-      session.notifyExternalChange("modified", undefined, currentPage.data?.version);
-  }, [wiki, session, hidden, currentPage.data?.version]);
+  const { wiki, currentPage, hidden, replaced } = useWikiPageAccess(path, session);
   const text: string | null = snap.loaded && !hidden ? snap.text : null;
   const state: SaveState = snap.state === "error" ? "dirty" : snap.state;
   const committedState = snap.preeditOnly ? "saved" : state;
@@ -351,6 +341,7 @@ export function NoteDocument(props: NoteDocumentProps) {
     setCanRedo(e?.canRedo() ?? false);
   }, [snap.text, mode]);
 
+  if (replaced) return <Banner tone="danger">原路径已替换为另一篇知识页，旧稿未写入。</Banner>;
   if (hidden && !currentPage.isError) return <NoteLoading />;
   if (wiki && (currentPage.isError || (!snap.loaded && flushError && !encodingUnsupported))) {
     const retryRead = async () => {

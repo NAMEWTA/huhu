@@ -325,6 +325,64 @@ test("Wiki 首页首次授权查询和会话读取都失败时，原页重试可
   view.unmount();
 });
 
+function homeText(id: string, generator: string, body: string) {
+  return [
+    "---",
+    "huhu: {kind: wiki, id: " + id + ", schema: 1}",
+    "title: 我的首页",
+    "wiki: {category: index, pageId: " + id + ", pageType: index, generatorVersion: " + generator + "}",
+    "---",
+    body,
+  ].join("\n");
+}
+
+test("Wiki 改名首页依据已读身份交接，保留我的修改沿用新受管属性", async () => {
+  props.path = wikiFolder + "/新首页.md";
+  const readKey = key("notes.read", { path: props.path });
+  const id = "wiki-12345";
+  render(<DocumentSessionConnection />);
+  const base = { path: props.path, version: "v1", text: homeText(id, "first", "原文") };
+  cache.set(readKey, success(base));
+  call.mockResolvedValueOnce(base);
+  const update = await renderDocument();
+  fireEvent.change(editor(), { target: { value: base.text.replace("我的首页", "手工标题") + "与人工草稿" } });
+  const eligible = renderHook(() => hasDesktopWikiDraft(useEngine(), props.path));
+  expect(eligible.result.current).toBe(true);
+  const current = { ...base, version: "v2", text: homeText(id, "second", "新正文") };
+  cache.set(readKey, success(current));
+  call.mockResolvedValueOnce(current);
+  update();
+  await waitFor(() => expect(session().getSnapshot().state).toBe("conflict"));
+  call.mockResolvedValueOnce(current);
+  await act(async () => session().keepMine());
+  await save();
+  expect(writes()).toHaveLength(1);
+  const saved = writes()[0];
+  expect(saved).toMatchObject({ expectedVersion: "v2", text: expect.stringContaining("手工标题") });
+  expect(saved.text).toContain("原文与人工草稿");
+  expect(saved.text).toContain("generatorVersion: second");
+  expect(saved.text).not.toContain("generatorVersion: first");
+});
+
+test("Wiki 改名首页不能以用户刚输入的属性冒认，原路径换页后不显示旧稿", async () => {
+  props.path = wikiFolder + "/新首页.md";
+  const readKey = key("notes.read", { path: props.path });
+  const base = { path: props.path, version: "v1", text: homeText("wiki-12345", "first", "原正文") };
+  cache.set(readKey, success(base));
+  call.mockResolvedValueOnce(base);
+  const update = await renderDocument();
+  const other = { ...base, version: "v2", text: homeText("wiki-54321", "second", "另一页") };
+  fireEvent.change(editor(), { target: { value: other.text + "未保存的私人草稿" } });
+  cache.set(readKey, success(other));
+  update();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByText(/已替换为另一篇/)).toBeTruthy();
+  await act(async () => {
+    expect(await session().flush()).toBe(false);
+  });
+  expect(writes()).toEqual([]);
+});
+
 test("Wiki 默认自动保存等待核对，冲突期间不提交，显式解决后允许按新版本保存", async () => {
   autosave = true;
   props.path = wikiFolder + "/topics/改名.md";
