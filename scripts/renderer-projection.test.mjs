@@ -436,6 +436,25 @@ async function asarFixture(t) {
   return { f, app, resources, archive, asar };
 }
 
+test("ASAR rejects workspace sources and nested frontend copies but keeps native runtime packages", async (t) => {
+  const { f, app, resources, asar } = await asarFixture(t);
+  f.write(app, "node_modules/@parcel/watcher/package.json", "{}");
+  f.write(app, "node_modules/ssh2/lib/client.js", "/* runtime */");
+  const runtime = path.join(resources, "runtime.asar");
+  await writeArchive(asar.createPackage(app, runtime));
+  assert.equal(verifyDesktopAsar(runtime).commit, "abc");
+  for (const file of [
+    "node_modules/@huhu/editor/src/index.ts",
+    "node_modules/other/node_modules/mermaid/dist/mermaid.js",
+  ]) {
+    const copy = await asarFixture(t);
+    const invalid = path.join(copy.resources, "duplicate.asar");
+    copy.f.write(copy.app, file, "/* duplicate */");
+    await writeArchive(asar.createPackage(copy.app, invalid));
+    assert.throws(() => verifyDesktopAsar(invalid), /Redundant build dependency in ASAR/);
+  }
+});
+
 test("ASAR missing the initial index reader is rejected", async (t) => {
   const { app, resources, asar } = await asarFixture(t);
   const incomplete = path.join(resources, "incomplete.asar");

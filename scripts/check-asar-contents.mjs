@@ -80,6 +80,12 @@ export function verifyDesktopAsar(archive, projections) {
   // ASAR indexes native paths. Keep manifest comparisons in portable slash form.
   const readEntry = (name) => extractFile(archive, path.normalize(name));
   const entries = listPackage(archive).map((name) => name.replaceAll("\\", "/").replace(/^\//, ""));
+  // Workspace TypeScript and the frontend have already been compiled into
+  // out/main and the renderer projections. Never ship their package trees again.
+  const bundled = entries.find((name) =>
+    /(?:^|\/)node_modules\/(?:@huhu|@excalidraw|@tiptap|mermaid|pdfjs-dist|react-dom|lucide-react)(?:\/|$)/.test(name),
+  );
+  if (bundled) throw new Error("Redundant build dependency in ASAR: " + bundled);
   const excluded = entries.filter(
     (name) =>
       /\.(?:test|spec|test-helpers?)\.[^/]+$/i.test(name) ||
