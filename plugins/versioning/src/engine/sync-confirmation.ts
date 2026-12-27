@@ -251,7 +251,7 @@ export class SyncCandidates {
     if (await this.head("MERGE_HEAD")) throw errors.invalidInput("请先完成当前 Git 合并，再运行同步");
     const dir = mkdtempSync(path.join(os.tmpdir(), "huhu-idx-"));
     try {
-      return await this.content.stageCandidate(head, plan, { GIT_INDEX_FILE: path.join(dir, "index") }, policy);
+      return await this.content.stageCandidate(head, plan, { GIT_INDEX_FILE: path.join(dir, "index") }, policy, signal);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

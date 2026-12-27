@@ -1,7 +1,7 @@
 import { outgoingCommits } from "./sync-outgoing.js";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { errors } from "@huhu/contracts";
+import { errors, HuhuError } from "@huhu/contracts";
 import {
   managedCredential,
   assertCredentialRecords,
@@ -13,6 +13,13 @@ import { isNotesDisplayPreferencesPath, resolveInVault } from "@huhu/vault";
 import { gitCancelled, type GitRunner } from "./git.js";
 import { gitTree, isSafePath, safeTree, type SafeGit } from "./safe-git.js";
 import { classify, matchingExclude } from "./sync-policy.js";
+import { blobBatchCount, readGitBlobs } from "./sync-scope-objects.js";
+
+const knowledgeLimit = 10 * 1024 * 1024;
+const ordinaryFile = (mode: string) => mode === "100644" || mode === "100755";
+const deniedBlob = (file: string, reason: string) =>
+  errors.permissionDenied(`待推送的 Git 提交包含受限路径 ${file}（${reason}）`);
+const invalidBlob = () => errors.invalidInput("无法核验待推送的 Git 文件，请重新预览");
 
 // Never auto-prune an existing tracked preference or let a pull overwrite/delete the local copy.
 function assertNoDisplayPreferences(tree: Awaited<ReturnType<typeof gitTree>>) {
@@ -106,7 +113,7 @@ export class SyncContent {
       const denied =
         inspect &&
         stat?.isFile() &&
-        (stat.size > 10 * 1024 * 1024
+        (stat.size > knowledgeLimit
           ? "文本超过同步治理核查上限"
           : policy!.check(file, readFileSync(location), "outbound"));
       if (denied) skipped.set(file, denied);
@@ -157,6 +164,7 @@ export class SyncContent {
     plan: Awaited<ReturnType<SyncContent["planIncluded"]>>,
     env: NodeJS.ProcessEnv,
     policy: KnowledgeSyncPolicy | undefined,
+    signal: AbortSignal,
   ): Promise<string | null> {
     const { files, previousSafe, selectedSafe, safeChanged, pruned, credentials, exclude } = plan;
     if (oldHead) await this.git.run(["read-tree", oldHead], { env });
@@ -174,7 +182,7 @@ export class SyncContent {
     this.verifyAllowed(candidate);
     if (!(await this.safeGit.matches(credentialTree(candidate), credentials.snapshot)))
       throw errors.invalidInput("Git 候选中的模块凭据与当前快照不一致");
-    await this.verifyKnowledgeTree(candidate, policy, exclude);
+    await this.verifyKnowledgeTree(candidate, policy, exclude, signal);
     if (!(await this.safeGit.matches(safeTree(candidate), selectedSafe)))
       throw errors.invalidInput("Git 候选中的保险箱路径或字节与当前整代快照不一致");
     await this.safeGit.validate(safeTree(candidate));
@@ -195,28 +203,101 @@ export class SyncContent {
     direction: "outbound" | "inbound",
   ) {
     if (!policy.inspect(file)) return;
-    if (!["100644", "100755"].includes(entry.mode)) return policy.known(file) ? "受管文件不再是普通文件" : undefined;
+    if (!ordinaryFile(entry.mode)) return policy.known(file) ? "受管文件不再是普通文件" : undefined;
     const size = Number((await this.git.run(["cat-file", "-s", entry.oid])).stdout);
-    if (size > 10 * 1024 * 1024) return "文本超过同步治理核查上限";
+    if (size > knowledgeLimit) return "文本超过同步治理核查上限";
     const bytes = await this.git.runBuffer(["cat-file", "blob", entry.oid]);
     return policy.check(file, bytes, direction);
   }
 
-  async verifyKnowledgeTree(
+  // Query only objects selected by the policy. A long tree listing would also
+  // probe every unrelated asset and every unchanged file in older commits.
+  private async verifyKnowledgeBatch(
+    rows: readonly { file: string; oid: string }[],
+    policy: KnowledgeSyncPolicy,
+    signal: AbortSignal,
+  ): Promise<void> {
+    // A nonzero Git exit discards even complete frames. Check just the failed
+    // group in order so a later corrupt object cannot mask an earlier denial.
+    // Never turn the original failure into permission to send.
+    const locateFailure = async (failed: typeof rows, error: unknown): Promise<never> => {
+      if (signal.aborted) throw gitCancelled();
+      if (error instanceof HuhuError && error.code === "GIT_OFFLINE") throw error;
+      if (failed.length > 1) {
+        const middle = Math.floor(failed.length / 2);
+        await this.verifyKnowledgeBatch(failed.slice(0, middle), policy, signal);
+        await this.verifyKnowledgeBatch(failed.slice(middle), policy, signal);
+      }
+      throw error;
+    };
+    const input = rows.map(({ oid }) => oid + "\n").join("");
+    const { stdout } = await this.git
+      .run(["cat-file", "--batch-check"], { signal, input })
+      .catch((error: unknown) => locateFailure(rows, error));
+    const lines = stdout.split("\n");
+    const trailing = lines.pop();
+    const objects: { file: string; oid: string; size: number }[] = [];
+    let oversized: string | undefined;
+    for (const row of rows) {
+      const header = /^([a-f0-9]{40}|[a-f0-9]{64}) blob (0|[1-9][0-9]*)$/u.exec(lines[objects.length] ?? "");
+      const size = Number(header?.[2]);
+      if (header?.[1] !== row.oid || !Number.isSafeInteger(size)) break;
+      if (size > knowledgeLimit) {
+        oversized = row.file;
+        break;
+      }
+      objects.push({ ...row, size });
+    }
+    // Check the valid prefix before reporting a later size or metadata failure.
+    await readGitBlobs(
+      this.git,
+      objects,
+      signal,
+      ({ file }, bytes) => {
+        const reason = policy.check(file, bytes, "outbound");
+        if (reason) throw deniedBlob(file, reason);
+        if (signal.aborted) throw gitCancelled();
+      },
+      invalidBlob,
+      locateFailure,
+    );
+    if (oversized !== undefined) throw deniedBlob(oversized, "文本超过同步治理核查上限");
+    if (objects.length !== rows.length || lines.length !== rows.length || trailing !== "") throw invalidBlob();
+  }
+
+  private async verifyKnowledgeTree(
     tree: Awaited<ReturnType<typeof gitTree>>,
     policy: KnowledgeSyncPolicy | undefined,
     exclude: readonly string[],
+    signal: AbortSignal,
     checked = new Set<string>(),
   ) {
     if (!policy) return;
+    const pending: { file: string; oid: string }[] = [];
+    const flush = async () => {
+      if (!pending.length) return;
+      await this.verifyKnowledgeBatch(pending, policy, signal);
+      pending.length = 0;
+    };
     for (const [file, entry] of tree) {
+      if (signal.aborted) throw gitCancelled();
       const key = JSON.stringify([file, entry.mode, entry.oid]);
       if (checked.has(key)) continue;
-      const rule = policy.known(file) && matchingExclude(file, exclude);
-      const reason = rule ? `匹配排除规则 ${rule}` : await this.checkKnowledgeBlob(policy, file, entry, "outbound");
-      if (reason) throw errors.permissionDenied(`待推送的 Git 提交包含受限路径 ${file}（${reason}）`);
+      const known = policy.known(file);
+      const rule = known && matchingExclude(file, exclude);
+      const inspect = !rule && policy.inspect(file);
+      if (rule || (inspect && known && !ordinaryFile(entry.mode))) {
+        await flush();
+        throw deniedBlob(file, rule ? `匹配排除规则 ${rule}` : "受管文件不再是普通文件");
+      }
+      if (inspect && ordinaryFile(entry.mode)) {
+        pending.push({ file, oid: entry.oid });
+        if (pending.length === blobBatchCount) await flush();
+      }
       checked.add(key);
     }
+    await flush();
+    if (signal.aborted) throw gitCancelled();
     policy.assertCurrent();
   }
 
@@ -268,7 +349,7 @@ export class SyncContent {
         })
       )
         throw errors.invalidInput("待推送的 Git 历史含排除范围内的文件，不能只推送其中一部分");
-      await this.verifyKnowledgeTree(tree, policy, exclude, checked);
+      await this.verifyKnowledgeTree(tree, policy, exclude, signal, checked);
       const safe = safeTree(tree);
       if ([...safe.keys()].some((file) => matchingExclude(file, exclude)))
         throw errors.invalidInput("待推送的 Git 提交含已排除的保险箱成员，无法推送整代资料");

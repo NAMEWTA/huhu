@@ -31,10 +31,10 @@ export async function scopeObjects(git: GitRunner, commit: string, maximum: numb
   return entries;
 }
 
-export async function readScopeBlob(git: GitRunner, info: ObjectInfo, signal: AbortSignal) {
+export async function readScopeBlob(git: GitRunner, info: ObjectInfo, signal: AbortSignal, failure = invalid) {
   signal.throwIfAborted();
   const bytes = await git.runBuffer(["cat-file", "blob", info.oid], { signal });
-  if (bytes.length !== info.size) throw invalid();
+  if (bytes.length !== info.size) throw failure();
   return bytes;
 }
 
@@ -42,7 +42,7 @@ export async function readScopeBlob(git: GitRunner, info: ObjectInfo, signal: Ab
 // A single large blob goes through unframed cat-file, so a maximum-size payload
 // still fits GitRunner's output limit.
 const batchBytes = 4 * 1024 * 1024;
-const batchCount = 512;
+export const blobBatchCount = 512;
 
 export async function readScopeMembers<T extends Member>(
   git: GitRunner,
@@ -54,30 +54,44 @@ export async function readScopeMembers<T extends Member>(
   const objects = rows.map((row) => {
     const info = entries.get(row.path);
     if (!info || info.size !== row.size) throw invalid();
-    return info;
+    return { ...info, row };
   });
+  await readGitBlobs(git, objects, signal, (info, bytes) => accept(info.row, bytes), invalid);
+}
+
+/** The caller determines membership and sizes. Keep the caller's path identity
+ * and order even when multiple paths have the same object ID. */
+export async function readGitBlobs<T extends ObjectInfo>(
+  git: GitRunner,
+  objects: readonly T[],
+  signal: AbortSignal,
+  accept: (object: T, bytes: Buffer) => void,
+  failure: typeof invalid,
+  locateFailure?: (failed: readonly T[], error: unknown) => Promise<never>,
+) {
   let first = 0;
   while (first < objects.length) {
     signal.throwIfAborted();
     const item = objects[first]!;
     if (item.size > batchBytes) {
-      const bytes = await readScopeBlob(git, item, signal);
+      const bytes = await readScopeBlob(git, item, signal, failure);
       signal.throwIfAborted();
-      accept(rows[first]!, bytes);
+      accept(item, bytes);
       first++;
       continue;
     }
     let size = 0;
     let next = first;
-    while (next < objects.length && next - first < batchCount && size + objects[next]!.size <= batchBytes) {
+    while (next < objects.length && next - first < blobBatchCount && size + objects[next]!.size <= batchBytes) {
       size += objects[next]!.size;
       next++;
     }
-    const input = objects
-      .slice(first, next)
-      .map((object) => object.oid + "\n")
-      .join("");
-    const raw = await git.runBuffer(["cat-file", "--batch"], { signal, input });
+    const batch = objects.slice(first, next);
+    const input = batch.map((object) => object.oid + "\n").join("");
+    const raw = await git.runBuffer(["cat-file", "--batch"], { signal, input }).catch((error: unknown) => {
+      if (locateFailure) return locateFailure(batch, error);
+      throw error;
+    });
     let offset = 0;
     for (let index = first; index < next; index++) {
       signal.throwIfAborted();
@@ -85,14 +99,14 @@ export async function readScopeMembers<T extends Member>(
       // Match the exact expected header. Missing objects, other types, reordered
       // responses, truncated records and extra output are all fatal.
       const header = Buffer.from(info.oid + " blob " + info.size + "\n");
-      if (!raw.subarray(offset, offset + header.length).equals(header)) throw invalid();
+      if (!raw.subarray(offset, offset + header.length).equals(header)) throw failure();
       offset += header.length;
       const end = offset + info.size;
-      if (raw[end] !== 10) throw invalid();
-      accept(rows[index]!, raw.subarray(offset, end));
+      if (raw[end] !== 10) throw failure();
+      accept(info, raw.subarray(offset, end));
       offset = end + 1;
     }
-    if (offset !== raw.length) throw invalid();
+    if (offset !== raw.length) throw failure();
     first = next;
   }
 }
