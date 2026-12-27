@@ -96,7 +96,7 @@ export interface RunningEngine {
   events: EventBus;
   lastLongOperationActivity(): number;
   /** 仅供 Engine 进程内受信模块和验证入口使用。 */
-  moduleCredentialHost?: ModuleCredentialHost;
+  moduleCredentialHost: ModuleCredentialHost;
   publicHost: ReturnType<typeof createEnginePublicHost>["host"];
   addMailDraftAttachment(
     request: PrivateMailAttachmentRequest,
@@ -175,9 +175,7 @@ async function startEngine(
   defer(() => vault.close());
   opts.signal?.throwIfAborted();
   const credentialRoot = opts.moduleCredentialRoot ?? opts.desktopUserData;
-  const moduleCredentialHost = credentialRoot
-    ? createModuleCredentialHost(vault, credentialRoot, opts.moduleCredentialProtection)
-    : undefined;
+  const moduleCredentialHost = createModuleCredentialHost(vault, credentialRoot, opts.moduleCredentialProtection);
   const runtime = vault.runtimeDir;
   let activeOperations = 0;
   let lastOperationEnd = 0;
@@ -429,7 +427,7 @@ async function startEngine(
     registry,
     events,
     lastLongOperationActivity: () => (activeOperations > 0 ? Date.now() : lastOperationEnd),
-    ...(moduleCredentialHost ? { moduleCredentialHost } : {}),
+    moduleCredentialHost,
     addMailDraftAttachment: (request, signal) => {
       if (request.vaultId !== vault.id || vault.readOnly)
         return Promise.resolve({ status: "failed", reason: "unavailable" });

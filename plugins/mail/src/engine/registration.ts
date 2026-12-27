@@ -156,7 +156,7 @@ export async function apply(
     options.webPrincipal,
   );
   const intents =
-    owner && !owner.vault.readOnly
+    owner?.localVaultInstanceId && !owner.vault.readOnly
       ? {
           ledger: new OperationReceipts(path.join(owner.vault.runtimeDir, "mail-oauth-intents.ndjson")),
           vaultInstance: owner.localVaultInstanceId,

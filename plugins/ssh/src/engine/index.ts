@@ -151,7 +151,13 @@ function createRuntime(
   };
   const preferences = new SshPreferences(api.vault.files);
   const outboundProxies = new OutboundProxies(api.vault.files, credentialHost);
-  const deviceProxies = credentialHost && new DeviceProxies(credentialHost);
+  const deviceProxies =
+    credentialHost?.localRoot && credentialHost.localVaultInstanceId
+      ? new DeviceProxies({
+          localRoot: credentialHost.localRoot,
+          localVaultInstanceId: credentialHost.localVaultInstanceId,
+        })
+      : undefined;
   const assertHostUnused = (id: string) => {
     templates.assertUnused(id);
     forwardRules.assertUnused(id);
