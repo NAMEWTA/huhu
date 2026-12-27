@@ -141,7 +141,8 @@ test("UX05 Electron 网页访问字段、插件撤销和开发者测试台", asy
 
     await rail(page).getByRole("button", { name: "插件中心", exact: true }).click();
     await page.getByTestId("plugin-row").filter({ hasText: "知识库" }).click();
-    const toggle = page.getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
+    const detail = page.locator('[data-pane="plugin:notes"][data-layer="active"]').getByTestId("plugin-detail");
+    const toggle = detail.getByRole("switch", { name: "在此资料库启用" });
     await expect(toggle).toBeChecked();
     await toggle.click();
     const confirm = page.getByTestId("plugin-dependency-confirm");

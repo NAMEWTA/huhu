@@ -198,7 +198,18 @@ function EngineSession({
       void invalidateVaultQueries(qc, vaultId, refreshes.signal);
     };
     const purge = (safeOnly: boolean, recovering = false) => {
-      for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
+      const cache = qc.getQueryCache();
+      // Knowledge changes do not affect workbench metadata. Refresh it in place without losing write status.
+      const metadata = cache.find({ queryKey: queryKey(vaultId, "vault.info", { view: "metadata" }), exact: true });
+      const data = metadata?.state.data as VaultMetadata | undefined;
+      const fields = ["view", "id", "name", "readOnly", "indexing", "formatVersion"];
+      const keepMetadata =
+        data?.view === "metadata" &&
+        data.id === vaultId &&
+        typeof data.readOnly === "boolean" &&
+        Object.keys(data).every((key) => fields.includes(key));
+      for (const query of cache.findAll({ queryKey: [vaultId] })) {
+        if (query === metadata && keepMetadata) continue;
         const name = String(query.queryKey[1]);
         if (recovering && ["home.dashboard.get", "home.habits.get", "home.focus.get", "vault.info"].includes(name))
           continue;
@@ -207,7 +218,7 @@ function EngineSession({
           (!safeOnly && /^(?:notes|vault|archives|knowledge|memory|wiki|home|comments|ledger\.references)\./.test(name))
         ) {
           if (query.getObserversCount()) query.reset();
-          else qc.getQueryCache().remove(query);
+          else cache.remove(query);
         }
       }
     };
