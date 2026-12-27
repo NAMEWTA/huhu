@@ -93,4 +93,16 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
   assert.ok(generated.includes(".scrollbar-thin"));
   assert.ok(generated.includes(":where(.ok-root, .ok-root *)"));
   assert.ok(css.includes(".ProseMirror"));
+  // @visimer/dom adds mw-canvas only at runtime. Keep its theme, PDF and text selection.
+  for (const active of [".ok-mermaid-svg.mw-canvas", ".ok-pdf-toolbar", "[data-comment-reveal]::selection"])
+    assert.ok(css.includes(active), active);
+  for (const absent of [
+    ".ok-diff-ins",
+    ".ok-diff-del",
+    ".ok-rendered-diff",
+    ".pierre-diff",
+    ".conflict-view",
+    ".activity-panel-diff",
+  ])
+    assert.ok(!css.includes(absent), absent);
 });

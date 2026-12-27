@@ -4,6 +4,7 @@
 // 局部控件重置与 @source 重定向。PostCSS 构建阶段再处理选择器作用域与分层。
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import postcss from "postcss";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SRC = join(ROOT, "packages/editor/src/vendor/open-knowledge/app/src/globals.css");
@@ -16,6 +17,34 @@ const head = `@import "tailwindcss";
 @import "./cmd-f.css";`;
 if (!css.startsWith(head)) throw new Error("上游 globals.css 首部结构变化，请人工核对（P-S2a-css）");
 css = css.slice(head.length);
+// HUHU compares revisions with its own views. Remove only the two upstream
+// diff surfaces. The adjacent Visimer canvas and comment selection are live.
+function omitDiffSurface(start, end, selector) {
+  const from = css.indexOf(start);
+  const to = css.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error("上游比较样式边界变化 " + start);
+  const fragment = postcss.parse(css.slice(from, to));
+  for (const node of fragment.nodes) {
+    if (node.type === "comment") continue;
+    if (
+      node.type !== "rule" ||
+      !node.selectors.every((name) => selector.test(name)) ||
+      node.nodes.some((child) => child.type !== "comment" && child.type !== "decl")
+    )
+      throw new Error("上游比较样式含未核对规则 " + node.toString());
+  }
+  css = css.slice(0, from) + css.slice(to);
+}
+omitDiffSurface(
+  "/* Rendered (WYSIWYG) Timeline diff",
+  "/* Mermaid WYSIWYG canvas",
+  /^(?:\.ProseMirror \.ok-diff-(?:ins|del)(?:-block)?(?: \*)?$|\.ok-rendered-diff\s)/,
+);
+omitDiffSurface(
+  "/* Pierre diff surface CHROME",
+  "/* Pointer marker drawn",
+  /^\.(?:pierre-diff|conflict-view|activity-panel-diff)$/,
+);
 const prefix = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
 @layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;
 @import "tailwindcss/theme.css" layer(vendor.ok-theme);
