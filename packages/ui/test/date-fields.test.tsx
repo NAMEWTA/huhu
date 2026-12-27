@@ -188,6 +188,108 @@ test("中文日期按年、月、日排列，键入与方向键更新 FormData",
   expect(new FormData(container.querySelector("form")!).get("day")).toBe("");
 });
 
+test.each(["readOnly", "disabled"] as const)(
+  "B13 %s 冻结已打开的日期、区间、时刻与排程，恢复后不重开",
+  async (lock) => {
+    for (const kind of ["date", "range", "clock", "instant"]) {
+      const changed = vi.fn();
+      const show = (locked: boolean) => {
+        const props = { label: "排程", onChange: changed, [lock]: locked };
+        return act(() =>
+          root.render(
+            kind === "date" ? (
+              <CalendarDateField {...props} defaultValue="2026-12-17" />
+            ) : kind === "range" ? (
+              <CalendarDateRangeField
+                {...props}
+                value={{ from: "2026-12-17", to: "2026-12-21" }}
+                presets={[{ label: "指定日期", value: { from: "2026-12-18", to: "2026-12-19" } }]}
+              />
+            ) : kind === "clock" ? (
+              <ClockField {...props} value="09:30" />
+            ) : (
+              <DateTimeField
+                {...props}
+                timeZone={taipei}
+                field={{ kind: "instant", value: "2026-12-17T01:30:00.000Z" }}
+              />
+            ),
+          ),
+        );
+      };
+      const trigger = () => container.querySelector<HTMLButtonElement>('button[aria-label="选择排程"]')!;
+      const popup = () => document.querySelector<HTMLElement>(".hu-date-popover");
+      const part = kind === "date" || kind === "range" ? "day" : "minute";
+      const value = () => segment(part).getAttribute("aria-valuenow");
+      await show(false);
+      const original = value();
+      expect(original).toBe(part === "day" ? "17" : "30");
+      await act(() => trigger().click());
+      expect(popup()).toBeTruthy();
+      const action = popup()!.querySelector<HTMLElement>(
+        kind === "range"
+          ? ".hu-date-presets button"
+          : kind === "date"
+            ? ".hu-date-actions button:last-child"
+            : 'input[type="range"]',
+      )!;
+      expect(action).toBeTruthy();
+      await show(true);
+      if (part === "minute") await press(action, "ArrowRight");
+      else await act(() => action.click());
+      expect(popup(), kind).toBeNull();
+      await typePart(part, "19");
+      await press(segment(part), "ArrowUp");
+      await act(() => trigger().click());
+      expect(changed, kind).not.toHaveBeenCalled();
+      expect(value(), kind).toBe(original);
+      expect(popup(), kind).toBeNull();
+      await show(false);
+      expect(popup(), kind).toBeNull();
+      expect(value(), kind).toBe(original);
+      await act(() => segment(part).focus());
+      await press(segment(part), "ArrowUp");
+      expect(changed, kind).toHaveBeenCalledOnce();
+    }
+  },
+);
+
+test("B13 外部属性按钮打开的日历在撤权时通知原入口关闭，重新授权不自动打开", async () => {
+  const close = vi.fn();
+  function Property({ writable }: { writable: boolean }) {
+    const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button ref={setAnchor} onClick={() => setOpen(true)}>
+          修改日期属性
+        </button>
+        <CalendarDateField
+          label="截止"
+          value="2026-12-17"
+          readOnly={!writable}
+          calendar={{
+            anchor,
+            open,
+            onOpenChange(next) {
+              close(next);
+              setOpen(next);
+            },
+          }}
+        />
+      </>
+    );
+  }
+  await act(() => root.render(<Property writable />));
+  await act(() => container.querySelector("button")!.click());
+  expect(document.querySelector(".hu-date-popover")).toBeTruthy();
+  await act(() => root.render(<Property writable={false} />));
+  expect(close.mock.calls).toEqual([[false]]);
+  expect(document.querySelector(".hu-date-popover")).toBeNull();
+  await act(() => root.render(<Property writable />));
+  expect(document.querySelector(".hu-date-popover")).toBeNull();
+});
+
 test("提交时本地时刻缺口不会把上一次有效值当成当前输入", async () => {
   const initial: HostDateTime = { kind: "instant", value: "2026-03-08T06:30:00.000Z" };
   const updated = vi.fn();
