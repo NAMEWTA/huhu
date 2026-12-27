@@ -161,6 +161,54 @@ async function openPrompt() {
   expect(prompt()).not.toBeNull();
 }
 
+test("B14 受管文件合计与索引分开，截断、筛选和读取失败都不误报总量", async () => {
+  const read = fixture.read.getMockImplementation()!;
+  let unavailable = false;
+  fixture.read.mockImplementation(async (id, name) => {
+    if (name === "vault.managedFiles") {
+      if (unavailable) throw new Error("合成列表暂不可读");
+      return {
+        truncated: true,
+        files: [
+          { path: "正文.md", domain: "notes", size: 512, mtimeMs: 1 },
+          { path: "清单.json", domain: "tasks", size: 1024, mtimeMs: 2 },
+        ],
+      };
+    }
+    if (name === "vault.info")
+      return { name: "合成资料库", counts: { files: 31, notes: 17 }, indexing: false, readOnly: false };
+    return read(id, name);
+  });
+  await mount();
+  await act(async () => {});
+  const metrics = () =>
+    [...container.querySelectorAll(".shell-storage-metrics strong")].map((node) => node.textContent);
+  expect(metrics()).toEqual(["2", "1.5 KB"]);
+  expect(container.textContent).toContain("仅统计已返回的受管文件");
+  const domain = container.querySelector<HTMLSelectElement>('[data-testid="storage-domain"]')!;
+  await act(async () => {
+    domain.value = "tasks";
+    domain.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(message("storage-browser")).toContain("清单.json");
+  expect(message("storage-browser")).not.toContain("正文.md");
+  expect(metrics()).toEqual(["2", "1.5 KB"]);
+  await click(storageTab("索引与恢复"));
+  expect(message("storage-counts")).toBe("31 个文件 · 17 篇笔记已建立索引");
+  expect(metrics()).toEqual(["2", "1.5 KB"]);
+  await click(storageTab("文件结构"));
+  unavailable = true;
+  await act(async () => queries.invalidateQueries({ queryKey: queryKey("a", "vault.managedFiles", {}) }));
+  expect(message("storage-browser")).toContain("合成列表暂不可读");
+  expect(metrics()).toEqual(["—", "—"]);
+  expect(container.textContent).not.toContain("仅统计已返回的受管文件");
+  unavailable = false;
+  const retry = [...container.querySelectorAll("button")].find((node) => node.textContent === "重试读取文件列表")!;
+  await click(retry);
+  expect(metrics()).toEqual(["2", "1.5 KB"]);
+  expect(fixture.write).not.toHaveBeenCalled();
+});
+
 test("B14 备份提示与日期设置走同一保护队列，回读成功后重开仍保留已保存值", async () => {
   const first = deferred<Settings>();
   const second = deferred<Settings>();
