@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as paletteModel from "../src/command-palette/palette-model.js";
 import {
   CommandPalette,
   ContributionRegistry,
@@ -237,7 +238,13 @@ test("Q2-A 初始是放大镜，点击后仅一个居中原生对话框聚焦输
   await mount();
   expect(panel()).toBeNull();
   expect(toggle().getAttribute("aria-expanded")).toBe("false");
-  await act(async () => toggle().click());
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  try {
+    await act(async () => toggle().click());
+    expect(focus.mock.contexts).toEqual([input()]);
+  } finally {
+    focus.mockRestore();
+  }
   expect(panel()).not.toBeNull();
   expect(panel()!.getAttribute("role")).toBe("search");
   expect(document.activeElement).toBe(input());
@@ -506,6 +513,22 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
   await act(async () => hit.click());
   expect(opened).toEqual([result]);
   expect(panel()).toBeNull();
+});
+
+test("没有扩展和远端命中时，移动选中项复用排序，修改查询仍更新候选", async () => {
+  await mount(null);
+  await modK();
+  const rank = vi.spyOn(paletteModel, "rankItems");
+  try {
+    await key(input(), { key: "ArrowDown" });
+    expect(host.querySelector('[role="option"][aria-selected="true"] strong')?.textContent).toBe("邮件");
+    expect(rank).not.toHaveBeenCalled();
+    await type("邮");
+    expect(rank).toHaveBeenCalled();
+    expect(options()).toEqual(["邮件"]);
+  } finally {
+    rank.mockRestore();
+  }
 });
 
 test("键盘移动选中项会把它滚进可视区（nearest），鼠标悬停不触发", async () => {

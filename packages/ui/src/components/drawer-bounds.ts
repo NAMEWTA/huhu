@@ -6,18 +6,20 @@ export function observeDrawerBounds(dialog: HTMLDialogElement) {
   // includes the native overlay and may grow with density or window zoom.
   const titlebar = (dialog.closest(".hu-app") ?? doc).querySelector<HTMLElement>(".hu-app > header[data-platform]");
   const measure = () => {
+    let chrome: string | undefined;
     if (titlebar) {
       const bottom = titlebar.getBoundingClientRect().bottom;
-      const height =
+      chrome =
         bottom > 0
           ? `${Math.ceil(bottom)}px`
           : getComputedStyle(titlebar).getPropertyValue("--shell-window-height").trim() || "40px";
-      dialog.style.setProperty("--hu-drawer-chrome", height);
     }
     if (viewport) {
-      dialog.style.setProperty("--hu-drawer-viewport-top", `${viewport.offsetTop}px`);
-      dialog.style.setProperty("--hu-drawer-viewport-bottom", `${viewport.offsetTop + viewport.height}px`);
+      const { offsetTop, height } = viewport;
+      dialog.style.setProperty("--hu-drawer-viewport-top", `${offsetTop}px`);
+      dialog.style.setProperty("--hu-drawer-viewport-bottom", `${offsetTop + height}px`);
     }
+    if (chrome) dialog.style.setProperty("--hu-drawer-chrome", chrome);
   };
   measure();
   const observer = titlebar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;

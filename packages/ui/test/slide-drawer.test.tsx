@@ -145,15 +145,26 @@ test("桌面抽屉按实际标题栏下缘避让，缩放和软键盘变化重�
   rect(titlebar, { left: 0, right: 640, top: 0, bottom: 56 });
   resize();
   expect(chrome()).toBe("56px");
-  viewport.height = 390;
+  // Read viewport geometry against one frame of bounds, before writing any new inset.
+  const previousBounds: string[][] = [];
+  Object.defineProperty(viewport, "height", {
+    get() {
+      previousBounds.push([chrome(), drawer.style.getPropertyValue("--hu-drawer-viewport-top")]);
+      return 390;
+    },
+  });
+  rect(titlebar, { left: 0, right: 640, top: 0, bottom: 60 });
   viewport.offsetTop = 60;
   viewport.dispatchEvent(new Event("resize"));
+  expect(previousBounds).toEqual([["56px", "0px"]]);
+  expect(chrome()).toBe("60px");
   expect(drawer.style.getPropertyValue("--hu-drawer-viewport-top")).toBe("60px");
   expect(drawer.style.getPropertyValue("--hu-drawer-viewport-bottom")).toBe("450px");
   await render({ open: false }, "reduced");
   expect(disconnect).toHaveBeenCalled();
-  viewport.height = 500;
+  viewport.offsetTop = 100;
   viewport.dispatchEvent(new Event("resize"));
+  expect(previousBounds).toHaveLength(1);
   expect(drawer.style.getPropertyValue("--hu-drawer-viewport-bottom")).toBe("450px");
 });
 

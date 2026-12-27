@@ -41,6 +41,7 @@ export interface CommandPaletteProps {
 
 const noSubscription = () => () => {};
 const closedRegistry = () => null;
+const noPluginCommands: readonly ExternalCommandRef[] = [];
 
 /** Global shortcuts remain available while the native dialog is closed. */
 export function CommandPalette(props: CommandPaletteProps) {
@@ -175,12 +176,6 @@ export function CommandPalette(props: CommandPaletteProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close, setOpen, ui, newNote, otherDialog]);
-  useLayoutEffect(() => {
-    if (open) {
-      inputRef.current?.focus({ preventScroll: true });
-      return;
-    }
-  }, [open]);
   // 点击外部或焦点离开面板：干净收起。窗口失焦（relatedTarget 为空）不算离开。
   useEffect(() => {
     if (!open) return;
@@ -206,7 +201,9 @@ export function CommandPalette(props: CommandPaletteProps) {
   const [extensionAttempt, refreshExtensions] = useState(0);
   const [extensionFailed, setExtensionFailed] = useState(false);
   const pluginCommands =
-    pluginList?.owner === client && pluginList?.snapshot === snapshot ? (pluginList?.items ?? []) : [];
+    pluginList?.owner === client && pluginList?.snapshot === snapshot
+      ? (pluginList?.items ?? noPluginCommands)
+      : noPluginCommands;
   const canExtend = access.allows("plugins.commands.list") && access.allows("plugins.commands.run");
   // 换了客户端（切 Vault / 端点）就立刻放掉旧端点的命令，新清单回来之前不显示也不执行它们
   useLayoutEffect(() => {

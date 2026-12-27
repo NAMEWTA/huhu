@@ -5,6 +5,8 @@ import { LatestOnly, type PaletteItem } from "./palette-model.js";
 import { paletteHits, paletteQuery, wantsSearch } from "./palette-query.js";
 import { searchItems } from "./palette-results.js";
 
+const noResults: readonly PaletteItem[] = [];
+
 export function usePaletteSearch(
   { registry, ui, client, onOpenResult, capabilities }: CommandPaletteProps,
   snapshot: ContributionSnapshot | null,
@@ -75,7 +77,7 @@ export function usePaletteSearch(
   return {
     accessDenied,
     query,
-    results: results?.owner === owner ? results.items : [],
+    results: results?.owner === owner ? results.items : noResults,
     searching,
     failed,
     access: owner,
