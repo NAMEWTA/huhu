@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
+import { createUploadRestores } from "./package-upload.js";
 import path from "node:path";
 import { errors, isKnowledgeWikiPath, isWorkbenchCaller, PackageProgressSnapshotSchema } from "@huhu/contracts";
 import {
@@ -22,6 +23,7 @@ import {
 import { z } from "zod";
 import type { CapabilityContext, CapabilityRegistry } from "./define.js";
 import type { AuthorizedDownload, AuthorizedUpload } from "../server/transfer-handles.js";
+import type { Dispatcher } from "../dispatcher.js";
 import type { WebSessionPrincipal } from "../server/web-sessions.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
 import { createPackageProgress, type PackageProgressHandle } from "./package-progress.js";
@@ -55,6 +57,7 @@ type PackageOptions = {
   prepareStaging?: PreparePackageStaging;
   browserTransfers?: {
     principal(caller: string, subject: string): WebSessionPrincipal | null;
+    dispatch: Dispatcher["call"];
     issue(transfer: AuthorizedDownload | AuthorizedUpload): string;
   };
 };
@@ -298,7 +301,8 @@ export function registerPackageCapabilities(
     });
     const browserOptions = { ...browserPackage, timeoutMs: 30 * 60_000 } as const;
     const browserInput = z.strictObject({ filename: zipLeaf, includeAttachments: z.boolean().default(true) });
-    const { issue } = browserTransfers;
+    const { issue, dispatch } = browserTransfers;
+    const uploads = createUploadRestores(dispatch);
     offs.push(
       registerKernelCapability(registry, {
         ...browserOptions,
@@ -322,6 +326,7 @@ export function registerPackageCapabilities(
       }),
       registerKernelCapability(registry, {
         ...browserOptions,
+        ...durableExternal,
         name: "vault.browserPackage.save",
         scope: "admin",
         input: browserInput,
@@ -407,12 +412,24 @@ export function registerPackageCapabilities(
       }),
       registerKernelCapability(registry, {
         ...browserOptions,
+        ...durableExternal,
         name: "vault.browserPackage.restore",
         scope: "admin",
-        input: z.strictObject({ filename: zipLeaf, version: z.string(), restoreName: leaf }),
+        input: z.union([
+          z.strictObject({ filename: zipLeaf, version: z.string(), restoreName: leaf }),
+          z.strictObject({ uploadId: packageId }),
+        ]),
         output: restoreReport,
-        handler(c, { filename, version, restoreName }) {
-          const { subject } = webSession(c);
+        handler(c, input) {
+          const session = webSession(c);
+          if ("uploadId" in input) {
+            const pending = uploads.claim(input.uploadId, session);
+            vault.files.assertWritable();
+            if (lexists(pending.target)) throw errors.invalidInput("服务器恢复目标已存在");
+            return trackedRestore(c, pending.file, pending.target, c.signal, session);
+          }
+          const { filename, version, restoreName } = input;
+          const { subject } = session;
           const directory = packageDirectory(vault, "web", subject, false);
           const archive = path.join(directory, filename);
           const saved = savedArchive(archive);
@@ -433,20 +450,25 @@ export function registerPackageCapabilities(
           const directory = packageDirectory(vault, "web", session.subject, true);
           const target = path.join(directory, restoreName);
           if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
-          return {
-            handle: issue({
-              direction: "upload",
-              session,
-              maxBytes: maxUploadBytes,
-              expectedSize: bytes,
-              async complete(file, signal) {
-                signal.throwIfAborted();
-                vault.files.assertWritable();
-                if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
-                return restoreReport.parse(await trackedRestore(c, file.path, target, signal, session));
-              },
-            }),
-          };
+          const handle = issue({
+            direction: "upload",
+            session,
+            maxBytes: maxUploadBytes,
+            expectedSize: bytes,
+            async incomplete() {
+              await uploads.settle({ file: null, target, session }, handle, c.idempotencyKey, session.signal);
+            },
+            async complete(file, signal) {
+              const result = await uploads.settle(
+                { file: file.path, target, session },
+                handle,
+                c.idempotencyKey,
+                signal,
+              );
+              return restoreReport.parse(result);
+            },
+          });
+          return { handle };
         },
       }),
     );

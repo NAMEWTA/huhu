@@ -21,6 +21,8 @@ export type AuthorizedUpload = TransferOwner & {
   direction: "upload";
   maxBytes: number;
   expectedSize?: number;
+  /** The handle was consumed but no complete file was submitted. */
+  incomplete?(): Promise<void>;
   /** Consume the complete private file before returning. The handler owns its cleanup. */
   complete(file: StagedUpload, signal: AbortSignal): Promise<unknown>;
 };

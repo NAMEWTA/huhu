@@ -6,6 +6,7 @@ import {
   isCredentialFile,
   registerPackageCapabilities,
   type CapabilityRegistry,
+  type Dispatcher,
   type PluginManager,
 } from "@huhu/kernel";
 import type { KnowledgeWriter } from "@huhu/plugin-notes/engine";
@@ -21,6 +22,7 @@ export function registerPackageHooks(
   getService: BuiltinEngineContext["getService"],
   getPlugins: () => PluginManager,
   getPublicAccess: () => BuiltinEngineContext["publicAccess"],
+  dispatch: Dispatcher["call"],
 ) {
   const homecli = builtins.homecli.backupParticipant.snapshot;
   const ledger = builtins.ledger.backupParticipant.snapshot;
@@ -30,6 +32,7 @@ export function registerPackageHooks(
   const notes = builtins.notes.backupParticipant.snapshot;
   registerPackageCapabilities(registry, vault, {
     browserTransfers: {
+      dispatch,
       principal: (caller, subject) => getPublicAccess().principal(caller, subject),
       issue: (transfer) => getPublicAccess().handles.issue(transfer),
     },
