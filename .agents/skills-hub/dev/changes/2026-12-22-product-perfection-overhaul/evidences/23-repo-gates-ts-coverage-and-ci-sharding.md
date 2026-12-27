@@ -1,5 +1,13 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 原行数门槛复测
+
+`5b25e07e1` 的 plugin-notes、editor 和 kernel 类型检查、桌面与 Web 构建通过。运行 pnpm check:source-size，forget.ts 达 621 行，超出冻结上限 614。未变更基线或阈值。`ea742a711` 使冲突保稿、已发布页面及两份草稿复用同一个完整生成区替换函数。forget.ts 为 613 行。按同一命令复测 2005 个文件通过。独立桌面运行 note-document-write-readiness 36/36、knowledge-wiki.engine 精确遗忘与备份回读 1/1，随后 plugin-notes 类型检查通过。
+
+## 2026-12-28 · 历史用例最新结果
+
+同一历史清单按文件和完整标题逐例取最近一次实际执行结果。Windows 独立桌面单 worker，覆盖 126/126，通过 126，未跑、缺失和仍失败均 0。末项 M09a 在 `5185096e6` 仍拒读，修复与回归见 [A06](06-notes-inline-find-plaintext-and-editor-fixes.md)。`82be8685b` 真实桌面合成库完整流程 1/1，文件为 tests/e2e/knowledge/wiki-first-build.spec.ts。不同提交的定向回归只用于排除已知失败，不抵扣统一产品提交上的全量套件。
+
 ## 2026-12-28 · 历史失败复测和新增断言
 
 Windows 独立桌面，干净分离检出，Playwright 单 worker。按历史文件和标题取最近结果，`f1f3213a4` 125/126，只有 UX03 H5 抽屉仍失败。Wiki 保稿至冲突提示、文件菜单取消后再选择附件、计划时区和 mo11 分别通过。版本间回归及新断言单独登记。
