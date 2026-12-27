@@ -22,6 +22,7 @@ import { PageListProvider } from "../src/vendor/open-knowledge/app/src/component
 import { SidebarProvider } from "../src/vendor/open-knowledge/app/src/components/ui/sidebar";
 import { TooltipProvider } from "../src/vendor/open-knowledge/app/src/components/ui/tooltip";
 import {
+  emitFileTreeMenuActionDelete,
   emitFileTreeMenuActionDuplicate,
   emitFileTreeMenuActionImportTemplate,
   emitFileTreeMenuActionRename,
@@ -61,6 +62,122 @@ function renderTree(query: QueryClient, children: ReactNode) {
   );
 }
 
+function inlineFolderTree(entries: HostFsEntry[]) {
+  const createFolder = vi.fn(async ({ path }: { path: string }) => {
+    if (entries.some((entry) => entry.path === path)) throw new Error("目录名已占用");
+    entries.push({ ...newEntry(path), kind: "dir" });
+    return { path };
+  });
+  const request = createHostFetch(
+    filesRoutes({
+      list: async () => ({ entries: [...entries] }),
+      isDisplayHidden: () => false,
+      showHidden: () => true,
+      createPage: vi.fn(),
+      createFolder,
+      duplicate: vi.fn(),
+      rename: vi.fn(),
+      workspace: () => ({ root: "/vault", separator: "/" }),
+    }),
+  );
+  const writes: string[] = [];
+  const stop = attachOkFetch((url, init) => {
+    if (init?.method === "POST") writes.push(String(url));
+    return request(url, init);
+  });
+  const query = new QueryClient();
+  const tree = createRef<FileTreeHandle>();
+  const onDelete = vi.fn();
+  const root = () => document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot;
+  const input = () => root()?.querySelector("input");
+  const begin = async () => {
+    await act(async () => tree.current!.startCreating("folder", ""));
+    await waitFor(() => expect(input()).toBeInstanceOf(HTMLInputElement));
+    return input()!;
+  };
+  const view = renderTree(
+    query,
+    <>
+      <FileTree ref={tree} requestSystemDelete={onDelete} />
+      <Toaster />
+    </>,
+  );
+  return {
+    entries,
+    createFolder,
+    onDelete,
+    writes,
+    root,
+    input,
+    begin,
+    view,
+    close() {
+      cleanup();
+      query.clear();
+      stop();
+      window.location.hash = "";
+    },
+  };
+}
+
+test("文件夹行内创建只在提交时写一次，取消、切走和文件删除均不调用上游清理", async () => {
+  const { entries, createFolder, onDelete, writes, root, input, begin, view, close } = inlineFolderTree([
+    newEntry(path),
+  ]);
+  try {
+    await waitFor(() => expect(root()?.querySelector('[data-item-path="source.md"]')).toBeInstanceOf(HTMLElement));
+    const first = await begin();
+    expect(writes).toEqual([]);
+    fireEvent.keyDown(first, { key: "Escape" });
+    await waitFor(() => expect(input()).toBeNull());
+    expect(createFolder).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    const blank = await begin();
+    fireEvent.input(blank, { target: { value: "   " } });
+    fireEvent.keyDown(blank, { key: "Enter" });
+    if (input()) fireEvent.keyDown(input()!, { key: "Escape" });
+    await waitFor(() => expect(input()).toBeNull());
+    expect(writes).toEqual([]);
+
+    const next = await begin();
+    const name = next.value;
+    expect(name).toBe("New Folder");
+    fireEvent.keyDown(next, { key: "Enter" });
+    await waitFor(() => expect(createFolder).toHaveBeenCalledExactlyOnceWith({ path: name }));
+    await waitFor(() => expect(input()).toBeNull());
+    await act(async () => emitFileTreeMenuActionDelete(target));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledExactlyOnceWith([path]));
+    await begin();
+    view.unmount();
+    expect(writes).toEqual(["/api/create-folder"]);
+    expect(entries.map(({ path }) => path)).toEqual([path, name]);
+    expect(onDelete).toHaveBeenCalledOnce();
+  } finally {
+    close();
+  }
+});
+
+test("空目录在命名时出现同名文件夹，冲突后不删除外部新建的对象", async () => {
+  const { entries, createFolder, onDelete, writes, begin, close } = inlineFolderTree([]);
+  try {
+    await waitFor(() => expect(document.querySelector(".file-tree-empty-text")).not.toBeNull());
+    const field = await begin();
+    expect(writes).toEqual([]);
+    const taken = "外部目录";
+    entries.push({ ...newEntry(taken), kind: "dir" });
+    fireEvent.input(field, { target: { value: taken } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByText("目录名已占用");
+    expect(createFolder).toHaveBeenCalledExactlyOnceWith({ path: taken });
+    expect(writes).toEqual(["/api/create-folder"]);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(entries.map(({ path }) => path)).toEqual([taken]);
+  } finally {
+    close();
+  }
+});
+
 test.each(["web", "desktop"])("%s 文件树初次列举、窗口恢复和打开路径菜单均不探测外部代理", async (host) => {
   const detectProtocol = vi.fn(async () => ({ installed: false }));
   const list = vi.fn(async () => ({ entries: [newEntry(path)] }));
@@ -84,7 +201,7 @@ test.each(["web", "desktop"])("%s 文件树初次列举、窗口恢复和打开�
   const query = new QueryClient();
   vi.stubGlobal("okDesktop", host === "desktop" ? { platform: "win32", shell: { detectProtocol } } : undefined);
   try {
-    renderTree(query, <FileTree />);
+    renderTree(query, <FileTree requestSystemDelete={vi.fn()} />);
     const row = () =>
       document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot?.querySelector(`[data-item-path="${path}"]`);
     await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
@@ -173,6 +290,7 @@ test.each([
   async ({ endpoint, invoke, result, toast, createFolder, rename, listing, upload, workspace }) => {
     for (const failed of [true, false]) {
       const folders: string[] = [];
+      const folderWrites: string[] = [];
       const tree = createRef<FileTreeHandle>();
       const row = (path: string) =>
         document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot?.querySelector(`[data-item-path="${path}"]`) ?? null;
@@ -224,6 +342,7 @@ test.each([
       let listed = false;
       const stop = attachOkFetch(async (input, init) => {
         const response = await hostFetch(input, init);
+        if (createFolder && init?.method === "POST") folderWrites.push(String(input));
         if (String(input).startsWith("/api/documents?showAll=true")) {
           listed = true;
           if (listing) responses.push(response.clone());
@@ -235,7 +354,7 @@ test.each([
         renderTree(
           query,
           <>
-            <FileTree ref={tree} />
+            <FileTree ref={tree} requestSystemDelete={vi.fn()} />
             <Toaster />
           </>,
         );
@@ -266,13 +385,14 @@ test.each([
             else invoke!();
           });
         }
-        if (rename) {
+        if (rename || createFolder) {
           const input = await waitFor(() => {
             const field = document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot?.querySelector("input");
             expect(field).toBeInstanceOf(HTMLInputElement);
             return field!;
           });
-          fireEvent.input(input, { target: { value: "renamed" } });
+          if (createFolder) expect(responses).toHaveLength(0);
+          fireEvent.input(input, { target: { value: createFolder ? "项目目录" : "renamed" } });
           fireEvent.keyDown(input, { key: "Enter" });
         }
         await waitFor(() => expect(responses.map(({ status }) => status)).toContain(failed ? 500 : 200));
@@ -288,7 +408,7 @@ test.each([
           } else if (listing) {
             await waitFor(() => expect(row(path)).not.toBeNull());
           } else if (createFolder) {
-            expect(folders).toHaveLength(1);
+            expect(folders).toEqual(["项目目录"]);
             await waitFor(() => expect(row(`${folders[0]}/`)).not.toBeNull());
           } else if (result) {
             await waitFor(() => expect(row(result)).not.toBeNull());
@@ -299,6 +419,7 @@ test.each([
           }
           expect(screen.queryByText(failure)).toBeNull();
         }
+        if (createFolder) expect(folderWrites).toEqual(["/api/create-folder"]);
       } finally {
         cleanup();
         query.clear();
@@ -348,7 +469,7 @@ test("B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长
             >
               <PageListProvider>
                 <SidebarProvider>
-                  <FileTree />
+                  <FileTree requestSystemDelete={vi.fn()} />
                 </SidebarProvider>
               </PageListProvider>
             </DocumentProvider>
