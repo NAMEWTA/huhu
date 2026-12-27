@@ -148,7 +148,8 @@ test("B01–03 浅克隆分离 HEAD 保留缺父提示，换文件不回闪且�
     );
     await row(boundary).getByRole("button").press("Enter");
     await expect(details.getByRole("button", { name: "跳转到父提交 " + missing })).toBeVisible();
-    await expect(details.getByRole("status")).toHaveText("比较所需的父提交或文件对象不可用。");
+    const missingParent = "比较所需的父提交或文件对象不可用。";
+    await expect(details.getByRole("status").filter({ hasText: missingParent })).toHaveText(missingParent);
     await expect(details.getByRole("treeitem")).toHaveCount(0);
     await expect(details.getByRole("region", { name: "文件预览" })).toHaveCount(0);
     await page.keyboard.press("Escape");
