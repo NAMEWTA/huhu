@@ -50,16 +50,17 @@ export function usePlanFocus(
   const returnFocusRef = {
     get current() {
       const origin = invoker.current;
-      if (!active || !origin || origin.engine !== engine || origin.planId !== shownId) return null;
-      const { control, planId } = origin;
+      if (!active || !shownId || (origin && origin.engine !== engine)) return null;
+      // A link from another module may open the inspector without a local click.
+      const control = origin?.planId === shownId ? origin.control : null;
       if (
         control &&
         panel.current?.contains(control) &&
-        control.closest<HTMLElement>("[data-plan-id]")?.dataset.planId === planId &&
+        control.closest<HTMLElement>("[data-plan-id]")?.dataset.planId === shownId &&
         !control.matches(":disabled")
       )
         return control;
-      return planOpener(panel.current, planId) ?? fallback.current;
+      return planOpener(panel.current, shownId) ?? fallback.current;
     },
   };
   function closed() {
