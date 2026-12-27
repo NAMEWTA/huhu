@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-27 18:09 · 末行提醒、编辑器回焦和批注路由
+
+整合线 ccebc2cfd。[末行触控](source/windows-reminder-touch-13602d6f4.json)、[编辑器 10 项](source/windows-journeys-ccebc2cfd.json)与[焦点三次复测](source/windows-editor-focus-ccebc2cfd.json)通过。18:07 回读 101 个远端分支、23 个标签，整合线远端 51ccc1169，main 两端 e39ebed98。[418 行开发与修复分支](source/delivery-branches-20261226.tsv)均能追至整合线，尚未合入两端主线。继续核对 A14、A12 和 [E3 超限](source/windows-e13-5c00656c8.json)，接 A23 工程门禁与 A24 同版终验。无新推送或 Actions。
+
 ## 2026-12-27 17:48 · 文件树抽屉菜单、界面职责和手册
 
 整合 a9125f500。[15 处职责违规已复验](source/windows-unit-dfe301542.json)，[八组触控文件树](source/windows-vault-files-appearance-89b593d64.json)与[两张手册新图](source/windows-journeys-02d0e5692.json)已核对。[分支登记](source/delivery-branches-20261226.tsv)413 行，尚未进入两端主线。先续 [B12/13 末行触摸](source/windows-journeys-a9125f500.json)和 E3 编辑器回调隔离，A12、A14、E3 及终验仍开放。未启动外部工作流。

@@ -1,0 +1,77 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v216-menu",
+      "sha256": "b224046865cb0c69a3b9c7557612799f4f352d59f0a984b371b7373f79ee1ca8",
+      "file": "plugins/notes/test/note-editor-menu-render.test.tsx",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "blob": "b00459c21d52f24d907f398c1e327f279b1c9533",
+      "counts": {
+        "passed": 7
+      }
+    },
+    {
+      "label": "v216-dialogs",
+      "sha256": "c181a6f2e3bd6a07bcf74611f4b091b4a842e4bb8292b8b5d22f443edbb5b21d",
+      "file": "plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "blob": "2a8da8c9f3939c84d69ec330f73bf1ac131bb362",
+      "counts": {
+        "passed": 11
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c216-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/src/ui/NotesModule.tsx plugins/notes/src/ui/notes-dialog-actions.ts plugins/notes/test/note-editor-menu-render.test.tsx plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c216-format",
+      "sha256": "d0ae92aead781d15210547a1a7f6cf023c5d4a8482f956a120db5b5e8c512137",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check plugins/notes/src/ui/NotesModule.tsx plugins/notes/src/ui/notes-dialog-actions.ts plugins/notes/test/note-editor-menu-render.test.tsx plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c216-size",
+      "sha256": "0b03fd763bc4fd73da75e03ef294764de32f7b746afe33dfa193b8ffa78c7b77",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c216-notes",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/notes/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-216",
+      "sha256": "29a0f59bf935bc31d15a62b7cc99f9909a2d03040328c16502f5e357dff4c761",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-216",
+      "sha256": "4e150ff3bdc7515d4c93f45bbbbcf82fb3d9b8700bc1a9514886b3f47bfc0c75",
+      "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

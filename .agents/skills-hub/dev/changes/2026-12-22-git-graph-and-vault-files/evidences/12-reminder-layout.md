@@ -62,3 +62,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
 [dece0fea3 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dece0fea3.json)、[390×568 受邀 Web 触控首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dece0fea3.json)。末行已在视口内，第一次点编辑后未出现表单。增加滚动结束等待后，[a9125f500 静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-a9125f500.json)通过，[复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)在等待滚动结束事件时失败。未到四时段拖动与双端重开。继续按触摸事件与实际滚动位置定位，不以鼠标或重新填值补足。
+
+## 2026-12-27 · 18:09 · 末行提醒、编辑器回焦和批注路由
+
+[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)出现在第二次滑动。受邀 Web 在 390×568 操作 12 条提醒时，列表到了底部 334 px，浏览器发出 touchend，未再发 scrollend。3f5b166fe 合入 13602d6f4。测试按真实末行位置和触摸释放判断，尚有位移时等待滚动完成，抬手前停稳八帧。没有加时或重复点按。[检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-13602d6f4.json)和[原旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-13602d6f4.json)通过，使用 191269eb4 产物。[手势与回读](../../2026-12-22-workbench-delivery-program/source/windows-reminder-touch-13602d6f4.json)含原失败和成功事件。末行取消嵌套日历、取消编辑后回焦。连续一次可信指针拖过 07:15、13:30、18:00 和 19:00，台北资料库、洛杉矶浏览器，一次写入对应 UTC 11:00。其余十一条标识与修订不变。浏览器刷新、桌面重开后回读。只代表这组尺寸和设置。

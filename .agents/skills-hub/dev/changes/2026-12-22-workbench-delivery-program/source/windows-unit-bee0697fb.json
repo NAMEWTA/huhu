@@ -1,0 +1,43 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v214-dialogs",
+      "sha256": "aa4be42d3333ffeccd123ee7078cc4a923a2a58303c17384c6407916d64c597c",
+      "file": "plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "commit": "bee0697fb04307e6574c22b5055e6d1fde75314d",
+      "blob": "1cd0a750c8fa99e1723838f0f15d40c1576d353e",
+      "counts": {
+        "passed": 10
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c214-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "bee0697fb04307e6574c22b5055e6d1fde75314d",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/src/ui/NotesModule.tsx tests/e2e/knowledge/notes-ux.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c214-format",
+      "sha256": "a0b3552dbff8a36662d00dcb84edfee2e3f41d91aee0bd9bd538740ac2a1f2d3",
+      "commit": "bee0697fb04307e6574c22b5055e6d1fde75314d",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check plugins/notes/src/ui/NotesModule.tsx tests/e2e/knowledge/notes-ux.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c214-size",
+      "sha256": "d23f4350254361ce805946498bfd486c35436a1a51b45134067aa395cdc74026",
+      "commit": "bee0697fb04307e6574c22b5055e6d1fde75314d",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "failed",
+      "summary": "NotesModule.tsx 859 > 856 LF"
+    }
+  ]
+}

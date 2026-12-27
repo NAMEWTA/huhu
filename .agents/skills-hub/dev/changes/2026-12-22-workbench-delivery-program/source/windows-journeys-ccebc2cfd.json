@@ -1,0 +1,140 @@
+{
+  "commit": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+  "build": "ccebc2cfd4d9240e696ccb60e0b0803e97d481d3",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w216-focus",
+      "stats": {
+        "startTime": "2026-12-27T10:06:22.816Z",
+        "duration": 20345.077,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "d1ca197a50eca81e1e0c65462fc1e988f130fe0ac7b6ea494e03faa4ee05218e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/notes-ux.spec.ts",
+          "specBlob": "ffe23cb7433c1e0287c9a13d0379e8a690791e70",
+          "line": 83,
+          "name": "Notes 新建、源码撤销、换色保留选区、菜单回焦与关联任务",
+          "result": "passed",
+          "ms": 8686,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-persistence.spec.ts",
+          "specBlob": "35fd12dc48460a67adb07e67cda941e5c7356168",
+          "line": 12,
+          "name": "H01 关闭无编辑笔记零次保存，单次输入只保存一次，重开读取同一内容",
+          "result": "passed",
+          "ms": 5258,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-persistence.spec.ts",
+          "specBlob": "35fd12dc48460a67adb07e67cda941e5c7356168",
+          "line": 54,
+          "name": "C05 坏 YAML 保留原文，使用源码入口修好并关闭重开后属性恢复",
+          "result": "passed",
+          "ms": 5230,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w216-comments",
+      "stats": {
+        "startTime": "2026-12-27T10:06:45.105Z",
+        "duration": 19976.962,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "a4a9536e282400cb1b14de445cae4025f5240c614360c61517828dc7954e2245",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 64,
+          "name": "D01/D02：选区批注进真实存储，取消不留伪线程；选区浮层有背景，删除无需二次确认",
+          "result": "passed",
+          "ms": 4926,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 179,
+          "name": "D06：改名后评论仍绑定同一笔记；批注在重开应用后仍锚定",
+          "result": "passed",
+          "ms": 4912,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 246,
+          "name": "D05 flush 确实在途时继续编辑，过期选区须重选，重选后磁盘锚点匹配版本",
+          "result": "passed",
+          "ms": 4431,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 308,
+          "name": "D02 只读 Vault 内可查看和定位已有线程，评论操作与磁盘写入均被拒绝",
+          "result": "passed",
+          "ms": 4682,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w216-session",
+      "stats": {
+        "startTime": "2026-12-27T10:07:06.906Z",
+        "duration": 21400.840999999997,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "308de1ddefda7b9dc4e1830dd47a747411eb78210689395fc6d803399bf0ea68",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "8c39d87fcdc03970bdd1a228a96fdc85731fc2bb",
+          "line": 247,
+          "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+          "result": "passed",
+          "ms": 5879,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "8c39d87fcdc03970bdd1a228a96fdc85731fc2bb",
+          "line": 826,
+          "name": "B09：等待富文本和源码写入回执才切模式，三种视图共用属性和正文",
+          "result": "passed",
+          "ms": 4897,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "8c39d87fcdc03970bdd1a228a96fdc85731fc2bb",
+          "line": 1187,
+          "name": "C06 切换资料库前从尚未报告修改的编辑器收集输入",
+          "result": "passed",
+          "ms": 9570,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

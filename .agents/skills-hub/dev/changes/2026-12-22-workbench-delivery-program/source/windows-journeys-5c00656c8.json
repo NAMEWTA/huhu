@@ -1,0 +1,72 @@
+{
+  "commit": "5c00656c857f23578222af8e1d1b647dcdaa8697",
+  "build": "5c00656c857f23578222af8e1d1b647dcdaa8697",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w212-note",
+      "stats": {
+        "startTime": "2026-12-27T09:55:55.329Z",
+        "duration": 22651.442,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "b114293fcb5dfeb7eecb2be1b46145c230c94b0cab1ab5d04ed02c7a82abb587",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/notes-ux.spec.ts",
+          "specBlob": "8a70eab0c80491d21e8b9b768e6c83e945a15d0d",
+          "line": 83,
+          "name": "Notes 新建、源码撤销、换色保留选区、菜单回焦与关联任务",
+          "result": "failed",
+          "ms": 10399,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-persistence.spec.ts",
+          "specBlob": "35fd12dc48460a67adb07e67cda941e5c7356168",
+          "line": 12,
+          "name": "H01 关闭无编辑笔记零次保存，单次输入只保存一次，重开读取同一内容",
+          "result": "passed",
+          "ms": 5280,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-persistence.spec.ts",
+          "specBlob": "35fd12dc48460a67adb07e67cda941e5c7356168",
+          "line": 54,
+          "name": "C05 坏 YAML 保留原文，使用源码入口修好并关闭重开后属性恢复",
+          "result": "passed",
+          "ms": 5284,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w212-vault",
+      "stats": {
+        "startTime": "2026-12-27T09:56:19.869Z",
+        "duration": 48606.538,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "b308f1bc0358376ea85069e0917204726ad4eef9ef9a4f6745f2c709ef31fe09",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/vault-files-appearance.spec.ts",
+          "specBlob": "a2380c0096a342597dd056d6ded5f60fadb36e3e",
+          "line": 296,
+          "name": "B06–B10 受邀 Web 八组外观下触控文件树、规则、标签、多选与附件",
+          "result": "passed",
+          "ms": 47445,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}
