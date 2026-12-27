@@ -91,6 +91,25 @@ test.skipIf(process.platform !== "win32" && process.platform !== "linux")(
   },
 );
 
+test("构建压缩的三位十六进制色仍精确匹配同一主题，其他色、不透明度和跨主题混搭均拒绝", () => {
+  const chrome = installWindowChrome(rendererAddress);
+  const win = fakeWindow();
+  chrome.attach(win as never);
+  const setColors = mocks.handlers.get(WINDOW_CHROME_COLORS)!;
+  const palette = THEMES.notion.modes.light.core;
+  const sender = trustedEvent(win);
+  const compressed = { ...colorsOf(palette), canvas: "#fff" };
+  setColors(sender, compressed);
+  expect(win.setBackgroundColor).toHaveBeenLastCalledWith(palette.bg);
+  const paints = win.setBackgroundColor.mock.calls.length;
+  setColors(sender, colorsOf(palette));
+  expect(win.setBackgroundColor).toHaveBeenCalledTimes(paints);
+  for (const change of [{ canvas: "#ffe" }, { canvas: "#fff0" }, { canvas: "white" }, { foreground: dark.text }]) {
+    expect(() => setColors(sender, { ...compressed, ...change })).toThrow("invalid window chrome colors");
+  }
+  expect(win.setBackgroundColor).toHaveBeenCalledTimes(paints);
+});
+
 test.skipIf(process.platform !== "win32" && process.platform !== "linux")(
   "拒绝非主题调色板的颜色与非可信来源",
   async () => {

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
+import { hex } from "../../packages/ui/src/themes/color.js";
 import { openApp } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 import { browserBinary, localWebLink } from "./ssh/workbench.js";
@@ -227,8 +228,8 @@ test("four themes and system mode keep the native caption transparent and send r
   try {
     await ready(page);
     const windowId = await trackedOverlay(app);
-    const currentColors = () =>
-      page.evaluate(() => {
+    const currentColors = async () => {
+      const tokens = await page.evaluate(() => {
         const css = getComputedStyle(document.documentElement);
         return {
           color: "#00000000",
@@ -237,6 +238,8 @@ test("four themes and system mode keep the native caption transparent and send r
           height: window.huhuHost.windowChrome!.height,
         };
       });
+      return { ...tokens, symbolColor: hex(tokens.symbolColor), canvas: hex(tokens.canvas) };
+    };
     const nativeColors = () =>
       app.evaluate(({ BrowserWindow }, id) => {
         const win = BrowserWindow.fromId(id)! as Electron.BrowserWindow & {
@@ -273,7 +276,7 @@ test("four themes and system mode keep the native caption transparent and send r
           );
         });
         // 底色由页面顶栏绘制，原生叠层保持透明。
-        expect(background).toBe(chromeToken);
+        expect(background).toBe(hex(chromeToken));
       }
     }
     await page
@@ -345,13 +348,26 @@ test("native caption tracks focus, maximizing, minimizing and system fullscreen"
     console.log(JSON.stringify({ phase: "fullscreen", ...fullscreen }));
     expect(fullscreen.hits).toMatchObject({ drag: 1, appMenu: 1, minimize: 1, maximize: 1, close: 1 });
     await expect
-      .poll(async () => {
-        const { content, viewport } = await overlayGeometry(page);
-        const railEnd = await page
-          .locator('[data-region="rail"]')
-          .evaluate((rail) => rail.getBoundingClientRect().right);
-        return Math.max(Math.abs(content.x - railEnd), Math.abs(content.x + content.width - viewport));
-      })
+      .poll(() =>
+        title.evaluate((header) => {
+          const shell = header.closest(".hu-app")!;
+          const bar = header.getBoundingClientRect();
+          const content = header.querySelector(".shell-window-titlebar-content")!.getBoundingClientRect();
+          const rail = shell.querySelector('[data-region="rail"]')!.getBoundingClientRect();
+          const workspace = shell.querySelector(".workbench")!.getBoundingClientRect();
+          // A17 的标题栏横跨首行。侧栏可悬浮展开，工作区仍从网格保留列的右边开始。
+          const column = Number.parseFloat(getComputedStyle(shell).gridTemplateColumns);
+          return Math.max(
+            Math.abs(content.left),
+            Math.abs(content.top),
+            Math.abs(content.right - innerWidth),
+            Math.abs(rail.left - content.left),
+            Math.abs(rail.top - bar.bottom),
+            Math.abs(workspace.top - bar.bottom),
+            Math.abs(workspace.left - column),
+          );
+        }),
+      )
       .toBeLessThan(1);
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.setFullScreen(false), id);
     await expect(title).toHaveAttribute("data-window-fullscreen", "false");
