@@ -20,6 +20,53 @@ import { reminderWrite, type Reminder } from "./task-reminder-operations.js";
 import { useReminders } from "./useReminders.js";
 import { ReminderRow, labels, type Rule, type Draft } from "./TaskReminderRow.js";
 type ReminderFocus = { planId: string; action: "edit" | "delete" | "switch" } | { action: "add" };
+type ReminderRequest = NonNullable<ReturnType<typeof usePlanSubmission>["original"]>;
+
+function ReminderRecovery({
+  calendar,
+  settings,
+  disabled,
+  retry,
+}: {
+  calendar: ReminderRequest["calendar"];
+  settings: ReturnType<typeof useWorkbenchTimeZone>;
+  disabled: boolean;
+  retry(): void;
+}) {
+  const [review, setReview] = useState<"ready" | "confirm" | "cancelled">("ready");
+  const { zone } = settings;
+  const changed = calendar && zone && calendar.zone !== zone;
+  return (
+    <>
+      {calendar && !zone && <WorkbenchTimeZoneStatus status={settings} />}
+      {changed && (
+        <p role="alert">
+          原请求使用 {calendar.zone} 的 {calendar.time}。若尚未受理，核对时将按当前时区 {zone} 的 {calendar.time}{" "}
+          排期。已受理的请求只会返回原结果。
+        </p>
+      )}
+      {changed && review === "confirm" ? (
+        <div className="tasks-plan-actions">
+          <Button autoFocus onClick={() => setReview("cancelled")}>
+            取消
+          </Button>
+          <Button disabled={disabled} onClick={retry}>
+            确认按当前时区核对
+          </Button>
+        </div>
+      ) : (
+        <Button
+          autoFocus={review === "cancelled"}
+          disabled={disabled || (!!calendar && !zone)}
+          onClick={() => (changed ? setReview("confirm") : retry())}
+        >
+          核对原请求
+        </Button>
+      )}
+    </>
+  );
+}
+
 export function reminderSchedule(at: string, rule: Rule, zone: string): PlanSchedule {
   if (rule === "once") return { kind: "once", at };
   const local = new TZDate(at, zone);
@@ -92,7 +139,9 @@ export function TaskReminderPlans({
     if (readback.saved) onSaved?.();
     void plans.reload();
   }, [listed, owner, readback, onSaved, plans.reload]);
-  const recoverOp = mutation.original?.capability.slice("automations.plans.".length);
+  const original = mutation.original;
+  const recoverOp = original?.capability.slice("automations.plans.".length);
+  const canRecover = !busy && !!plans.rows && !!recoverOp && can(recoverOp);
   const block = caps.error?.message ?? (has("list") === false ? "自动化计划不可用" : plans.error);
   const count = block ? "暂不可用" : plans.rows ? plans.rows.length + " 个计划" : "正在读取…";
   const current = draft?.original && plans.rows?.find((row) => row.planId === draft.original?.planId);
@@ -182,10 +231,10 @@ export function TaskReminderPlans({
     const neighbor = index < 0 ? rows[0] : (rows[index + 1] ?? rows[index - 1]);
     return neighbor ? { planId: neighbor.planId, action: "delete" } : { action: "add" };
   }
-  async function submit(op: string, input: Record<string, unknown>) {
+  async function submit(op: string, input: Record<string, unknown>, calendar?: ReminderRequest["calendar"]) {
     if (busy || !can(op) || !plans.rows) return;
     const target = mutationFocus(op, input);
-    const result = await mutation.submit("automations.plans." + op, input);
+    const result = await mutation.submit("automations.plans." + op, input, calendar);
     if (result?.outcome === "completed") settle(true, target);
     else if (result?.outcome === "not-accepted") settle(false);
   }
@@ -206,20 +255,29 @@ export function TaskReminderPlans({
     }
     if (!saveAllowed || !draft.at || !zone) return;
     const trigger = reminderSchedule(draft.at, draft.rule, zone);
+    const calendar = trigger.kind === "calendar" ? { zone, time: trigger.time } : undefined;
     if (draft.original) {
-      await submit("update", {
-        planId: draft.original.planId,
-        expectedRevision: draft.original.revision,
-        patch: Object.fromEntries(Object.entries(trigger).map(([key, value]) => ["trigger." + key, value])),
-      });
+      await submit(
+        "update",
+        {
+          planId: draft.original.planId,
+          expectedRevision: draft.original.revision,
+          patch: Object.fromEntries(Object.entries(trigger).map(([key, value]) => ["trigger." + key, value])),
+        },
+        calendar,
+      );
     } else
-      await submit("createUser", {
-        actionId: TASK_AUTOMATION_ACTIONS.reminder,
-        target: { kind: "task", id: task.id },
-        intent: "enabled",
-        params: {},
-        trigger,
-      });
+      await submit(
+        "createUser",
+        {
+          actionId: TASK_AUTOMATION_ACTIONS.reminder,
+          target: { kind: "task", id: task.id },
+          intent: "enabled",
+          params: {},
+          trigger,
+        },
+        calendar,
+      );
   }
   function close() {
     if (!busy) {
@@ -280,13 +338,14 @@ export function TaskReminderPlans({
               <p role="status">自动化计划能力受限。</p>
             ) : null}
             {listed && mutation.message && <p role="alert">{mutation.message}</p>}
-            {!listed ? null : mutation.original && recoverOp && !mutation.busy ? (
-              <Button
-                disabled={busy || !plans.rows || !can(recoverOp)}
-                onClick={() => void submit(recoverOp, mutation.original!.input)}
-              >
-                核对原请求
-              </Button>
+            {!listed ? null : original && recoverOp && !mutation.busy ? (
+              <ReminderRecovery
+                key={JSON.stringify([original.input.intentId, original.calendar && zone, canRecover, open])}
+                calendar={original.calendar}
+                settings={settings}
+                disabled={!canRecover}
+                retry={() => void submit(recoverOp, original.input)}
+              />
             ) : remove ? (
               <div>
                 <p>删除 {remove.scheduleSummary} 的提醒？</p>
