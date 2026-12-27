@@ -15,6 +15,31 @@ import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 const timeout = 30_000;
 
+// Measure the live control and its own scrollport. The other half of a stack
+// is intentionally off screen and must not be used as the viewport.
+async function inspectControl(control: Locator) {
+  return control.evaluate((element) => {
+    const owner = element.closest<HTMLElement>(
+      ".hu-graph-list, .hu-graph-details, .hu-graph-toolbar, .hu-master-detail-detail",
+    )!;
+    const parent = owner.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    const left = parent.left + owner.clientLeft;
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    return {
+      viewport: [innerWidth, innerHeight],
+      ratio: devicePixelRatio,
+      owner: [parent.x, parent.y, owner.clientWidth, owner.clientHeight],
+      control: [box.x, box.y, box.width, box.height],
+      scrollTop: owner.scrollTop,
+      overflow: Math.max(owner.scrollWidth - owner.clientWidth, document.documentElement.scrollWidth - innerWidth),
+      fits: box.left >= Math.max(0, left) - 1 && box.right <= Math.min(innerWidth, left + owner.clientWidth) + 1,
+      hit: !element.closest("[inert], [hidden]") && element.contains(document.elementFromPoint(x, y)),
+    };
+  });
+}
+
 // Measure actual rows, including the selected and keyboard anchors outside the
 // scrollport. Worktree is row zero. Neither a spacer nor CSS token is the oracle.
 async function inspectWindow(list: Locator, position: number) {
@@ -95,6 +120,7 @@ async function verifyHistory(count: 1001 | 10000) {
   const isolated = mkdtempSync(join(tmpdir(), "huhu-graph-viewport-"));
   let session: Awaited<ReturnType<typeof openRestartableOwnedApp>> | undefined;
   let topology!: string[][];
+  const zoomChecks: { factor: number; name: string; result: Awaited<ReturnType<typeof inspectControl>> }[] = [];
   const windows: {
     position: number;
     loaded: number;
@@ -358,6 +384,73 @@ async function verifyHistory(count: 1001 | 10000) {
     await expect(pane).toHaveAttribute("data-layout", "split");
     await expect(button(851)).toHaveAttribute("aria-pressed", "true");
     await expect(total).toHaveText(count + " 个提交");
+
+    let active = 851;
+    for (const factor of [1, 2]) {
+      await test.step(`B01 ${factor * 100}% 缩放下 320×568 键盘滚动、选择与原位返回`, async () => {
+        // BrowserWindow accepts DIP. Verify the effective CSS viewport and the
+        // renderer scale independently of Electron's reported zoom.
+        await resize(320 * factor, 568 * factor);
+        await zoom(factor);
+        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([320, 568]);
+        await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBeCloseTo(scale * factor, 2);
+        await expect(pane).toHaveAttribute("data-layout", "stack");
+        await expect(pane).toHaveAttribute("data-detail", "closed");
+        const reachable = async (control: Locator, name: string) => {
+          const slot = zoomChecks.length;
+          await expect
+            .poll(
+              async () => {
+                const result = await inspectControl(control);
+                zoomChecks[slot] = { factor, name, result };
+                return result.fits && result.hit && result.overflow <= 1;
+              },
+              { message: `${name} 应在当前层可命中且无需横向滚动` },
+            )
+            .toBe(true);
+        };
+        await reachable(search, "查找提交");
+        await reachable(graph.getByRole("button", { name: "刷新提交" }), "刷新提交");
+        const height = await center(active);
+        await expect(button(active)).toBeFocused();
+        const start = await list.evaluate((el) => ({ top: el.scrollTop, height: el.clientHeight }));
+        const next = active + Math.ceil(start.height / height) + 1;
+        for (let position = active + 1; position <= next; position++) {
+          await page.keyboard.press("ArrowDown");
+          await expect(button(position)).toBeFocused();
+        }
+        await expect(button(active)).toHaveAttribute("aria-pressed", "true");
+        await check(next);
+        await reachable(button(next), `提交 ${next}`);
+        const offset = await list.evaluate((el) => el.scrollTop);
+        expect(offset).toBeGreaterThan(start.top);
+        await page.keyboard.press("Enter");
+        await expect(pane).toHaveAttribute("data-detail", "open");
+        await expect(pane).not.toHaveAttribute("data-moving", "opening");
+        await selection(next);
+        await expect(details).toBeFocused();
+        await reachable(graph.getByRole("button", { name: "返回图谱", exact: true }), "返回图谱");
+        for (const name of ["复制作者", "复制提交时间", "复制完整 OID"]) {
+          await page.keyboard.press("Tab");
+          const control = details.getByRole("button", { name, exact: true });
+          await expect(control).toBeFocused();
+          await reachable(control, name);
+        }
+        await page.keyboard.press("Escape");
+        await expect(pane).toHaveAttribute("data-detail", "closed");
+        await expect(pane).not.toHaveAttribute("data-moving", "closing");
+        await expect(button(next)).toBeFocused();
+        await expect(button(next)).toHaveAttribute("aria-pressed", "true");
+        await check(next);
+        await reachable(button(next), `返回提交 ${next}`);
+        expect(Math.abs((await list.evaluate((el) => el.scrollTop)) - offset)).toBeLessThanOrEqual(1);
+        active = next;
+      });
+    }
+    await zoom(1);
+    await resize(1280, 860);
+    await expect(pane).toHaveAttribute("data-layout", "split");
+    await expect(button(active)).toHaveAttribute("aria-pressed", "true");
     page.off("request", record);
     expect(historyRequests.length).toBe(Math.ceil(count / 100));
     expect(historyRequests.every((request) => !request.failure())).toBe(true);
@@ -368,6 +461,10 @@ async function verifyHistory(count: 1001 | 10000) {
       await test
         .info()
         .attach("graph-viewport.json", { body: JSON.stringify(windows, null, 2), contentType: "application/json" });
+      await test.info().attach("graph-zoom.json", {
+        body: JSON.stringify(zoomChecks, null, 2),
+        contentType: "application/json",
+      });
     } finally {
       try {
         await session?.close();
