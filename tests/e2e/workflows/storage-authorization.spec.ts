@@ -18,6 +18,21 @@ const originals = new Map([
 ]);
 type Counts = { files: number; notes: number };
 
+function openVault(prepare?: (root: string) => void) {
+  return openOwnedApp(
+    {},
+    withPluginChoices({ notes: true }, (root) => {
+      for (const [file, text] of originals) writeFileSync(join(root, file), text, { flag: "wx" });
+      prepare?.(root);
+    }),
+  );
+}
+
+async function ownerSearch(page: Page) {
+  const { hits } = await call<{ hits: { path: string }[] }>(page, "vault.search", { query });
+  return hits.map(({ path }) => path);
+}
+
 async function invite(desktop: Page) {
   const scope = { scopeId: "scope-bfourteen" };
   await call(
@@ -62,21 +77,25 @@ async function storagePage(page: Page) {
   return storage;
 }
 
+function webCaller(web: Page, origin: string) {
+  return async (capability: string, input: object = {}) => {
+    const response = await web.request.post(origin + "/api/v1/call", {
+      headers: { origin },
+      data: { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+    });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+}
+
 test("B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空预览且不能管理整库索引", async () => {
   test.setTimeout(100_000);
-  const { page, vault, close } = await openOwnedApp(
-    {},
-    withPluginChoices({ notes: true }, (root) => {
-      for (const [file, text] of originals) writeFileSync(join(root, file), text, { flag: "wx" });
-    }),
-  );
+  const { page, vault, close } = await openVault();
   let browser: Browser | undefined;
   try {
     await engineReady(page);
     const access = await invite(page);
-    const ownerSearch = async () =>
-      (await call<{ hits: { path: string }[] }>(page, "vault.search", { query })).hits.map(({ path }) => path);
-    await expect.poll(ownerSearch, { timeout: 30_000 }).toContain(control);
+    await expect.poll(() => ownerSearch(page), { timeout: 30_000 }).toContain(control);
     const owner = await storagePage(page);
     await owner.getByTestId("storage-file").filter({ hasText: restricted }).click();
     await expect(owner.getByTestId("storage-preview")).toContainText(marker);
@@ -89,14 +108,7 @@ test("B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空�
     await connectWebWorkbench(web, access.link);
     const storage = await storagePage(web);
     const file = (name: string) => storage.getByTestId("storage-file").filter({ hasText: name });
-    const invoke = async (capability: string, input: object = {}) => {
-      const response = await web.request.post(access.origin + "/api/v1/call", {
-        headers: { origin: access.origin },
-        data: { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
-      });
-      expect(response.ok()).toBe(true);
-      return response.json();
-    };
+    const invoke = webCaller(web, access.origin);
     const projection = async (allowed: boolean) => {
       await expect(file(control)).toBeVisible();
       const { files, truncated } = await call<{ files: { path: string }[]; truncated: boolean }>(
@@ -160,10 +172,83 @@ test("B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空�
       });
       expect.soft(await generation(), capability).toBe(before);
     }
-    expect.soft(await ownerSearch()).toContain(control);
+    expect.soft(await ownerSearch(page)).toContain(control);
     for (const [file, text] of originals) expect(readFileSync(join(vault, file), "utf8")).toBe(text);
   } finally {
     await browser?.close();
     await close();
+  }
+});
+
+test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者可取消并继续检索", async () => {
+  test.setTimeout(180_000);
+  const { page, vault, close } = await openVault((root) => {
+    // Exercise the cooperative rebuild over real Markdown, independently of the two-file statistics fixture.
+    for (let i = 0; i < 1200; i++) {
+      writeFileSync(join(root, `sample-${i}.md`), `# 合成笔记 ${i}\n\n` + "重建期间保留原索引。\n".repeat(192));
+    }
+  });
+  let browser: Browser | undefined;
+  try {
+    await engineReady(page);
+    const access = await invite(page);
+    await expect.poll(() => ownerSearch(page), { timeout: 30_000 }).toContain(control);
+    const owner = await storagePage(page);
+    await owner.getByRole("tab", { name: "索引与恢复" }).click();
+    const rebuild = owner.getByTestId("storage-reindex");
+    const cancel = owner.getByTestId("storage-reindex-cancel");
+    await expect(rebuild).toBeEnabled();
+    browser = await chromium.launch();
+    const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
+    await connectWebWorkbench(web, access.link);
+    const invoke = webCaller(web, access.origin);
+    const index = () =>
+      call<{ indexing: boolean; indexGeneration: string }>(page, "vault.info", { includeVersions: true });
+    const before = await index();
+    expect(before.indexing).toBe(false);
+    await rebuild.click();
+    // The owner's button also appears during a pending POST. Require the real engine to be running first.
+    await expect
+      .poll(async () => (await call<{ indexing: boolean }>(page, "vault.info", { view: "metadata" })).indexing)
+      .toBe(true);
+    const guest = await storagePage(web);
+    await guest.getByRole("tab", { name: "索引与恢复" }).click();
+    const denied = guest.getByTestId("storage-reindex-cancel");
+    await expect(denied).toBeVisible();
+    await expect(denied).toBeDisabled();
+    const active = await index();
+    expect(active.indexing).toBe(true);
+    expect(active.indexGeneration).toBeTruthy();
+    expect(active.indexGeneration).not.toBe(before.indexGeneration);
+    expect(await invoke("vault.reindexCancel")).toMatchObject({
+      ok: false,
+      error: { code: expect.stringMatching(/^(PERMISSION_DENIED|NOT_FOUND)$/) },
+    });
+    expect(await index()).toMatchObject({ indexing: true, indexGeneration: active.indexGeneration });
+    const [receipt] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        return (
+          request.method() === "POST" &&
+          request.url().endsWith("/api/v1/call") &&
+          request.postDataJSON()?.capability === "vault.reindexCancel"
+        );
+      }),
+      cancel.click(),
+    ]);
+    expect(await receipt.json()).toMatchObject({ ok: true, data: { cancelled: true } });
+    await expect(owner.getByTestId("storage-reindex-msg")).toHaveText("已取消重建，原来的索引继续使用");
+    await expect(rebuild).toBeEnabled();
+    const after = await index();
+    expect(after.indexing).toBe(false);
+    expect(after.indexGeneration).not.toBe(active.indexGeneration);
+    expect(await ownerSearch(page)).toContain(control);
+    for (const [file, text] of originals) expect(readFileSync(join(vault, file), "utf8")).toBe(text);
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      await close();
+    }
   }
 });

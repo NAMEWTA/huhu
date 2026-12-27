@@ -39,10 +39,13 @@ test("B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整�
         reducedMotion: "reduce",
       });
       await connectWebWorkbench(web, access.link);
-      await openModuleFromDrawer(web, "任务");
-      await web.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
       const detail = web.getByTestId("task-detail");
-      await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+      const openTask = async () => {
+        await openModuleFromDrawer(web, "任务");
+        await web.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+        await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+      };
+      await openTask();
       const resources = detail.getByTestId("detail-references");
       const chip = detail.getByRole("button", { name: "Wiki link: 会议 纪要", exact: true });
       await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
@@ -127,9 +130,27 @@ test("B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整�
       await button("应用更改").click();
       await expect(panel.locator("[data-plan-id]")).toHaveAttribute("data-plan-id", planId);
       expect(updates).toMatchObject([{ planId, expectedRevision: revised.plan.revision }]);
-      expect(await read()).toMatchObject({
-        policy: { fieldValues: { "trigger.at": { safeValue: "2099-04-26T00:21:00.000Z" } } },
+      const saved = await read();
+      const utc = "2099-04-26T00:21:00.000Z";
+      expect(saved.revision).not.toBe(revised.plan.revision);
+      expect(saved).toMatchObject({
+        planId,
+        intent: "enabled",
+        nextAt: utc,
+        policy: { fieldValues: { "trigger.at": { safeValue: utc } } },
       });
+      await web.reload();
+      await engineReady(web);
+      await openTask();
+      await trigger.click();
+      const row = panel.locator("[data-plan-id]");
+      await expect(row).toHaveCount(1);
+      await expect(row).toHaveAttribute("data-plan-id", planId);
+      await expect(row).toHaveAttribute("data-plan-revision", saved.revision);
+      await expect(row.locator("time")).toHaveAttribute("datetime", utc);
+      await expect(row.locator("time")).toContainText("08:21");
+      expect(await list()).toMatchObject([{ planId, revision: saved.revision }]);
+      expect(updates).toHaveLength(1);
       const toggle = panel.getByRole("switch", { name: /^启用提醒/ });
       for (const intent of ["paused", "enabled"]) {
         await toggle.click();
