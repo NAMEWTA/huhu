@@ -213,7 +213,15 @@ engineTest(
           },
           password,
         });
-        expect(await call("mail.accounts.save", { ...key, folders: ["INBOX"] })).toMatchObject({ ok: true });
+        const input = { ...key, folders: ["INBOX"] };
+        if (email === aMail) {
+          const create = vi.spyOn(protection, "create").mockRejectedValueOnce(new Error("synthetic key failure"));
+          expect(await call("mail.accounts.save", input)).toMatchObject({ ok: false, error: { code: "INTERNAL" } });
+          expect(create).toHaveBeenCalledTimes(1);
+          create.mockRestore();
+          expect(await list()).toEqual([]);
+        }
+        expect(await call("mail.accounts.save", input)).toMatchObject({ ok: true });
       }
       let a = await account(aMail);
       const b = await account(bMail);
@@ -252,6 +260,20 @@ engineTest(
       expect(imapA.commands).toHaveLength(count);
 
       const durable = await setup({ ...target(), password: replacement });
+      const reader = await boot({ vaultPath, desktopUserData, readOnly: true });
+      try {
+        const rejected = await reader.dispatcher.call("desktop", {
+          capability: "mail.accounts.save",
+          input: durable,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        });
+        expect(rejected).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+      } finally {
+        await reader.shutdown();
+      }
+      expect(await account(aMail)).toEqual(a);
+      expect(await retained(original)).toBe(true);
       const write = engine.vault.files.write.bind(engine.vault.files);
       const failSave = vi.spyOn(engine.vault.files, "write").mockImplementation(async (...args) => {
         if (args[0].startsWith(".huhu/module-credentials/")) throw new Error("synthetic publish failure");
