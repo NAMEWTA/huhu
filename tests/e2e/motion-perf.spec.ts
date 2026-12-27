@@ -68,6 +68,7 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       references: ["02", "16"],
       setup: async () => {
         await resize(640);
+        await expect(rail).toBeHidden();
         // The previous trial can end with the native dialog still modal. Its background is inert.
         if (!(await image.isVisible())) await openModuleFromDrawer(page, "知识库");
         const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
@@ -147,6 +148,7 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
           await expect(page.locator("[data-shared-image]")).toHaveCount(0);
         }
         await resize(1000);
+        await expect(rail).toBeVisible();
         for (const name of ["任务", "知识库", "工作台"]) await enter(name);
         await expect(tab("工作台")).toHaveAttribute("aria-selected", "true");
       },
@@ -186,6 +188,7 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       references: ["12", "14"],
       setup: async () => {
         await resize(640);
+        await expect(rail).toBeHidden();
         await openModuleFromDrawer(page, "工作台");
         await expect(page.getByTestId("home-customize")).toBeEnabled();
       },

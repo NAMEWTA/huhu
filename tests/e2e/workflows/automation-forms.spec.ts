@@ -142,8 +142,7 @@ test("U07 保存 90 分钟间隔，预览、目录与重开详情保持一致", 
   const { page, close } = await openApp({}, withPluginChoices({ automations: true }));
   try {
     await engineReady(page);
-    const openCenter = () => page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await openCenter();
+    await page.getByTestId("rail-module-automations").click();
     await page.getByRole("button", { name: "新建计划", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "新建计划" });
     await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
@@ -169,11 +168,16 @@ test("U07 保存 90 分钟间隔，预览、目录与重开详情保持一致", 
     );
     expect(plans).toHaveLength(1);
     expect(plans[0]).toMatchObject({ intent: "paused", scheduleSummary: "每 90 分钟" });
+    const planId = plans[0]!.planId;
+    await expect(page).toHaveURL((url) => url.searchParams.get("automation-plan") === planId);
     await page.reload();
     await engineReady(page);
-    await openCenter();
+    const drawer = page.getByRole("dialog", { name: "计划详情", exact: true });
+    await expect(drawer.getByLabel("运行频率")).toHaveValue("90");
+    await drawer.getByRole("button", { name: "关闭详情" }).click();
+    await expect(drawer).toBeHidden();
     const table = page.getByRole("table", { name: "计划列表" });
-    const row = table.locator(`[data-plan-id="${plans[0]!.planId}"]`);
+    const row = table.locator(`[data-plan-id="${planId}"]`);
     await expect(row.getByRole("cell", { name: "每 90 分钟", exact: true })).toBeVisible();
     await expect(row).toContainText("已暂停");
     await row.getByTestId("rule-row").press("Enter");

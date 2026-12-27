@@ -329,16 +329,22 @@ test("手机主从与终端控制条", async ({ page }) => {
       expect(remote.conns).toHaveLength(0);
       await page.getByRole("button", { name: "连接", exact: true }).last().click();
       await page.getByRole("button", { name: "信任并连接" }).click();
-      const controls = page.getByRole("group", { name: /输入控制$/ });
-      await expect(controls).toBeVisible();
-      await controls.getByRole("button", { name: "输入文本" }).click();
-      await page.getByLabel("终端输入文本").fill("中文输入");
-      await page.getByRole("button", { name: "插入终端" }).click();
-      await expect.poll(() => received.join("").split("中文输入").length - 1).toBe(1);
+      const controls = page.getByRole("group", { name: "远程终端 输入控制", exact: true });
+      await expect(controls).toContainText(link.host);
+      const insert = async (name: "输入文本" | "粘贴", text: string) => {
+        const trigger = controls.getByRole("button", { name, exact: true });
+        await trigger.click({ timeout: 10_000 });
+        const dialog = page.getByRole("dialog", { name: "输入到 远程终端", exact: true });
+        await expect(dialog).toBeVisible();
+        await dialog.getByLabel("终端输入文本").fill(text);
+        await dialog.getByRole("button", { name: "插入终端" }).click();
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await expect.poll(() => received.join("").split(text).length - 1).toBe(1);
+      };
+      await insert("输入文本", "中文输入");
       await page.context().grantPermissions(["clipboard-read"], { origin: link.origin });
-      await controls.getByRole("button", { name: "粘贴" }).click();
-      await page.getByLabel("终端输入文本").fill("手动粘贴");
-      await page.getByRole("button", { name: "插入终端" }).click();
+      await insert("粘贴", "手动粘贴");
       for (const [label, sequence] of [
         ["Esc", "\u001b"],
         ["Tab", "\t"],
@@ -348,7 +354,6 @@ test("手机主从与终端控制条", async ({ page }) => {
         await controls.getByRole("button", { name: label, exact: true }).click();
         await expect.poll(() => received.join("")).toContain(sequence);
       }
-      await expect.poll(() => received.join("")).toContain("手动粘贴");
       await page.setViewportSize({ width: 821, height: 390 });
       await expect(controls).toBeHidden();
     });

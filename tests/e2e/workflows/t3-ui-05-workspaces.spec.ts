@@ -23,6 +23,8 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     await page.getByTestId("launch-shell").click();
     const terminal = module.getByTestId("terminal-view");
     await expect(terminal).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+    const windows = process.platform === "win32";
+    if (windows) await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await terminal.evaluate((element) => {
       element.dataset["t3Continuity"] = "original";
     });
@@ -102,16 +104,15 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     await expect(page.getByTestId("homecli-sidebar-drawer")).toHaveCount(0);
     await expect(module.getByRole("complementary", { name: "Home CLI 导航" })).toBeVisible();
     await expect(terminal).toHaveAttribute("data-t3-continuity", "original");
+    await expect(terminal).toHaveAttribute("data-state", "open");
     const input = terminal.locator(".xterm-helper-textarea");
     await input.focus();
-    await page.keyboard.type("printf 'T3-WORKSPACE-PTY\n'");
-    await page.keyboard.press("Enter");
-    await expect(
-      terminal
-        .locator(".xterm-rows > div")
-        .filter({ hasText: /^\s*T3-WORKSPACE-PTY/u })
-        .first(),
-    ).toBeVisible({ timeout: 15_000 });
+    await expect(input).toBeFocused();
+    // 只有 Shell 执行后才拼出完整标记，换行的命令回显不能冒充输出。
+    await input.pressSequentially(windows ? "'T3-WORKSPACE-' + 'PTY'" : "printf '%s%s\\n' T3-WORKSPACE- PTY");
+    await input.press("Enter");
+    const output = terminal.locator(".xterm-rows > div").filter({ hasText: /^\s*T3-WORKSPACE-PTY\s*$/u });
+    await expect(output).toBeVisible({ timeout: 15_000 });
   } finally {
     await close();
   }
@@ -140,13 +141,19 @@ test("T3 SSH 同排工具、主机概览和左右断点导航", async () => {
       const tools = module.getByRole("group", { name: "SSH 工具" });
       const connect = tools.getByRole("button", { name: "连接", exact: true });
       const host = tools.getByRole("combobox", { name: "主机" });
+      const search = tools.locator(".hu-search-box");
       const files = tools.getByRole("button", { name: "打开独立文件管理" });
-      const controls = [connect, host, tools.locator(".hu-search-box"), files];
+      // P7 的文字按钮与字段分档，按各自的实际高度核对同排中线和上下边缘。
+      const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+      for (const button of [connect, files]) await expect(button).toHaveCSS("height", coarse ? "44px" : "30px");
+      for (const field of [host, search]) await expect(field).toHaveCSS("height", coarse ? "44px" : "32px");
+      const controls = [connect, host, search, files];
       const geometry = await Promise.all(controls.map((control) => control.boundingBox()));
       const first = geometry[0]!;
       for (const box of geometry) {
         expect(Math.abs(box!.y - first.y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(box!.height - first.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(box!.y + box!.height - (first.y + first.height))).toBeLessThanOrEqual(1);
+        expect(Math.abs(box!.y + box!.height / 2 - (first.y + first.height / 2))).toBeLessThanOrEqual(0.5);
       }
       await expect(module.getByRole("heading", { name: "连接信息" }).locator("svg.lucide-server")).toBeVisible();
       await expect(module.locator(".ssh-host-subtitle .lucide-globe")).toBeVisible();

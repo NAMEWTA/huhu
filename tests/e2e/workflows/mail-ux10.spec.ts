@@ -204,7 +204,7 @@ test("邮件高级设置与失败发送保留输入", async () => {
         await page.getByRole("button", { name: "邮件", exact: true }).first().click();
         await page.getByRole("button", { name: "添加第一个邮箱" }).click();
         const setup = page.getByRole("dialog", { name: "添加邮箱", exact: true });
-        await setup.getByLabel("邮箱地址（必填）").fill("fixture@example.test");
+        await setup.getByLabel("邮箱地址（必填）").fill("fixture@example.invalid");
         await setup.locator('input[name="password"]').fill(password);
         const advanced = setup.getByRole("button", { name: /收发服务器/ });
         await expect(advanced).toHaveAttribute("aria-expanded", "true");
@@ -258,6 +258,7 @@ test("邮件高级设置与失败发送保留输入", async () => {
         await expect(outbox).not.toContainText(password);
         await outbox.getByRole("checkbox", { name: recipient, exact: true }).check();
         await expect(outbox.getByRole("button", { name: "重试所选收件人" })).toBeEnabled();
+        expect(smtp.counts).toMatchObject({ authenticated: 1, data: 0 });
         expect(smtp.messages).toHaveLength(0);
       } finally {
         await close();

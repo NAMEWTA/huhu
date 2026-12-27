@@ -42,8 +42,32 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
     await app.evaluate(({ dialog }, selected) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selected] });
     }, target);
-    await page.getByTestId("vault-name").click();
-    await page.getByTestId("vault-open-other").click();
+    const trigger = page.getByRole("button", { name: "切换资料库", exact: true });
+    // 切库按钮与标签栏共用顶栏。收起按钮反复增删会让切库目标在相邻帧间跳动。
+    await expect(async () => {
+      const frames = await trigger.evaluate(async (button) => {
+        const strip = document.querySelector('[data-testid="workbench-tabs"]')!;
+        const list = strip.querySelector(".hu-tabstrip-list")!;
+        const samples = [];
+        for (let frame = 0; frame < 4; frame++) {
+          await new Promise(requestAnimationFrame);
+          const { x, y, width, height } = button.getBoundingClientRect();
+          samples.push({
+            x,
+            y,
+            width,
+            height,
+            list: list.clientWidth,
+            content: list.scrollWidth,
+            more: Boolean(strip.querySelector(".hu-tabstrip-more")),
+          });
+        }
+        return samples;
+      });
+      expect(frames.slice(1)).toEqual(frames.slice(0, -1));
+    }).toPass({ timeout: 5_000 });
+    await trigger.click();
+    await page.getByRole("menu", { name: "资料库菜单" }).getByTestId("vault-open-other").click();
     await waitForVaultSwitch(page, target);
     await openAppearance(page);
   }
@@ -326,7 +350,8 @@ test("P7 系统明暗保留菜单焦点，键盘切换明暗后底片按实宽�
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(html).toHaveAttribute("data-mode", "dark");
     await expect(last).toBeFocused();
-    await expect(menu).toHaveCSS("border-radius", "13px");
+    await expect(menu).toHaveCSS("--radius-popover", "10px");
+    await expect(menu).toHaveCSS("border-radius", "10px");
     await expect(appearance.locator('.shell-theme-sample[data-mode="dark"]')).toHaveCount(4);
     await page.keyboard.press("Escape");
     await expect(layout).toBeFocused();

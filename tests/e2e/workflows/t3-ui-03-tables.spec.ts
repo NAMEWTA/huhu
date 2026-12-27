@@ -44,7 +44,8 @@ async function sizePage(page: Page, width: number) {
 }
 
 async function openRuns(page: Page) {
-  await page.getByRole("button", { name: "自动化", exact: true }).first().click();
+  const entry = page.getByTestId("rail-module-automations");
+  if ((await entry.getAttribute("aria-current")) !== "page") await entry.click();
   const automation = page.getByTestId("automations-module");
   await automation
     .getByRole("navigation", { name: "自动化导航" })
@@ -241,9 +242,11 @@ test("T3 DataTable 199／200／201 阈值、滚底与焦点", async () => {
     );
     if (created.outcome !== "completed") throw new Error(JSON.stringify(created));
     const { planId, title } = created.plan;
-    await page.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`).getByTestId("rule-row").click();
-    const inspector = page.getByTestId("rule-detail");
+    await page.getByTestId("rail-module-automations").click();
+    const opener = page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`).getByTestId("rule-row");
+    await opener.click();
+    const pane = page.getByTestId("plan-pane");
+    const inspector = pane.getByTestId("rule-detail");
     await inspector.getByRole("button", { name: "批准此命令" }).click();
     await expect(inspector.getByRole("region", { name: "本机终端批准" })).toContainText("本机已批准此命令");
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
@@ -259,6 +262,9 @@ test("T3 DataTable 199／200／201 阈值、滚底与焦点", async () => {
       await call(page, "automations.plans.readOccurrence", { occurrenceId }),
     );
     expect(receipt.effects).toMatchObject([{ domainRef: { kind: "homecli-session" } }]);
+    await pane.getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(pane).toBeHidden();
+    await expect(opener).toBeFocused();
 
     // The execution table merges up to 200 recent task dispatches with terminal history.
     const acceptedAt = new Date(Date.parse(receipt.occurrence.actualAt!) + 1).toISOString();

@@ -316,11 +316,14 @@ test("隔离预览与邮箱回调", async () => {
       await direct.close();
 
       await treeItem(web, "附件测试.md").click();
+      const prose = web.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"]');
+      await expect(prose).toContainText("从文件选择器插入附件");
       const chooseAttachment = async () => {
         await web.getByTestId("note-toolbar").getByRole("button", { name: "笔记操作" }).click();
-        const choosing = web.waitForEvent("filechooser");
-        await web.getByText("选择附件", { exact: true }).click();
-        return await choosing;
+        const item = web.getByText("选择附件", { exact: true });
+        await expect(item).toBeEnabled();
+        const [chooser] = await Promise.all([web.waitForEvent("filechooser", { timeout: 10000 }), item.click()]);
+        return chooser;
       };
       await (await chooseAttachment()).setFiles([]);
       await expect(web.getByTestId("markdown-editor").locator("img")).toHaveCount(0);

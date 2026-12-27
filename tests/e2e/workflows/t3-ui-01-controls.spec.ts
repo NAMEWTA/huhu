@@ -95,8 +95,10 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     try {
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
       await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-      await expect(strip).toHaveCSS("padding-block-start", "8px");
-      await expect(strip).toHaveCSS("padding-block-end", "8px");
+      await expect(strip).toHaveCount(1);
+      await expect(page.locator(".shell-title-tabs > .hu-tabstrip").and(strip)).toBeVisible();
+      await expect(strip).toHaveCSS("padding-block-start", "1px");
+      await expect(strip).toHaveCSS("padding-block-end", "1px");
       await expect(layout).toHaveCSS("height", "44px");
       await expect(layout).toHaveCSS("width", "44px");
       expect(await layout.evaluate((control) => getComputedStyle(control, "::before").blockSize)).toBe("28px");
@@ -282,14 +284,17 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     const home = page.getByTestId("home-module");
     const edit = home.getByTestId("home-customize");
-    const create = home.locator(".hu-page-actions").getByRole("button", { name: "新建", exact: true });
-    await expect(create).toBeEnabled();
+    await expect(page.getByTestId("global-create")).toBeEnabled();
     await expect(edit).toBeEnabled();
     await expect(edit).toHaveCSS("height", coarse ? "44px" : "30px");
     await expect(edit.locator("svg")).toHaveCSS("width", "15px");
     const closeWelcome = home.getByRole("button", { name: "关闭欢迎卡片" });
     await expect(closeWelcome).toHaveCSS("height", coarse ? "44px" : "24px");
     await expect(closeWelcome.locator("svg")).toHaveCSS("width", "13px");
+    // The header create action now lives in Tasks. Exercise a real primary button with an icon.
+    await page.getByTestId("rail-module-tasks").click();
+    const create = page.getByTestId("task-new");
+    await expect(create).toBeEnabled();
     await expect(create).toHaveCSS("background-color", "rgb(169, 88, 62)");
     await create.hover();
     const hover = await create.evaluate((button) => getComputedStyle(button).getPropertyValue("--accent-hover").trim());
@@ -328,6 +333,7 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     const density = await root.getAttribute("data-density");
     await root.evaluate((element) => element.setAttribute("data-density", "touch"));
     await checkTouch(create);
+    await page.getByTestId("rail-module-home").click();
     await checkTouch(closeWelcome);
     await root.evaluate(
       (element, value) =>

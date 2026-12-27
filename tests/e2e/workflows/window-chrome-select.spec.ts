@@ -172,7 +172,7 @@ function metrics(select: Locator): Promise<SelectMetrics> {
 }
 
 test("P01 选择框中线、月年导航与原生回退", async ({ browserName: _browserName }, testInfo) => {
-  const { page, close } = await openApp();
+  const { page, close } = await openApp({}, withPluginChoices({ notes: true }));
   try {
     await engineReady(page);
     await openTasks(page);
@@ -254,6 +254,9 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     await page.keyboard.press("Escape");
     await expect(editor).toBeHidden();
 
+    // Enter the owner first so its lazy stylesheet has actually loaded.
+    await page.getByTestId("rail-module-notes").click();
+    await expect(page.getByTestId("notes-module")).toBeVisible();
     // Notes 窄容器（<=330px）的 44px 模式选择器：在同一容器查询下实测盒坐标，而不是只看宽容器下的普通选择框。
     const narrow = await page.evaluate(() => {
       const host = document.createElement("div");

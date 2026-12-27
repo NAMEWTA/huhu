@@ -92,7 +92,10 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
   const desktop = await openApp({}, withPluginChoices({}));
   try {
     await engineReady(desktop.page);
-    await call(desktop.page, "tasks.create", { title: "手势验收条目", body: "从左缘返回任务" });
+    const task = await call<{ id: string; title: string }>(desktop.page, "tasks.create", {
+      title: "手势验收条目",
+      body: "从左缘返回任务",
+    });
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "H5 浮层手势");
     const browser = await chromium.launch();
     try {
@@ -121,14 +124,15 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
         await expect(nav).toBeFocused();
 
         await openModuleFromDrawer(page, "任务");
-        const row = page.getByTestId("task-row").filter({ hasText: "手势验收条目" });
-        await row.click();
         const pane = page.getByTestId("task-pane");
+        const opener = pane.getByRole("button", { name: `打开任务 ${task.title}`, exact: true });
+        await opener.tap();
         const detail = pane.locator(".hu-master-detail-detail");
         await expect(pane).toHaveCSS("display", "flex");
         await expect(detail).toHaveCSS("position", "absolute");
         await expect(pane).toHaveAttribute("data-layout", "stack");
         await expect(pane).toHaveAttribute("data-detail", "open");
+        await expect(detail.getByTestId("task-detail")).toHaveAttribute("data-detail-task-id", task.id);
         await expect.poll(async () => (await detail.boundingBox())?.x ?? -1).toBeCloseTo(0, 0);
         const view = (await detail.boundingBox())!;
         await touch(cdp, "touchStart", view.x + 10, view.y + 180);
@@ -137,7 +141,8 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
         expect((await detail.boundingBox())!.x - view.x).toBeGreaterThan(100);
         await touch(cdp, "touchEnd");
         await expect(pane).toHaveAttribute("data-detail", "closed");
-        await expect(row).toBeVisible();
+        await expect(opener).toBeVisible();
+        await expect(opener).toBeFocused();
       } finally {
         await cdp.detach();
       }

@@ -30,9 +30,11 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
       existing ??
       (await call<{ id: string }>(page, "homecli.workspaces.local.save", { name: "窄栏任务工作区", root: vault }));
     await page.route("**/api/v1/call", async (route) => {
-      if (route.request().postDataJSON()?.capability !== "homecli.runtime.catalog.detect") return route.continue();
+      const request = route.request().postDataJSON();
+      if (request?.capability !== "tasks.dispatch.targets" || request.input?.spaceId !== space.id)
+        return route.continue();
       return route.fulfill({
-        json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] },
+        json: { ok: true, data: [{ provider: "codex", mode: "new", available: true, reason: null }] },
       });
     });
     await app.evaluate(({ BrowserWindow }) => {
@@ -40,6 +42,7 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
       win.setMinimumSize(400, 560);
       win.setContentSize(460, 640);
     });
+    await expect(page.getByTestId("workbench-nav-button")).toHaveAttribute("aria-haspopup", "dialog");
     await openModuleFromDrawer(page, "任务");
     await page.getByTestId("task-new").click();
     const dialog = page.getByTestId("task-editor");
@@ -154,6 +157,9 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
     const inline = detail.getByTestId("task-detail-editor");
     await expect(inline.getByLabel("任务名称")).toHaveValue(title);
     await expect(inline.getByTestId("task-body").locator(".ProseMirror")).toHaveText(text);
+    await expect(inline.getByTestId("task-tags").locator(".tasks-tag")).toHaveText(tags);
+    await expect(inline.getByRole("combobox", { name: "工作目录（Space）" })).toHaveValue(space.id);
+    await expect(inline.getByRole("combobox", { name: "任务 CLI", exact: true })).toHaveValue("codex");
     await expectDate(inline.getByTestId("task-due"), "2026-12-18");
     await expectDate(inline.getByTestId("task-available-at"), "2026-12-17T09:30");
   } finally {
