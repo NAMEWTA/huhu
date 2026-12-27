@@ -324,10 +324,12 @@ test("隔离预览与邮箱回调", async () => {
         const item = menu.getByRole("menuitem", { name: "选择附件", exact: true });
         await expect(item).toBeEnabled();
         const [chooser] = await Promise.all([web.waitForEvent("filechooser", { timeout: 10000 }), item.click()]);
-        await expect(menu).toBeHidden();
         return chooser;
       };
       await (await chooseAttachment()).setFiles([]);
+      // The closing layer is inert before ActionMenu releases its dispatch guard.
+      // A second invocation starts when the previous menu has actually exited.
+      await expect(web.locator("[data-notes-toolbar-menu]")).toHaveCount(0);
       await expect(web.getByTestId("markdown-editor").locator("img")).toHaveCount(0);
       await (await chooseAttachment()).setFiles({ name: image, mimeType: "image/png", buffer: png });
       await expect(web.getByTestId("markdown-editor").locator("img")).toBeVisible();
