@@ -877,51 +877,6 @@ section[data-editor-pane-id] {
   padding-bottom: var(--ask-composer-height, 0px);
 }
 
-/* Conflict surface scroller: same composer inset so the last hunks (and
-   their inline Accept/Reject controls) can scroll clear of the floating
-   composer. The conflict footer itself needs no inset — the composer anchors
-   above it via `--conflict-footer-height` (see use-conflict-footer-height.ts). */
-.conflict-view {
-  scroll-padding-bottom: var(--ask-composer-height, 0px);
-}
-
-/* `scroll-padding-bottom` above only moves the scroll ANCHOR; it adds no
-   scrollable space, so the last rows still sit under the floating composer with
-   no way to reach them. The room has to come from padding the CONTENT, which is
-   what the editor does via `.cm-content` / `.ProseMirror`. Pierre's equivalent
-   is the `<diffs-container>` host it renders into — the CodeMirror rule this
-   replaces (`.diff-view .cm-content`) went away with the merge view and had no
-   successor until now. The var is 0 when the composer is collapsed or hidden,
-   so the space is reclaimed on its own.
-
-   Scoped to `.conflict-view` deliberately: the inset exists for surfaces that
-   sit under the floating ask composer. A Pierre diff inside a dialog has no
-   composer to clear. */
-/* Pierre renders into a `<diffs-container>` custom element. Undefined/custom
-   elements get no UA display styling and default to `display: inline`, and
-   @pierre/diffs@1.3.6 never sets `display` on `:host` (its `:host` block is
-   custom properties only; every `display: block` in its shadow stylesheet
-   targets inner nodes -- `pre, code, [data-error-wrapper]`,
-   `[data-unmodified-lines]`, `&:before`). An inline host ignores width,
-   padding and block layout, which is what the `padding-bottom` rule below
-   depends on.
-
-   Both selectors are needed because the class lands in different places.
-   `MultiFileDiff` forwards `className` ONTO the host, so for the panel and
-   dialog surfaces `.pierre-diff` IS the `<diffs-container>`. `ConflictView`
-   and `ConflictFilePreview` instead put `conflict-view` on a wrapper and
-   render the host inside it, so there it is a descendant. A single
-   `.pierre-diff diffs-container` descendant rule matches NEITHER group's
-   host for the first three surfaces and was silently dead. */
-.pierre-diff,
-.conflict-view diffs-container {
-  display: block;
-}
-
-.conflict-view diffs-container {
-  padding-bottom: var(--ask-composer-height, 0px);
-}
-
 /* Ease the inset + composer entrance so collapsing/expanding glides instead of a
    hard jump cut. Only the `.editor-doc-scroll` content inset is eased. The host-route
    inset (`[data-mermaid-doc-editor]`) steps in one frame because it pads a border box
