@@ -33,8 +33,9 @@ function fixture() {
 test("原生当前路径的提交分页不包含旁文件，跟随真实改名，旧提交准确，查看不改 HEAD、索引或草稿", async () => {
   const f = fixture();
   try {
-    const past = "以前/稿子\t#1.md",
-      current = "今天/札记\n#.md";
+    // Windows 工作树无法检出制表符和换行；所有平台另测含控制字符的 Git 字节流。
+    const past = process.platform === "win32" ? "以前/稿子 #1.md" : "以前/稿子\t#1.md";
+    const current = process.platform === "win32" ? "今天/札记 #.md" : "今天/札记\n#.md";
     mkdirSync(join(f.root, "以前"));
     mkdirSync(join(f.root, "今天"));
     writeFileSync(join(f.root, past), "标题\n正文\nA\nB\n");
@@ -75,6 +76,25 @@ test("原生当前路径的提交分页不包含旁文件，跟随真实改名�
     f.close();
   }
 });
+test("用 NUL 解析来自其他平台的改名，保留路径里的换行和制表符并复查旧名权限", async () => {
+  const head = "a".repeat(40);
+  const oldPath = "以前/稿子\t#1.md";
+  const path = "今天/札记\n#.md";
+  const git = async (args: string[]) => ({
+    code: 0,
+    stdout: args.includes("log")
+      ? ["", head, "2026-01-01T08:00:00+08:00", "改名", "\nR100", oldPath, path, ""].join("\0")
+      : head,
+  });
+  const owner = { pager: new GitHistoryPager(), current: async () => ({ scope: "fixture", canContinue: true }) };
+  const request = { kind: "document-commits" as const, path, limit: 2 };
+  expect((await readDocumentCommits(git, request, () => true, owner)).entries).toMatchObject([{ path, oldPath }]);
+  expect(await readDocumentCommits(git, request, (p) => p !== oldPath, owner)).toMatchObject({
+    boundary: "limited",
+    entries: [],
+  });
+});
+
 test("尚无提交/本文件无记录分开，改名越过不可读旧路径时不显示名字、提交或更老条目", async () => {
   const f = fixture();
   try {
