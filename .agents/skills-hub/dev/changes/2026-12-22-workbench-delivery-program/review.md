@@ -1,5 +1,14 @@
 # 工作台独立审查
 
+## 2026-12-27 独立审查与复验
+
+| 范围 | 审查反例或结论 | 整合复核 |
+| --- | --- | --- |
+| A20 目标机 | 布局响应落后于缓存，回读尚未确认保留。失权时原启动身份不能丢失 | 692473640 保留原意图，按代次和进程重读。见 [A20](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) |
+| A20 超时 | 两次超时位置不同，静态数出双机历史成功路径包含 64 次 Git 进程调用。没有阶段耗时，无法断言是保留核对或 Git 本身引起 | 不延长时限，区分一次重试通过和稳定性证明。应在查询两台机器前同时留取引用，全部查询结束后再比较两边 |
+| A21 擦除 | 同版本、同内容的新安装仍可能被旧确认匹配 | d6dcebef4 绑定安装实例，见 [A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md) |
+| A14 首屏预算 | 首屏已加载的高亮、正文和资源不能从账上扣除。移除未挂载样式后仍需复验真实网络与注入样式 | 68b364e8d 的 [四入口和三次转场](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 仍有两条路径超标 |
+
 审查以实际代码、已确认的原型、原票和失败回执为准。表内为独立审查与 Lead 复核的记录。分支头是修订对象，复验以[本轮记录](handoff.md)和[票据表](evidence.md)为准。没有执行后续用例的条目仍待验。
 
 ## 2026-12-26 规格与行为

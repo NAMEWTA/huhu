@@ -1,5 +1,11 @@
 # A21 · 21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-27 · Windows 安装身份和停用恢复
+
+`d6dcebef4` 将卸载和擦除绑定到安装实例、包版本和内容摘要。重装同一包会有新的实例标识。撤授权与重新信任沿用当前标识，迟到的确认不能删除替换后的数据。结果不明先收起确认并重读。形成该提交的工作区用 Vitest 跑 `external-plugins` 34 过 1 条件跳过、`plugin-center` 23/23。定向 `keepalive-business`、`system-motion`、CLI 分别 6、1、1 项通过，另有 74、22、17 项未选。`plugin-startup` 首跑 HomeCLI 初始化超时，5/6，保持时限重跑 6/6。
+
+快捷菜单首败发生在权限发现前，暂时只有 2 项，菜单关闭后再有 3 项。`b5cfac191` 先等启停控件可操作、各项重新可用，保留菜单内容变化即关闭的产品行为。`dashboard-quick` 4/4。在干净检出 `68b364e8d` 独立桌面运行 `plugin-center-layout.spec.ts` 的插件选择，`shell.spec.ts` 的安装保留数据、同版本换包拒绝旧擦除、P04、P42，以及 `automation-registration.spec.ts` 真实到期交付，6 过 0 失败 0 跳过。另跑 `ui09-touch-targets.spec.ts` 的 Electron 1280px 粗指针和邮件分隔条，2/2。
+
 原票：[同名任务](../tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）

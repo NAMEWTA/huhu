@@ -1,5 +1,13 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-27 · 大清单与历史 Windows 分片
+
+[外部提交的 CI 594](https://github.com/NAMEWTA/huhu/actions/runs/52108027008) 在 `1682974eb` 的开发证据校验读 Git 清单时出现 ENOBUFS。原同步读取上限不足 1 MiB 以上的文件清单。`a11282d6a` 统一五处 Git 文件读取，按 NUL 分隔，设 32 MiB 上限。真实 10001 条路径回归、项目覆盖与补充编译检查合计 16/16，分片校验 21/21。开发证据覆盖 57 个 Change 与 730 对票和报告，样式归属、类名与供应商交接 8 项检查通过。
+
+干净检出 `68b364e8df6a4809ffb547b00bf06f87a89b08b9` 在 Windows 依次运行 `pnpm --filter @huhu/<包名> run typecheck`，contracts、kernel、plugin-homecli、workbench、workbench-app、engine、cli 和 editor 均退出 0。`pnpm check:source-size` 通过，1992 文件、361164 LF。未据此签全仓类型及规模终验。
+
+[前一轮](https://github.com/NAMEWTA/huhu/actions/runs/52065697709) 与[后一轮](https://github.com/NAMEWTA/huhu/actions/runs/52098040503) Windows 首败 95 和 98 项，交集 66。127 项中先前已单独复验 6 项。CI 594 的 Windows 2、3、4 分片各 39、24、33 项，合并余下 121 项增加 5 项。新增的启动页导览、3 个 MDX、粗指针均在上述干净检出复验通过。其余按原路径和用例标题复验，记录见[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。未以本机定向核验替代 CI 或完整套件。
+
 原票：[同名任务](../tasks/23-repo-gates-ts-coverage-and-ci-sharding.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）
