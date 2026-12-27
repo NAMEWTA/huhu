@@ -1,5 +1,5 @@
 diff --git a/dist/render/FileTreeView.js b/dist/render/FileTreeView.js
-index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb238dc257a 100644
+index 648639b4b65c1dd797434e3afe189848426f4d53..ab6eff91959d34555587b99c14b7d255492ab437 100644
 --- a/dist/render/FileTreeView.js
 +++ b/dist/render/FileTreeView.js
 @@ -98,7 +98,16 @@
@@ -20,11 +20,10 @@ index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb2
  	const hoveredPath = rowButton.dataset.itemPath ?? null;
  	if (hoveredPath == null) return null;
  	const flattenedSegment = target?.closest?.("[data-item-flattened-subitem]");
-@@ -395,6 +404,30 @@
- 			}) : null
+@@ -396,6 +405,30 @@
  		}) : null
  	] });
-+}
+ }
 +// A physical pointer focus inside the sticky virtual window must not scroll
 +// that window just to reveal a row that the user already sees.
 +function isFullyVisibleFlowRow(row, scrollElement, topInset = 0) {
@@ -48,10 +47,28 @@ index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb2
 +	// Focus before native mousedown, without cancelling either mouse default
 +	// action or drag initiation. Selection remains exclusively in onRowClick.
 +	focusElement(row);
- }
++}
  function renderStyledRow(frame, row, key, options = {}) {
  	const { controller, renameView, visualFocusPath, contextHoverPath, draggedPathSet, dragTarget, dragAndDropEnabled, shouldSuppressContextMenu, handleRowDragStart, handleRowDragEnd, handleRowTouchStart, instanceId, itemHeight, gitStatusByPath, ignoredGitDirectories, ignoredInheritanceCache, directoriesWithGitChanges, gitLaneActive, contextMenuEnabled, contextMenuTriggerMode, contextMenuButtonTriggerEnabled, contextMenuButtonVisibility, contextMenuRightClickEnabled, registerRenameInput, registerButton, resolveIcon, renderDecorationForRow, openContextMenuForRow, onRowClick, onKeyDown } = frame;
-@@ -493,6 +526,7 @@
+ 	const targetPath = getFileTreeRowPath(row);
+@@ -458,7 +491,6 @@
+ 			},
+ 			targetPath
+ 		}),
+-		key,
+ 		onContextMenu: contextMenuEnabled || dragAndDropEnabled ? (event) => {
+ 			if (shouldSuppressContextMenu()) {
+ 				event.preventDefault();
+@@ -484,7 +516,7 @@
+ 	if (!isSticky && isRenamingRow) return /* @__PURE__ */ jsx("div", {
+ 		...commonProps,
+ 		children: rowContent
+-	});
++	}, key);
+ 	return /* @__PURE__ */ jsx("button", {
+ 		...commonProps,
+ 		type: "button",
+@@ -493,6 +525,7 @@
  		onDragStart: dragAndDropEnabled && !isParked ? (event) => {
  			handleRowDragStart(event, row, targetPath);
  		} : void 0,
@@ -59,7 +76,23 @@ index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb2
  		onMouseDown: (event) => {
  			if (isSticky) {
  				event.preventDefault();
-@@ -1490,6 +1524,7 @@
+@@ -507,11 +540,13 @@
+ 			onRowClick(event, row, targetPath, mode);
+ 		},
+ 		children: rowContent
+-	});
++	}, key);
+ }
+ function renderRangeChildren(frame, range, hiddenRowPaths) {
+ 	if (range.end < range.start) return [];
+-	return frame.controller.getVisibleRows(range.start, range.end).filter((row) => !hiddenRowPaths.has(getFileTreeRowPath(row))).map((row, slotIndex) => renderStyledRow(frame, row, range.start + slotIndex));
++	// Preact takes the key as the third jsx argument. Keep a pressed row mounted
++	// when sticky ancestors change the flow window before mouseup.
++	return frame.controller.getVisibleRows(range.start, range.end).filter((row) => !hiddenRowPaths.has(getFileTreeRowPath(row))).map((row) => renderStyledRow(frame, row, "flow:" + getFileTreeRowPath(row)));
+ }
+ function FileTreeView({ composition, controller, gitStatusByPath, ignoredGitDirectories, directoriesWithGitChanges, icons, instanceId, itemHeight = FILE_TREE_DEFAULT_ITEM_HEIGHT, overscan = FILE_TREE_DEFAULT_OVERSCAN, renamingEnabled = false, renderRowDecoration: renderRowDecoration$1, searchBlurBehavior = "close", searchEnabled = false, searchFakeFocus = false, slotHost, stickyFolders = false, initialViewportHeight = FILE_TREE_DEFAULT_VIEWPORT_HEIGHT }) {
+ 	"use no memo";
+@@ -1490,6 +1525,7 @@
  		const shouldOwnDomFocus = domFocusOwnerRef.current || focusWithinTree;
  		const focusedPathChanged = previousFocusedPathRef.current !== focusedPath;
  		const shouldPreserveStickyKeyboardFocusViewport = pendingStickyKeyboardFocusPath != null && pendingStickyKeyboardFocusPath === focusedPath && focusedPath != null;
@@ -67,7 +100,7 @@ index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb2
  		let shouldSuppressDomFocusForScrollRequest = false;
  		let shouldUpdateViewportForScrollRequest = false;
  		if (scrollRequest != null && scrollRequest.id !== processedScrollRequestIdRef.current) {
-@@ -1508,7 +1543,7 @@
+@@ -1508,7 +1544,7 @@
  		const shouldRestoreStickyKeyboardViewportOffset = !shouldSuppressDomFocusForScrollRequest && pendingStickyKeyboardViewportOffset != null && pendingStickyKeyboardViewportOffset.path === focusedPath && scrollFocusedRowToViewportOffset(scrollElement, focusedIndex, itemHeight, resolvedViewportHeight, totalScrollableHeight, pendingStickyKeyboardViewportOffset.viewportOffset);
  		const shouldRestoreStickyKeyboardScrollTop = !shouldSuppressDomFocusForScrollRequest && pendingStickyKeyboardScrollTop != null && pendingStickyKeyboardScrollTop.path === focusedPath && scrollElement.scrollTop !== pendingStickyKeyboardScrollTop.scrollTop;
  		if (shouldRestoreStickyKeyboardScrollTop) scrollElement.scrollTop = pendingStickyKeyboardScrollTop.scrollTop;
@@ -76,7 +109,7 @@ index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb2
  		if (shouldSuppressDomFocusForScrollRequest) {
  			previousFocusedPathRef.current = focusedPath;
  			return;
-@@ -1771,6 +1806,7 @@
+@@ -1771,6 +1807,7 @@
  		"data-file-tree-has-context-menu-action-lane": contextMenuEnabled && contextMenuButtonTriggerEnabled ? "true" : void 0,
  		"data-file-tree-has-git-lane": gitLaneActive ? "true" : void 0,
  		"data-file-tree-virtualized-root": "true",
