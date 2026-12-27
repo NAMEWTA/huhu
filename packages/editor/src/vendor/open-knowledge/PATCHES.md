@@ -765,8 +765,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/raw-mdx-fallback.ts`
 - `app/src/editor/extensions/raw-mdx-text-change.ts`
 - `app/src/editor/extensions/raw-mdx-view-commands.ts`
-- `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`
-- `app/src/editor/extensions/raw-mdx-view-owner.tsx`
+- `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`：以真实按键撤销与重做，验证浏览器反向选区粘贴和换行后的光标。
+- `app/src/editor/extensions/raw-mdx-view-owner.tsx`：仅在临时源编辑区持有焦点时，对齐历史命令后的原生选区。粘贴、换行及离开行的方向键读取当前浏览器选区。
 - `app/src/editor/extensions/raw-mdx-view-runtime.ts`
 - `app/src/editor/extensions/table-insert-controls.ts`
 - `app/src/editor/extensions/trailing-affordance.ts`

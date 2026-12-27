@@ -109,18 +109,37 @@ test('real React NodeView text DOM stays in PM/Yjs during a failed or late CM re
       Y.applyUpdate(replica, Y.encodeStateAsUpdate(ydoc));
       expect(initProseMirrorDoc(replica.getXmlFragment('default'), editor.schema).doc.textContent).toContain(bad + '  字面\t空白');
     } finally { replica.destroy(); }
-    act(() => { editor.commands.undo(); });
+    fireEvent.keyDown(pm, { key: 'z', ctrlKey: true });
     await waitFor(() => expect(pm.textContent).toBe(bad));
-    act(() => { editor.commands.redo(); });
+    fireEvent.keyDown(pm, { key: 'z', ctrlKey: true, shiftKey: true });
     await waitFor(() => expect(pm.textContent).toContain('  字面\t空白'));
+    undo.stopCapturing();
+    // Move the native caret without dispatching a model selection first.
+    const source = document.createTreeWalker(pm, NodeFilter.SHOW_TEXT).nextNode()!;
+    const selection = pm.ownerDocument.getSelection()!;
+    selection.setBaseAndExtent(source, 3, source, 1);
+    fireEvent.paste(pm, { clipboardData: { types: ['text/plain'], getData: () => '替换' } });
+    expect(pm.textContent).toBe(bad.slice(0, 1) + '替换' + bad.slice(3) + '  字面\t空白');
+    expect(editor.view.posAtDOM(selection.focusNode!, selection.focusOffset)).toBe(editor.state.selection.head);
+    selection.collapse(document.createTreeWalker(pm, NodeFilter.SHOW_TEXT).nextNode()!, 1);
+    fireEvent.keyDown(pm, { key: 'Enter' });
+    expect(pm.textContent).toContain(bad.slice(0, 1) + '\n替换');
+    expect(editor.view.posAtDOM(selection.focusNode!, selection.focusOffset)).toBe(editor.state.selection.head);
+    fireEvent.keyDown(pm, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(pm.textContent).toBe(bad + '  字面\t空白'));
     const retry = screen.getByRole('button', { name: 'Retry' });
     act(() => { retry.focus(); });
     fireEvent.click(retry);
     await waitFor(() => expect(network.requests).toBe(2));
     expect(document.activeElement).toBe(pm);
     fireEvent.compositionStart(pm, { data: '汉' });
-    await act(async () => network.gates[1]!.resolve());
-    await waitFor(() => expect(rawMdxView.get().state).toBe('ready'));
+    expect(rawMdxView.get().state).toBe('loading');
+    const inFlight = rawMdxView.request();
+    await act(async () => {
+      network.gates[1]!.resolve();
+      await inFlight;
+    });
+    expect(rawMdxView.get().state).toBe('ready');
     expect(screen.getByRole('textbox', { name: /Editing broken MDX source/u })).toBe(pm);
     expect(mounted.container.querySelector('.raw-mdx-fallback-wrapper .cm-content')).toBeNull();
     fireEvent.compositionEnd(pm, { data: '汉' });
