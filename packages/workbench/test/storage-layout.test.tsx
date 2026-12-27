@@ -130,7 +130,13 @@ beforeEach(() => {
   fixture.read.mockReset().mockImplementation(async (id, name) => {
     if (name === "settings.get") return fixture.persisted.get(id)!;
     if (name === "vault.info")
-      return { name: "合成资料库", counts: { files: 2, notes: 1 }, indexing: false, readOnly: false };
+      return {
+        name: "合成资料库",
+        counts: { files: 2, notes: 1 },
+        indexing: false,
+        readOnly: false,
+        canManageIndex: true,
+      };
     if (name === "vault.pendingOperations") return [];
     if (name === "vault.managedFiles") return { files: [], truncated: false };
     throw new Error("未登记的普通合成读取");
@@ -178,7 +184,13 @@ test("B14 受管文件合计与索引分开，截断、筛选和读取失败都�
       };
     }
     if (name === "vault.info")
-      return { name: "合成资料库", counts: { files: 31, notes: 17 }, indexing: false, readOnly: false };
+      return {
+        name: "合成资料库",
+        counts: { files: 31, notes: 17 },
+        indexing: false,
+        readOnly: false,
+        canManageIndex: true,
+      };
     return read(id, name);
   });
   await mount();
@@ -309,6 +321,33 @@ test("B14 前一 Vault 的迟到失败不改变新 Vault 的提示开关、保�
   expect(checked()).toBe(true);
   expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(false);
   expect(fixture.persisted.get("b")?.storage.promptBackupBeforeClose).toBe(true);
+});
+
+test("B14 受限工作台可看统计，重建、取消和清除随资料库权限变化", async () => {
+  const data = {
+    name: "合成资料库",
+    counts: { files: 2, notes: 1 },
+    indexing: true,
+    readOnly: false,
+    canManageIndex: false,
+  };
+  const key = queryKey("a", "vault.info", {});
+  queries.setQueryData(key, data);
+  await mount();
+  await click(storageTab("索引与恢复"));
+  expect(message("storage-counts")).toContain("2 个文件 · 1 篇笔记");
+  expect(actionButton("storage-reindex-cancel").disabled).toBe(true);
+  await act(async () => {
+    queries.setQueryData(key, { ...data, indexing: false });
+  });
+  expect(actionButton("storage-reindex").disabled).toBe(true);
+  expect(actionButton("storage-index-clear").disabled).toBe(true);
+  await act(async () => {
+    queries.setQueryData(key, { ...data, indexing: false, canManageIndex: true });
+  });
+  expect(actionButton("storage-reindex").disabled).toBe(false);
+  expect(actionButton("storage-index-clear").disabled).toBe(false);
+  expect(fixture.action).not.toHaveBeenCalled();
 });
 
 test("B14 索引取消、失败和重试仅按实际回执显示状态，取消后还可重建", async () => {

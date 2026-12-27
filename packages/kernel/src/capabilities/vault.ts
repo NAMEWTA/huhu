@@ -61,6 +61,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         z.object({
           ...vaultIdentity,
           counts: z.record(z.string(), z.number()),
+          canManageIndex: z.boolean(),
           indexing: z.boolean(),
           indexGeneration: z.string().optional(),
           version: z.string().optional(),
@@ -84,6 +85,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         return {
           ...identity,
           counts: index.counts(context.knowledge?.allowPath),
+          canManageIndex: context.knowledge?.canManageIndex ?? true,
           indexing: index.indexing,
           ...(includeVersions && { indexGeneration, version: infoVersion() }),
         };

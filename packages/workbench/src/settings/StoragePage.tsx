@@ -30,6 +30,7 @@ import "./storage.css";
 interface Info {
   name?: string;
   counts: Record<string, number>;
+  canManageIndex: boolean;
   indexing: boolean;
   readOnly: boolean;
 }
@@ -75,6 +76,11 @@ export function StoragePage() {
     };
   }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
+  const canManageIndex = !info.isError && info.data?.canManageIndex === true;
+  const canClear = canManageIndex && !info.data?.readOnly;
+  useLayoutEffect(() => {
+    if (!canClear) setConfirmClear(false);
+  }, [canClear]);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string; testid: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
   const fail = (e: unknown, testid: string) =>
@@ -264,11 +270,14 @@ export function StoragePage() {
                         {indexing ? `（${c.indexing}）` : ""}
                       </p>
                       <p className="hu-hint-text">{c.indexNote}</p>
+                      {!canManageIndex && (
+                        <p className="hu-hint-text">当前只能查看授权范围内的统计。整库索引请在桌面端管理。</p>
+                      )}
                       <div className="row">
                         <Button
                           icon={RefreshCw}
                           onClick={() => void reindex()}
-                          disabled={busy !== null || info.data.indexing}
+                          disabled={!canManageIndex || busy !== null || info.data.indexing}
                           loading={busy === "reindex"}
                           data-testid="storage-reindex"
                         >
@@ -276,6 +285,7 @@ export function StoragePage() {
                         </Button>
                         {indexing ? (
                           <Button
+                            disabled={!canManageIndex}
                             loading={cancelling}
                             onClick={() => void cancelReindex()}
                             data-testid="storage-reindex-cancel"
@@ -284,7 +294,7 @@ export function StoragePage() {
                           </Button>
                         ) : null}
                         <Button
-                          disabled={busy !== null || indexing || info.data.readOnly}
+                          disabled={!canClear || busy !== null || indexing}
                           onClick={() => {
                             setMsg(null);
                             setConfirmClear(true);
@@ -297,7 +307,7 @@ export function StoragePage() {
                     </SettingsGroup>
 
                     <Dialog
-                      open={confirmClear}
+                      open={confirmClear && canClear}
                       title="清除搜索索引？"
                       initialFocusRef={cancelClear}
                       busy={busy === "clear"}

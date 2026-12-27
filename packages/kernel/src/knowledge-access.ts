@@ -292,8 +292,11 @@ export class KnowledgeAccessGate {
         );
       return !/^(?:src|mem|wiki|evd|clm)-/.test(id);
     };
+    const wholeAllowed = (ownerOperation: boolean) =>
+      state.available && ((owner && ownerOperation) || (!roots.length && !rules.length && !sourceDirectories.length));
     return {
       active,
+      canManageIndex: !active || wholeAllowed(true),
       policyEpoch: state.policyEpoch ?? 0,
       deletionEpoch: state.deletionEpoch ?? 0,
       stamp,
@@ -345,10 +348,7 @@ export class KnowledgeAccessGate {
         if (!binding || !active) return;
         if (
           (binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) ||
-          (binding.whole &&
-            (!state.available ||
-              (!(owner && binding.governedSync) &&
-                (roots.length > 0 || rules.length > 0 || sourceDirectories.length > 0)))) ||
+          (binding.whole && !wholeAllowed(!!(binding.governedSync || binding.indexManagement))) ||
           binding.paths.some((rel) => {
             const exactOwnerAction =
               owner &&
