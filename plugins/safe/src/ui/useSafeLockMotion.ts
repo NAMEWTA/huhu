@@ -1,4 +1,4 @@
-import { MOTION_TOKENS, useMotionPolicy } from "@huhu/ui";
+import { animateLockShackle, useMotionPolicy } from "@huhu/ui";
 import { useLayoutEffect, useRef } from "react";
 import type { SafeStatus, Session } from "./useSafeStatus.js";
 
@@ -29,12 +29,7 @@ export function useSafeLockMotion(active: boolean, confirmed?: SafeStatus) {
       locked ? ".safe-lock-icon svg path" : "[data-safe-lock-action] svg path",
     );
     if (!hinge?.animate) return;
-    const lifted = { transform: "translateY(-2px) rotate(-25deg)" };
-    const rest = { transform: "none" };
-    const animation = hinge.animate(locked ? [lifted, rest] : [rest, lifted, rest], {
-      duration: locked ? MOTION_TOKENS.enter : MOTION_TOKENS.move,
-      easing: MOTION_TOKENS.easeOut,
-    });
+    const animation = animateLockShackle(hinge, locked);
     return () => animation.cancel();
   }, [active, instanceId, generation, locked, reduced]);
   return container;

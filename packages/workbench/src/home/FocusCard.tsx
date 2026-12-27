@@ -1,6 +1,6 @@
 import "./focus-card.css";
 import { FOCUS_SECONDS, type FocusView } from "@huhu/contracts";
-import { Button, Dialog, IconButton, useCrossfadePaneActive } from "@huhu/ui";
+import { Button, Dialog, IconButton, ProgressRing, useCrossfadePaneActive } from "@huhu/ui";
 import { Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -107,20 +107,7 @@ export function FocusCard({
           role="timer"
           aria-live="off"
         >
-          <svg width="84" height="84" viewBox="0 0 84 84" fill="none" strokeWidth={6} aria-hidden>
-            <circle cx={42} cy={42} r={36} stroke="var(--line)" />
-            <circle
-              cx={42}
-              cy={42}
-              r={36}
-              stroke="var(--accent)"
-              strokeLinecap={remaining === FOCUS_SECONDS ? "butt" : "round"}
-              pathLength={100}
-              strokeDasharray={100}
-              strokeDashoffset={(100 * remaining) / FOCUS_SECONDS}
-              transform="rotate(-90 42 42)"
-            />
-          </svg>
+          <ProgressRing value={FOCUS_SECONDS - remaining} max={FOCUS_SECONDS} />
           <span>{fmt(remaining)}</span>
         </div>
         <div className="hu-timer-buttons">

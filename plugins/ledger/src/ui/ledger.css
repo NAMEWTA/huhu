@@ -98,7 +98,6 @@
   .ledger-record-filters input[type="search"] {
     inline-size: min(14rem, 100%);
   }
-  .ledger-amount-input input,
   .ledger-record-totals,
   .ledger-budget-totals,
   .ledger-budget-progress,

@@ -2,6 +2,7 @@ import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, ToolAccess
 import {
   ActionMenu,
   Badge,
+  type BadgeTone,
   Banner,
   Button,
   ChoiceSwitch,
@@ -46,6 +47,11 @@ const states = [
   { id: "open", label: "已开放" },
   { id: "closed", label: "已关闭" },
 ];
+const toolBadge = (tone: BadgeTone, label: string) => (
+  <Badge tone={tone} truncate>
+    {label}
+  </Badge>
+);
 const gatewayQueries = new Set(["gateway.get", "capabilities.list", "mcp.catalog.list", "mcp.sources.list"]);
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -345,6 +351,8 @@ export function ToolPolicyCatalog({
       .map((item) => ({ ...item, clear: () => setStatusFilter(statusFilter.filter((id) => id !== item.id)) })),
   ];
   const sshHosts = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []).length : undefined;
+  const missingHost = (row: ToolRow) =>
+    row.kind === "builtin" && row.capability.plugin === "ssh" && row.selected && sshHosts === 0;
   const detail = directory.rows.find((row) => row.key === detailKey);
   const status = (row: ToolRow) =>
     row.kind === "builtin" && (catalogFailed || policy?.state !== "ready")
@@ -565,11 +573,7 @@ export function ToolPolicyCatalog({
               id: "source",
               header: "来源",
               width: 135,
-              cell: (row) => (
-                <Badge tone={row.source.kind === "external" ? "blue" : "neutral"}>
-                  <span title={row.source.label}>{row.source.label}</span>
-                </Badge>
-              ),
+              cell: ({ source }) => toolBadge(source.kind === "external" ? "blue" : "neutral", source.label),
             },
             {
               id: "description",
@@ -577,12 +581,8 @@ export function ToolPolicyCatalog({
               cell: (row) => (
                 <div className="hu-tool-description">
                   {row.description && <span title={row.description}>{row.description}</span>}
-                  {row.kind === "builtin" && row.capability.individualExposure && (
-                    <Badge tone="warning">逐项开放</Badge>
-                  )}
-                  {row.kind === "builtin" && row.capability.plugin === "ssh" && row.selected && sshHosts === 0 && (
-                    <Badge tone="warning">无授权主机</Badge>
-                  )}
+                  {row.kind === "builtin" && row.capability.individualExposure && toolBadge("warning", "逐项开放")}
+                  {missingHost(row) && toolBadge("warning", "无授权主机")}
                 </div>
               ),
             },

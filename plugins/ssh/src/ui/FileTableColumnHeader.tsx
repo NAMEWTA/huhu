@@ -13,6 +13,7 @@ type WidthPreview = { key: FileColumn; width: number };
 export const FileTableColumnHeader = memo(function FileTableColumnHeader({
   column,
   label,
+  virtual,
   direction,
   compact,
   width,
@@ -22,6 +23,7 @@ export const FileTableColumnHeader = memo(function FileTableColumnHeader({
 }: {
   column: FileColumn;
   label: string;
+  virtual: boolean;
   direction: "ascending" | "descending" | undefined;
   compact: boolean;
   width: number;
@@ -41,6 +43,7 @@ export const FileTableColumnHeader = memo(function FileTableColumnHeader({
         <Button
           type="button"
           variant="ghost"
+          variableWeight={virtual}
           data-control-hit-box={!compact || undefined}
           controlSize={compact ? "compact" : "standard"}
           onClick={() => sort({ key: column, desc: direction === "ascending" })}

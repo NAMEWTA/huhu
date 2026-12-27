@@ -267,6 +267,8 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     await call(page, "gateway.update", { capability: "mcp.catalog.list", exposed: true });
     await filter.fill("u08_fixture");
     await expect(directory.getByTestId("cap-row")).toHaveCount(1);
+    const badge = directory.locator('span[title="U08 来源 1"]');
+    await expect(badge).toHaveCSS("text-overflow", "ellipsis");
     await addSource(2);
     await expect(directory.getByTestId("cap-row")).toHaveCount(2);
 

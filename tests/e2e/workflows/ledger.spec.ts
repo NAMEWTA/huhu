@@ -420,7 +420,9 @@ test("L2 收入、支出与转账得到 95/125，带凭证流水重开后可编�
       await entry.getByLabel("交易类型").selectOption(type);
       await entry.getByLabel(type === "transfer" ? "转出账户" : "资金账户").selectOption({ label: "银行 · TWD" });
       if (type === "transfer") await entry.getByLabel("转入账户").selectOption({ label: "钱包 · TWD" });
-      await entry.getByLabel("金额", { exact: true }).fill(amount);
+      const field = entry.getByLabel("金额", { exact: true });
+      await expect(field).toHaveCSS("font-variant-numeric", "tabular-nums");
+      await field.fill(amount);
       await entry.getByRole("button", { name: "保存流水" }).click();
       await expect(entry).toBeHidden();
     }

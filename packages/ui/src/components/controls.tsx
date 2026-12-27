@@ -13,6 +13,7 @@ import { Plus, SquareCheck } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import * as Switch from "@radix-ui/react-switch";
+import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { overlayContainer, requestDialogClose } from "./host-ui.js";
 
@@ -192,12 +193,32 @@ export function ChoiceSegmented({
   );
 }
 
+function ProminentThumb({ checked }: { checked: boolean }) {
+  const thumb = useRef<HTMLSpanElement>(null);
+  const previous = useRef(checked);
+  const { reduced } = useMotionPolicy();
+  useLayoutEffect(() => {
+    const changed = previous.current !== checked;
+    previous.current = checked;
+    if (!changed || reduced || !thumb.current?.animate) return;
+    // Scale and the checked translation compose without changing the hit target.
+    const animation = thumb.current.animate([{ scale: "1 1" }, { scale: "1.24 1" }, { scale: "1 1" }], {
+      duration: MOTION_TOKENS.peer,
+      easing: MOTION_TOKENS.easeOut,
+    });
+    return () => animation.cancel();
+  }, [checked, reduced]);
+  return <Switch.Thumb ref={thumb} />;
+}
+
 export function ChoiceSwitch({
   checked,
   onChange,
   label,
   disabled = false,
+  prominent = false,
 }: {
+  prominent?: boolean;
   checked: boolean;
   onChange: (checked: boolean, trigger: HTMLButtonElement) => void;
   label: string;
@@ -214,8 +235,9 @@ export function ChoiceSwitch({
       aria-label={label}
       disabled={disabled}
       className="hu-switch"
+      data-prominent={prominent || undefined}
     >
-      <Switch.Thumb />
+      {prominent ? <ProminentThumb checked={checked} /> : <Switch.Thumb />}
     </Switch.Root>
   );
 }

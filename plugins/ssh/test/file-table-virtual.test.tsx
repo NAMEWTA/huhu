@@ -32,16 +32,23 @@ test("5000项窗口只产生实际所需行，包括两端、不同密度与可�
   expect(fileTableWindow(5000, 0, 320, 48, 40).end).toBeLessThanOrEqual(first.end);
 });
 test("虚拟目录只为已注册文档的列头和安全字形启用字重轴，字体失效后立即恢复原级联", async () => {
-  const css = postcss.parse(readFileSync(new FileURL("../src/ui/file-workspace-table.css", import.meta.url), "utf8"));
   const axes = new Map<string, string>();
-  css.walkRules((rule) => {
-    rule.walkDecls("font-variation-settings", (decl) => {
-      expect(
-        rule.nodes.some((node) => node.type === "decl" && node.prop === "font-weight" && node.value === "400"),
-      ).toBe(true);
-      axes.set(decl.value, rule.selector);
+  for (const [sheet, axis] of [
+    ["../src/ui/file-workspace-table.css", '"wght" 700'],
+    ["../../../packages/ui/src/styles/components/button-base.css", '"wght" 500'],
+  ] as const) {
+    const css = postcss.parse(readFileSync(new FileURL(sheet, import.meta.url), "utf8"));
+    css.walkRules((rule) => {
+      rule.walkDecls("font-variation-settings", (decl) => {
+        expect(decl.value).toBe(axis);
+        expect(rule.parent).toMatchObject({ name: "supports", params: '(font-variation-settings: "wght" 500)' });
+        expect(
+          rule.nodes.some((node) => node.type === "decl" && node.prop === "font-weight" && node.value === "400"),
+        ).toBe(true);
+        axes.set(decl.value, rule.selector);
+      });
     });
-  });
+  }
   const headers = axes.get('"wght" 700')!;
   const buttons = axes.get('"wght" 500')!;
   expect(headers).toBeTruthy();

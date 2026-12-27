@@ -153,6 +153,16 @@ pre {
   background: var(--muted-bg);
   color: var(--muted);
 }
+.hu-badge-truncate {
+  max-inline-size: 100%;
+}
+.hu-badge-truncate > span {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .hu-badge-success {
   color: var(--success-text);
   background: var(--success-bg);
