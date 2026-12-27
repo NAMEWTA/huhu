@@ -11,7 +11,7 @@ import {
 import { machineId, OperationLog, readAsset, VaultIndex, type Vault } from "@huhu/vault";
 import { z } from "zod";
 import { createSearchPathSyntaxMemo } from "../search-path-syntax.js";
-import type { CapabilityRegistry } from "./define.js";
+import type { CapabilityContext, CapabilityRegistry } from "./define.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
 import { assertReadableFile, registerVaultFileCapabilities } from "./vault-files.js";
 
@@ -35,6 +35,46 @@ const publicOperationKinds = new Set([
   "restore-ids",
   "archive-template-save",
 ]);
+
+function sliceDue(count: number, deadline: number) {
+  return count >= 256 || (count > 0 && count % 16 === 0 && performance.now() >= deadline);
+}
+
+// A Web snapshot can read the contents of every file in its first filter.
+// Let pending I/O and cancellation run between batches. The two subsequent
+// Dispatcher projections still check every returned row synchronously.
+async function indexSnapshot(c: CapabilityContext, index: VaultIndex) {
+  const initial = c.knowledge;
+  const revision = initial && c.caller !== "desktop" ? 0 : index.treeRevision;
+  const rows = index.entries();
+  if (!initial) return { revision, entries: rows };
+  if (!c.caller.startsWith("web:") || rows.length <= 256 || !c.currentKnowledge || !c.assertCapabilityCurrent)
+    return { revision, entries: rows.filter((entry) => initial.allowPath(entry.path)) };
+
+  const screened = new Map<(typeof rows)[number], boolean>();
+  let live = initial;
+  let count = 0;
+  let deadline = performance.now() + 12;
+  for (const entry of rows) {
+    if (sliceDue(count, deadline)) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      c.signal.throwIfAborted();
+      c.assertCapabilityCurrent();
+      live = c.currentKnowledge();
+      if (!live.active || live.stamp !== initial.stamp) throw errors.notFound("资料不存在或不可访问");
+      count = 0;
+      deadline = performance.now() + 12;
+    }
+    if (live.allowPath(entry.path)) screened.set(entry, true);
+    else if (live.searchParentDenied(entry.path)) screened.set(entry, false);
+    count++;
+  }
+  // Read the current order, including a replacement at the same revision.
+  // Only logical denials are stable under the same policy stamp. Recheck
+  // dynamic refusals and new rows before handing off to both final checks.
+  const entries = index.entries().filter((entry) => screened.get(entry) ?? live.allowPath(entry.path));
+  return { revision, entries };
+}
 
 /** 注册内核 vault.* 能力（interfaces.md §2 kernel 行）。返回注销函数。 */
 export function registerVaultCapabilities(registry: CapabilityRegistry, vault: Vault, index: VaultIndex): () => void {
@@ -164,10 +204,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       output: VaultIndexSnapshotSchema,
       exposable: false,
       defaultExposed: false,
-      handler: (c) => ({
-        revision: c.knowledge && c.caller !== "desktop" ? 0 : index.treeRevision,
-        entries: index.entries().filter((entry) => c.knowledge?.allowPath(entry.path) ?? true),
-      }),
+      handler: (c) => indexSnapshot(c, index),
     }),
     ...registerVaultFileCapabilities(registry, vault, index),
     registerKernelCapability(registry, {
@@ -265,7 +302,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
           let deadline = performance.now() + 12;
           try {
             for (const path of candidates) {
-              if (count >= 256 || (count > 0 && count % 16 === 0 && performance.now() >= deadline)) {
+              if (sliceDue(count, deadline)) {
                 await new Promise<void>((resolve) => setImmediate(resolve));
                 c.signal.throwIfAborted();
                 c.assertCapabilityCurrent?.();
