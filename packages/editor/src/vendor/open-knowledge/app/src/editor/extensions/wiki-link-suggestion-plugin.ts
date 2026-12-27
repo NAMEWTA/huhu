@@ -1,3 +1,4 @@
+import { getHostWikiPages, subscribeHostWikiReferenceScope } from '@/lib/host-features';
 import { editorFetch } from '@/lib/ok-fetch';
 import type { Editor } from '@tiptap/core';
 import type { ResolvedPos } from '@tiptap/pm/model';
@@ -44,10 +45,15 @@ export function wikiLinkMatcher(config: {
 }
 
 export function configureWikiLinkSuggestion(editor: Editor) {
+  function requestFor(signal: AbortSignal): typeof fetch {
+    const transport = editorFetch(editor);
+    return (input, init) => transport(input, { ...init, signal });
+  }
+
   const catalog = createWikiLinkItems({
-    pages: () => fetchPages({}, editorFetch(editor)),
-    context: () => loadWikiLinkContext(getEditorDocName(editor), editorFetch(editor)),
-    headings: (target) => fetchHeadings(target, editorFetch(editor)),
+    pages: (signal) => fetchPages({}, requestFor(signal)),
+    context: (signal) => loadWikiLinkContext(getEditorDocName(editor), requestFor(signal)),
+    headings: (target, signal) => fetchHeadings(target, requestFor(signal)),
   });
 
   return Suggestion<WikiLinkSuggestionItem>({
@@ -56,7 +62,7 @@ export function configureWikiLinkSuggestion(editor: Editor) {
     char: '[[',
     allowedPrefixes: null,
     findSuggestionMatch: wikiLinkMatcher,
-    allow: suggestionAllow,
+    allow: (props) => getHostWikiPages(editor) !== null && suggestionAllow(props),
 
     items: ({ query }) => catalog.getItems(query),
 
@@ -92,9 +98,10 @@ export function configureWikiLinkSuggestion(editor: Editor) {
       let reveal: (() => void) | null = null;
 
       let lastPublished: WikiLinkSuggestionItem[] | null = null;
+      let unsubscribe: (() => void) | null = null;
 
       const onSelect = (item: WikiLinkSuggestionItem) => {
-        currentProps?.command(item);
+        if (currentProps?.items.includes(item)) currentProps.command(item);
       };
 
       function computeMenuProps(
@@ -160,30 +167,54 @@ export function configureWikiLinkSuggestion(editor: Editor) {
         }
       };
 
+      function close() {
+        if (!currentProps) return;
+        unsubscribe?.();
+        unsubscribe = null;
+        destroySuggestionPopup(posState);
+        doPosition = null;
+        reveal = null;
+        renderer?.destroy();
+        renderer = null;
+        currentProps = null;
+        selectedIndex = 0;
+        lastPublished = null;
+        catalog.reset();
+      }
+
+      function start(props: SuggestionProps<WikiLinkSuggestionItem>) {
+        if (currentProps) close();
+        currentProps = props;
+        const transport = editorFetch(editor);
+        unsubscribe = subscribeHostWikiReferenceScope(editor, () => {
+          // A page snapshot can refresh without replacing this editor's transport.
+          if (editorFetch(editor) !== transport) close();
+        });
+
+        const result = createSuggestionPopup(() => currentProps, 'wiki-link-suggestion', {
+          clipToEditorPane: true,
+        });
+        posState.popup = result.popup;
+        doPosition = result.doPosition;
+        reveal = result.reveal;
+
+        renderer = new ReactRenderer(WikiLinkSuggestionMenu, {
+          props: computeMenuProps(props, true, onSelect),
+          editor: props.editor,
+        });
+        result.popup.appendChild(renderer.element);
+        posState.stopAutoUpdate = result.startAutoUpdate();
+      }
+
       return {
-        onBeforeStart(props: SuggestionProps<WikiLinkSuggestionItem>) {
-          currentProps = props;
-          selectedIndex = 0;
-
-          const result = createSuggestionPopup(() => currentProps, 'wiki-link-suggestion', {
-            clipToEditorPane: true,
-          });
-          posState.popup = result.popup;
-          doPosition = result.doPosition;
-          reveal = result.reveal;
-
-          renderer = new ReactRenderer(WikiLinkSuggestionMenu, {
-            props: computeMenuProps(props, true, onSelect),
-            editor: props.editor,
-          });
-          result.popup.appendChild(renderer.element);
-          posState.stopAutoUpdate = result.startAutoUpdate();
-        },
+        onBeforeStart: start,
 
         onBeforeUpdate(props: SuggestionProps<WikiLinkSuggestionItem>) {
+          // A host change clears the menu without dismissing the user's [[ range.
+          if (!currentProps) return start(props);
           const prior = currentProps;
           currentProps = props;
-          if (parseQuery(prior?.query ?? '').mode !== parseQuery(props.query ?? '').mode)
+          if (parseQuery(prior.query ?? '').mode !== parseQuery(props.query ?? '').mode)
             selectedIndex = 0;
           rerender(true);
         },
@@ -222,17 +253,7 @@ export function configureWikiLinkSuggestion(editor: Editor) {
           return false;
         },
 
-        onExit() {
-          destroySuggestionPopup(posState);
-          doPosition = null;
-          reveal = null;
-          renderer?.destroy();
-          renderer = null;
-          currentProps = null;
-          selectedIndex = 0;
-          lastPublished = null;
-          catalog.reset();
-        },
+        onExit: close,
       };
     },
   });

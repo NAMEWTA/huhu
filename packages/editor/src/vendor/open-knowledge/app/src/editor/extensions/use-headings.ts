@@ -1,35 +1,29 @@
+import { useOkFetch } from '@/lib/ok-fetch';
 import type { HeadingEntry } from '@inkeep/open-knowledge-core/utils/slug';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchHeadings } from './wiki-link-data';
 
 export function useHeadings(docName: string, enabled: boolean): HeadingEntry[] | null {
-  const [headings, setHeadings] = useState<HeadingEntry[] | null>(null);
+  const request = useOkFetch();
+  const query = useMemo(
+    () => enabled && docName ? { request, docName } : null,
+    [request, docName, enabled],
+  );
+  const [result, setResult] = useState<{ query: typeof query; headings: HeadingEntry[] } | null>(null);
 
   useEffect(() => {
-    if (!enabled || !docName) {
-      setHeadings(null);
-      return;
-    }
-
-    let cancelled = false;
-    setHeadings(null);
-
-    void fetchHeadings(docName)
-      .then((next) => {
-        if (!cancelled) {
-          setHeadings(next);
-        }
+    if (!query) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void fetchHeadings(query.docName, (input, init) => query.request(input, { ...init, signal }))
+      .then((headings) => {
+        if (!signal.aborted) setResult({ query, headings });
       })
       .catch(() => {
-        if (!cancelled) {
-          setHeadings([]);
-        }
+        if (!signal.aborted) setResult({ query, headings: [] });
       });
+    return () => controller.abort();
+  }, [query]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [docName, enabled]);
-
-  return headings;
+  return query && result?.query === query ? result.headings : null;
 }

@@ -54,6 +54,7 @@ export function setHostWikiReferenceScope(editor: object, scope: HostWikiReferen
 }
 
 export interface HostWikiPages {
+  session?: object;
   snapshot: PageListCacheSnapshot | null;
   openDocument(docName: string): void;
   openAsset(path: string): void;

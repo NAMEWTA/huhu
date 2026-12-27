@@ -1,11 +1,10 @@
-import { editorFetch } from '@/lib/ok-fetch';
+import { useCreateLinkedPage } from './use-create-linked-page';
 import {
   getHostWikiReferenceRevision,
   getHostWikiReferenceScope,
   subscribeHostWikiReferenceScope,
   type HostWikiReferenceResult,
 } from '@/lib/host-features';
-// oxlint-disable ok/no-raw-error-toast -- pre-rule backlog: toasts here show raw error text; delete this line once the file maps each failure to written copy. See https://github.com/inkeep/open-knowledge/blob/main/lint-plugins/ok-rules/README.md#no-raw-error-toast
 import {
   getWikiLinkText,
   normalizeNullableString,
@@ -25,7 +24,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
 import { InteractionPropPanel } from '../../components/InteractionPropPanel';
 import { resolveLinkTargetIntent } from '../../components/link-target-intent';
@@ -43,8 +41,8 @@ import {
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
-import { type CreatePageSeed, createPageFromSeedAndUpdate } from '../../lib/create-page';
-import { hashFromAssetPath, hashFromDocName } from '../../lib/doc-hash';
+import type { CreatePageSeed } from '../../lib/create-page';
+import { hashFromAssetPath } from '../../lib/doc-hash';
 import { cn } from '../../lib/utils';
 import { handleChipLinkClick, toInternalHashHref } from '../internal-link-helpers';
 import {
@@ -285,6 +283,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
     pagesBySlug,
     pagesByBasename,
     loading: listLoading,
+    wikiSnapshot,
   } = usePageList();
   const classifiedTarget = resolveWikiLinkTarget(target, anchor, {
     pages,
@@ -305,12 +304,13 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
   const loading = hostResult ? hostResult.state === 'loading' : listLoading;
   const hostPath = hostResult && 'path' in hostResult ? hostResult.path : null;
 
+  const listUnavailable = !hostResult && !externalTarget && wikiSnapshot === null;
   const assetPath =
-    hostResult ? (hostResult.state === 'asset' ? hostPath : null) : classifiedTarget?.kind === 'asset'
+    listUnavailable ? null : hostResult ? (hostResult.state === 'asset' ? hostPath : null) : classifiedTarget?.kind === 'asset'
       ? (resolveWikiLinkAssetTarget(classifiedTarget.url, assetPaths, filePaths) ??
         classifiedTarget.url.replace(/^\//, ''))
       : null;
-  const linkIntent = hostResult || assetPath
+  const linkIntent = listUnavailable || hostResult || assetPath
     ? null
     : resolveLinkTargetIntent(target, {
         pages,
@@ -321,7 +321,6 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
       });
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
   const { t } = useLingui();
 
   const resolvedDocPreview = useInternalDocPreview({
@@ -336,11 +335,14 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
     enabled: true,
   });
 
+  const { isCreating, createLinkedPage } = useCreateLinkedPage(editor, node, addPage, onClose);
+
   if (!node) {
     return null;
   }
 
   function handleSaveEdit(newTarget: string, newAlias: string | null, newAnchor: string | null) {
+    if (editor.isDestroyed || editor.isEditable === false) return;
     const livePos = getPos();
     if (livePos == null) return;
     editor.view.dispatch(
@@ -354,6 +356,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
   }
 
   function handleRemove() {
+    if (editor.isDestroyed || editor.isEditable === false) return;
     const livePos = getPos();
     if (livePos == null) return;
     const nodeAtPos = editor.state.doc.nodeAt(livePos);
@@ -363,9 +366,9 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
   }
 
   function updateMissingLinkTarget(docName: string) {
+    const livePos = getPos();
+    if (livePos == null || editor.state.doc.nodeAt(livePos) !== node) return false;
     if (docName !== target) {
-      const livePos = getPos();
-      if (livePos == null) return;
       editor.view.dispatch(
         editor.state.tr.setNodeMarkup(livePos, undefined, {
           ...editor.state.doc.nodeAt(livePos)?.attrs,
@@ -374,6 +377,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
         }),
       );
     }
+    return true;
   }
 
   function missingCreateSeed(): CreatePageSeed | null {
@@ -384,26 +388,6 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
     };
   }
 
-  async function handleCreatePage() {
-    const seed = missingCreateSeed();
-    if (!seed || isCreating) return;
-    setIsCreating(true);
-    try {
-      await createPageFromSeedAndUpdate(seed, {
-        addPage,
-        request: editorFetch(editor),
-        onCreated(docName) {
-          updateMissingLinkTarget(docName);
-          window.location.hash = hashFromDocName(docName);
-          onClose();
-        },
-      });
-      setIsCreating(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t`Failed to create page`);
-      setIsCreating(false);
-    }
-  }
 
   const isAsset = hostResult ? hostResult.state === 'asset' : !externalTarget && !loading && assetPath !== null;
   const isResolved = hostResult ? hostResult.state === 'resolved' :
@@ -540,7 +524,11 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
                   <a
                     href={linkHref ?? undefined}
                     {...(isExternalLink ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    onClick={(e) => handleChipLinkClick(e, onNavigate, onClose)}
+                    onClick={(e) => {
+                      // Never follow a stale internal hash if the host rejects activation.
+                      if (!isExternalLink) e.preventDefault();
+                      handleChipLinkClick(e, onNavigate, onClose);
+                    }}
                     data-slot="wiki-link-prop-panel-text"
                     className="block truncate text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline"
                   >
@@ -568,8 +556,8 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
                 type="button"
                 size="sm"
                 variant="link"
-                disabled={isCreating}
-                onClick={() => void handleCreatePage()}
+                disabled={isCreating || editor.isEditable === false}
+                onClick={() => void createLinkedPage(missingCreateSeed(), updateMissingLinkTarget, t`Failed to create page`)}
                 data-slot="wiki-link-prop-panel-create"
                 className="flex items-center text-foreground"
               >
@@ -585,7 +573,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
                   variant="ghost"
                   aria-label={t`Edit`}
                   onClick={() => setEditDialogOpen(true)}
-                  disabled={!!hostResult && !editor.isEditable}
+                  disabled={editor.isEditable === false}
                   data-slot="wiki-link-prop-panel-edit"
                 >
                   <Pencil className="size-3.5" aria-hidden="true" />
@@ -604,7 +592,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostSco
                   variant="ghost"
                   aria-label={t`Remove`}
                   onClick={handleRemove}
-                  disabled={!!hostResult && !editor.isEditable}
+                  disabled={editor.isEditable === false}
                   data-slot="wiki-link-prop-panel-remove"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />

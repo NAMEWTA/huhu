@@ -13,9 +13,9 @@ import {
 import { requestWikiLinkRank, type WikiLinkRankDemand } from './wiki-link-rank-demand';
 
 interface WikiLinkSource {
-  pages: () => Promise<PageItem[]>;
-  context: () => Promise<WikiLinkContext>;
-  headings: (target: string) => Promise<HeadingEntry[]>;
+  pages: (signal: AbortSignal) => Promise<PageItem[]>;
+  context: (signal: AbortSignal) => Promise<WikiLinkContext>;
+  headings: (target: string, signal: AbortSignal) => Promise<HeadingEntry[]>;
 }
 interface HeadingRequest {
   ready: boolean;
@@ -24,6 +24,7 @@ interface HeadingRequest {
 }
 function newSession() {
   return {
+    controller: new AbortController(),
     pages: [] as PageItem[],
     context: EMPTY_WIKI_LINK_CONTEXT,
     pageError: null as string | null,
@@ -45,8 +46,10 @@ export function createWikiLinkItems(
 
   function loadPages(owner: typeof session) {
     if (!owner.pageRequest) {
-      owner.pageRequest = Promise.allSettled([source.pages(), source.context()]).then(
+      const { signal } = owner.controller;
+      owner.pageRequest = Promise.allSettled([source.pages(signal), source.context(signal)]).then(
         ([pages, context]) => {
+          if (signal.aborted) return;
           if (pages.status === 'fulfilled') owner.pages = pages.value;
           else {
             console.error('[wiki-link-suggestion] Failed to fetch pages:', pages.reason);
@@ -67,12 +70,13 @@ export function createWikiLinkItems(
     const entry: HeadingRequest = {
       ready: false,
       error: null,
-      promise: source.headings(target).then(
+      promise: source.headings(target, owner.controller.signal).then(
         (headings) => {
           entry.ready = true;
           return headings;
         },
         (error: unknown) => {
+          if (owner.controller.signal.aborted) return [];
           console.error('[wiki-link-suggestion] Failed to fetch headings:', error);
           entry.ready = true;
           entry.error = `Failed to load headings for ${target}. Press Escape and type [[ again to retry.`;
@@ -98,6 +102,7 @@ export function createWikiLinkItems(
           demand(anchorQuery),
           loadHeadings(owner, pageTarget),
         ]);
+        if (owner !== session) return [];
         if (rank && !rank.ok) {
           error =
             'Heading search unavailable. Continue typing or press Escape and type [[ again to retry.';
@@ -112,6 +117,7 @@ export function createWikiLinkItems(
         }
       } else {
         const [rank] = await Promise.all([demand(query), loadPages(owner)]);
+        if (owner !== session) return [];
         if (rank && !rank.ok) {
           error =
             'Page search unavailable. Continue typing to insert an unresolved link, or press Escape and type [[ again to retry.';
@@ -144,6 +150,7 @@ export function createWikiLinkItems(
     accepts: (items: WikiLinkSuggestionItem[]) => published === items,
     reset() {
       current++;
+      session.controller.abort();
       session = newSession();
       published = null;
       rankError = null;

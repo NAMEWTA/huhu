@@ -1,6 +1,6 @@
-import { editorFetch } from '@/lib/ok-fetch';
-// oxlint-disable ok/no-raw-error-toast -- pre-rule backlog: toasts here show raw error text; delete this line once the file maps each failure to written copy. See https://github.com/inkeep/open-knowledge/blob/main/lint-plugins/ok-rules/README.md#no-raw-error-toast
+import { useCreateLinkedPage } from './use-create-linked-page';
 import {
+  buildRelativeMarkdownHref,
   type ClassifiedLinkTarget,
   classifyMarkdownHref,
   isExternalHref,
@@ -10,7 +10,6 @@ import type { Editor } from '@tiptap/core';
 import { posToDOMRect } from '@tiptap/core';
 import { CircleAlert, File, FolderOpen, Globe, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
 import { InteractionPropPanel } from '../../components/InteractionPropPanel';
 import { resolveLinkTargetIntent } from '../../components/link-target-intent';
@@ -29,13 +28,10 @@ import {
 import { Input } from '../../components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
 import { useConfigContext } from '../../lib/config-provider';
-import { type CreatePageSeed, createPageFromSeedAndUpdate } from '../../lib/create-page';
-import { hashFromDocName } from '../../lib/doc-hash';
+import type { CreatePageSeed } from '../../lib/create-page';
 import { normalizeDocNameInput } from '../../lib/doc-paths';
 import { cn } from '../../lib/utils';
 import {
-  buildCurrentRelativeMarkdownHref,
-  classifyCurrentMarkdownHref,
   handleChipLinkClick,
   toInternalHashHref,
 } from '../internal-link-helpers';
@@ -76,6 +72,7 @@ function getInitialMarkdownLinkEditMode(target: ClassifiedLinkTarget | null): Ma
 }
 
 interface EditMarkdownLinkDialogProps {
+  sourceDocName: string;
   open: boolean;
   href: string;
   text: string;
@@ -87,6 +84,7 @@ interface EditMarkdownLinkDialogProps {
 }
 
 function EditMarkdownLinkDialog({
+  sourceDocName,
   open,
   href,
   text,
@@ -118,7 +116,7 @@ function EditMarkdownLinkDialog({
     prevOpenRef.current = true;
     labelSnapshotRef.current = text;
     setEditLabel(text);
-    const classified = classifyCurrentMarkdownHref(href);
+    const classified = classifyMarkdownHref(href, sourceDocName);
     setEditMode(getInitialMarkdownLinkEditMode(classified));
     if (classified?.kind === 'doc') {
       setEditTarget(classified.docName);
@@ -132,7 +130,7 @@ function EditMarkdownLinkDialog({
     }
     setEditTarget(classified?.kind === 'external' ? classified.url : href);
     setEditAnchor('');
-  }, [open, href, text]);
+  }, [open, href, text, sourceDocName]);
 
   const docTarget = normalizeDocNameInput(editTarget);
   const docTargetMode = editMode === 'doc';
@@ -144,7 +142,7 @@ function EditMarkdownLinkDialog({
     const trimmedTarget = editTarget.trim();
     if (!trimmedTarget) return;
     const nextHref = docTargetMode
-      ? buildCurrentRelativeMarkdownHref(docTarget, editAnchor.trim() || null)
+      ? buildRelativeMarkdownHref(sourceDocName, docTarget, editAnchor.trim() || null)
       : trimmedTarget;
     const labelChanged = editLabel.trim() !== labelSnapshotRef.current.trim();
     onSave(nextHref, editLabel, labelChanged);
@@ -302,7 +300,6 @@ export function InternalLinkPropPanel({
     linkStyle !== 'full' && linkStyle !== 'collapsed' && linkStyle !== 'shortcut';
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
     if (consumePendingLinkEdit(nodeId)) setEditDialogOpen(true);
@@ -317,6 +314,7 @@ export function InternalLinkPropPanel({
     pagesBySlug,
     pagesByBasename,
     loading,
+    wikiSnapshot,
   } = usePageList();
   const { t } = useLingui();
 
@@ -325,7 +323,7 @@ export function InternalLinkPropPanel({
     target?.kind === 'doc' &&
     isResolvedAssetHref(href, sourceDocName, assetPaths, filePaths, { literal: false });
   const docIntent =
-    target?.kind === 'doc' && !namesTrackedFile
+    target?.kind === 'doc' && !namesTrackedFile && wikiSnapshot !== null
       ? resolveLinkTargetIntent(target.docName, {
           pages,
           folderPaths,
@@ -349,6 +347,8 @@ export function InternalLinkPropPanel({
     enabled: projectLocalConfig?.linkPreviews?.enabled ?? false,
   });
 
+  const { isCreating, createLinkedPage } = useCreateLinkedPage(editor, nodeId, addPage, onClose);
+
   if (!info) {
     return null;
   }
@@ -356,6 +356,7 @@ export function InternalLinkPropPanel({
   const linkText = editor.state.doc.textBetween(info.from, info.to);
 
   function handleSave(nextHref: string, nextText: string, labelChanged: boolean) {
+    if (editor.isDestroyed || editor.isEditable === false) return;
     const live = getCurrentMarkInfo(editor.state, nodeId);
     if (!live) return;
     const trimmedText = nextText.trim();
@@ -376,6 +377,7 @@ export function InternalLinkPropPanel({
   }
 
   function handleRemove() {
+    if (editor.isDestroyed || editor.isEditable === false) return;
     const live = getCurrentMarkInfo(editor.state, nodeId);
     if (!live) return;
     editor
@@ -401,7 +403,7 @@ export function InternalLinkPropPanel({
       return;
     }
 
-    if (live) {
+    if (live && !editor.isDestroyed && editor.isEditable !== false) {
       editor.chain().focus().deleteRange({ from: live.from, to: live.to }).run();
     }
     onClose();
@@ -409,6 +411,7 @@ export function InternalLinkPropPanel({
 
   const editDialog = canEditDestination ? (
     <EditMarkdownLinkDialog
+      sourceDocName={sourceDocName}
       open={editDialogOpen}
       href={href}
       text={linkText}
@@ -435,18 +438,20 @@ export function InternalLinkPropPanel({
 
   function updateMissingLinkHref(docName: string) {
     const live = getCurrentMarkInfo(editor.state, nodeId);
-    if (!live) return;
+    if (!live || live.attrs?.href !== href) return false;
     editor
       .chain()
       .setTextSelection({ from: live.from, to: live.to })
       .extendMarkRange('link')
       .updateAttributes('link', {
-        href: buildCurrentRelativeMarkdownHref(
+        href: buildRelativeMarkdownHref(
+          sourceDocName,
           docName,
           target?.kind === 'doc' ? (target.anchor ?? null) : null,
         ),
       })
       .run();
+    return true;
   }
 
   let stateLabel: { icon: React.ReactNode; text: string; className: string };
@@ -529,7 +534,7 @@ export function InternalLinkPropPanel({
     linkHref !== null &&
     (target?.kind === 'anchor' ||
       target?.kind === 'external' ||
-      (target?.kind === 'doc' && !isUnresolved && !isFolder));
+      (target?.kind === 'doc' && wikiSnapshot !== null && !isUnresolved && !isFolder));
 
   const triggerReference = {
     getBoundingClientRect: () => {
@@ -544,25 +549,6 @@ export function InternalLinkPropPanel({
     contextElement: editor.view.dom,
   };
 
-  async function handleCreatePage() {
-    if (!missingCreateSeed || isCreating) return;
-    setIsCreating(true);
-    try {
-      await createPageFromSeedAndUpdate(missingCreateSeed, {
-        addPage,
-        request: editorFetch(editor),
-        onCreated(docName) {
-          updateMissingLinkHref(docName);
-          window.location.hash = hashFromDocName(docName);
-          onClose();
-        },
-      });
-      setIsCreating(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t`Failed to create page`);
-      setIsCreating(false);
-    }
-  }
 
   const iconNode = (
     <span className={cn('flex shrink-0', stateLabel.className)}>{stateLabel.icon}</span>
@@ -628,8 +614,8 @@ export function InternalLinkPropPanel({
                 type="button"
                 size="sm"
                 variant="link"
-                disabled={isCreating}
-                onClick={() => void handleCreatePage()}
+                disabled={isCreating || editor.isEditable === false}
+                onClick={() => void createLinkedPage(missingCreateSeed, updateMissingLinkHref, t`Failed to create page`)}
                 data-slot="internal-link-prop-panel-create"
                 className="flex items-center text-foreground"
               >
@@ -646,6 +632,7 @@ export function InternalLinkPropPanel({
                     variant="ghost"
                     aria-label={t`Edit`}
                     onClick={() => setEditDialogOpen(true)}
+                    disabled={editor.isEditable === false}
                     data-slot="internal-link-prop-panel-edit"
                   >
                     <Pencil className="size-3.5" aria-hidden="true" />
@@ -665,6 +652,7 @@ export function InternalLinkPropPanel({
                   variant="ghost"
                   aria-label={t`Remove`}
                   onClick={handleRemove}
+                  disabled={editor.isEditable === false}
                   data-slot="internal-link-prop-panel-remove"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />

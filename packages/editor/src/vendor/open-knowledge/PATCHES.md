@@ -884,6 +884,10 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## 编辑与阅读模式的 Wiki 链接宿主
 
-- `app/src/components/PageListContext.tsx` 向当前宿主提供已加载的页面清单，复用按需构建的索引。请求来源变化或加载失败后，原清单立即失效。
+- `app/src/components/PageListContext.tsx` 向当前宿主提供已加载的页面清单，复用按需构建的索引。请求来源变化或加载失败后，清空旧页面、标题、元数据、临时页面和文件列表。丢弃旧请求的迟到结果。
 - `app/src/editor/TiptapEditor.tsx` 和 `app/src/lib/host-features.ts` 为每个编辑器绑定自己的清单和打开回调，停放时解除绑定。
 - `app/src/editor/extensions/wiki-link.ts` 中原有节点和阅读预览共用所属编辑器的清单。当前窗口内的跳转直接交给该宿主，避免其他编辑器接管。保留任务引用的独立权限判断及新标签打开操作。上游固定点为 [Open Knowledge 44a2e0a](https://github.com/inkeep/open-knowledge/tree/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src)。
+- `app/src/editor/extensions/WikiLinkPropPanel.tsx` 在清单不可用时移除内部跳转和新建操作，宿主拒绝后阻止浏览器按旧锚点跳转。正常载入后保留附件入口。
+- `app/src/editor/extensions/wiki-link-items.ts` 和 `app/src/editor/extensions/wiki-link-suggestion-plugin.ts` 在富文本编辑器更换请求来源时关闭旧菜单、中止查询并丢弃迟到的页面和标题。保留输入范围，继续输入后用新宿主的清单补全。
+- `app/src/editor/extensions/use-headings.ts` 在编辑双链和 Markdown 链接时按宿主及目标查询标题，切换或关闭时中止旧查询。
+- `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。

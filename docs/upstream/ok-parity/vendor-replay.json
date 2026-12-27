@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "a0c88ae406a2d4d1c3868e7cd1b324d47fc7a9079d556e0a17f3479c23d24807",
+      "sha256": "b19f30a870fec0014d75703bdb2131880c3070fa30e1025cae99eba9ef4a6ce7",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -777,7 +777,7 @@
       "target": "app/src/components/PageListContext.tsx",
       "upstream": "packages/app/src/components/PageListContext.tsx",
       "blob": "5cd8389b4831ee2f1c5394572bd21d64b4ca1a36",
-      "sha256": "9bb609e948a278067e11a75934336aae2a4f0a1227e25ebac5818a0754b6066c",
+      "sha256": "c8aea1570851eb9abc160805e01cf39e40cfa1bf2611d6bcd9fa32389b823a68",
       "method": "patch",
       "description": "PATCHES.md:346 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。页面列表快照在首次读取时分别生成 Wiki 全路径与文件名索引，供 React 与编辑器使用。"
     },
@@ -2356,7 +2356,7 @@
       "target": "app/src/editor/TiptapEditor.tsx",
       "upstream": "packages/app/src/editor/TiptapEditor.tsx",
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
-      "sha256": "00403b59ceb78e3b7d13ca809fd8997c4d13dfe532243a92cbe9b7792d88a01d",
+      "sha256": "675e64efc5341b0e7649ebae349fa4c7ca6c5e50bad3d2d7ad9560da4d98a6eb",
       "method": "patch",
       "description": "PATCHES.md:324 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。 大纲导航同步事件来自纯协议，不静态载入大纲面板。"
     },
@@ -3779,7 +3779,7 @@
       "target": "app/src/editor/extensions/InternalLinkPropPanel.tsx",
       "upstream": "packages/app/src/editor/extensions/InternalLinkPropPanel.tsx",
       "blob": "6d360443840d447f4df5a400b628d5673d08ca6e",
-      "sha256": "71799f020fea812d734cd1b48e659cd99421dbdbf7c81009b6a2b75e4430e3bb",
+      "sha256": "bf64676585684cad31ac6498e24c3f43f195d7171263da94039ff6d2da3ec2c5",
       "method": "patch",
       "description": "PATCHES.md:648 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
@@ -3892,7 +3892,7 @@
       "target": "app/src/editor/extensions/WikiLinkPropPanel.tsx",
       "upstream": "packages/app/src/editor/extensions/WikiLinkPropPanel.tsx",
       "blob": "b641093c79371ffa92a1ea0d1e37eefdf441820d",
-      "sha256": "44ba09a2bb8c4b2aabc609b90f7b743df4e47490483dbfc3a4e41a1d7123ff1d",
+      "sha256": "0f8c6193b6f5b801de892bb9bd9e2c0a07a014e6e26127b53485a6a35f9bc62d",
       "method": "patch",
       "description": "PATCHES.md:648 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
@@ -4711,10 +4711,18 @@
       "description": "PATCHES.md:772 - `app/src/editor/extensions/trailing-affordance.ts`"
     },
     {
+      "target": "app/src/editor/extensions/use-create-linked-page.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "0c9cf53b254b1efdff32350a477dea40f6dc5204b27efe1556476eaba126a97e",
+      "method": "local",
+      "description": "PATCHES.md:893 - `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。"
+    },
+    {
       "target": "app/src/editor/extensions/use-headings.ts",
       "upstream": "packages/app/src/editor/extensions/use-headings.ts",
       "blob": "9a03983651fa897cb1af65b9d9dfa74f7dd55894",
-      "sha256": "53a28d890ca1c356d92ba9053bdfadce6f6efdb50bafcdc14fe2df31f72cb798",
+      "sha256": "ef08b634f2003a9d07d3ddce219481f963d9c31ad5377be8e961d0aaa61d0e98",
       "method": "patch",
       "description": "PATCHES.md:791 - `app/src/editor/extensions/use-headings.ts`"
     },
@@ -4782,7 +4790,7 @@
       "target": "app/src/editor/extensions/wiki-link-items.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "e5b61a2832deae17dff8901bd909130a504fb9a2d0a71594d97db9d752fdcef2",
+      "sha256": "3945229db7535d058c48093ed42599b7db729b7509bce6a8b039adefbe682885",
       "method": "local",
       "description": "PATCHES.md:796 - `app/src/editor/extensions/wiki-link-items.ts`"
     },
@@ -4806,7 +4814,7 @@
       "target": "app/src/editor/extensions/wiki-link-suggestion-plugin.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "dc2dad5056da9c606b27458648f006b673d608f7029f35785cbd5551a6e3796b",
+      "sha256": "08605147037f323cb8d9ed9ca4515ea8534d138ac0864e10bb3ee2effb369c57",
       "method": "local",
       "description": "PATCHES.md:799 - `app/src/editor/extensions/wiki-link-suggestion-plugin.ts`"
     },
@@ -6875,7 +6883,7 @@
       "target": "app/src/lib/host-features.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "5c6db574a882afa3b73a3e37e356830e0b1f2648df4c2ec343d4da3ad7883bab",
+      "sha256": "ae40dbe6aea02528546376ac6891413dffc703fb10333a7345ddc478cb5ed38f",
       "method": "local",
       "description": "PATCHES.md:92 - P-S3-07 `app/src/editor/validation-audit-client.ts`、`app/src/editor/lint-config-client.ts`、`app/src/lib/host-features.ts`（新增）：服务端 lint / audit 在 Huhu 不可用（Q2），宿主（`OkRoot`）调用 `setHostLintAvailable(features.lint)`，vendor 的 `fetchAudit` / `fetchLintConfig` 在不可用时直接返回 `null`，不再发出 `/api/audit`、`/api/lint/config` 请求再吃 404。上游默认可用，行为不变。"
     },

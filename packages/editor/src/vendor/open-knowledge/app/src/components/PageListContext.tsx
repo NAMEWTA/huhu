@@ -5,7 +5,7 @@ import {
   createTargetNamespace,
 } from '@inkeep/open-knowledge-core/utils/target-namespace';
 import { t } from '@lingui/core/macro';
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   buildPageIconsIndex,
   buildPagesByBasenameIndex,
@@ -154,7 +154,10 @@ function logLoadAssetsError(err: unknown) {
 
 export function PageListProvider({ children }: { children: ReactNode }) {
   const request = useOkFetch();
-  const [loadedFor, setLoadedFor] = useState<typeof request | null>(null);
+  const source = useMemo(() => ({ request }), [request]);
+  const currentSource = useRef<typeof source | null>(source);
+  const [owner, setOwner] = useState(source);
+  const [loaded, setLoaded] = useState(false);
   const [serverPages, setServerPages] = useState(new Set<string>());
   const [serverPageTitles, setServerPageTitles] = useState(new Map<string, string>());
   const [serverPageMeta, setServerPageMeta] = useState(new Map<string, PageMeta>());
@@ -167,7 +170,36 @@ export function PageListProvider({ children }: { children: ReactNode }) {
   const latestRequestIdRef = useRef(0);
   const documentTeardownRef = useRef<DocumentTeardownObserver | null>(null);
 
+  function clearList() {
+    setLoaded(false);
+    setServerPages(new Set());
+    setServerPageTitles(new Map());
+    setServerPageMeta(new Map());
+    setServerAssetPaths(new Set());
+    setServerFolderPaths(new Set());
+    setServerFilePaths(new Set());
+    setOptimisticPages(new Set());
+  }
+
+  // Drop the entire old catalog before rendering any child for a different host.
+  // Keep the editor mounted so its selection, text and undo history survive.
+  if (owner !== source) {
+    setOwner(source);
+    clearList();
+    setLoading(true);
+    setError(null);
+  }
+
+  useLayoutEffect(() => {
+    currentSource.current = source;
+    return () => {
+      currentSource.current = null;
+      latestRequestIdRef.current++;
+    };
+  }, [source]);
+
   function runRefresh(issuedWhileLive: boolean) {
+    if (currentSource.current !== source) return Promise.resolve();
     const requestId = ++latestRequestIdRef.current;
     const abandonedByTeardown = () =>
       issuedWhileLive && documentTeardownRef.current?.isUnloading() === true;
@@ -212,14 +244,14 @@ export function PageListProvider({ children }: { children: ReactNode }) {
           setServerFilePaths(new Set(documentList.filePaths));
         }
         setOptimisticPages((prev) => pruneConfirmedOptimisticPages(prev, pageNames));
-        setLoadedFor(() => request);
+        setLoaded(true);
         setError(null);
         pageListReady();
       })
       .catch((err) => {
         if (requestId !== latestRequestIdRef.current) return;
         logLoadPagesError(err);
-        setLoadedFor(null);
+        clearList();
         setError(err instanceof Error ? err.message : t`Failed to load pages`);
       })
       .finally(() => {
@@ -233,6 +265,7 @@ export function PageListProvider({ children }: { children: ReactNode }) {
   }
 
   function addPage(docName: string) {
+    if (currentSource.current !== source) return;
     setOptimisticPages((prev) => {
       if (prev.has(docName)) return prev;
       const next = new Set(prev);
@@ -245,7 +278,6 @@ export function PageListProvider({ children }: { children: ReactNode }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: restart for a new host transport
   useEffect(() => {
     documentTeardownRef.current = installDocumentTeardownObserver();
-    setOptimisticPages((prev) => prev.size ? new Set<string>() : prev);
     let requestedWhileLive = true;
     const scheduler = createRefreshScheduler(() => {
       const issuedWhileLive = requestedWhileLive;
@@ -325,8 +357,7 @@ export function PageListProvider({ children }: { children: ReactNode }) {
   return (
     <PageListContext
       value={{
-        // A different host may already be committed while its list is still loading.
-        wikiSnapshot: loadedFor === request ? snapshot : null,
+        wikiSnapshot: loaded ? snapshot : null,
         pages: snapshot.pages,
         get pagesBySlug() {
           return snapshot.pagesBySlug;

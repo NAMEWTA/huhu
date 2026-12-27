@@ -23,7 +23,7 @@ import { initProseMirrorDoc, yCursorPlugin, ySyncPluginKey } from '@tiptap/y-tip
 import { useOptionalPageList } from '@/components/PageListContext';
 import { bindHostWikiPages } from '@/lib/host-features';
 import { bindEditorFetch, okFetch, useOkFetch } from '@/lib/ok-fetch';
-import { type FC, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FC, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SelectionAnnouncer } from '@/components/editor/SelectionAnnouncer';
 import { useEditorPaneOnScreen } from '@/lib/use-editor-pane-on-screen';
@@ -544,15 +544,18 @@ export const TiptapEditor: FC<TiptapEditorProps> = ({
   const mountId = getMountId(docName) ?? randomUUID();
   const entry = use(mountTiptapEditorPromise({ docName, mountId, construct, sizeStats }));
   const editor = entry.editor;
+  // A page list refresh can replace the transport while the same document remains mounted.
+  const session = useMemo(() => ({}), [editor, docName, openDocument]);
   useLayoutEffect(() => bindEditorFetch(editor, request), [editor, request]);
   useLayoutEffect(() => {
     if (request === okFetch) return;
     return bindHostWikiPages(editor, {
+      session,
       snapshot,
       openDocument,
       openAsset: assetPath => openTarget({ kind: 'asset', target: assetPath, assetPath, mediaKind: null }),
     });
-  }, [editor, request, snapshot, openDocument, openTarget]);
+  }, [editor, request, session, snapshot, openDocument, openTarget]);
 
   useEffect(() => {
     return () => {
