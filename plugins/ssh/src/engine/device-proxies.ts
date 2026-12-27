@@ -22,6 +22,11 @@ const Approval = z.strictObject({
 type Approval = z.infer<typeof Approval>;
 
 export class DeviceProxies {
+  static forHost(host: SshCredentialHost | undefined) {
+    if (!host?.localRoot || !host.localVaultInstanceId) return;
+    return new DeviceProxies({ localRoot: host.localRoot, localVaultInstanceId: host.localVaultInstanceId });
+  }
+
   private readonly directory: string;
   private readonly active = new Map<string, Set<AbortController>>();
 
