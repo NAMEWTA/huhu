@@ -14,6 +14,7 @@ import { matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
 import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { highlight, markLayer, useMarks, useSurface } from "./editor-marks";
 import { findRanges, normalizeLines, replaceRanges } from "./inline-find";
+import { useReadingWikiLinks } from "./ReadingWikiLinks";
 import { isSourceSurface } from "./editor-surface";
 import { sourceOverlays } from "./source-view";
 
@@ -25,6 +26,7 @@ export function InlineFind({
   scope,
   docName,
   source,
+  reading,
   readOnly,
   chinese,
   separateUndo,
@@ -33,6 +35,7 @@ export function InlineFind({
   scope: RefObject<HTMLDivElement | null>;
   docName: string;
   source: boolean;
+  reading: boolean;
   readOnly: boolean;
   chinese: boolean;
   separateUndo(): void;
@@ -59,12 +62,16 @@ export function InlineFind({
   const current = Math.min(index, Math.max(0, hits.length - 1));
   const marks = useMemo(() => (active ? highlight(active, hits, current) : null), [active, hits, current]);
   useMarks(active, layer, marks, changed);
+  useReadingWikiLinks(reading ? surface : null, hits, current);
   const hit = hits[current];
   useLayoutEffect(() => {
     if (!active || !hit) return;
     if (isSourceSurface(active)) sourceOverlays().scrollNearest(active, hit.from);
-    else active.view.dom.querySelector(".editor-find-match-active")?.scrollIntoView?.({ block: "nearest" });
-  }, [active, hit]);
+    else {
+      const target = active.view.dom.querySelector(".editor-find-match-active:not([hidden])");
+      target?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [active, hit, reading]);
   function search(text: string) {
     setInput(text);
     setQuery(normalizeLines(text));

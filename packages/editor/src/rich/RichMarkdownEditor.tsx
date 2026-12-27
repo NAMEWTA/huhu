@@ -712,6 +712,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
               scope={editorScope}
               docName={docName}
               source={showSource}
+              reading={mode === "read"}
               readOnly={propertiesReadOnly}
               chinese={isChinese}
               separateUndo={() => documentHistory(provider.document).stopCapturing()}
