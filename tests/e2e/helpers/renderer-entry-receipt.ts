@@ -83,8 +83,24 @@ export async function entryReceipt(
       (n, el) => n + new TextEncoder().encode(el.textContent ?? "").byteLength,
       0,
     );
+    const policies = [...document.querySelectorAll<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy" i]')];
+    const directives = policies.flatMap((meta) => meta.content.split(";").map((part) => part.trim()));
+    const scripts = [...document.scripts];
+    const policy = {
+      policies: policies.length,
+      scripts: directives.filter((rule) => rule.startsWith("script-src ")),
+      connect: directives.filter((rule) => rule.startsWith("connect-src ")),
+      frame: directives.filter((rule) => rule.startsWith("frame-src ")),
+      inline: scripts.filter((script) => !script.src || !!script.textContent.trim()).length,
+      appearanceFirst: scripts[0]?.getAttribute("src") === "/appearance-init.js",
+      sameHost: scripts.every((script) => {
+        const u = new URL(script.src, location.href);
+        return u.protocol === location.protocol && u.host === location.host;
+      }),
+    };
     const p = (window as ProbeWindow).huhuE1AssetProbe;
     return {
+      policy,
       complete: !!p && !p.overflow && !p.late,
       unknown,
       entries,
@@ -95,6 +111,22 @@ export async function entryReceipt(
   }, known);
   expect(obs.complete, scenario + " resource buffer availability").toBe(true);
   expect(obs.unknown, scenario + " eligible unregistered resources").toBe(0);
+  // Check the actual document and its startup console without exporting any messages.
+  const messages = await page.consoleMessages();
+  expect(messages.length, scenario + " full Chromium console buffer").toBeLessThan(200);
+  const violations = messages.filter(
+    (m) => /content security policy|script-src/i.test(m.text()) && /inline|script-src/i.test(m.text()),
+  ).length;
+  expect(violations, scenario + " script CSP violations").toBe(0);
+  expect(obs.policy).toEqual({
+    policies: 1,
+    scripts: ["script-src 'self' 'wasm-unsafe-eval'"],
+    connect: [host === "desktop" ? "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:*" : "connect-src 'self'"],
+    frame: [host === "desktop" ? "frame-src huhu-preview:" : "frame-src 'self'"],
+    inline: 0,
+    appearanceFirst: true,
+    sameHost: true,
+  });
   const chromium = await network.snapshot();
   // CSSOM is strictly a cross-check: a stylesheet must have an independent
   // Network response or ResourceTiming entry. Never invent a request from DOM.
@@ -141,6 +173,12 @@ export async function entryReceipt(
     scenario,
     networkDocuments: chromium.documents,
     observedPages: chromium.observedPages,
+    scriptPolicy: {
+      inline: obs.policy.inline,
+      violations,
+      appearanceFirst: obs.policy.appearanceFirst,
+      sameHost: obs.policy.sameHost,
+    },
     visibleMs: obs.visibleMs,
     cssRaw: size("css"),
     jsGzip9: assets.reduce((n, a) => n + (a.gzip9 ?? 0), 0),
