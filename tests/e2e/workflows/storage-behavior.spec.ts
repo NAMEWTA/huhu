@@ -54,16 +54,16 @@ test("B14 关闭前备份开关在两次独立进程重开后控制切库确认"
       await page.getByTestId("svault-switch").click();
       const dialog = page.getByTestId("svault-switch-dialog");
       const confirm = dialog.getByTestId("svault-switch-confirm");
-      if (enabled) {
+      if (!enabled) {
+        // With no pending operations or edits, switching goes directly to the launcher.
+        await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20000 });
+        await expect(dialog).toHaveCount(0);
+        expect(readFileSync(path.join(fixture.vault, note), "utf8")).toBe(original);
+      } else {
         await expect(dialog.getByTestId("svault-backup")).toBeVisible();
         await expect(confirm).toBeDisabled();
-      } else {
-        await expect(confirm).toBeEnabled();
-        await expect(dialog.getByTestId("svault-backup")).toHaveCount(0);
-      }
-      await dialog.getByRole("button", { name: "取消", exact: true }).click();
-      await expect(dialog).toBeHidden();
-      if (enabled) {
+        await dialog.getByRole("button", { name: "取消", exact: true }).click();
+        await expect(dialog).toBeHidden();
         await page.getByTestId("settings-nav-data").click();
         await storage().getByRole("tab", { name: "导出与迁移", exact: true }).click();
         await verify(true);
