@@ -18,6 +18,8 @@ export interface ListDirOptions {
   archive?: boolean;
   workbenchAgents?: true;
   allow?: (path: string) => boolean;
+  /** The last page also discloses counts of earlier visible members. Keep their paths off the wire. */
+  bindCountedPaths?: (paths: readonly string[]) => void;
 }
 
 const sortKey = (e: Pick<VaultListEntry, "kind" | "name">) => `${e.kind === "dir" ? 0 : 1}:${e.name}`;
@@ -176,6 +178,7 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   const out: VaultListOutput = { entries: page };
   if (!done && last) out.nextCursor = sortKey(last);
   if (done) {
+    if (start > 0) opts.bindCountedPaths?.(all.slice(0, start).map((entry) => entry.path));
     out.total = all.length;
     out.counts = {
       files: all.filter((e) => e.kind !== "dir").length,

@@ -92,6 +92,9 @@ export class KnowledgeAccessGate {
           actor.subject,
           credential,
           state.available,
+          // A scope restriction can change without touching the rules. A later
+          // page may still contain only visible rows but carry an obsolete total.
+          !owner && active,
           state.policyEpoch ?? 0,
           [...selected].sort(),
           grants,

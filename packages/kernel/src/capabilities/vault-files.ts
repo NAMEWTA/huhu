@@ -181,6 +181,14 @@ export function registerVaultFileCapabilities(registry: CapabilityRegistry, vaul
           cursor: i.cursor,
           limit: i.limit,
           includeProtected: i.includeProtected,
+          // Projection checks the returned rows. On the last page a previous
+          // row can lose access through its contents without a policy edit.
+          ...(c.knowledge &&
+            c.bindResultVisibility &&
+            i.cursor && {
+              bindCountedPaths: (paths: readonly string[]) =>
+                c.bindResultVisibility?.((current) => paths.every((path) => current.allowPath(path))),
+            }),
           ...(workbenchFiles
             ? { workbenchAgents: true as const, ...(allow && { allow }) }
             : c.knowledge && { allow: c.knowledge.allowPath }),

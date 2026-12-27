@@ -306,7 +306,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
             },
           }),
         });
-        c.bindSearchVisibility?.((current) => {
+        c.bindResultVisibility?.((current) => {
           if (index.searchGeneration !== generation || !!guard !== (current.active && current.filterSearch))
             return false;
           // A newly loaded guard must confirm every omitted group again. If

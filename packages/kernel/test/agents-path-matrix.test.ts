@@ -215,6 +215,34 @@ test("B06 已生成技能目录页后撤权，不交付旧计数和含保护路�
   }
 });
 
+test.each([{ purpose }, { includeProtected: true }])(
+  "B06 撤权时末页即使只有可见文件夹也不能交付旧总数 %j",
+  async (projection) => {
+    using dir = temporary();
+    await using f = await fixture(dir.path);
+    put(dir.path, file);
+    put(dir.path, ordinary);
+    const read = f.as(web);
+    const input = { dir: "", limit: 1, ...projection };
+    f.policy.active = false;
+    const first = await read("vault.list", input);
+    assert(first.ok);
+    expect(first.data).toMatchObject({ nextCursor: "0:.agents", total: 2 });
+    const page = { ...input, cursor: "0:.agents" };
+    expect(await read("vault.list", page)).toMatchObject({
+      ok: true,
+      data: { entries: [{ path: "Projects" }], total: 2, counts: { dirs: 2, files: 0 } },
+    });
+    const pending = read("vault.list", page);
+    f.policy.active = true;
+    denied(await pending);
+    expect(await read("vault.list", input)).toMatchObject({
+      ok: true,
+      data: { entries: [{ path: "Projects" }], total: 1, counts: { dirs: 1, files: 0 } },
+    });
+  },
+);
+
 test("B06 文件树排除保护段、循环、越界和硬链接，冷建及增量检索均不收录技能正文", async () => {
   using dir = temporary();
   const root = path.join(dir.path, "vault");
