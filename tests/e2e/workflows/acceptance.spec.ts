@@ -36,7 +36,7 @@ import {
 import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import { openApp, rmTree, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { candidateHostHc } from "../helpers/candidate-package.js";
-import { openAgentHistory } from "../helpers/homecli-tools.js";
+import { createLocalSpace, openAgentHistory } from "../helpers/homecli-tools.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
 import { treeFileRows, treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
@@ -625,10 +625,7 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
       ["空间甲", dirA],
       ["空间乙", dirB],
     ] as const) {
-      await page.getByTestId("space-new").click();
-      await page.getByLabel("工作空间名称").fill(name);
-      await page.getByLabel("工作目录").fill(dir);
-      await page.getByTestId("space-save").click();
+      await createLocalSpace(page, name, dir);
       await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
     }
     await openAgentHistory(page);
@@ -784,10 +781,7 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
-    await page.getByTestId("space-new").click();
-    await page.getByLabel("工作空间名称").fill("项目");
-    await page.getByLabel("工作目录").fill(dir);
-    await page.getByTestId("space-save").click();
+    await createLocalSpace(page, "项目", dir);
     await expect(page.getByRole("button", { name: "项目", exact: true })).toHaveAttribute("aria-pressed", "true");
     await openAgentHistory(page);
     const titles = page.getByTestId("homecli-history").getByTestId("history-title");
@@ -1437,7 +1431,7 @@ test("版本历史：对比基准“与当前内容 / 与前一版”切换，�
     await call("history.checkpoint", { path: n.path, title: "版本二" });
     await page.getByRole("button", { name: "版本历史" }).first().click();
     const entries = page.getByTestId("history-entry");
-    const edits = entries.filter({ hasText: /· 编辑$/ });
+    const edits = entries.filter({ has: page.getByText("编辑", { exact: true }) });
     await expect(edits).toHaveCount(2, { timeout: 10_000 });
     // “版本二”检查点的前一条是同一内容的自动修订，从自动修订比较两次正文编辑。
     await edits.first().click();
@@ -2771,10 +2765,7 @@ test("homecli：Space 可以编辑（改名）与删除（只删配置，不动�
 
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
-    await page.getByTestId("space-new").click();
-    await page.getByLabel("工作空间名称").fill("旧名字");
-    await page.getByLabel("工作目录").fill(dir);
-    await page.getByTestId("space-save").click();
+    await createLocalSpace(page, "旧名字", dir);
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "旧名字" })).toBeVisible();
     await (await openSpaceMenu("旧名字")).getByRole("menuitem", { name: "编辑名称与目录…" }).click();
     await page.getByLabel("工作空间名称").fill("新名字");

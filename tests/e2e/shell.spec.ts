@@ -1,4 +1,9 @@
-import { expectHomecliCoreConnected, openAgentHistory, openWorkspaceTool } from "./helpers/homecli-tools.js";
+import {
+  createLocalSpace,
+  expectHomecliCoreConnected,
+  openAgentHistory,
+  openWorkspaceTool,
+} from "./helpers/homecli-tools.js";
 import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
 import {
   _electron as electron,
@@ -693,19 +698,6 @@ test("大文件（ACC-KN-10）：50 MiB 日志在文件树中只显示元信息�
     rmTree(vault);
   }
 });
-
-async function createLocalSpace(page: Page, name: string, directory: string) {
-  await page.getByTestId("space-new").click();
-  const dialog = page.getByRole("dialog", { name: "新建 Space", exact: true });
-  await dialog.getByLabel("工作空间名称", { exact: true }).fill(name);
-  await dialog.getByLabel("工作目录", { exact: true }).fill(directory);
-  await dialog.getByTestId("space-save").click();
-  await expect(dialog).toBeHidden();
-  const space = page.getByTestId("homecli-space-item").filter({ hasText: name });
-  await expect(space).toBeVisible();
-  await expect(space).toHaveAttribute("aria-pressed", "true");
-  return space;
-}
 
 test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/spaces/，不启动任何进程（ACC-AG-01）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
@@ -2224,15 +2216,7 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     const forkPane = page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${forkBinding.id}"]`));
     await forkPane.locator(".xterm-helper-textarea").focus();
     await expect(forkPane).toHaveAttribute("data-active", "true");
-    await page.getByTestId("space-new").click();
-    const newSpace = page.getByTestId("space-dialog");
-    await newSpace.getByLabel("工作空间名称").fill("验证其他空间");
-    await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
-    await newSpace.getByTestId("space-save").click();
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "验证其他空间" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await createLocalSpace(page, "验证其他空间", other);
     // Space selection keeps the active tool while its new directory is checked.
     await openAgentHistory(page);
     await expect(page.getByTestId("homecli-history")).toBeVisible();
@@ -3252,12 +3236,7 @@ test("homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留�
     await expect(panes).toHaveCount(6);
     expect(new Set(idsBefore).size).toBe(6);
 
-    await page.getByTestId("space-new").click();
-    const spaceDialog = page.getByRole("dialog", { name: "新建 Space", exact: true });
-    await spaceDialog.getByLabel("工作空间名称", { exact: true }).fill("分栏的另一工作区");
-    await spaceDialog.getByLabel("工作目录", { exact: true }).fill(outside);
-    await spaceDialog.getByTestId("space-save").click();
-    await expect(spaces.filter({ hasText: "分栏的另一工作区" })).toHaveAttribute("aria-pressed", "true");
+    await createLocalSpace(page, "分栏的另一工作区", outside);
     await expect(page.getByTestId("terminal-view")).toHaveCount(0);
     await start(newTerminal, 1);
     await spaces.filter({ hasNotText: "分栏的另一工作区" }).click();
@@ -3958,6 +3937,8 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
   const env: Record<string, string> = {
     ...candidateEnvironment(),
     ...(coreExecutable === undefined ? {} : { HUHU_HOMECLI_HC_BIN: coreExecutable }),
+    // candidateEnvironment 不继承 Playwright worker 标识。让会话和清理使用同一资料库的 Core。
+    HUHU_HOMECLI_ISOLATED_CORE: "1",
     HUHU_VAULT: vault,
     HOME: home,
     USERPROFILE: home,
