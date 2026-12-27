@@ -4,7 +4,7 @@ import {
   type CommitGraphWorktree,
   type LoadGitHistory,
 } from "@huhu/ui/commit-graph-view";
-import { useEngine } from "@huhu/workbench";
+import { host, useEngine } from "@huhu/workbench";
 import { useCallback } from "react";
 
 interface Props {
@@ -42,7 +42,7 @@ export function VaultCommitGraph({ linkedCommit, selection, ...props }: Props) {
       : saved;
   return (
     <section className="version-commit-graph-surface version-diff-surface" aria-label="提交图谱与差异">
-      <CommitGraph {...props} scopeKey={scopeKey} selection={current} load={load} />
+      <CommitGraph {...props} scopeKey={scopeKey} selection={current} load={load} writeClipboard={host()?.copyText} />
     </section>
   );
 }

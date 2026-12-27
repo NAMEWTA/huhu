@@ -28,7 +28,7 @@ function prepare(vault: string) {
   git(vault, "config", "user.name", "Versioning fixture");
   git(vault, "config", "user.email", "versioning-fixture@example.invalid");
   git(vault, "add", "--", note);
-  git(vault, "commit", "-qm", "议程初稿");
+  git(vault, "commit", "-qm", "议程初稿\n\n列出开场议题\n安排讨论时间");
   writeFileSync(path.join(vault, note), editedText);
   git(vault, "commit", "-qam", "修订议程");
 }
@@ -404,6 +404,10 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
       await expect(detail).toHaveAttribute("data-layout", "stack");
       await expect(firstDiff).toContainText("第一版正文");
       await expect(graph.getByRole("heading", { name: "议程初稿" })).toBeVisible();
+      await expect(graph).toContainText("列出开场议题\n安排讨论时间");
+      await expect(graph.getByRole("button", { name: "复制完整 OID", exact: true })).toBeVisible();
+      await graph.getByRole("button", { name: "返回文件", exact: true }).tap();
+      await expect(graph.locator(`[role="treeitem"][data-item-path="${note}"]`)).toBeFocused();
       const firstRow = graph.getByRole("button", { name: "议程初稿", exact: true });
       await graph.getByRole("button", { name: "返回图谱", exact: true }).tap();
       await expect(firstRow).toHaveAttribute("aria-pressed", "true");

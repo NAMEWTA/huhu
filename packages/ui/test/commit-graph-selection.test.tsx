@@ -56,7 +56,7 @@ const history = {
 const detail = (commit: HistoryCommit) =>
   ({
     kind: "commit",
-    commit,
+    commit: { ...commit, message: commit.subject + "\n\n正文第一行\n正文第二行\n" },
     parent: commit.parents[0] ?? null,
     changes: [
       { path: "one.md", oldPath: null, status: "A", additions: 1, deletions: 0 },
@@ -76,13 +76,14 @@ const file = (request: FileRequest, text: string) =>
     before: { kind: "absent" },
     after: { kind: "text", text },
   }) satisfies GitHistoryResponse;
-const show = (load: LoadGitHistory, scopeKey = "machine-1") =>
+const show = (load: LoadGitHistory, scopeKey = "machine-1", writeClipboard?: (text: string) => Promise<void>) =>
   act(async () =>
     root.render(
       <CommitGraph
         root="/same"
         source="工作区"
         scopeKey={scopeKey}
+        writeClipboard={writeClipboard}
         returnLabel="返回工作区"
         load={load}
         onClose={vi.fn()}
@@ -99,6 +100,24 @@ test("the public commit-graph-view resolves the two actual rendering components 
   expect(Object.keys(view).sort()).toEqual(["CommitGraph", "GitFileComparison"]);
   expect(view.CommitGraph).toBe(CommitGraph);
   expect(view.GitFileComparison).toBe(GitFileComparison);
+});
+
+test("B01 详情展示多行消息，复制作者、原始时间和完整 OID 随选中提交更新", async () => {
+  const copy = vi.fn(async (_value: string) => {});
+  const load: LoadGitHistory = async (request) => {
+    if (request.kind === "history") return history;
+    if (request.kind === "commit") return detail(request.id === head.id ? head : base);
+    return file(request, "文件");
+  };
+  await show(load, "machine-1", copy);
+  const copyField = (label: string) => click(host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!);
+  expect(host.querySelector(".hu-graph-details")?.textContent).toContain("正文第一行\n正文第二行");
+  await copyField("复制作者");
+  await copyField("复制提交时间");
+  await copyField("复制完整 OID");
+  await click(row(base.id));
+  await copyField("复制完整 OID");
+  expect(copy.mock.calls).toEqual([[head.author], [head.at], [head.id], [base.id]]);
 });
 
 test("首文件自动读取，改名切换使用比较记录的旧路径，迟到的成功结果不能覆盖当前文件", async () => {
@@ -132,6 +151,13 @@ test("首文件自动读取，改名切换使用比较记录的旧路径，迟�
   expect(host.querySelector("pre")?.textContent).toBe("old.md");
   await click(tab("文件内容"));
   expect(host.querySelector("pre")?.textContent).toBe("新版");
+  const back = [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === "返回文件")!;
+  await click(back);
+  expect(document.activeElement).toBe(host.querySelector('[title="old.md → two.md"]'));
+  await act(() => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(document.activeElement).toBe(row(head.id));
 });
 
 test("切换双父提交的比较基线时使用同一父版本请求文件，迟到的第一父正文不覆盖第二父", async () => {

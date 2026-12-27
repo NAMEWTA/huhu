@@ -139,7 +139,14 @@ beforeEach(() => {
     const { request } = input as { request: { kind: string } };
     if (request.kind === "history")
       return { kind: "history", head: oid, branch: "refs/heads/main", commits: [commit], refs: [], next: null };
-    return { kind: "commit", commit, parent: null, changes: [], restricted: false, truncated: false };
+    return {
+      kind: "commit",
+      commit: { ...commit, message: commit.subject },
+      parent: null,
+      changes: [],
+      restricted: false,
+      truncated: false,
+    };
   });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(

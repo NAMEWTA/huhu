@@ -7,7 +7,7 @@ import {
   type LoadGitHistory,
 } from "@huhu/ui/commit-graph-view";
 import { ReviewDiff } from "@huhu/ui/review";
-import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
 import type { Space } from "../shared/space.js";
@@ -65,6 +65,7 @@ export function WorkspaceChangeGraph({
       context={{ name: space.name, device }}
       returnLabel={review ? "返回审阅" : "返回工作区变更"}
       load={load}
+      writeClipboard={host()?.copyText}
       selection={selection}
       onSelectionChange={onSelectionChange}
       onClose={onClose}

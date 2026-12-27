@@ -113,6 +113,11 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await row(ids.head).press("Enter");
     await expect(pane).toHaveAttribute("data-detail", "open");
     await expect(details.getByRole("heading", { name: "合并分叉" })).toBeVisible();
+    await expect(details).toContainText("合并说明第一行\n合并说明第二行");
+    await expect(details.getByRole("button", { name: "复制完整 OID", exact: true })).toBeVisible();
+    await expect(details.locator("code[title]").first()).toHaveAttribute("title", ids.head);
+    await expect(details).toContainText(git("show", "-s", "--format=%an", ids.head));
+    await expect(details.locator("time")).toHaveAttribute("datetime", git("show", "-s", "--format=%aI", ids.head));
     await expect(parent).toHaveValue(ids.main);
     await expect(entry(file)).toHaveAttribute("title", "old.md → renamed.md");
     await parent.selectOption(ids.side);
@@ -121,6 +126,9 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await expect(sideDiff).toContainText("父提交 " + ids.side.slice(0, 12));
     await expect(sideDiff).toContainText("第二行");
     await expect(entry(file)).toHaveCount(0);
+    await details.getByRole("button", { name: "返回文件", exact: true }).press("Enter");
+    await expect(entry("main.md")).toBeFocused();
+    await expect(entry("main.md")).toBeInViewport();
     await graph.getByRole("button", { name: "返回图谱", exact: true }).press("Enter");
     await expect(row(ids.head)).toBeFocused();
     await row(ids.head).press("Enter");

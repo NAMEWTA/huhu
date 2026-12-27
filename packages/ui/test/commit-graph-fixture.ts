@@ -85,7 +85,7 @@ export function seedCommitGraph(root: string, git = initGraphRepository(root)) {
   git("add", "main.md");
   git("commit", "-qm", "主线变更");
   const main = git("rev-parse", "HEAD");
-  git("merge", "-q", "--no-ff", "-m", "合并分叉", "side");
+  git("merge", "-q", "--no-ff", "-m", "合并分叉\n\n合并说明第一行\n合并说明第二行", "side");
   const head = git("rev-parse", "HEAD");
   write("uncommitted.md", "未提交\n");
   return { base, side, main, head };

@@ -7,6 +7,7 @@ import { CommitGraphTable, type CommitGraphWorktree } from "./CommitGraphTable.j
 import { MasterDetailPane } from "../master-detail.js";
 import { Button, IconButton, SearchBox, Select } from "./ui.js";
 import { CommitDetails } from "./CommitDetails.js";
+import type { ClipboardWriter } from "./clipboard.js";
 
 export type { CommitGraphWorktree } from "./CommitGraphTable.js";
 export type { LoadGitHistory } from "./use-git-history-pages.js";
@@ -36,6 +37,7 @@ export interface CommitGraphProps {
   onOpenSync?: () => void;
   returnLabel: string;
   load: LoadGitHistory;
+  writeClipboard?: ClipboardWriter | undefined;
   selection?: CommitGraphSelection | undefined;
   onSelectionChange?: (selection: CommitGraphSelection) => void;
   onClose(): void;
@@ -60,6 +62,7 @@ function RepositoryGraph({
   onOpenSync,
   returnLabel,
   load,
+  writeClipboard,
   selection,
   onSelectionChange,
   onClose,
@@ -313,6 +316,7 @@ function RepositoryGraph({
                   key={selected}
                   id={selected}
                   load={load}
+                  writeClipboard={writeClipboard}
                   selected={file?.commit === selected ? file.path : undefined}
                   parent={current.comparisonParent?.commit === selected ? current.comparisonParent.parent : undefined}
                   onCompareParent={(parent) =>

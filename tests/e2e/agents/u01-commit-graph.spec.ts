@@ -111,6 +111,8 @@ for (const surface of ["工作区", "同步"] as const) {
       await size(560);
       await expect(pane).toHaveAttribute("data-layout", "split");
       await expect(details).toContainText("二进制文件");
+      await expect(details).toContainText("合并说明第一行\n合并说明第二行");
+      await expect(details.getByRole("button", { name: "复制完整 OID" })).toBeVisible();
       await expect(row(ids.head)).toHaveCSS("height", "56px");
       await expect(row(ids.head).locator("circle")).toHaveAttribute("r", "4.5");
       await expect(row(ids.side).locator("circle")).toHaveAttribute("cx", "25");
@@ -147,6 +149,8 @@ for (const surface of ["工作区", "同步"] as const) {
       await details.locator('[role="treeitem"][data-item-path="remove.md"]').click();
       await details.getByRole("tab", { name: "删除前" }).click();
       await expect(details.locator("pre")).toHaveText("删除前正文");
+      await details.getByRole("button", { name: "返回文件", exact: true }).press("Enter");
+      await expect(details.locator('[role="treeitem"][data-item-path="remove.md"]')).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(button).toBeFocused();
       await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(offset);

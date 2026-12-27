@@ -7,6 +7,7 @@ import { buildPatchRows } from "../src/components/review-diff-model.js";
 import { commitSelection, graphPaths, graphRefs, graphRows, laneX } from "../src/components/commit-graph-model.js";
 import {
   GitHistoryPager,
+  gitHistoryResponse,
   gitHistoryProjectScope,
   historyCounts,
   readGitHistory,
@@ -35,6 +36,22 @@ function fixture() {
 }
 
 describe("真实 Git 提交图谱", () => {
+  test("B01 图列表只返回摘要，选中提交才返回含换行和空行的完整消息", async () => {
+    const { git, read, close } = fixture();
+    try {
+      const message = "多行提交\n\n正文第一行\n正文第二行\n\n附加信息";
+      git("commit", "--allow-empty", "-qm", message);
+      const id = git("rev-parse", "HEAD");
+      const page = await read({ kind: "history", ref: "*", limit: 100 });
+      expect(page).toMatchObject({ commits: [{ id, subject: "多行提交" }] });
+      expect(JSON.stringify(page)).not.toContain("正文第一行");
+      const detail = gitHistoryResponse.parse(await read({ kind: "commit", id }));
+      expect(detail).toMatchObject({ commit: { id, subject: "多行提交", message: message + "\n" } });
+    } finally {
+      close();
+    }
+  });
+
   test("空仓库的当前分支有名称而没有提交", async () => {
     const repo = fixture();
     try {
