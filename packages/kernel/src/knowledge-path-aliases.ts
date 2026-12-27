@@ -27,6 +27,8 @@ function ordinaryProjectedSearchPath(root: string, absolute: string): boolean {
  * the resolver retains no permissions, file identity or native result. */
 export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
   let localSpelling: boolean | undefined;
+  let parent: string | undefined;
+  let requestedPrefix = "";
   return (
     relative: string,
     normalized = normalizeRelPath(relative),
@@ -39,10 +41,21 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
     // empty components, dot segments, drives and backslashes in the suffix.
     // UNC, device, relative and non-canonical roots still use the platform join.
     if (identity) localSpelling ??= isLocalSearchRoot(vaultRoot);
-    const absolute =
-      identity && localSpelling
-        ? vaultRoot + path.sep + (path.sep === "/" ? normalized : normalized.replaceAll("/", path.sep))
-        : path.join(vaultRoot, normalized);
+    let absolute: string;
+    if (!identity || !localSpelling) absolute = path.join(vaultRoot, normalized);
+    else if (path.sep === "/") absolute = vaultRoot + "/" + normalized;
+    else {
+      // Only the last requested Windows parent spelling is shared. Match
+      // its exact length and case, including the trailing slash, before
+      // appending a leaf that has no separators left to translate.
+      const leaf = normalized.lastIndexOf("/") + 1;
+      if (parent === undefined || parent.length !== leaf || !normalized.startsWith(parent)) {
+        const raw = normalized.slice(0, leaf);
+        requestedPrefix = vaultRoot + path.sep + raw.replaceAll("/", path.sep);
+        parent = raw;
+      }
+      absolute = requestedPrefix + normalized.slice(leaf);
+    }
     if (projectedHit && !identity && ordinaryProjectedSearchPath(vaultRoot, absolute)) return [initial];
     try {
       // SearchIdentity visits every visible document before ranking and

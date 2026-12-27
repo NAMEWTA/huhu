@@ -1,4 +1,4 @@
-import { lstatSync, mkdtempDisposableSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempDisposableSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
@@ -21,11 +21,19 @@ test("获准普通索引路径三次真实身份检查只消除已证明相同�
   await using f = await fixture(root);
   try {
     f.config.state = policy(100);
+    const docs = f.docs.map((doc) => ({ relative: doc.path, absolute: path.join(root, doc.path) }));
+    // Leave the last bucket for a nested directory, then the vault root.
+    for (const relative of ["Scoped/g100/子目录/笔记.md", "root.md"]) {
+      const absolute = path.join(root, relative);
+      mkdirSync(path.dirname(absolute), { recursive: true });
+      writeFileSync(absolute, "sample");
+      docs.push({ relative, absolute });
+    }
     const native = vi.mocked(realpathSync.native);
     const stats = vi.mocked(lstatSync);
     const relative = vi.spyOn(path, "relative");
-    const docs = f.docs.map((doc) => ({ relative: doc.path, absolute: path.join(root, doc.path) }));
     const join = vi.spyOn(path, "join");
+    const separators = path.sep === "\\" ? vi.spyOn(String.prototype, "replaceAll") : undefined;
     native.mockClear();
     stats.mockClear();
     relative.mockClear();
@@ -57,7 +65,15 @@ test("获准普通索引路径三次真实身份检查只消除已证明相同�
       const local = path.sep === "/" || /^[a-z]:\\/i.test(root);
       expect(joined).toHaveLength(local ? 0 : 3 * docs.length);
       expect(relativeCalls).toHaveLength(local ? 0 : 3 * docs.length);
+      if (local && separators) {
+        // g1 → g10 changes the prefix length, g10 → g50 only its spelling.
+        // Each pass may translate each contiguous parent prefix once.
+        const parents = new Set(docs.map(({ absolute }) => path.dirname(absolute)));
+        const conversions = separators.mock.calls.filter(([from, to]) => from === "/" && String(to) === "\\");
+        expect(conversions.length).toBeLessThanOrEqual(3 * parents.size);
+      }
     } finally {
+      separators?.mockRestore();
       join.mockRestore();
       relative.mockRestore();
     }
