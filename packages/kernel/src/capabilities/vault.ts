@@ -61,7 +61,9 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         z.object({
           ...vaultIdentity,
           counts: z.record(z.string(), z.number()),
-          canManageIndex: z.boolean(),
+          indexScopeAllowed: z
+            .boolean()
+            .describe("仅表示知识范围允许管理整库索引。工具开放、主体授权和可写状态仍由各操作单独核对"),
           indexing: z.boolean(),
           indexGeneration: z.string().optional(),
           version: z.string().optional(),
@@ -85,7 +87,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         return {
           ...identity,
           counts: index.counts(context.knowledge?.allowPath),
-          canManageIndex: context.knowledge?.canManageIndex ?? true,
+          indexScopeAllowed: context.knowledge?.canManageIndex ?? true,
           indexing: index.indexing,
           ...(includeVersions && { indexGeneration, version: infoVersion() }),
         };

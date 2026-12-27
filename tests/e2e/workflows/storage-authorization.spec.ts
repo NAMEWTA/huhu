@@ -150,6 +150,7 @@ test("B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空�
     expect(before).toBeTruthy();
     for (const [id, capability] of [
       ["storage-reindex", "vault.reindex"],
+      ["storage-reindex-cancel", "vault.reindexCancel"],
       ["storage-index-clear", "vault.clearIndex"],
     ] as const) {
       await expect.soft(storage.getByTestId(id).and(web.locator(":visible:enabled"))).toHaveCount(0);
