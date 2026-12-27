@@ -1374,6 +1374,19 @@ test("B12 B13 受邀 Web 触控末行编辑与取消回焦，连续横拖四时�
       for (let swipe = 0; swipe < count; swipe++) {
         const before = await remaining();
         if (before <= 1) break;
+        // Reaching the last pixel does not finish a kinetic scroll. A tap
+        // during that gesture stops the fling instead of activating the row.
+        const gesture = await scroll.evaluateHandle((node) => {
+          let ended = false;
+          node.addEventListener(
+            "scrollend",
+            () => {
+              ended = true;
+            },
+            { once: true },
+          );
+          return () => ended;
+        });
         const x = box.x + box.width / 4;
         await touch("touchStart", x, box.y + box.height * 0.85);
         try {
@@ -1383,6 +1396,8 @@ test("B12 B13 受邀 Web 触控末行编辑与取消回焦，连续横拖四时�
           await release("touchEnd");
         }
         await expect.poll(remaining).toBeLessThan(before);
+        await expect.poll(() => gesture.evaluate((ended) => ended())).toBe(true);
+        await gesture.dispose();
       }
       await expect.poll(remaining).toBeLessThanOrEqual(1);
       await expect(header).toBeInViewport({ ratio: 1 });
