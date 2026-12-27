@@ -1,7 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @import "../components/tw.css" layer(components);
-@import "../components/markdown-reading-annotations.css";
 @import "../components/content-frame.css";
 @import "../components/panel-card.css";
 @import "../components/page-body.css";

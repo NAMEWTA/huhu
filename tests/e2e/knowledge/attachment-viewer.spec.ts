@@ -447,6 +447,9 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
     const center = desktop.page.getByTestId("file-unknown");
     await expect(center).toBeVisible();
     await expect(center).toContainText(script);
+    const fileSize = center.getByTestId("file-size");
+    await expect(fileSize).toHaveCSS("font-variant-numeric", "tabular-nums");
+    await expect(fileSize).toHaveCSS("overflow-wrap", "anywhere");
     const action = center.getByRole("button", { name: "在系统文件管理器中显示", exact: true });
     await expect(action).toHaveCount(1);
     await expect(

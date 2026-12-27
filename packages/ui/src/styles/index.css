@@ -10,7 +10,6 @@
 @import "./components/global.css" layer(components);
 @import "./components/layout-primitives.css";
 @import "./components/tw.css" layer(components);
-@import "./components/markdown-reading-annotations.css";
 @import "./components/content-frame.css";
 @import "./components/panel-card.css";
 @import "./components/page-body.css";
@@ -24,7 +23,6 @@
 @import "./components/badge-palette.css";
 @import "./components/field-layout.css";
 @import "./components/icon-button-affordances.css";
-@import "./components/symbol-tones.css";
 @import "./components/core.css" layer(components);
 @import "./components/shortcut-kbd.css" layer(components);
 @import "./components/control-motion.css" layer(components);

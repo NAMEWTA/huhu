@@ -7,7 +7,21 @@ import { expect, test } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+const unowned = new Set([
+  "badge-accent",
+  "badge-error",
+  "badge-info",
+  "badge-neutral",
+  "badge-purple",
+  "blue",
+  "green",
+  "violet",
+  "huhu-reading-task",
+  "huhu-markdown-reading",
+  "knowledge-container",
+]);
 const retired = new Set([
+  ...unowned,
   "hu-health-check",
   "hu-health-hero",
   "hu-health-notification",
@@ -52,6 +66,12 @@ test("global and Notes entries no longer ship rules whose every alternative belo
     const sheet = postcss.parse(read(file), { from: file });
     sheet.walkRules((rule) => {
       if (exclusivelyHistorical(rule.selector)) extra.push(file + ":" + rule.source?.start?.line);
+      // Removed aliases used to share a declaration with the live hu-badge and layout variants.
+      selectorParser()
+        .astSync(rule.selector)
+        .walkClasses((node) => {
+          if (unowned.has(node.value)) extra.push(file + ":" + node.value);
+        });
     });
     sheet.walkAtRules("import", (node) => {
       const target = /^["\x27](\.[^"\x27]+)["\x27]/.exec(node.params)?.[1];

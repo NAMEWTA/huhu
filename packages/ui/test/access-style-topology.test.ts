@@ -149,13 +149,7 @@ test("首屏布局只装配接入基础规则和工作区实际共享的内容�
     return importList(part.file).map((entry) => path.posix.relative(components, entry));
   };
   expect(layout(a, 10)).toEqual(["global.css layer(components)", "layout-primitives.css"]);
-  expect(layout(w, 20)).toEqual([
-    "tw.css layer(components)",
-    "markdown-reading-annotations.css",
-    "content-frame.css",
-    "panel-card.css",
-    "page-body.css",
-  ]);
+  expect(layout(w, 20)).toEqual(["tw.css layer(components)", "content-frame.css", "panel-card.css", "page-body.css"]);
 });
 
 test("workspace dividers load after login and resize handles belong to their own component", () => {
