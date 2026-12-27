@@ -490,6 +490,18 @@ test("计划表的名称、时间、结果与单元格留白都从右侧查看�
   expect(harness.calls).toEqual([]);
 });
 
+test("由外部模块直达计划后关闭抽屉，焦点回到当前计划行", async () => {
+  const { writeAutomationPlanLink } = await import("@huhu/workbench");
+  width = 1000;
+  writeAutomationPlanLink("vault-auto", "plan-2");
+  await mountDirectory();
+  expect(planDrawer()?.textContent).toContain("周报整理");
+  await click(planDrawer()!.querySelector('[aria-label="关闭详情"]'));
+  await settle();
+  expect(planDrawer()).toBeNull();
+  expect(document.activeElement).toBe(rowOf("周报整理"));
+});
+
 test("窄屏打开计划后关闭抽屉，焦点回到原行，目录滚动位置不变", async () => {
   width = 390;
   await mountDirectory();
