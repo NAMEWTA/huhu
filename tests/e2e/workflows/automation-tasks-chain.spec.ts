@@ -329,6 +329,12 @@ test("B12/B13 任务提醒改期断线后核对原请求，同一发生只通知
     const toast = page.locator("[data-sonner-toast]").filter({ hasText: title });
     await expect(toast).toHaveCount(1);
     await expect(toast.getByRole("button", { name: "查看本次触发" })).toBeVisible();
+    // Delivery is independent of the modal. Until native close the toast is inert.
+    await page.getByTestId("plan-pane").getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(page.getByTestId("rule-detail")).toHaveCount(0);
+    const opener = page.getByTestId("plan-directory").locator(`tr[data-plan-id="${planId}"]`).getByTestId("rule-row");
+    await expect(opener).toBeFocused();
+    await expect(toast).toHaveCount(1);
     await toast.getByRole("button", { name: "知道了" }).click();
     await expect(toast).toHaveCount(0);
     expect(await notices()).toEqual(delivered);
