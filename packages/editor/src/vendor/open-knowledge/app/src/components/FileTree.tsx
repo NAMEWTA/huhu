@@ -998,6 +998,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   const pendingFolderRef = useRef<PendingFolder | null>(null);
   // Keep the tree mounted even when the first folder is still being named.
   const [creatingFolder, setCreatingFolder] = useState(false);
+  const showTree = documents.length > 0 || creatingFolder;
   const skipNextResetSignatureRef = useRef<string | null>(null);
   const hoveredPrewarmDocRef = useRef<string | null>(null);
   const suppressSelectionRef = useRef(false);
@@ -1023,7 +1024,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   const [emptyExternalFileDropActive, setEmptyExternalFileDropActive] = useState(false);
 
   useEffect(() => {
-    if (loading || documents.length === 0) return;
+    if (loading || !showTree) return;
     const shadow = fileTreeHostRef.current?.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot;
     if (!shadow) return;
     const shadowRoot = shadow;
@@ -1139,7 +1140,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       }
       sidebarDragInProgressRef.current = false;
     };
-  }, [documents.length, loading]);
+  }, [showTree, loading]);
 
   const {
     selectedFilePath,
@@ -1250,6 +1251,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   const treePaths = useMemo(() => documentsToTreePaths(documents, visibleFilePaths), [documents, visibleFilePaths]);
   const treePathsSignature = useMemo(() => treePathSignature(treePaths), [treePaths]);
   const treePathsRef = useRef(treePaths);
+  const visibleFilePathsRef = useRef(visibleFilePaths);
   const folderTreePaths = collectTreeFolderPathsFromDocuments(documents, {
     includeOkFolders: showOkFolders,
   });
@@ -1284,7 +1286,9 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   };
 
   const resetModelToDocuments = (nextDocuments?: readonly FileEntry[]) => {
-    const nextPaths = documentsToTreePaths(nextDocuments ?? documentsRef.current, visibleFilePaths);
+    const nextPaths = nextDocuments
+      ? documentsToTreePaths(nextDocuments, visibleFilePathsRef.current)
+      : treePathsRef.current;
     model.resetPaths(nextPaths, {
       initialExpandedPaths: expandedPathsForReset(nextDocuments),
     });
@@ -2022,7 +2026,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
     try {
       const placeholder = createTreePlaceholder(kind, parentDir, [
-        ...treePathsRef.current,
+        ...documentsToTreePaths(documentsRef.current),
         ...folderTreePathsRef.current,
       ]);
       const pending: PendingFolder = { renamePath: placeholder.renamePath, destination: null };
@@ -2184,6 +2188,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     busyPathRef.current = busyPath;
     showOkFoldersRef.current = showOkFolders;
     treePathsRef.current = treePaths;
+    visibleFilePathsRef.current = visibleFilePaths;
     folderTreePathsRef.current = folderTreePaths;
     observeExpandedFolderPathsRef.current = observeExpandedFolderPaths;
     uploadExternalFilesRef.current = (files, parentDir, uploadBusyPath) => {
@@ -2876,7 +2881,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     );
   }
 
-  if (documents.length === 0 && !creatingFolder) {
+  if (!showTree) {
     if (reconnectNotice !== null) {
       return (
         <div className="flex flex-1 items-center justify-center py-8">
