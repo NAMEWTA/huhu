@@ -1846,22 +1846,37 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await expect(webLedger.getByRole("cell", { name: "补买文件夹", exact: true })).toBeVisible();
 
     await page.getByTestId("ledger-nav-reports").click();
-    await webLedger.getByRole("button", { name: "期间复盘" }).click();
     const review = page.getByRole("dialog", { name: "期间复盘" });
-    await fillDate(review.getByRole("group", { name: "复盘开始日期", exact: true }), businessDate);
-    await fillDate(review.getByRole("group", { name: "复盘结束日期", exact: true }), businessDate);
-    await review.getByLabel("复盘币种").selectOption("TWD");
-    await review.getByLabel("纳入已平账流水").check();
-    await review.getByRole("button", { name: "生成 Markdown 预览" }).click();
     const markdown = review.getByLabel("Markdown 预览正文");
-    await expect(markdown).toContainText("财务笔记账本");
-    await expect(markdown).toContainText("币种：TWD");
-    await expect(markdown).toContainText("包含平账组与历史排除流水");
+    const previewReview = async () => {
+      await webLedger.getByRole("button", { name: "期间复盘" }).click();
+      await fillDate(review.getByRole("group", { name: "复盘开始日期", exact: true }), businessDate);
+      await fillDate(review.getByRole("group", { name: "复盘结束日期", exact: true }), businessDate);
+      await review.getByLabel("复盘币种").selectOption("TWD");
+      await review.getByLabel("纳入已平账流水").check();
+      await review.getByRole("button", { name: "生成 Markdown 预览" }).click();
+      await expect(markdown).toContainText("财务笔记账本");
+      await expect(markdown).toContainText("币种：TWD");
+      await expect(markdown).toContainText("包含平账组与历史排除流水");
+    };
+    await previewReview();
     await expect(review.getByRole("button", { name: "保存为笔记" })).toBeDisabled();
-
-    await call(desktop, "plugins.setEnabled", { id: "notes", enabled: true });
-    await review.getByLabel("复盘笔记名称").fill("纸笔期间复盘");
+    await expect(review.getByLabel("复盘笔记名称")).toBeDisabled();
     const source = await markdown.textContent();
+    expect(source).toBeTruthy();
+
+    // Re-enabling Notes resets the invited workbench's authorization scope.
+    // Regenerate the same review in the new scope and compare before asking it to save.
+    expect(await call<PluginStatus>(desktop, "plugins.setEnabled", { id: "notes", enabled: true })).toMatchObject({
+      id: "notes",
+      desiredEnabled: true,
+      runtimeState: "active",
+    });
+    await expect(review).toBeHidden();
+    await page.getByTestId("ledger-nav-reports").click();
+    await previewReview();
+    expect(await markdown.textContent()).toBe(source);
+    await review.getByLabel("复盘笔记名称").fill("纸笔期间复盘");
     await review.getByRole("button", { name: "保存为笔记" }).click();
     await review.getByRole("button", { name: "打开复盘笔记" }).click();
     await expect(openTab("纸笔期间复盘.md")).toHaveAttribute("aria-selected", "true");

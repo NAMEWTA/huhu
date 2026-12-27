@@ -59,6 +59,13 @@ test("B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正�
     const access = await createWebAccess(page, await startLocalHost(page), "B11 任务链接");
     browser = await chromium.launch({ headless: true });
     const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
+    let resets = 0;
+    web.on("websocket", (socket) => {
+      if (new URL(socket.url()).pathname !== "/ws/events") return;
+      socket.on("framereceived", ({ payload }) => {
+        if (typeof payload === "string" && JSON.parse(payload).type === "resync") resets++;
+      });
+    });
     await connectWebWorkbench(web, access.link);
     const invoke = async (capability: string, input: object) => {
       const response = await web.request.post(access.origin + "/api/v1/call", {
@@ -118,6 +125,7 @@ test("B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正�
 
     // Keep the same authenticated Web session. The new directory rule excludes it from this branch only.
     const { revision } = await call<{ revision: string }>("knowledge.policy.read");
+    const before = resets;
     await call("knowledge.policy.update", {
       expectedRevision: revision,
       vaultRule: {
@@ -135,6 +143,9 @@ test("B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正�
     expect(await invoke("notes.referenceCreate", stale)).toMatchObject(denied);
     await unchanged();
 
+    // The committed rule and the completed source refresh both invalidate the invited view.
+    // Test the stale confirmation immediately above. Start the second check on the final view.
+    await expect.poll(() => resets - before).toBeGreaterThanOrEqual(2);
     const snapshot = await invoke("vault.indexSnapshot", {});
     expect(snapshot).toMatchObject({
       ok: true,
@@ -146,7 +157,13 @@ test("B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正�
     await expect(related).toContainText(visible);
     await expect(resource(hidden)).toHaveCount(0);
     await expect(chip(target)).toHaveAttribute("data-resolution-state", "unresolved");
+    const rejected = web.waitForResponse((response) => {
+      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST") return false;
+      const { capability, input } = response.request().postDataJSON();
+      return capability === "notes.referenceCreate" && input.action === "prepare" && input.path === target;
+    });
     await verify.click();
+    expect(await (await rejected).json()).toMatchObject(denied);
     await expect(row.getByRole("status")).toContainText("无法确认新建条件");
     await expect(dialog).toHaveCount(0);
     await chip(target).hover();
