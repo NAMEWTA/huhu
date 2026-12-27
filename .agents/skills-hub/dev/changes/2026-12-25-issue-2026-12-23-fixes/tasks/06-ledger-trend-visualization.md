@@ -1,10 +1,15 @@
 # 06 账本总览 · 近六个月收支趋势 BI 可视化优化
 
+无前置任务。界面对应[走查记录](../prototype-review.md)中的 S6，确认后再实现可见变化。
+
+ReportCharts.tsx 复用类别与币别过滤。下钻后列表的总额要与选中月份和收支方向一致，空月不虚构数值。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/ledger/test/report-charts.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 - **优先级**：P1
 - **所属规格**：[spec.md §S6](../spec.md#s6-账本总览--近六个月收支趋势-bi-可视化优化) · [design.md §2.5](../design.md#25-s6--账本总览--近六个月收支趋势-bi-可视化)
 - **来源**：[image-19.png](../source/image-19.png)
-- **交互原型依据**：[prototype/index.html](../prototype/index.html) (`#view-s6`)，须经 [prototype-review.md](../prototype-review.md) 用户确认后开工
-- **直接依赖**：UI 原型确认（`#view-s6`）
+- **交互原型依据**：[prototype/index.html](../prototype/index.html) (`#s6`)，须经 [prototype-review.md](../prototype-review.md) 用户确认后开工
 - **写入边界**：
   - `plugins/ledger/src/ui/ReportCharts.tsx`
   - `plugins/ledger/src/ui/report-chart-options.ts`
@@ -30,4 +35,4 @@
 ## 验收标准
 
 - **AC6.1**：仅 `2026-12` 单月有数据（复现截图场景）与多月有数据两种场景下，均展示 KPI 摘要 + BI 趋势图，点击柱条可下钻流水。
-- **AC6.2**：展开 `月度趋势数据` 表格后，所有列头与数据严格对齐、无灰底块、无 AI 味，与确认原型 `#view-s6` 一致；四套主题浅/深模式合规并通过 `node scripts/check-ui-authors.mjs` 与定向单测。
+- **AC6.2**：展开 `月度趋势数据` 表格后，所有列头与数据严格对齐、无灰底块、无 AI 味，与确认原型 `#s6` 一致；四套主题浅/深模式合规并通过 `node scripts/check-ui-authors.mjs` 与定向单测。

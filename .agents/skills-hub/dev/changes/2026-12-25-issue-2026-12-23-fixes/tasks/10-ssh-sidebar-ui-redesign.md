@@ -1,10 +1,15 @@
 # 10 远程连接 (SSH) 左侧主机目录栏布局、图标与微动效重设计
 
+无前置任务。界面对应[走查记录](../prototype-review.md)中的 S10，确认后再实现可见变化。
+
+HostSidebar.tsx 与 SshModule.tsx 保持主机、跳板和 SFTP 操作。HomeCLI 机器和远控设备不进入此树。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/ssh/test/host-sidebar.test.tsx`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 - **优先级**：P1
 - **所属规格**：[spec.md §S10](../spec.md#s10-远程连接-ssh-左侧主机目录栏布局图标与微动效重设计) · [design.md §2.9](../design.md#29-s10--远程连接-ssh-左侧主机目录栏布局图标与微动效) · [decisions.md D8](../decisions.md#d8-远程连接-ssh-左侧主机目录栏按-orca-树形层次与整行悬浮操作重设计s10)
 - **来源**：[image-22-ssh-sidebar-layout.png](../source/image-22-ssh-sidebar-layout.png)
-- **交互原型依据**：[prototype/index.html](../prototype/index.html)（远程连接模块，含“对比修复前缺陷”对照），须经 [prototype-review.md](../prototype-review.md) `v4` 确认后开工
-- **直接依赖**：原型 `v4` 确认；[11](11-unified-secondary-nav-collapse.md) 将在本票完成后统一接入顶栏最右端的左侧导航收起按钮
+- **交互原型依据**：[prototype/index.html](../prototype/index.html)（远程连接模块，含“对比修复前缺陷”对照），须经 [prototype-review.md](../prototype-review.md) `v5` 确认后开工
 - **写入边界**：
   - `plugins/ssh/src/ui/HostSidebar.tsx`
   - `plugins/ssh/src/ui/SshModule.tsx`（若调整传参）
@@ -36,5 +41,5 @@
 
 ## 验收标准
 
-- **AC10.1**：单台主机（复现截图）及多分组多主机下，分组头无暖红选中污染、无双红高亮、选中行 100% 通栏无锯齿、副行不重复 IP，与确认原型 `v4` 一致；通过 `node scripts/check-ui-authors.mjs`。
+- **AC10.1**：单台主机（复现截图）及多分组多主机下，分组头无暖红选中污染、无双红高亮、选中行 100% 通栏无锯齿、副行不重复 IP，与确认原型 `v5` 一致；通过 `node scripts/check-ui-authors.mjs`。
 - **AC10.2**：`plugins/ssh/test/host-sidebar.test.tsx` 补充对去重副标题、分组展开无选中红底及悬浮操作键盘可达性的断言并全部通过；编写对应 Playwright spec（由 Lead 串行执行）。

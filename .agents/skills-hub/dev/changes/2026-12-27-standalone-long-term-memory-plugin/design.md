@@ -1,9 +1,13 @@
 # 架构设计：独立长期记忆插件（`plugins/memory`）与旧知识模块清除（C3）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+本轮仅规划。页面与状态定位以走查记录为准，未确认的界面不进入实施。
+
 ## 问题
 
 Huhu 旧版知识库（塞在 `plugins/notes` 里的 `knowledge/` + `wiki/`）存在四个根本局限：
-1. **耦合过深**：45+ 个 `knowledge.*`/`wiki.*`/`memory.*` 能力与笔记编辑器、Kernel 门禁、Automations 回执、Versioning 同步特判及自建 `model-transport.ts` 缠绕在一起，改一处牵全身。
+1. **耦合过深**：46 个 `knowledge.*`/`wiki.*`/`memory.*` 能力与笔记编辑器、Kernel 门禁、Automations 回执、Versioning 同步特判及自建 `model-transport.ts` 缠绕在一起，改一处牵全身。
 2. **记忆不会自然“生长”**：缺少 Alma 那样围绕真实长生命周期打磨的“提取 → 语种锁定 → 两阶段去重 → 临时记忆清理 → 生物睡眠巩固 → Wiki 蒸馏”完整闭环。
 3. **仪式感重、不适配外部 AI CLI Harness**：外部 Agent 必须手动维护 5 步 `describe → context.get → context.check → search → read` 协议，无法像 `alma memory search / grep / add / people` 一样在 Bash 中随手检索。
 4. **违背统一 AI 边界**：在插件里自带 HTTP 模型客户端，与 HomeCLI 统一 AI 底座冲突。
@@ -218,13 +222,13 @@ plugins/memory/                             # 全新独立内置插件 @huhu/plu
 - **为何所有 AI 步骤走 C1 `homecli.ai`？**
   - 彻底遵守用户划定的插件边界，复用用户已配置的 AI CLI 订阅与隔离运行环境，删除 `packages/kernel/src/model-transport.ts` 与重复 API Key 配置。
 - **为何把 Wiki 与旧 Knowledge 后期形成体系整体剥离出 `plugins/notes`（保留「知识库」原名）并重构为独立 `plugins/memory`？**
-  - 原 `plugins/notes` 里的 `knowledge/`（47 文件）与 `wiki/`（8 文件）全部属于“后期形成的 AI 加工物”（Wiki 编译、长期记忆与核心 L0、HomeCLI/Tasks 证据摄取、技能草稿、AI 知识作业与模型设置、5 步召回协议），与笔记编辑和文件档案资源职责完全不同。剥离后，`plugins/notes` 保持「知识库」原名，专注做好 Markdown 知识笔记编辑器与文件/档案资源；`plugins/memory` 专注成为外置长期记忆与 Wiki 蒸馏模块。
+  - 原 `plugins/notes` 里的 `knowledge/`（47 文件）与 `wiki/`（18 文件，含 10 个 prompts 文件）全部属于“后期形成的 AI 加工物”（Wiki 编译、长期记忆与核心 L0、HomeCLI/Tasks 证据摄取、技能草稿、AI 知识作业与模型设置、5 步召回协议），与笔记编辑和文件档案资源职责完全不同。剥离后，`plugins/notes` 保持「知识库」原名，专注做好 Markdown 知识笔记编辑器与文件/档案资源；`plugins/memory` 专注成为外置长期记忆与 Wiki 蒸馏模块。
 - **为何参考 Alma 采用“三档 Embedding（本地 `q8` Worker + 可选远程 `/embeddings` + 无向量 `words-rank` 降级）+ 扁平 `Float32Array` 缓存”？**
   - 兼顾隐私/零 API 成本（本地 `q8` 模型隔离在 `worker_threads`，杜绝主线程卡顿 1.7s、fp32 470MB 膨胀与低配机 OOM）、云端高维精度（OpenAI 兼容/Gemini/Ollama，显式探测网关嵌入列表不盲猜，防 PM-526）、以及零配置开箱即用（无向量照常存文本并用 `words-rank` + FTS5 精准检索，配置就绪后后台 `fillVectors` 自动补齐）。
 
 ## 接受的权衡
 
-- **我们接受一次性删除全部旧 `.huhu/knowledge/` 与 45+ 旧 `knowledge.*`/`wiki.*`/`memory.*` 代码与测试**（零兼容，不写旧 `.huhu/knowledge` 迁移器），换取整个仓库彻底摆脱 40+ 个过度复杂的 5 步协议与跨包特判。
+- **我们接受一次性删除全部旧 `.huhu/knowledge/` 与 46 项旧 `knowledge.*`/`wiki.*`/`memory.*` 代码与测试**（零兼容，不写旧 `.huhu/knowledge` 迁移器），换取整个仓库彻底摆脱 40+ 个过度复杂的 5 步协议与跨包特判。
 - **我们接受参考 Alma 支持三档 Embedding 并始终保障无向量降级（`words-rank.ts` + FTS5）**，确保低内存主机（`< 1200 MB` 可用内存熔断本地加载）或未配远程 Key 时依然 100% 可用、自动 `fillVectors` 回填且零静默失忆。
 - **我们接受把睡眠巩固和后台会话提取交由 `plugins/automations` 统一调度**，以 100% 遵守 `oxlint` `huhu-scheduling/no-private-periodic-timer` 规则并获得现成的发生日志与暂停/手跑体验。
 
@@ -238,8 +242,10 @@ plugins/memory/                             # 全新独立内置插件 @huhu/plu
 ## 开放问题与风险
 
 - **无向量模式下的 L2 聚类**：当用户未配置 Embedding 端点时，每日睡眠巩固自动执行 L1（精确去重+过期临时清理）+ 基于词法高重合度（`words-rank` Jaccard/IDF）的候选聚类交 L3 `homecli.ai` 综合，需在 T04 单测中覆盖无向量睡眠路径防止跳过 L3。
-- **跨插件引用清理面较广**：T01 删除旧知识模块会触及 `packages/contracts`、`packages/kernel`、`packages/vault`、`apps/engine`、`plugins/notes`、`plugins/automations`、`plugins/versioning`，必须在整合分支一次性原子清理并跑通 `pnpm typecheck` 与 `pnpm knip`。
+- **跨插件引用清理面较广**：T01 删除旧知识模块会触及 `packages/contracts`、`packages/kernel`、`packages/vault`、`apps/engine`、`plugins/notes`、`plugins/automations`、`plugins/versioning`，必须在整合分支一次性原子清理并检查已变更调用方与旧符号引用。
 
-## 下一步实现
+## 实施交接
 
-先执行 T01（全仓彻底清除旧 Knowledge/Wiki/Memory 并净化 `plugins/notes`），待编译全绿后并行或顺序推进 T02（存储与无向量/向量混合检索）→ T03（Alma 形成管线经 `homecli.ai`）→ T04（生物睡眠巩固与 Wiki 蒸馏）→ T05（CLI/Agent Surface/Skills 与独立 UI）。
+01 先按旧业务清单核实删除与保留范围，02 接存储、检索。03 另取 C1.02 的授权历史和 C1.04 的单轮能力。04 接巩固与恢复，05 接 C2.05 后发布领域命令和独立视图。新旧记忆实现不共存。
+
+[本模块计划](plan.md)与[总编排](../2026-12-27-huhu-next-architecture-program/plan.md)给出直接依赖和验证选项。[原型](prototype/index.html)对应的[走查记录](prototype-review.md)列出候选范围。本轮只准备这些材料。

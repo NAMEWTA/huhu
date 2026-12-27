@@ -1,12 +1,17 @@
 # 04 Orca 式 CLI Skills 与删除 `.agents/skills` 自动同步
 
+无前置任务。
+
+boot-vault.ts 当前调用 syncBundledSkills。移除自动写入与过时测试，改测开库零写入、离线索引、显式指定不可达主机时拒绝回退。不得删除用户 Vault 目录。
+
+扩展已有定向入口 `pnpm exec vitest run apps/engine/test/bundled-skills.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-4orca-式-cli-skills-按需获取彻底停止写入-agentsskills) · [design.md](../design.md#orca-式-cli-skills-交付与-host-gate-机制)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\huhu\temp\sources\orca` (`f4cacbba`) `src/cli/skills/{skills,skill-guide-get,skill-guide-host-gate,bundled-skill-guide-table}.ts` 与 `src/cli/specs/skills.ts`
 交付：彻底删除 Engine 打开可写 Vault 自动向 `.agents/skills/` 同步随包技能的机制与旧 `huhu --skill`；在 `apps/cli` 实现版本匹配、离线可读、支持主机能力门控的 `huhu skills list` 与 `huhu skills get` 命令并重组 `skills/` 主题目录。
-直接依赖：无（可与 T01–T02 并行）
 边界：写入 `skills/*`、`apps/cli/scripts/bundle-skills.ts`、`apps/cli/src/skills/*`、`packages/vault/src/bundled-skills.ts`（精简为纯源码校验器）；删除 `apps/engine/src/bundled-skills.ts` 及 `apps/engine/src/boot-vault.ts` / `boot-health.ts` 中的自动安装调用；核对并精简 `packages/kernel/src/capabilities/agents-owned-files.ts`。
 当前代码指针：
-- 已有：`apps/engine/src/bundled-skills.ts`（`syncBundledSkills`）、`packages/vault/src/bundled-skills.ts`（`SKILLS_ROOT = ".agents/skills"`、`guideManual`）、`apps/cli/src/main.ts`（L41 `--skill`）、`apps/cli/scripts/bundle-skills.ts`、`skills/{README.md,huhu-guide,huhu-dev}`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`apps/engine/src/bundled-skills.ts`（`syncBundledSkills`）、`packages/vault/src/bundled-skills.ts`（`SKILLS_ROOT = ".agents/skills"`、`guideManual`）、`apps/cli/src/main.ts`（L41 `--skill`）、`apps/cli/scripts/bundle-skills.ts`、`skills/{README.md,huhu-guide,huhu-dev}`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`apps/cli/src/skills/{catalog,host-gate,command}.ts`、`skills/{huhu-cli,huhu-notes,huhu-memory,huhu-tasks,huhu-homecli,huhu-dev}/SKILL.md`
 
 ## 实施要点
@@ -26,3 +31,5 @@
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run apps/cli/test/cli-skills.test.ts`、`pnpm exec vitest run packages/vault/test/bundled-skills.test.ts`。
+
+- [ ] 分别验证内置技能与用户个人技能同名、个人目录已有文件和无权限三种输入。`agents-owned-files.ts` 去除仅为随包下发预留的约束时，保留个人目录写权限、路径边界、冲突与失败恢复。离线获取只读版本匹配的内置内容，不从用户目录覆盖。

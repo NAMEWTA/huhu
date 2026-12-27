@@ -1,10 +1,15 @@
 # 09 账本 · 微信 / 支付宝等主流账单导入完善与向导开放
 
+无前置任务。界面对应[走查记录](../prototype-review.md)中的 S9，确认后再实现可见变化。
+
+import-parsers.ts 已能读微信首张 XLSX 和支付宝交易。用脱敏样本补缺口，保留重复检测、转账与退款，确认一次，重开核对流水和余额。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/ledger/test/import-engine.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 - **优先级**：P1
 - **所属规格**：[spec.md §S9](../spec.md#s9-账本--微信--支付宝等主流账单导入全面完善与向导开放) · [design.md §2.8](../design.md#28-s9--账本--微信--支付宝等主流账单导入向导-uiux) · [decisions.md D7](../decisions.md#d7-账本账单导入统一按文件魔数与内容特征自动识别并全面补齐微信-csv支付宝新旧版-csvxlsx-与开放引导s9)
 - **来源**：[image-21-ledger-bill-import.png](../source/image-21-ledger-bill-import.png)
-- **交互原型依据**：[prototype/index.html](../prototype/index.html)（账本 -> 流水 -> 导入账单向导），UI 部分须经 [prototype-review.md](../prototype-review.md) `v4` 确认后开工（引擎解析层无原型阻塞）
-- **直接依赖**：`ledger.css` 样式改动在 [06](06-ledger-trend-visualization.md) 后合入；UI 需原型 `v4` 确认
+- **交互原型依据**：[prototype/index.html](../prototype/index.html)（账本 -> 流水 -> 导入账单向导），UI 部分须经 [prototype-review.md](../prototype-review.md) `v5` 确认后开工（引擎解析层无原型阻塞）
 - **写入边界**：
   - `plugins/ledger/src/shared/imports.ts`
   - `plugins/ledger/src/engine/import-parsers.ts`
@@ -39,4 +44,4 @@
 
 - **AC9.1**：`plugins/ledger/test/import-engine.test.ts` 新增微信 UTF-8 BOM CSV（含零钱通/信用卡还款/退款）、既有微信 XLSX、支付宝 16 列 GB18030 CSV（含复合支付方式与 `不与收支有关`）及伪加密 ZIP 报错回归测试全部通过。
 - **AC9.2**：`ImportWizard` 定向单测验证自动探测来源、ZIP 解压提示、状态筛选与批量账户映射闭环。
-- **AC9.3**：编写对应 Playwright spec（由 Lead 串行执行），视觉效果与确认原型 `v4` 一致且通过 `node scripts/check-ui-authors.mjs`。
+- **AC9.3**：编写对应 Playwright spec（由 Lead 串行执行），视觉效果与确认原型 `v5` 一致且通过 `node scripts/check-ui-authors.mjs`。

@@ -1,9 +1,14 @@
 # 02 HomeCLI 四维多机派发协调与统一 `tasks.respond`
 
+直接依赖为 [C4.01](../../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/01-schema-v4-sqlite-store-and-legacy-deletion.md)、[C1.05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md)。
+
+消费 C1.05 的执行服务。区分已受理、结果未知与确定失败，按 dispatchId / intentKey 查回，旧 bound_status 不覆盖手动完成。
+
+拟新增定向入口 `pnpm exec vitest run plugins/tasks/test/run-coordinator.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-3homecli-四维多机派发与统一-tasksrespond) · [design.md](../design.md#用法-2人类或-agent-通过唯一入口-tasksrespond-互动彻底消灭假评论框与回答脑裂)
 共享上下文：[plan.md](../plan.md) · 本票直接消费 C1 [T05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md) 的 `HomecliExecutionService`（`homecli.herdr`）。
 交付：落地精简 6 态 `RunCoordinator`（四维多机派发、离线排队、`bound_status` 防过期覆写、`inspect` 幂等对账、瞬态过程仅存本机 `runtime.sqlite` 且真实里程碑自动沉淀不可变 `thread/<uuidv7>-<kind>.md`）和统一响应入口 `tasks.respond`（一套代码屏蔽 `native_deferred` / `normal` / `steer` / 续跑 / 记笔记全部差异）。
-直接依赖：[01](01-schema-v4-sqlite-store-and-legacy-deletion.md) 的 `task-files`/`index-cache`/`runtime-store`/`task-service`；C1 [T05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md) 的 `homecli.herdr`。
 边界：独占写入 `plugins/tasks/src/engine/{run-coordinator,respond-service}.ts` 及对应单测；对接 `plugins/homecli` 事件回调，不直接触碰 `herdr-core`。
 当前代码指针：
 - 依赖契约：`packages/contracts/src/homecli-execution.ts`（C1 T05 提供）

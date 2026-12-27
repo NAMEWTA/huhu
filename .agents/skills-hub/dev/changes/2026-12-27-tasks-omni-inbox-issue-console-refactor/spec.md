@@ -1,14 +1,22 @@
 # `plugins/tasks` 彻底重构规格：双向事务中枢（Work Hub / Omni-Inbox）× Issue × Todo × HomeCLI 四维多机指挥台（C4）
 
+[现有 65 项能力与渠道切换](capabilities.md)明确本票的保留行为、调用方和定向验收范围。
+
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+## 本批交接与行为边界
+
+状态共六种。看板五列为待分诊、待办、执行中、待确认、完成，取消在归档筛选中保留。J/K 移动，D 人工确认，H 延后，E 仅归档通知，U 标为未读，Z 在 8 秒内撤销。开放问题不能被归档吞掉。完成与撤销发关联事件，订阅者按事件去重并处理撤销，记忆待撤销窗口结束再沉淀。外部 Agent 不得自行完成。推入、执行动作、读取和订阅各自验权。文件提交按对象修订比较、操作记录及崩溃恢复处理，并发修改同一字段可冲突，禁止静默覆盖。现用 GitHub 来源与结果交付的渠道细节移出任务内核。
+
 ## 问题
 
-现有 `plugins/tasks` 存在 7 项结构性缺陷：二值 `open|completed` 逼出 7 套重叠状态机；Agent 提问与交付结果在列表、红点与灵动岛全链路失明；详情页表单霸屏且底部评论框无法触发 Agent；问答与续跑双表脑裂；内联 `<comments>` 带来 O(N) 磁盘扫描与千行删除状态机；多机派发缺少清晰的主机/Space/CLI/会话四维表达；渠道硬编码导致 63 个能力严重膨胀。
+现有 `plugins/tasks` 存在 7 项结构性缺陷：二值 `open|completed` 逼出 7 套重叠状态机；Agent 提问与交付结果在列表、红点与灵动岛全链路失明；详情页表单霸屏且底部评论框无法触发 Agent；问答与续跑双表脑裂；内联 `<comments>` 带来 O(N) 磁盘扫描与千行删除状态机；多机派发缺少清晰的主机/Space/CLI/会话四维表达；当前描述符声明 65 项能力，其中 GitHub 11 项、邮件 2 项。
 
 ## 目标体验
 
 - **1 秒记 Todo，原地长成 Issue 指挥台**：顶栏输入一句话回车即记个人待办；点一下常用多机胶囊（如 `⚡ 本机 · huhu · Codex`）回车即建单并自动开工。
 - **所有插件双向汇入一处，过程噪音静默折叠**：Mail、Memory、Automations、Versioning、External-MCP、HomeCLI、Notes 与外部 Webhook/MCP 通过统一的双向总线 **`TaskHubBridge`** 推入事务与带交互动作按钮的卡片（外来默认进 `triage` 不误烧 Token）；**用户直接在总入口卡片上点击动作按钮或提交回复即可反向驱动原插件执行动作并沉淀不可变 Markdown 回执**，同时支持其他插件订阅任务结案事件；Agent 运行中日志折叠在 `Working`，只在「等你回答」「交付待确认」「失败」「阻塞解除」「到期/休眠回归」时置顶推入 **`收件台 · 待我处理（Needs me）`**。
-- **100% Markdown 纯文本真相源 + 毫秒级可重建 SQLite 缓存**：每条任务以 `.huhu/tasks/items/<taskId>/{task.md, thread/<uuidv7>-<kind>.md, inbox.json}` 纯文本落盘，每条消息/提问/交付/动作回执都是独立不可变 `.md`（天然可 Git 无冲突合并、零编辑冲突）；`.huhu/cache/tasks/index.sqlite` 仅作可随时删除重建的派生查询索引，提供 `< 2ms` 响应与零 Cron 查询期 Snooze。
+- **100% Markdown 纯文本真相源 + 毫秒级可重建 SQLite 缓存**：每条任务以 `.huhu/tasks/items/<taskId>/{task.md, thread/<uuidv7>-<kind>.md, inbox.json}` 纯文本落盘，每条消息/提问/交付/动作回执都是独立不可变 `.md`（独立事件可并入，同对象并发改动检测修订冲突）；`.huhu/cache/tasks/index.sqlite` 仅作可随时删除重建的派生查询索引，提供 `< 2ms` 响应与零 Cron 查询期 Snooze。
 - **零割裂确认与续跑**：点开任务直接看到展开的交付卡与提问卡；底部唯一 `SmartComposer` 按语境智能默认「回答提问 / 追加 Steer / 回复并续跑 / 仅记笔记」；按 `D` 一键确认完成（8 秒内 `Z` 可安全撤销不误启 Agent）、按 `H` 零 Cron 延后提醒、按 `E` 归档通知。
 
 ## 来源与约束
@@ -21,7 +29,7 @@
 
 ## 影响关系
 
-- **彻底删除旧实现**：14 个 `dispatch*.ts`、`native-replies.ts`、`receipt-inbox.ts`（含生产测试钩子 `HUHU_E2E_TASK_RECEIPT_ACK_GATE`）、1,076 行 `task-deletion*.ts` / `task-recovery.ts`、`journal-index.ts`、`folder-tree.json` 读写、`github-sources.ts`、`result-delivery.ts`、死契约 `KINDS["task-run"]`、无用 `tasks.attention`/`taskActivity`/`taskRunAttention`、912 行 `TaskEditor.tsx`、`NextTaskPage.tsx`、`TaskDispatchPanel.tsx`、`TaskFollowUp.tsx`、`NewTaskRoundDialog.tsx` 与旧 `CommentComposer`。
+- **彻底删除旧实现**：10 个 `dispatch*.ts`、`native-replies.ts`、`receipt-inbox.ts`（含生产测试钩子 `HUHU_E2E_TASK_RECEIPT_ACK_GATE`）、1,076 行 `task-deletion*.ts` / `task-recovery.ts`、`journal-index.ts`、`folder-tree.json` 读写、`github-sources.ts`、`result-delivery.ts`、死契约 `KINDS["task-run"]`、无用 `tasks.attention`/`taskActivity`/`taskRunAttention`、912 行 `TaskEditor.tsx`、`NextTaskPage.tsx`、`TaskDispatchPanel.tsx`、`TaskFollowUp.tsx`、`NewTaskRoundDialog.tsx` 与旧 `CommentComposer`。
 - **联动宿主与插件**：
   - `packages/contracts/src/events.ts`（`notification.created` 补可选 `task: { taskId, eventId? }`）；
   - `packages/workbench-app/src/workbench.tsx`（`openNotification` 补齐 `module === "tasks"` 深链跳转）；
@@ -34,7 +42,7 @@
 - 条件：创建、编辑、追加时间线消息、建立前置依赖或删除任务与分类文件夹；或外部通过 Git Pull 拉入新的 `thread/*.md`；或直接删除 `.huhu/cache/tasks/index.sqlite`。
 - 行为：执行上述写操作、删除索引缓存后重启 Engine、以及删除被其他任务依赖的任务。
 - 结果：
-  1. 任务规格保存在 `.huhu/tasks/items/<taskId>/task.md`（`schema: 4`，不含 `<comments>` XML，改标题不重命名路径）；每条评论、Agent 提问、人类回答、交付结果、外部动态与插件动作回执各自落盘为独立不可变 `.huhu/tasks/items/<taskId>/thread/<uuidv7>-<kind>.md`；轻量阅读/延后态存在同目录 `inbox.json`，三者物理分离零编辑冲突；
+  1. 任务规格保存在 `.huhu/tasks/items/<taskId>/task.md`（`schema: 4`，不含 `<comments>` XML，改标题不重命名路径）；每条评论、Agent 提问、人类回答、交付结果、外部动态与插件动作回执各自落盘为独立不可变 `.huhu/tasks/items/<taskId>/thread/<uuidv7>-<kind>.md`；轻量阅读/延后态存在同目录 `inbox.json`，独立事件可并入，同对象并发改动检测修订冲突；
   2. `.huhu/cache/tasks/index.sqlite` 增量同步提供毫秒级查询、循环依赖拦截与 `effectiveDue` 反向推导；**手动删除 `index.sqlite` 后重启 Engine 能从 `.huhu/tasks/` 100% 确定性无损重建**；
   3. 仅单机瞬时运行状态（在途 `task_runs` 心跳与中间 progress）留在 `.huhu/runtime/<machineId>/tasks/runtime.sqlite` 不污染 Git；删除任务删除整个 `<taskId>/` 目录并借助索引精准清理下游 `prerequisiteIds`，零孤儿残留。
 
@@ -74,11 +82,11 @@
 
 ## 验收
 
-- [ ] 全仓检索旧 `receipt-inbox`、`native-replies`、`dispatch-continuations`、`task-deletion-steps`、`github-sources`、`result-delivery`、`HUHU_E2E_TASK_RECEIPT_ACK_GATE`、`KINDS["task-run"]`、`tasks.attention` 结果全部为 0；能力数收敛至 ~22 个。
+- [ ] 全仓检索旧 `receipt-inbox`、`native-replies`、`dispatch-continuations`、`task-deletion-steps`、`github-sources`、`result-delivery`、`HUHU_E2E_TASK_RECEIPT_ACK_GATE`、`KINDS["task-run"]`、`tasks.attention` 结果全部为 0。以[能力与调用方清单](capabilities.md)逐项核对保留行为，目标数量仅用于估算。
 - [ ] 真相源与缓存重建验收：编辑 `task.md` 与并发写入 `thread/*.md` / `inbox.json` 零冲突；手动删除 `.huhu/cache/tasks/index.sqlite` 重启后，全部任务、时间线、依赖 `effectiveDue`、收件与 Snooze 状态 100% 从 `.huhu/tasks/` 无损重建；单机 `runtime.sqlite` 强制守住 `idx_task_runs_one_queued` 与 `bound_status`。
 - [ ] `TaskHubBridge` 与 `inbox-engine` 单测验证：`dedupeKey` 幂等折叠、外来强制 `triage` 且 `autoStart=false`、卡片动作按钮经 `registerActionHandler` 反向驱动目标插件并落盘 `thread/*-action_receipt.md`（带 `intentKey` 防重复执行）、`subscribe` 结案广播、Turn Settlement 零中间噪音、零 Cron 查询期 Snooze 到期自醒与强事件提前唤醒、`actedAt` 结清不误删开放提问卡、以及 `Z` 撤销 `suppress_run=true`。
 - [ ] `run-coordinator` + `respond-service` 联调 C1 `homecli.herdr` 验证四维多机派发、离线排队、统一 `respond` 屏蔽 `native_deferred`/`normal`/`steer` 差异与 `inspect` 对账。
-- [ ] 工作台 UI 与 Playwright E2E 验证：左栏角标更新、灵动岛深链直达 `taskId + eventId`、键盘 `J/K/D/H/E/U/Z` 分诊零丢草稿、四级 `TargetPicker` 与预设胶囊、5 列看板拖拽排序，通过 `check-ui-authors`、`oxlint`（零私有定时器）与四主题×三密度视觉对照。
+- [ ] 工作台 UI 与 Playwright E2E 验证：左栏角标更新、灵动岛深链直达 `taskId + eventId`、键盘 `J/K/D/H/E/U/Z` 分诊零丢草稿、四级 `TargetPicker` 与预设胶囊、5 列看板拖拽排序，通过 `check-ui-authors`、`oxlint`（零私有定时器）与本次变更涉及的主题、密度和宽窄布局对照。
 - [ ] 右轨 Agent Surface（`tasks_list` / `tasks_upsert` / `tasks_respond` / `tasks_dispatch`）与 `huhu tasks` CLI / `huhu skills get huhu-tasks` 全部端到端通过。
 
 ## 实现决定
@@ -90,15 +98,15 @@
 ## 验证决定
 
 - 真实入口：`plugins/tasks` 引擎单测、与 C1 `homecli.herdr` 契约集成测试、工作台组件测试、CLI/Agent Surface 单测与 Playwright E2E。
-- 重要回归风险：删除旧 63 项能力中部分被其他插件或 E2E 测试引用的旧接口（如 `plugins/automations` 的任务扫描计划、`plugins/homecli` 的回执接口），需同批迁移全部消费者并运行相关回归。
+- 重要回归风险：删除旧 65 项能力中部分被其他插件或 E2E 测试引用的旧接口（如 `plugins/automations` 的任务扫描计划、`plugins/homecli` 的回执接口），需同批迁移全部消费者并运行相关回归。
 
 ## UI（适用时）
 
-- 本 Change 为高视觉密度核心交互重构（`OmniCaptureBar`、`InboxWorkbench`、`TaskDetailConsole`、`TargetPicker`、`TaskBoardView`、`SnoozePopover`），**T04 编码前必须先执行 `zh-modern-web-guidance` 并通过 `dev-prototype` 生成完整可交互原型获得用户确认**。
+- [可操作原型](prototype/index.html)及[走查范围](prototype-review.md)已列出，涉及界面按用户确认的对应版本落地。
 
 ## 范围之外
 
-- 不在 `plugins/tasks` 内重新实现 GitHub Issue 双向同步（未来按 `TaskHubBridge` 双向协议独立建插件）。
+- 不在 `plugins/tasks` 内重新实现 GitHub Issue 双向同步（现用渠道在本批由独立适配器接续，新增渠道另议）。
 - 不实现多人团队 RBAC / 多租户工作区权限（Huhu 为个人 Vault 工作台）。
 
 ## 待决问题
@@ -107,6 +115,6 @@
 
 ## 现状证据
 
-- `plugins/tasks/huhu-plugin.json`：当前 63 项能力；`packages/contracts/src/kinds/task.ts`：当前 `TaskStatusSchema = open | completed` 与 `schema: 3`；观察于 `ea1aabcba`（2026-12-27）。
-- `packages/workbench-app/src/workbench.tsx`（L216–L241 `openNotification`）：仅对 `automations` 与 `mail` 做深链，未处理 `tasks`；观察于 `ea1aabcba`（2026-12-27）。
-- `packages/workbench/src/shell/ModuleRail.tsx`：已支持 `module.badge`；观察于 `ea1aabcba`（2026-12-27）。
+- `plugins/tasks/huhu-plugin.json`：当前 65 项能力；`packages/contracts/src/kinds/task.ts`：当前 `TaskStatusSchema = open | completed` 与 `schema: 3`；观察于 `8a90cb28b`（2026-12-27）。
+- `packages/workbench-app/src/workbench.tsx`（L216–L241 `openNotification`）：仅对 `automations` 与 `mail` 做深链，未处理 `tasks`；观察于 `8a90cb28b`（2026-12-27）。
+- `packages/workbench/src/shell/ModuleRail.tsx`：已支持 `module.badge`；观察于 `8a90cb28b`（2026-12-27）。

@@ -1,12 +1,19 @@
 # 04 Outcome-First 指挥台 UI、可交互动作卡、四级 `TargetPicker` 与看板
 
+[现有 65 项能力与渠道切换](../capabilities.md)明确本票的保留行为、调用方和定向验收范围。
+
+直接依赖为 [C4.03](../../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/03-omni-ingress-and-multica-inbox-engine.md)、[C0.11](../../2026-12-25-issue-2026-12-23-fixes/tasks/11-unified-secondary-nav-collapse.md)。界面对应[走查记录](../prototype-review.md)中的 C4，确认后再实现可见变化。
+
+使用 C0.11 开关插槽。五列展示 triage 到 done，cancelled 在归档过滤器可找回。焦点在输入、IME 或对话框时不触发快捷键。
+
+拟新增定向入口 `pnpm exec vitest run plugins/tasks/test/inbox-workbench.test.tsx`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-5outcome-first-指挥台-ui看板与工作台全链路联动) · [spec.md](../spec.md#ui适用时)
-共享上下文：[plan.md](../plan.md) · **强制前置**：开始本票编码前，必须先执行 `zh-modern-web-guidance` 并通过 `dev-prototype` 交付并获得用户确认的 Tasks 完整可交互原型。
+共享上下文见[计划](../plan.md)和[走查记录](../prototype-review.md)。
 交付：按确认原型与 `design-system.md` 重写 `plugins/tasks/src/ui/`，交付 `OmniCaptureBar`、4 入口 `TasksNav`、`InboxWorkbench`、`TaskDetailConsole`、`TimelineStream`（含渲染插件声明式交互动作卡与执行回执）、`SmartComposer`、四级 `TargetPicker`（含常用预设胶囊）、`SnoozePopover`、5 状态列 `TaskBoardView`、键盘分诊 `J/K/D/H/E/U/Z` 与保留的 `TaskGraphView`/`TaskCalendar`，删除全部旧巨石 UI 文件。
-直接依赖：[01](01-schema-v4-sqlite-store-and-legacy-deletion.md)–[03](03-omni-ingress-and-multica-inbox-engine.md) 全部后端能力与经用户确认的 HTML 交互原型。
 边界：独占写入 `plugins/tasks/src/ui/*`；删除旧 `TaskEditor.tsx`（912 行）、`NextTaskPage.tsx`、`TaskDispatchPanel.tsx`、`TaskFollowUp.tsx`、`NewTaskRoundDialog.tsx`、`CommentComposer.tsx` 及历史死 CSS/文案。
 当前代码指针：
-- 已有待替换：`plugins/tasks/src/ui/{TasksModule,TasksNav,TaskDetail,TaskEditor,TaskRows,TaskDispatchPanel,NextTaskPage,TaskFollowUp,NewTaskRoundDialog}.tsx`；保留演进：`TaskGraphView`（React Flow + ELK）与 `TaskCalendar`（观察于 `ea1aabcba`，2026-12-27）
+- 已有待替换：`plugins/tasks/src/ui/{TasksModule,TasksNav,TaskDetail,TaskEditor,TaskRows,TaskDispatchPanel,NextTaskPage,TaskFollowUp,NewTaskRoundDialog}.tsx`；保留演进：`TaskGraphView`（React Flow + ELK）与 `TaskCalendar`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`plugins/tasks/src/ui/{OmniCaptureBar,InboxWorkbench,TaskDetailConsole,TimelineStream,SmartComposer,TargetPicker,SnoozePopover,TaskBoardView,TaskPropertiesDrawer}.tsx`
 
 ## 实施要点
@@ -21,7 +28,7 @@
 - `TaskBoardView`：5 状态列看板，支持拖拽跨列与列内相对邻居排序。
 
 ## 验收
-- [ ] 对照确认原型在四主题（Claude/Apple/Notion/Vercel × 浅深）× 三密度（34/30/44px）× 宽窄三档视口下视觉与交互一致，通过 `check-ui-authors`、`check-css-classes` 与 `pnpm build` 样式冲突检查。
+- [ ] 对照确认原型在受影响的主题、密度和宽窄布局下视觉与交互一致，通过 `check-ui-authors`、`check-css-classes` 及受影响控件的样式复核。
 - [ ] 组件与 E2E 测试验证：新建 Todo 与胶囊直发开工、提问卡展开与 `1–9` 回答、插件交互动作卡点击执行并呈现 `action_receipt`（含加载防重与目标插件停用错误态）、`SmartComposer` 原地补丁不丢草稿、键盘 `J/K/D/H/E/U/Z` 与中文 IME 零误提交、5 列看板拖拽落盘回读一致。
 - [ ] 全仓检索旧 `TaskEditor.tsx`、`NewTaskRoundDialog`、`TaskFollowUp` 与万金油 `已派发` 标签结果为 0。
 

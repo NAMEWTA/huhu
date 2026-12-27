@@ -37,19 +37,16 @@
 
 ## 架构与工程决策（基于代码与实机取证）
 
-### D4. 桌面端模块凭据存储升级为「单主包装密钥 (KEK) + 本地加密数据密钥文件 (DEK)」架构（S4）
+### D4. 邮件保存沿用当前资料库凭据机制（S4）
 
-- **背景与实证**：当前 `apps/engine/src/module-credential-host.ts` 的 `SystemCredentialProtection` 每创建一个模块凭据密钥就在 OS 凭据库新建一条独立 Generic Credential。实机检测 Windows Credential Manager 已有 470 条通用凭据，其中 436 条为 Huhu 写入，已打满 Windows Credential Locker 配额，导致 `CredWriteW` 稳定报错 `Windows error code 8 (ERROR_NOT_ENOUGH_MEMORY)`，使邮箱保存彻底不可用。
-- **决定**：
-  1. **主密钥封装（KEK/DEK）**：借鉴仓库现有 `apps/engine/src/server-credential-protection.ts` 的成熟模式，桌面端 `SystemCredentialProtection` 不再为每个 `keyId` 创建独立 OS 凭据条目，改为仅在系统凭据库（或 Windows DPAPI / macOS Keychain / Linux Secret Service）持有**单条固定设备主包装密钥**（如 `HUHU.Workbench.MasterKey.v2`），再通过 HKDF-SHA256 按 `keyId` 派生子包装密钥，用 AES-256-GCM + AAD 封装每个模块数据密钥并原子落盘至 `userData/module-credentials/wrapped-keys/` 下权限受限的私密文件。
-  2. **兼容零负担与一次性自愈**：按根 `AGENTS.md` 直接替换旧实现、不写双写兼容分支；同时在 Windows 首次初始化主包装密钥若恰巧撞上历史遗留 `HUHU.Workbench.ModuleCredentials.v1` 占满 Windows CredManager 配额导致 `error code 8` 时，提供明确的回收/诊断机制（仅清理确定不再被当前本地活跃 Vault 使用的孤立旧 `HUHU.Workbench.ModuleCredentials.v1` 条目，或在错误中透传精确 OS 原因而非笼统吞掉），确保用户无需手工去控制面板删 436 条凭据即可立刻恢复保存邮箱！
-  3. **测试隔离守护**：确保单测/E2E 绝不向真实系统 Windows Credential Manager 写入持久化测试凭据。
-- **受影响模块**：`apps/engine/src/module-credential-host.ts`、`packages/kernel/src/credentials/protection.ts`、`plugins/mail/src/engine/account-setup.ts`。
+原反馈对应旧版每次创建凭据都写 Windows Credential Manager 的路径。原始截图和历史观察仍在 [brief.md](brief.md)。本轮对照 `8a90cb28b`，`createModuleCredentialHost` 默认使用 `VaultCredentialProtection`，可携带密钥落在 `.huhu/module-credential-keys`，本机审批与回执另存。原先提出的设备主密钥和系统凭据清理与当前换机语义冲突，撤回该方案。不得清理系统或用户数据。
+
+先在隔离资料库复测保存、刷新、重启与完整副本。现有用例能证明的部分沿用；有证据表明错误仍被吞时补诊断、回读或最小修复。只读、无效键文件和写入失败保持拒绝，不生成替代密钥掩盖错误。
 
 ### D5. 解除 `core.css` 对 `.ok-root` 内部表单控件的跨层污染（S5）
 
 - **背景与实证**：`packages/ui/src/styles/components/core.css:37` 处于 `@layer components`（优先级高于 OK 编辑器的 `@layer vendor.ok-utilities`），裸选择器 `input:where(:not(...))` 强制施加 `width: 100%; border: 1px solid var(--line-strong); padding: 4px 9px; min-height: var(--field-h);`，直接碾压了 `AddPropertyNameField` 的 `w-32 h-7 border-transparent`，引发属性行严重撑爆与按钮重叠。
-- **决定**：在 `packages/ui/src/styles/components/core.css` 中将针对原生表单元素（`input`、`textarea`、`select`、`button`）的通用规则限定为排除 `.ok-root` 子树（如 `:not(.ok-root *)` 或等效低侵入作用域），并在 `FrontmatterRow.tsx` / `AddPropertyNameField.tsx` 同步核对窄容器 `@container/prow` 折行与按钮 `shrink-0`，彻底根除层间样式污染且通过 `scripts/check-ok-class-collisions.mjs` 与 `pnpm build` 校验。
+- **决定**：在 `packages/ui/src/styles/components/core.css` 中将针对原生表单元素（`input`、`textarea`、`select`、`button`）的通用规则限定为排除 `.ok-root` 子树（如 `:not(.ok-root *)` 或等效低侵入作用域），并在 `FrontmatterRow.tsx` / `AddPropertyNameField.tsx` 同步核对窄容器 `@container/prow` 折行与按钮 `shrink-0`，复核属性控件与编辑器外的表单行为。共享样式碰撞守护归另行授权的发版前检查。
 
 ### D6. `homecli` 终端防抖动全面复刻适配 Orca ConPTY / DEC 2026 / StableCellFit / WebGL 方案（S8）
 
@@ -76,13 +73,13 @@
 
 ### D9. 全工作台统一左侧二级导航收起/展开按钮空间对应规范（S11）
 
-- **背景与实证**：2026-12-25 用户明确指出：位于右侧的按钮应只控制右侧面板，控制左侧二级导航栏的收起按钮应统一放置在左侧二级导航栏顶部右侧（红框内的黄框位置）。经全仓核查，`AppShell.tsx` 将 `nav: "shell"` 模块（账本/设置/健康中心）的 `收起导航` 误放进宽屏顶栏最右侧的 `.hu-breadcrumb-bar`，而知识库、SSH、HomeCLI、任务、自动化、邮件、版本历史、插件中心 8 个自管侧栏模块各自为战、有的甚至无法在宽屏收起。
+- **2026-12-27 复核**。用户要求每侧按钮只控制本侧。现版 `section-nav-button` 在 `.shell-module-row` 内，与 `ModuleSidebar` 同级。`.hu-nav-heading` 由侧栏组件渲染。旧截图标注的是左侧栏标题行末端的目标位置。 核对 8 个自管侧栏的可见状态、窄屏路径、保存与焦点。
 - **决定**：
   1. **严格空间对应原则**：
-     - **展开态**：全系统所有左侧二级导航栏均在自身顶部标题栏最右端放置统一的 `PanelLeftClose` 收起按钮（`aria-label="收起导航"` / 模块具体名）。顶栏最右侧（`.hu-breadcrumb-bar` 宽屏内联区）**彻底移除**左侧导航开关，右侧按钮仅服务于右侧面板（`PanelRight` / `PanelRightClose`）与全局工具（专注模式、`+`、主题切换）。
+     - **展开态**：全系统所有左侧二级导航栏均在自身顶部标题栏最右端放置统一的 `PanelLeftClose` 收起按钮（`aria-label="收起导航"` / 模块具体名）。顶栏最右侧**彻底移除**左侧导航开关，右侧按钮仅服务于右侧面板（`PanelRight` / `PanelRightClose`）与全局工具（专注模式、`+`、主题切换）。
      - **收起态**：左侧二级导航收起后，在紧邻左侧边线的主内容区首行**最左端**（与原收起按钮同一水平高度）出现统一的 `PanelLeftOpen` 展开按钮，点击即刻恢复侧栏并归还焦点。
      - **窄屏（`<= 820px`）**：保留位于顶部左侧的抽屉打开触发器（`PanelLeftOpen`，`data-testid="section-nav-button"`），行为与可访问名称保持一致。
   2. **共享原语与壳层协同**：
-     - 在 `@huhu/ui` 提供共享的 `<SidebarToggleButton>`（统一 `PanelLeftClose` / `PanelLeftOpen` 图标、尺寸、按压反馈与 tooltip）及壳层 `ShellSidebarContext`（使 `PageLayout` 在 `nav: "shell"` 侧栏收起时自动在其页头最左端挂载 `data-testid="section-nav-button"` 展开按钮，兜底非 `PageLayout` 页面由 `AppShell` 在主区左上角挂出，确保全部既有 16 处 `section-nav-button` 测试契约与焦点归还零断裂）。
+     - 在 `@huhu/ui` 提供共享的 `<SidebarToggleButton>`（统一 `PanelLeftClose` / `PanelLeftOpen` 图标、尺寸、按压反馈与 tooltip）及壳层 `ShellSidebarContext`（使 `PageLayout` 在 `nav: "shell"` 侧栏收起时自动在其页头最左端挂载 `data-testid="section-nav-button"` 展开按钮，兜底非 `PageLayout` 页面由 `AppShell` 在主区左上角挂出，确保全部既有 `section-nav-button` 测试契约与焦点归还零断裂）。
      - 全量覆盖 `nav: "shell"`（账本、设置、健康中心）与 8 个自管左侧二级栏模块（知识库、远程连接、HomeCLI、任务、自动化、邮件、版本历史、插件中心）。
-- **受影响模块**：`packages/ui/src/components/`、`packages/workbench/src/shell/AppShell.tsx`、`packages/workbench/src/shell/shell.css`、`packages/ui/src/components/PageLayout.tsx`（或等效布局组件）、以及 `plugins/{notes,ssh,homecli,tasks,automations,mail,versioning}`、`packages/workbench/src/plugins/PluginCenterModule.tsx`。
+- **受影响模块**：`packages/ui/src/components/`、`packages/workbench/src/shell/AppShell.tsx`、`packages/workbench/src/shell/{module-navigation,section-navigation}.css`、`packages/ui/src/components/PageLayout.tsx`（或等效布局组件）、以及 `plugins/{notes,ssh,homecli,tasks,automations,mail,versioning}`、`packages/workbench/src/plugins/PluginCenterModule.tsx`。

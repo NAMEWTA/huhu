@@ -1,8 +1,12 @@
 # 架构设计：双接口面架构、AI 网关（渐进发现 MCP）、外部 MCP 正名与 Orca 式 CLI Skills（C2）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+本轮仅规划。页面与状态定位以走查记录为准，未确认的界面不进入实施。
+
 ## 问题
 
-Huhu 当前把两种本质完全不同的消费者硬揉在同一份 `CapabilityRegistry`（~758 个能力）里：
+Huhu 当前把两种本质完全不同的消费者硬揉在同一份 `CapabilityRegistry`（数百个能力）里：
 - **确定性人类 UI（Web / Desktop / Android）**需要细粒度的表单草稿、布局状态、分步预览、暂存区与分页 RPC（0 Token 税，频繁随 UI 改版迭代）。
 - **概率性 AI 代理（CLI / MCP）**需要粗粒度、语义稳定、单步闭环、受字符预算保护的意图动作（MCP 每多 1 个工具每轮白烧 150–450 tokens，且不擅长跨 5 轮传递多个 epoch 或手算 256KiB Base64 SHA-256）。
 
@@ -85,7 +89,7 @@ packages/kernel/src/
 │   └── dispatcher.ts      # 左轨调度、幂等、权限与审计
 └── agent-gateway/
     ├── registry.ts        # AgentToolRegistry（仅装 packages/agent-surface 工具）
-    ├── access-policy.ts   # 读取/更新 .huhu/gateway/agent-access.json（4 预设 + overrides + external）
+    ├── access-policy.ts   # 读取/更新 .huhu/gateway/agent-access.json（3 预设 + overrides + external）
     ├── tool-index.ts      # node:sqlite 内存 FTS5 工具检索引擎（4 权重列 + catalogHash 快照缓存，<5ms）
     ├── progressive-mcp.ts # 2-Tool (huhu_tools_search / huhu_tools_invoke) + 可选 notifications/tools/list_changed
     ├── mcp-server.ts      # 精简 /mcp Streamable HTTP 服务端（auto / direct / progressive）
@@ -94,7 +98,7 @@ packages/kernel/src/
 
 packages/agent-surface/    # 新增独立包 @huhu/agent-surface（MCP 与 CLI 唯一共享门面！）
 └── src/
-    ├── index.ts           # 统一注册表与 4 个预设包定义
+    ├── index.ts           # 统一注册表与 3 个预设与高级自定义
     ├── budget.ts          # 统一输出字符预算截断（默认 16,000 字符）、续读游标提示与敏感值脱敏
     ├── presets.ts         # readonly-knowledge(4) / personal-assistant(8) / dev-workbench(14) / custom
     └── tools/             # vault.ts / notes.ts / memory.ts / tasks.ts / automations.ts / sessions.ts
@@ -137,14 +141,14 @@ apps/cli/src/
 
 ## 接受的权衡
 
-- **我们接受在一次性重构中批量移除 10 个插件里 ~758 个描述符上的 `exposable`/`defaultExposed`/`individualExposure` 字段**，换取从此以后插件开发零暴露心智负担与彻底消灭误暴露风险。
+- **我们接受在一次性重构中批量移除 10 个插件里 数百个描述符上的 `exposable`/`defaultExposed`/`individualExposure` 字段**，换取从此以后插件开发零暴露心智负担与彻底消灭误暴露风险。
 - **我们接受把 `plugins/external-mcp` 设为 `defaultEnabled: false`**，普通用户不再默认看到外部 MCP 聚合面板，换取默认工作台与 AI 网关极简开箱体验；需要聚合第三方 MCP 时在插件中心一键开启即可。
 - **我们接受移除旧 `huhu --skill` 参数和 `.agents/skills/huhu-*` 自动同步**，以换取 Orca 式多主题渐进按需读取（`huhu skills list/get`）与干净的 Vault 文件树。
 
 ## 考虑过的替代方案
 
 1. **保留单表 `CapabilityRegistry` + `surface?: "workbench" | "agent"` 可选字段**
-   - **拒绝理由**：保留兼容壳会让 758 个旧描述符长期背负冗余字段，且容易在后续新增插件时因忘记标 `surface` 重新退化为内部 RPC 泄漏。
+   - **拒绝理由**：保留兼容壳会让 数百个旧描述符长期背负冗余字段，且容易在后续新增插件时因忘记标 `surface` 重新退化为内部 RPC 泄漏。
 2. **使用 3-Tool 渐进发现（`search` → `describe` → `invoke`）**
    - **拒绝理由**：多增加一整轮 LLM 往返延迟；2-Tool 中 `search` 直接返回 Top-5 精简 Schema（超大 Schema 才用 `exact` 补读），1 搜 1 调即可完成，兼顾低 Token 与低延迟。
 3. **继续自动同步 `.agents/skills/` 同时额外保留 `huhu skills get`**
@@ -152,8 +156,10 @@ apps/cli/src/
 
 ## 开放问题与风险
 
-- 现有工作台文件树中有关于 `.agents/skills` 个人自建技能只读保护的规则（`packages/kernel/src/capabilities/agents-owned-files.ts`）。取消随包自动安装后，`.agents/` 目录中不再存在由 Huhu 写入的只读副本，是否同步简化该文件的“随包命名空间保留检查”仅保留普通用户自建文件读写？（建议：同步简化，在 T04 中核对相关单测并清理无效约束。）
+- `packages/kernel/src/capabilities/agents-owned-files.ts` 在创建个人技能时调用 `isBundledSkillName`。04 移除为自动同步专设的路径占用逻辑。个人文件权限、路径校验、同名冲突、未完成暂存处理仍按现有约束运行。随包目录在 CLI 内按版本只读解析，不读取同名个人文件作为内置技能。旧资料库中的文件不改名、不删除、不自动更新。
 
-## 下一步实现
+## 实施交接
 
-从 T01（双注册表分离 + `agent-access.json` 契约）开始，随后 T02（`packages/agent-surface`）与 T04（Orca 式 `huhu skills` + 删除 `syncBundledSkills`）可并行，再落 T03（渐进发现 MCP + `plugins/external-mcp` 重命名）与 T05（Agent-first CLI 高频命令 + AI 网关 UI 重构）。
+01 先冻结注册和主体边界，02 提供预设与领域注册，03 接入渐进发现并切换外部插件。04 的技能目录可以独立推进。05 接回 04、C0.03 与 C1.05，组合 CLI、授权和来源界面。领域命令由 C3.05 和 C4.05 分别接入。
+
+[本模块计划](plan.md)与[总编排](../2026-12-27-huhu-next-architecture-program/plan.md)给出直接依赖和验证选项。[原型](prototype/index.html)对应的[走查记录](prototype-review.md)列出候选范围。本轮只准备这些材料。

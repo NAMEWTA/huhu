@@ -1,12 +1,17 @@
 # 02 新建 `plugins/memory` 分层存储与双层混合检索
 
+直接依赖为 [C3.01](../../2026-12-27-standalone-long-term-memory-plugin/tasks/01-remove-legacy-knowledge-wiki-memory-from-notes-and-core.md)。
+
+memory.db、USER.md、MEMORY.md、people、daily 与 wiki 逐一标明所有者。事实库不是缓存。无向量时词检索可用，禁用 HomeCLI 仍可手工新增，越权内容不入候选。
+
+拟新增定向入口 `pnpm exec vitest run plugins/memory/test/search-engine.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-3外置-cli-双层检索无向量优雅降级与项目隔离) · [design.md](../design.md#形态)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `server-go/internal/memories/{embed_cache,words,project,search,retrieve,g404_rewriterest}.go`、`electron/{memory-chronology,dailyNotes}.ts`
 交付：创建独立内置插件 `plugins/memory`（`@huhu/plugin-memory`），落齐 `.huhu/memory/` 人类可读层、`memory.db`（Node 24 `node:sqlite STRICT`）、扁平 `Float32Array` 精确余弦内存缓存、Alma 式三档 Embedding（独立 `worker_threads` 本地 `q8` Worker + 可选远程 `/embeddings` + `words-rank` 无向量降级）、四维隔离与项目加权、原文无损 `grep` 与 Prompt-Cache 友好 `context`。
-直接依赖：[01](01-remove-legacy-knowledge-wiki-memory-from-notes-and-core.md)（已清空旧 `memory.*` 与 `fileKinds` 命名空间）。
 边界：独占写入 `plugins/memory/src/{shared,engine}/{types,chronology,memory-db,file-layers,embed-cache,words-rank,search-engine}.ts`、`plugins/memory/{package.json,huhu-plugin.json}`、`packages/contracts/src/builtin-plugin-meta.ts`、`apps/engine/src/builtin-engine-registry.ts`。
 当前代码指针：
-- 已有：`packages/contracts/src/builtin-plugin-meta.ts`、`apps/engine/src/builtin-engine-registry.ts`、`plugins/automations/src/engine/plan-database.ts`（`node:sqlite` `DatabaseSync` 参考范式）（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`packages/contracts/src/builtin-plugin-meta.ts`、`apps/engine/src/builtin-engine-registry.ts`、`plugins/automations/src/engine/plan-database.ts`（`node:sqlite` `DatabaseSync` 参考范式）（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`plugins/memory/*`
 
 ## 实施要点

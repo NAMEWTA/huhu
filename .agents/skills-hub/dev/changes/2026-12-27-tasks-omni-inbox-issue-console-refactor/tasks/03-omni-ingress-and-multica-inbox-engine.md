@@ -1,12 +1,19 @@
 # 03 双向插件事务总线（`TaskHubBridge`）与融合 Inbox 引擎
 
+[现有 65 项能力与渠道切换](../capabilities.md)明确本票的保留行为、调用方和定向验收范围。
+
+直接依赖为 [C4.02](../../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/02-four-dim-homecli-dispatch-and-unified-respond.md)。
+
+插件注册处理器决定可用动作和授权，外来卡片不能指定任意 RPC。以来源和 dedupeKey 去重，动作记录与执行同键，未知只查，完成后撤销发更正事件。
+
+拟新增定向入口 `pnpm exec vitest run plugins/tasks/test/inbox-engine.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-2双向插件事务总线taskhubbridge全源推入卡片反向执行与事件订阅) · [spec.md](../spec.md#场景-4融合-inbox-抗噪音引擎turn-settlement--零-cron-snooze--结清) · [design.md](../design.md#用法-1任意插件通过双向总线-taskhubbridge-推入带交互动作的卡片并承接用户反向执行回调)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\multica` (`62f5ebd49`) `server/internal/inbox/*`、`notification_turn_settlement.go`
 交付：实现全工作台双向插件事务总线 **`TaskHubBridge`**（`tasks.hub`：`ingest` 带交互动作按钮推入、`registerActionHandler` 卡片反向执行动作并落盘不可变 `thread/*-action_receipt.md`、`subscribe` 任务生命周期事件广播）、Multica 级融合 Inbox 引擎（Turn Settlement、零 Cron 查询期 Snooze、读写轻量 `inbox.json` 并投影至 `index.sqlite`、`actedAt` 结清/归档、8 秒撤销 `suppress_run=true`、`Needs me` 红点统计）以及 `plugins/automations` 提醒桥接。
-直接依赖：[01](01-schema-v4-sqlite-store-and-legacy-deletion.md) 的 `task-files`/`index-cache`；[02](02-four-dim-homecli-dispatch-and-unified-respond.md) 的运行事件流与 `actedAt` 钩子。
 边界：独占写入 `packages/contracts/src/task-hub.ts`、`plugins/tasks/src/engine/{hub-bridge,inbox-engine,automations-bridge,index}.ts`、`plugins/tasks/huhu-plugin.json`（收敛为 ~22 项左轨能力）及对应单测。
 当前代码指针：
-- 已有：`plugins/tasks/src/engine/automation-plans.ts`（迁移改造）、`plugins/tasks/src/engine/index.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`plugins/tasks/src/engine/automation-plans.ts`（迁移改造）、`plugins/tasks/src/engine/index.ts`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`packages/contracts/src/task-hub.ts`、`plugins/tasks/src/engine/{hub-bridge,inbox-engine,automations-bridge}.ts`
 
 ## 实施要点
@@ -34,7 +41,7 @@
 - [ ] 运行中连续产生 20 条 `progress` 与 1 次瞬态重试时收件台为 0 行；最终交付 `result` 产生精确 1 行 `agent_result` 并将任务推进至 `in_review`。
 - [ ] 推进时钟越过 `snoozedUntil` 后，零后台定时写库下该任务立即浮顶进 `Needs me` 并准确展示休眠期间新增动态数；休眠中到达 `agent_question` 立即提前唤醒；删掉 `index.sqlite` 重建后 Snooze/已读/结清状态从 `inbox.json` 100% 恢复。
 - [ ] 回答提问/续跑后仅早于 `actedAt` 的旧收件项被结清，并发新提问不被误归档；`D` 完成后 8 秒内 `Z` 撤销恢复 `in_review` 且 `willStartRun` 因 `suppress_run=true` 不触发重跑。
-- [ ] `oxlint` `huhu-scheduling/no-private-periodic-timer` 0 违规；`plugins/tasks/huhu-plugin.json` 能力数收敛至 ~22 项。
+- [ ] `oxlint` `huhu-scheduling/no-private-periodic-timer` 0 违规；`plugins/tasks/huhu-plugin.json` 按行为与调用方验收，约 22 项仅为估算。
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run plugins/tasks/test/hub-bridge.test.ts`、`plugins/tasks/test/inbox-engine.test.ts`、`plugins/tasks/test/snooze.test.ts`。

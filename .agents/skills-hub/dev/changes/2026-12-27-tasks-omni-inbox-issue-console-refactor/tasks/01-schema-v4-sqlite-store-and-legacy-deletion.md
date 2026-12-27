@@ -1,16 +1,23 @@
 # 01 纯 Markdown 真相源、可重建 SQLite 缓存与旧包袱清零
 
+[现有 65 项能力与渠道切换](../capabilities.md)明确本票的保留行为、调用方和定向验收范围。
+
+无前置任务。
+
+核对 kinds/task.ts、task-dependencies.ts、task-recovery.ts。删除先检查引用和在途任务，写持久操作记录，按修订清理引用并可中断恢复。手改冲突提示；重建不复活已删除项或重派工作。
+
+拟新增定向入口 `pnpm exec vitest run plugins/tasks/test/task-files.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-1纯-markdown-单一真相源可重建-sqlite-缓存与原子删除) · [design.md](../design.md#存储架构markdown-单一真相源--可重建-sqlite-派生缓存彻底解决md-与-sqlite-兼容问题)
 共享上下文：[plan.md](../plan.md) · 严格执行根 `AGENTS.md` 零历史兼容直接替换与总规格 4 层 `.huhu/*` 存储约定。
 交付：升级 `TaskFrontmatterSchema` 至 `schema: 4` 并彻底清除 `plugins/tasks` 全部旧历史包袱；落地 `<vault>/.huhu/tasks/items/<taskId>/{task.md, thread/<uuidv7>-<kind>.md, inbox.json}` 纯文本单一真相源（`task-files.ts`）、可随时删除并 100% 确定性重建的派生缓存 `<vault>/.huhu/cache/tasks/index.sqlite`（`index-cache.ts`）、本机瞬时运行库 `<vault>/.huhu/runtime/<machineId>/tasks/runtime.sqlite`（`runtime-store.ts`）、分类树 `folders.json`、预设 `presets.json` 与核心 `task-service.ts`。
-直接依赖：无
 边界：写入 `packages/contracts/src/{kinds/task,dto/task,task-*}.ts`、`plugins/tasks/src/{shared,engine}/{types,dag,task-files,index-cache,runtime-store,folders-deps,presets,task-service}.ts`、`plugins/tasks/huhu-plugin.json`，删除所有旧历史文件。
 当前代码指针：
-- 已有待删/替换：`packages/contracts/src/kinds/task.ts`（`schema: 3`）、`packages/contracts/src/kinds/index.ts`（废弃 `KINDS["task-run"]`）、`plugins/tasks/src/engine/{dispatch*.ts,native-replies.ts,receipt-inbox.ts,task-deletion*.ts,task-recovery.ts,journal-index.ts,github-sources.ts,result-delivery.ts}`（观察于 `ea1aabcba`，2026-12-27）
+- 已有待删/替换：`packages/contracts/src/kinds/task.ts`（`schema: 3`）、`packages/contracts/src/kinds/index.ts`（废弃 `KINDS["task-run"]`）、`plugins/tasks/src/engine/{dispatch*.ts,native-replies.ts,receipt-inbox.ts,task-deletion*.ts,task-recovery.ts,journal-index.ts,github-sources.ts,result-delivery.ts}`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`plugins/tasks/src/engine/{task-files,index-cache,runtime-store,folders-deps,presets,task-service}.ts`、`plugins/tasks/src/shared/{types,dag,snooze,undo-stack}.ts`
 
 ## 实施要点
-- **零兼容删旧**：彻底删除旧 14 个 `dispatch*.ts`、`native-replies.ts`、`receipt-inbox.ts`（含 `HUHU_E2E_TASK_RECEIPT_ACK_GATE`）、`task-deletion.ts`/`task-deletion-steps.ts`/`task-recovery.ts`、`journal-index.ts`、`folder-tree.json` 读写器、`github-sources.ts`、`result-delivery.ts`、死代码 `tasks.attention`/`taskActivity`/`taskRunAttention` 与废弃 `KINDS["task-run"]`。
+- **零兼容删旧**：彻底删除旧 10 个 `dispatch*.ts`、`native-replies.ts`、`receipt-inbox.ts`（含 `HUHU_E2E_TASK_RECEIPT_ACK_GATE`）、`task-deletion.ts`/`task-deletion-steps.ts`/`task-recovery.ts`、`journal-index.ts`、`folder-tree.json` 读写器、`github-sources.ts`、`result-delivery.ts`、死代码 `tasks.attention`/`taskActivity`/`taskRunAttention` 与废弃 `KINDS["task-run"]`。
 - **升级 Schema v4 与三文件物理分离真相源（`task-files.ts`）**：
   - 任务目录固定 `<vault>/.huhu/tasks/items/<taskId>/`（改标题绝不重命名路径；删除任务即原子删除该目录并精准更新下游前置引用，彻底告别千行删除状态机）；
   - `task.md`：`schema: 4` YAML frontmatter（6 态 `triage|todo|in_progress|in_review|done|cancelled`、`priority`、`assignee`、`autoStart`、`scheduledDate`、`dueDate`、`availableAt`、`folderId`、`tags`、`prerequisiteIds`、`origin`、`dedupeKey`）+ 纯 Markdown 规格正文（绝不含 `<comments>` XML）；

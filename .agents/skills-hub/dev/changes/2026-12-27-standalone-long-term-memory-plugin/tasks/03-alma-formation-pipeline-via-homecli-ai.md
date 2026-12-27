@@ -1,9 +1,14 @@
 # 03 Alma 级长期记忆形成管线（经 `homecli.ai`）
 
+直接依赖为 [C3.02](../../2026-12-27-standalone-long-term-memory-plugin/tasks/02-memory-plugin-layered-storage-and-vectorless-search.md)、[C1.02](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/02-transcript-linesback-status-arbitration-and-reliable-submit.md)、[C1.04](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/04-unified-ai-execution-service-contract.md)。
+
+C1.02 提供授权历史，C1.04 提供结构化执行。回执和来源游标绑定，403 不跳过，恢复仅补一次，不把未确认的 Agent 文本记成用户偏好。
+
+拟新增定向入口 `pnpm exec vitest run plugins/memory/test/formation.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-2长期记忆形成闭环经-homecliai-提取去重时间锚点与零静默失忆) · [design.md](../design.md#用法-2pluginsmemory-内部调用-c1-homecliai零自建-llm-http)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `server-go/internal/memories/{extract,extracthealth}.go`、`electron/memory-chronology.ts`
 交付：实现完全通过 C1 `homecli.ai` 驱动的长期记忆形成闭环（多源增量采集、语种锁定、单次提取、两阶段去重、删除二次审核、人物档案分流、临时记忆清理、时间锚点与主权防污染、零静默失忆游标与故障健康态）。
-直接依赖：[02](02-memory-plugin-layered-storage-and-vectorless-search.md) 的 `memory-db`/`search-engine`/`file-layers`；C1 [T04](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/04-unified-ai-execution-service-contract.md) 的 `HomecliAiService`。
 边界：独占写入 `plugins/memory/src/engine/formation.ts`、`plugins/memory/src/engine/extract-health.ts` 及相关单测；严禁引入任何独立 HTTP LLM 客户端。
 当前代码指针：
 - 依赖契约：`packages/contracts/src/homecli-ai.ts`（由 C1 T04 提供）、`plugins/memory/src/shared/chronology.ts`（由本 Change T02 提供）

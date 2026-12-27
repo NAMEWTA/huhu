@@ -1,5 +1,11 @@
 # HomeCLI 统一 Herdr 底座与跨插件 AI 执行接口规格（C1）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+## 本批交接与行为边界
+
+契约分成三项。T02 交付只读历史投影，T04 交付单轮 AI 执行，T05 交付交互式会话。C3 取历史和单轮服务，C4 和 C5 取授权会话。执行取消通过调用者 AbortSignal 传递，超时结果未知先 inspect。自动化单轮走 T04，交互动作走 T05。人工草稿先提示并保留，自动清理只限本次受控输入。工作目录只决定文件位置，权限和工具限制须独立落实。
+
 ## 问题
 
 Huhu 当前的 `plugins/homecli` 与 `packages/herdr-client` 主要面向“交互式终端面板 + Tasks 受控派发”，在两个层面存在核心缺口：
@@ -47,7 +53,7 @@ Huhu 当前的 `plugins/homecli` 与 `packages/herdr-client` 主要面向“交�
 - 条件：用户或插件通过 `homecli.herdr` 向在线交互式 Agent 窗格发送普通文本、多行内容或 `/slash` 斜杠命令。
 - 行为：执行投递协议。
 - 结果：
-  1. 发送前自动探测屏幕：若存在选择器或恢复目标弹窗则显式避让/拒绝误触；若输入框存在未发送手工草稿，先发送 `\x15\x0b`（严禁发 `Esc`/`Ctrl+C` 打断运行）清理；
+  1. 发送前自动探测屏幕：若存在选择器或恢复目标弹窗则显式避让/拒绝误触；若有用户草稿则暂停并保留。仅清理本操作拥有的残留输入时发送 `\x15\x0b`（严禁发 `Esc`/`Ctrl+C` 打断运行）清理；
   2. 单行 `/slash` 命令逐字敲入并间隔 `200ms` 后按 Enter（绝不走 Bracketed Paste）；Windows ConPTY 特定多行代理转 `Alt+Enter (\x1b\r)`；
   3. 投递后在 `1500ms` 观察窗内轮询输入框；若正文或 `[Pasted text #N]` 占位仍滞留框内，最多自动补敲 **3 次 Enter**（每次观察 `1200ms`）；
   4. 确认消息已提交则返回成功；若 3 次补敲仍滞留，抛出 `not_submitted` 错误并将原文本完整保留给调用方。
@@ -100,7 +106,7 @@ Huhu 当前的 `plugins/homecli` 与 `packages/herdr-client` 主要面向“交�
 ## 验证决定
 
 - 真实入口：`packages/herdr-client` 协议测试、`plugins/homecli` 引擎单测、隔离临时 `herdr-core` 集成测试及 `plugins/automations` 迁移回归测试。
-- 执行方法：开发阶段按单文件运行 `pnpm exec vitest run <test-file>`；整合后由 Lead 串行执行 `pnpm typecheck`、`pnpm lint`、`pnpm build` 与 `homecli` 定向 E2E。
+- 按[计划](plan.md)选择改动直接影响的单文件测试，必要时由 Lead 在当前环境补对应 E2E。
 - 重要回归风险：Windows Named Pipe 与 ConPTY 行为差异、macOS `Aqua` 探测在非 macOS 平台的条件编译、隔离受控目录与用户全局 `~/.codex`/`~/.claude` 冲突校验。
 - 环境限制：macOS `Aqua` 实机与远端裸机 SSH Mesh 完整实测受本机 Windows 环境限制，本机用严格契约夹具验证协议与状态机，实机核验留待对应平台 CI/验收主机。
 
@@ -113,7 +119,7 @@ Huhu 当前的 `plugins/homecli` 与 `packages/herdr-client` 主要面向“交�
 
 ## 现状证据
 
-- `packages/herdr-client/src/client.ts`：`HerdrClient`、`attachTerminal`、`subscribeEvents`；观察于 `ea1aabcba`（2026-12-27）。
-- `plugins/homecli/src/engine/index.ts`：`apply`、`homecli.promptSessions`（L379–L423）、`registerControlledProviders`；观察于 `ea1aabcba`（2026-12-27）。
-- `plugins/homecli/src/engine/controlled-provider.ts`：`ControlledProviderDriver`、`overlapsGlobalAgentConfig`；观察于 `ea1aabcba`（2026-12-27）。
-- `plugins/homecli/huhu-plugin.json`：当前 113 项注册能力与 `defaultEnabled: false`；观察于 `ea1aabcba`（2026-12-27）。
+- `packages/herdr-client/src/client.ts`：`HerdrClient`、`attachTerminal`、`subscribeEvents`；观察于 `8a90cb28b`（2026-12-27）。
+- `plugins/homecli/src/engine/index.ts`：`apply`、`homecli.promptSessions`（L379–L423）、`registerControlledProviders`；观察于 `8a90cb28b`（2026-12-27）。
+- `plugins/homecli/src/engine/controlled-provider.ts`：`ControlledProviderDriver`、`overlapsGlobalAgentConfig`；观察于 `8a90cb28b`（2026-12-27）。
+- `plugins/homecli/huhu-plugin.json`：当前 113 项注册能力与 `defaultEnabled: false`；观察于 `8a90cb28b`（2026-12-27）。
