@@ -1,3 +1,3 @@
 import type { Plugin } from "vite";
 
-export function editorCatalogKeyspace(editorRoot: string): Plugin;
+export function editorCatalogKeyspace(editorRoot: string): Plugin<{ collect: object }>;

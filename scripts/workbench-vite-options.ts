@@ -19,6 +19,7 @@ import { workbenchNotoFonts } from "./workbench-noto-fonts.js";
 export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "css" | "plugins" | "resolve"> {
   const editorRoot = resolve(workspaceRoot, "packages/editor");
   const configPath = resolve(editorRoot, "lingui.config.ts");
+  const catalogs = editorCatalogKeyspace(editorRoot);
   process.env.LINGUI_CONFIG ??= configPath;
   return {
     // OK 的 Tailwind 产出由 okScopePlugin 限定到 .ok-root 和 vendor.ok-* 子层。
@@ -35,11 +36,11 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
           /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/][^?]+\.[jt]sx?(?:$|\?)/,
           /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]rich[\\/](?:OkRoot|RichMarkdownEditor)\.tsx(?:$|\?)/,
         ],
-        plugins: [linguiMacro],
+        plugins: [linguiMacro, catalogs.api!.collect],
         presets: [],
       } as never),
       lingui({ configPath }),
-      editorCatalogKeyspace(editorRoot),
+      catalogs,
       tailwindcss(),
     ],
     css: { postcss: { plugins: [okScopePlugin(), workbenchThemeCss(workspaceRoot)] } },
