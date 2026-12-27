@@ -14,6 +14,28 @@ beforeAll(async () => {
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("local editor validation uses only the selected real engines", () => {
+  it("keeps hosted rich editing free of lint metadata until a configuration is available", async () => {
+    const hosted = await buildLintScope(root, join(scratch, "hosted"), "hosted");
+    const { data, stages } = exerciseLint(hosted, "hosted");
+    expect(data.disabled).toBeNull();
+    expect(data.requests).toBe(0);
+    expect(data.counts.links.warningCount).toBe(1);
+    expect(stages[1].metadata).toEqual([]);
+    expect(stages[1].files).toEqual(stages[0].files);
+    expect(data.unavailable).toBeNull();
+    expect(data.invalid).toBeNull();
+    expect(data.retried.plugins.frontmatter.schemas[0].schema.required).toEqual(["age"]);
+    expect(data.total).toBe(3);
+    expect(data.writes).toEqual({ original: 3, next: 0, fallback: 0 });
+    expect(stages[2].metadata).toEqual([
+      "applies-to.ts",
+      "config-schemas.ts",
+      "okf-frontmatter/schemas.ts",
+      "plugin-definitions.ts",
+    ]);
+    expect(stages[2].engines).toEqual([]);
+  }, 30000);
+
   it("keeps ordinary source editing and synchronous property metadata independent of all three validators", () => {
     const { data, stages } = exerciseLint(renderer, "ordinary");
     expect(data.defaults).toEqual([
@@ -24,6 +46,12 @@ describe("local editor validation uses only the selected real engines", () => {
     expect(data.governing).toHaveLength(1);
     expect(data.governing[0].schema.required).toEqual(["age"]);
     expect(data.only).toBe(false);
+    expect(data.fields).toEqual({
+      age: { type: "number", required: true },
+      status: { values: ["draft", "stable", "deprecated"], multi: false },
+      markdownEnabled: false,
+      inactive: null,
+    });
     expect(data.rules).toContain("MD009");
     expect(data.disabled).toEqual([]);
     expect(data.globallyOff).toEqual([]);

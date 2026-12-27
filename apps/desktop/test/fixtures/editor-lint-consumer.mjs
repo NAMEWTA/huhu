@@ -33,7 +33,16 @@ if (
 Object.assign(globalThis, { window: documentWindow, document: documentWindow.document, Event: documentWindow.Event });
 /** @type {Set<string>} */
 const loaded = new Set();
+let rejectNextImport = false;
 registerHooks({
+  resolve(specifier, context, next) {
+    const resolved = next(specifier, context);
+    if (rejectNextImport && resolved.url.startsWith(base)) {
+      rejectNextImport = false;
+      throw new Error("test: first lint configuration import unavailable");
+    }
+    return resolved;
+  },
   load(url, context, next) {
     if (url.startsWith(base)) {
       const name = decodeURIComponent(url.slice(base.length));
@@ -99,7 +108,52 @@ function capture(label) {
 }
 capture("initial");
 const data = {};
-if (profile === "sync") {
+if (profile === "hosted") {
+  let requests = 0;
+  const detach = m.attachOkFetch(async () => {
+    requests++;
+    return Response.json(requests === 2 ? {} : { effective: { enabled: true, plugins: profiles.all } });
+  });
+  m.setHostLintAvailable(false);
+  data.disabled = await m.fetchEffectiveLintConfig(doc);
+  data.requests = requests;
+  data.counts = m.countDiagnosticsBySource([{ source: "links", severity: "warning" }]);
+  capture("host-disabled");
+  m.setHostLintAvailable(true);
+  rejectNextImport = true;
+  data.unavailable = await m.fetchEffectiveLintConfig(doc);
+  assert.equal(rejectNextImport, false, "fixture must block an actual first metadata import");
+  data.invalid = await m.fetchEffectiveLintConfig(doc);
+  data.retried = await m.fetchEffectiveLintConfig(doc);
+  capture("configured");
+  data.total = requests;
+  detach();
+  const writes = { original: 0, next: 0, fallback: 0 };
+  const failed = () => Response.json({}, { status: 400 });
+  const restoreFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    writes.fallback++;
+    return failed();
+  };
+  const leave = m.attachOkFetch(async () => {
+    writes.original++;
+    return failed();
+  });
+  const saving = [
+    m.fixLintDoc(doc),
+    m.writeMarkdownlintRule("MD001", null),
+    m.removeFrontmatterSchemaField(doc, "age"),
+  ];
+  leave();
+  const release = m.attachOkFetch(async () => {
+    writes.next++;
+    return failed();
+  });
+  await Promise.all(saving);
+  release();
+  globalThis.fetch = restoreFetch;
+  data.writes = writes;
+} else if (profile === "sync") {
   const fixed = m.fixDocument(text, config(profiles.markdown), doc);
   assert.equal(typeof fixed, "string", "public fixDocument must stay synchronous");
   data.fixed = fixed;
@@ -109,6 +163,13 @@ if (profile === "sync") {
   data.defaults = m.definitions.map(describeDefinition);
   data.governing = m.selectGoverningFrontmatterSchemas(config(profiles.front), doc);
   data.only = m.selectFrontmatterOnlyConfig(config(profiles.all)).plugins.markdownlint.enabled;
+  const properties = m.propertiesForDoc(config(profiles.all), doc);
+  data.fields = {
+    age: properties.schemaFields.get("age"),
+    status: properties.enumConstraints.get("status"),
+    markdownEnabled: properties.frontmatterConfig.plugins.markdownlint.enabled,
+    inactive: m.propertiesForDoc(config(profiles.markdown), doc).frontmatterConfig,
+  };
   data.grammar = [
     m.FrontmatterSchemasListSuccessSchema.safeParse({ schemas: [], truncated: false }).success,
     m.LintConfigResponseSchema.safeParse({}).success,

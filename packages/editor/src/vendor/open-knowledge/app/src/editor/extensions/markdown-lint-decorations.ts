@@ -7,7 +7,7 @@ import {
   type LinterConfig,
   type LintTextEdit,
   lintDocument,
-} from '@inkeep/open-knowledge-core/markdown/lint/editor';
+} from '@inkeep/open-knowledge-core/markdown/lint/diagnostics';
 import { t } from '@lingui/core/macro';
 import { type Editor, Extension } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';

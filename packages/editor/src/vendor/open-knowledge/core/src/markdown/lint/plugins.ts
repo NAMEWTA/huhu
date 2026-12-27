@@ -17,9 +17,9 @@ import type {
   OkfSlice,
 } from './types.ts';
 
+export { isLintPluginSelected } from './run-selected.ts';
 export {
   DEFAULT_LINTER_CONFIG,
-  isLintPluginSelected,
   selectAdvertisedFrontmatterMappings,
   selectFrontmatterOnlyConfig,
   selectGoverningFrontmatterSchemas,

@@ -41,8 +41,8 @@ import {
   useFrontmatterDiagnostics,
 } from '@/editor/useFrontmatterDiagnostics';
 import { usePublishFrontmatterSelection } from '@/hooks/use-selection-context';
-import { enumConstraintsForDoc } from '@/lib/frontmatter-enum-constraints';
-import { schemaFieldsForDoc } from '@/lib/frontmatter-schema-fields';
+import type { FieldEnumConstraint } from '@/lib/frontmatter-enum-constraints';
+import type { SchemaField } from '@/lib/frontmatter-schema-fields';
 
 interface StagedDraft extends AddDraft {
   id: string;
@@ -116,12 +116,13 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
   const [resetCounters, setResetCounters] = useState<Record<string, number>>({});
   const docName = provider.configuration.name ?? '';
 
-  const { data: lintConfigData } = useDocLintConfig(docName === '' ? null : docName);
-  const enumConstraints = enumConstraintsForDoc(lintConfigData?.effective ?? null, docName);
+  const lint = useDocLintConfig(docName === '' ? null : docName);
+  const fields = lint.properties?.();
+  const enumConstraints = fields?.enumConstraints ?? new Map<string, FieldEnumConstraint>();
   const { invalid: invalidProperties, missing: missingProperties } = partitionFrontmatterProblems(
-    useFrontmatterDiagnostics(provider, lintConfigData?.effective ?? null),
+    useFrontmatterDiagnostics(provider, fields?.frontmatterConfig ?? null),
   );
-  const schemaFields = schemaFieldsForDoc(lintConfigData?.effective ?? null, docName);
+  const schemaFields = fields?.schemaFields ?? new Map<string, SchemaField>();
 
   const panelRef = useRef<HTMLDivElement>(null);
   usePublishFrontmatterSelection(panelRef, docName);

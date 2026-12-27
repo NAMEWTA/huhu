@@ -1,4 +1,5 @@
-import { isLintPluginSelected, LINT_PLUGIN_DEFINITIONS, type LinterConfig } from './plugin-definitions.ts';
+import { LINT_PLUGIN_DEFINITIONS, type LinterConfig } from './plugin-definitions.ts';
+import { isLintPluginSelected } from './run-selected.ts';
 import type { LinksValidationSetting, LintPluginId, ValidationSource } from './types.ts';
 
 export type ValidationRunMode =

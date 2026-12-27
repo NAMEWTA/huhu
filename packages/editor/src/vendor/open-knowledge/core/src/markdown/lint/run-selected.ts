@@ -1,7 +1,11 @@
 import { errorMessage } from './failure-message.ts';
 import type { LintPluginFailureReporter } from './plugin-failure.ts';
-import { isLintPluginSelected, type LinterConfig } from './plugin-definitions.ts';
+import type { LinterConfig } from './plugin-definitions.ts';
 import { LINT_PLUGIN_IDS, type LintDiagnostic, type LintPluginId } from './types.ts';
+
+export function isLintPluginSelected(config: LinterConfig, id: LintPluginId): boolean {
+  return config.enabled && config.plugins[id]?.enabled === true;
+}
 
 // Each asynchronous validation path imports only the engine actually selected. The public synchronous
 // fix API remains in index.ts and its original markdownlint implementation is not deferred.

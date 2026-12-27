@@ -891,3 +891,12 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/wiki-link-items.ts` 和 `app/src/editor/extensions/wiki-link-suggestion-plugin.ts` 在富文本编辑器更换请求来源时关闭旧菜单、中止查询并丢弃迟到的页面和标题。保留输入范围，继续输入后用新宿主的清单补全。
 - `app/src/editor/extensions/use-headings.ts` 在编辑双链和 Markdown 链接时按宿主及目标查询标题，切换或关闭时中止旧查询。
 - `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。
+
+## A14 富文本按配置加载校验规则
+
+固定来源为 [Open Knowledge 44a2e0a](https://github.com/inkeep/open-knowledge/tree/44a2e0a6acce5952da0764746e3693fded5025b4/packages)。
+
+- `core/src/markdown/lint/diagnostics.ts` 提供诊断计数、属性范围判断与异步校验。选择插件的纯函数移入 `core/src/markdown/lint/run-selected.ts`，由 `core/src/markdown/lint/plugins.ts` 和 `core/src/markdown/lint/validation-run-sources.ts` 共用。`core/src/markdown/lint/editor.ts` 和 `core/src/markdown/lint/plugin-definitions.ts` 保留配置、默认值和字段选择器的同步读取。
+- `app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts` 和 `app/src/lib/validation-store.ts` 共用诊断入口。源码模式仍可从本地规则生成配置。
+- `app/src/editor/lint-config-client.ts` 在宿主提供配置响应时加载 `app/src/editor/lint-config-data.ts`，失败后可重试。`app/src/components/PropertyPanelController.tsx` 从同一份已校验配置同步取得字段、枚举与诊断范围。切换文档和卸载时丢弃过期响应。
+- `app/src/editor/lint-config-client.ts` 在调用时通过当前宿主发出修复和规则写请求，仅在返回成功后加载响应校验。宿主切换不会把已发起的写入转给其他宿主。

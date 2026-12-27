@@ -4,7 +4,7 @@ import {
   type LintDiagnostic,
   type LinterConfig,
   lintDocument,
-} from '@inkeep/open-knowledge-core/markdown/lint/editor';
+} from '@inkeep/open-knowledge-core/markdown/lint/diagnostics';
 import { useEffect, useState } from 'react';
 
 const RELINT_DEBOUNCE_MS = 300;

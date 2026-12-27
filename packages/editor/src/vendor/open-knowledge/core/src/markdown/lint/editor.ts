@@ -15,8 +15,6 @@ export {
   ValidationAuditResponseSchema,
   toEffectiveBase,
 } from './config-schemas.ts';
-export { isFrontmatterScoped } from './types.ts';
+export { countDiagnosticsBySource, isFrontmatterScoped, lintDocument } from './diagnostics.ts';
 export { isAuditEmptyScopeWarning } from './validation-run-sources.ts';
-export { countDiagnosticsBySource } from './validation-counts.ts';
 export { MARKDOWNLINT_RULE_CATALOG } from './rule-catalog.generated.ts';
-export { lintDocument } from './run-selected.ts';

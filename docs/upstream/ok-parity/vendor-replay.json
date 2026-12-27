@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b19f30a870fec0014d75703bdb2131880c3070fa30e1025cae99eba9ef4a6ce7",
+      "sha256": "953583ea9d23e82415a775c0257200498c9713eb96ca39d5d9dd6fbb1631b833",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -873,7 +873,7 @@
       "target": "app/src/components/PropertyPanelController.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "30f71632330644f5ca13746d0e4814d4881ff712160309adf1fbf977e7b3fad0",
+      "sha256": "a7993dca0bf8b1cd7c653f17c6297987419a101dff28dbcc8c42d12555d2e9b1",
       "method": "local",
       "description": "PATCHES.md:845 - `app/src/components/PropertyPanelController.tsx`"
     },
@@ -4321,7 +4321,7 @@
       "target": "app/src/editor/extensions/markdown-lint-decorations.ts",
       "upstream": "packages/app/src/editor/extensions/markdown-lint-decorations.ts",
       "blob": "5639997e070ec697888615d77ab8d69b05d32473",
-      "sha256": "9ed37eacbe0124026ea0043a24df4a137e47523e9bbbfbd754b262e7437b55ce",
+      "sha256": "28ffccfccbb2fc347a19151fba4f9f3eb7019c1a431c1206e93bcab274f2d4e2",
       "method": "patch",
       "description": "PATCHES.md:330 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
@@ -5227,9 +5227,17 @@
       "target": "app/src/editor/lint-config-client.ts",
       "upstream": "packages/app/src/editor/lint-config-client.ts",
       "blob": "66fbc61b93c18943d070b2a4fbaa4c9abd7ddd59",
-      "sha256": "c73dbc9e89051ab199fe5c9369bdee55d823dca54f5046a91cb9066733f6392e",
+      "sha256": "a4c705b23897bc0c57d29365d518ffd3ed7a90f30ac78bbd98d05cae056834fa",
       "method": "patch",
       "description": "PATCHES.md:92 - P-S3-07 `app/src/editor/validation-audit-client.ts`、`app/src/editor/lint-config-client.ts`、`app/src/lib/host-features.ts`（新增）：服务端 lint / audit 在 Huhu 不可用（Q2），宿主（`OkRoot`）调用 `setHostLintAvailable(features.lint)`，vendor 的 `fetchAudit` / `fetchLintConfig` 在不可用时直接返回 `null`，不再发出 `/api/audit`、`/api/lint/config` 请求再吃 404。上游默认可用，行为不变。"
+    },
+    {
+      "target": "app/src/editor/lint-config-data.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "5a73b135456196c9755581f3c32e7eeddfd5e1fad4be3626655bccb8dff35455",
+      "method": "local",
+      "description": "PATCHES.md:901 - `app/src/editor/lint-config-client.ts` 在宿主提供配置响应时加载 `app/src/editor/lint-config-data.ts`，失败后可重试。`app/src/components/PropertyPanelController.tsx` 从同一份已校验配置同步取得字段、枚举与诊断范围。切换文档和卸载时丢弃过期响应。"
     },
     {
       "target": "app/src/editor/literal-text-context.ts",
@@ -5874,7 +5882,7 @@
       "target": "app/src/editor/source-lint/markdown-lint-source.ts",
       "upstream": "packages/app/src/editor/source-lint/markdown-lint-source.ts",
       "blob": "97f51c5c037c2fe6b41ec8695825b8351844b0ac",
-      "sha256": "82a1574900d49890a19e24a7e1f1afc40b21bf2d1712ed328000482b936a5955",
+      "sha256": "85bea4b77ea767166b2d2722c6641afa1603e83eecd5cd4a4b507b89ec084888",
       "method": "patch",
       "description": "PATCHES.md:711 - 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。"
     },
@@ -6052,7 +6060,7 @@
       "target": "app/src/editor/useDocDiagnostics.ts",
       "upstream": "packages/app/src/editor/useDocDiagnostics.ts",
       "blob": "a202c9464e29149f885a0649ee1cb5e4a04027c5",
-      "sha256": "00ff7c5b7987cddfa4cba88acb1cfffae3cdc0ffbd8c9d45351950408fe959a9",
+      "sha256": "1d998c77d8b18bca14be25db2861b6407e8f5f7bb7a7c74c1bf1055a6d4b99a7",
       "method": "patch",
       "description": "PATCHES.md:711 - 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。"
     },
@@ -6067,7 +6075,7 @@
       "target": "app/src/editor/useFrontmatterDiagnostics.ts",
       "upstream": "packages/app/src/editor/useFrontmatterDiagnostics.ts",
       "blob": "93234e7e048f4f45e757febdc11419c6efd339c5",
-      "sha256": "91f570a43e2128eb24c4e57210d1cb20228bb14a195e70ae6a73a529b4f391e3",
+      "sha256": "dbfaee5d6d1f40900e5d98f693b840adc3c822aff945b94e1b2b7196138cf9c2",
       "method": "patch",
       "description": "PATCHES.md:711 - 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。"
     },
@@ -7663,7 +7671,7 @@
       "target": "app/src/lib/validation-store.ts",
       "upstream": "packages/app/src/lib/validation-store.ts",
       "blob": "005365b0ea5c144e2004f0fda2b6e1920d3f226d",
-      "sha256": "711014b23571895f22e8839216740295f5321203cdc6b487ff33fa8c078b2463",
+      "sha256": "fb0b4d344c1a4a872705f059795cf5e35c35d8383718c9d99432b59418337134",
       "method": "patch",
       "description": "PATCHES.md:711 - 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。"
     },
@@ -9718,10 +9726,18 @@
       "method": "copy"
     },
     {
+      "target": "core/src/markdown/lint/diagnostics.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "517241a9eaeeb0bf6a2bca2aef13d1192f4f08d3339e00599aa5dd87bb996e3b",
+      "method": "local",
+      "description": "PATCHES.md:899 - `core/src/markdown/lint/diagnostics.ts` 提供诊断计数、属性范围判断与异步校验。选择插件的纯函数移入 `core/src/markdown/lint/run-selected.ts`，由 `core/src/markdown/lint/plugins.ts` 和 `core/src/markdown/lint/validation-run-sources.ts` 共用。`core/src/markdown/lint/editor.ts` 和 `core/src/markdown/lint/plugin-definitions.ts` 保留配置、默认值和字段选择器的同步读取。"
+    },
+    {
       "target": "core/src/markdown/lint/editor.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "a55e09a26b85c973116118c4abd2fb9dee688c2e96ae24373cc1948d58a0279d",
+      "sha256": "bc484ab44e73482bbc547820af800e1fa018d0f99ef978645062295ebb69fb66",
       "method": "local",
       "description": "PATCHES.md:712 - 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。"
     },
@@ -9840,7 +9856,7 @@
       "target": "core/src/markdown/lint/plugin-definitions.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "42c39572cb1c495fd7fee5101257b9d20e6192355c46d7463b63d41187c75200",
+      "sha256": "c2ff1f3efee29f8293e79b64abcf8c4f436318867ba767073b77c299ad900bd1",
       "method": "local",
       "description": "PATCHES.md:712 - 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。"
     },
@@ -9855,7 +9871,7 @@
       "target": "core/src/markdown/lint/plugins.ts",
       "upstream": "packages/core/src/markdown/lint/plugins.ts",
       "blob": "e7455ccf7ea84e235d8370ef8ade036670063ae7",
-      "sha256": "ab0432b07f53e3e61ecf0c8f7d3f3ef29301511860df3e84130e91d6da6bff9b",
+      "sha256": "817597c0c3a36f7e070efd84efb79b962dcaeb1f0c9857889c6029b8975c8368",
       "method": "patch",
       "description": "PATCHES.md:712 - 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。"
     },
@@ -9936,7 +9952,7 @@
       "target": "core/src/markdown/lint/run-selected.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "76b82b278c51d694d2bd3ea8bf6c960135d2f192d82aa74f90ab66838d920009",
+      "sha256": "bf158ec2a5058460d1ad9d385a90d01ab3f2ba95c784d38c456bdbbec1c129a2",
       "method": "local",
       "description": "PATCHES.md:712 - 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。"
     },
@@ -9965,7 +9981,7 @@
       "target": "core/src/markdown/lint/validation-run-sources.ts",
       "upstream": "packages/core/src/markdown/lint/validation-run-sources.ts",
       "blob": "a78df85ddd06c8912105aaabb1af37793197d44d",
-      "sha256": "35176fc98ec5ad95bb13826b6c01be0257098dff94180f257f320b52b422bdc7",
+      "sha256": "f79c192b27940ccb8db07dbc1ed4c5918a81baea020bc6a899e786a7047252f6",
       "method": "patch",
       "description": "PATCHES.md:712 - 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。"
     },

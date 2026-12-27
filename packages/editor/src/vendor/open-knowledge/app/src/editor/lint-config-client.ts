@@ -1,19 +1,18 @@
 import { okFetch } from '@/lib/ok-fetch';
-import {
-  type FrontmatterFieldConstraint,
-  FrontmatterSchemasListSuccessSchema,
-  type LintConfigResponse,
-  LintConfigResponseSchema,
-  type LinterConfig,
-  type LintFixResult,
-  LintFixResultSchema,
-  type MarkdownlintRuleWriteValue,
-  type SchemaParentPathSegment,
+import type {
+  FrontmatterFieldConstraint,
+  LintConfigResponse,
+  LinterConfig,
+  LintFixResult,
+  MarkdownlintRuleWriteValue,
+  SchemaParentPathSegment,
 } from '@inkeep/open-knowledge-core/markdown/lint/editor';
 import { useEffect, useState } from 'react';
 import { isHostLintAvailable } from '@/lib/host-features';
+import { createRetryingLoader } from '@/lib/retrying-loader';
 
 const LINT_CONFIG_CHANGED_EVENT = 'open-knowledge:lint-config-changed';
+const loadLintData = createRetryingLoader(() => import('./lint-config-data.ts'));
 
 export function emitLintConfigChanged(): void {
   window.dispatchEvent(new CustomEvent(LINT_CONFIG_CHANGED_EVENT));
@@ -25,19 +24,22 @@ export function subscribeToLintConfigChanged(onChange: () => void): () => void {
   return () => window.removeEventListener(LINT_CONFIG_CHANGED_EVENT, listener);
 }
 
-async function fetchLintConfig(docName?: string): Promise<LintConfigResponse | null> {
+async function fetchLintConfig(docName?: string) {
   if (!isHostLintAvailable()) return null;
   try {
     const query = docName !== undefined ? `?doc=${encodeURIComponent(docName)}` : '';
     const res = await okFetch(`/api/lint/config${query}`);
     if (!res.ok) return null;
     const body = await res.json().catch(() => null);
+    if (!isHostLintAvailable()) return null;
+    const { LintConfigResponseSchema, propertiesForDoc } = await loadLintData();
+    if (!isHostLintAvailable()) return null;
     const parsed = LintConfigResponseSchema.safeParse(body);
     if (!parsed.success) {
       console.warn('[lint] lint-config response failed schema validation', parsed.error.issues);
       return null;
     }
-    return parsed.data;
+    return { data: parsed.data, propertiesForDoc };
   } catch {
     return null;
   }
@@ -45,7 +47,7 @@ async function fetchLintConfig(docName?: string): Promise<LintConfigResponse | n
 
 export async function fetchEffectiveLintConfig(docName: string): Promise<LinterConfig | null> {
   const response = await fetchLintConfig(docName);
-  return response?.effective ?? null;
+  return response?.data.effective ?? null;
 }
 
 export const LINT_FIX_TIMEOUT_MS = 30_000;
@@ -78,6 +80,7 @@ export async function fixLintDoc(
       };
     }
     const body = await res.json().catch(() => null);
+    const { LintFixResultSchema } = await loadLintData();
     const parsed = LintFixResultSchema.safeParse(body);
     if (!parsed.success) {
       console.warn('[lint] fix response failed schema validation', parsed.error.issues);
@@ -110,6 +113,7 @@ export async function writeMarkdownlintRule(
       };
     }
     const body = await res.json().catch(() => null);
+    const { LintConfigResponseSchema } = await loadLintData();
     const parsed = LintConfigResponseSchema.safeParse(body);
     return parsed.success ? { ok: true, response: parsed.data } : { ok: false, errorDetail: null };
   } catch {
@@ -141,6 +145,7 @@ async function postFrontmatterSchema(body: {
         errorDetail: typeof errBody?.title === 'string' ? errBody.title : null,
       };
     }
+    const { LintConfigResponseSchema } = await loadLintData();
     const parsed = LintConfigResponseSchema.safeParse(await res.json().catch(() => null));
     return parsed.success ? { ok: true, response: parsed.data } : { ok: false, errorDetail: null };
   } catch {
@@ -168,6 +173,7 @@ async function listFrontmatterSchemas(): Promise<string[]> {
     const res = await okFetch('/api/lint/frontmatter-schemas');
     if (!res.ok) return [];
     const body = await res.json().catch(() => null);
+    const { FrontmatterSchemasListSuccessSchema } = await loadLintData();
     const parsed = FrontmatterSchemasListSuccessSchema.safeParse(body);
     if (!parsed.success) {
       console.warn(
@@ -242,29 +248,33 @@ export function useFrontmatterSchemaFiles(): { schemas: string[]; refresh: () =>
   return { schemas, refresh };
 }
 
-export function useDocLintConfig(docName: string | null): {
-  data: LintConfigResponse | null;
-} {
-  const [data, setData] = useState<LintConfigResponse | null>(null);
+export function useDocLintConfig(docName: string | null) {
+  type Loaded = NonNullable<Awaited<ReturnType<typeof fetchLintConfig>>>;
+  const [loaded, setLoaded] = useState<(Loaded & { docName: string }) | null>(null);
   useEffect(() => {
     if (!docName) {
-      setData(null);
+      setLoaded(null);
       return;
     }
-    let cancelled = false;
+    let generation = 0;
     const load = () => {
+      const current = ++generation;
       void fetchLintConfig(docName).then((next) => {
-        if (!cancelled) setData(next);
+        if (current === generation) setLoaded(next && { ...next, docName });
       });
     };
     load();
     const unsub = subscribeToLintConfigChanged(load);
     return () => {
-      cancelled = true;
+      generation++;
       unsub();
     };
   }, [docName]);
-  return { data };
+  if (!loaded || loaded.docName !== docName) return { data: null, properties: null };
+  return {
+    data: loaded.data,
+    properties: () => loaded.propertiesForDoc(loaded.data.effective, loaded.docName),
+  };
 }
 
 export function useProjectLintConfig(): { data: LintConfigResponse | null } {
@@ -273,7 +283,7 @@ export function useProjectLintConfig(): { data: LintConfigResponse | null } {
     let cancelled = false;
     const load = () => {
       void fetchLintConfig().then((next) => {
-        if (!cancelled) setData(next);
+        if (!cancelled) setData(next?.data ?? null);
       });
     };
     load();

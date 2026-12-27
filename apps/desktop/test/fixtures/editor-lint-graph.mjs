@@ -8,15 +8,20 @@ import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { build } from "vite";
 import { okAliases } from "../../../../packages/editor/build/aliases.mjs";
-import { fixtureChunks } from "./vite-fixture-output.mjs";
+import { fixtureChunks, withoutQuery } from "./vite-fixture-output.mjs";
 
-/** @typedef {{bytes:number,engines:string[]}} LintChunk */
+/** @typedef {{bytes:number,engines:string[],metadata:string[]}} LintChunk */
 
-const requiredConsumers = [
-  "editor/SourceEditor.tsx",
+const richConsumers = [
   "editor/extensions/markdown-lint-decorations.ts",
-  "editor/source-lint/markdown-lint-source.ts",
+  "editor/useDocDiagnostics.ts",
   "editor/useFrontmatterDiagnostics.ts",
+  "lib/validation-store.ts",
+];
+const requiredConsumers = [
+  ...richConsumers,
+  "editor/SourceEditor.tsx",
+  "editor/source-lint/markdown-lint-source.ts",
   "lib/frontmatter-schema-fields.ts",
 ];
 /**
@@ -38,13 +43,13 @@ const api = "@inkeep/open-knowledge-core/markdown/lint";
 const engines = ["ajv", "ajv-formats", "markdownlint"];
 
 /** @param {string} editor */
-function importSurface(editor) {
+function importSurface(editor, hosted = false) {
   /** @type {Map<string, [string, string]>} */
   const imports = new Map();
   const sourceRoot = path.join(editor, "src/vendor/open-knowledge/app/src");
   /** @type {Set<string>} */
   const found = new Set();
-  for (const file of sourceFiles(sourceRoot)) {
+  for (const file of hosted ? richConsumers.map((rel) => path.join(sourceRoot, rel)) : sourceFiles(sourceRoot)) {
     const text = readFileSync(file, "utf8");
     if (!text.includes(api)) continue;
     const syntax = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -74,7 +79,8 @@ function importSurface(editor) {
     }
     if (matched) found.add(path.relative(sourceRoot, file).split(path.sep).join("/"));
   }
-  for (const rel of requiredConsumers) assert.ok(found.has(rel), "missing production lint imports: " + rel);
+  for (const rel of hosted ? richConsumers : requiredConsumers)
+    assert.ok(found.has(rel), "missing production lint imports: " + rel);
   return [...imports]
     .map(([exposed, [name, spec]]) => "export {" + name + " as " + exposed + "} from " + JSON.stringify(spec) + ";")
     .join("\n");
@@ -97,7 +103,7 @@ function lookupRoots(editor) {
       } catch (error) {
         if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "ENOENT") throw error;
       }
-      if (named === name) return /** @type {[string,string]} */ ([name, dir]);
+      if (named === name) return /** @type {[string,string]} */ ([name, dir.replaceAll("\\", "/")]);
       const up = path.dirname(dir);
       if (up === dir) throw Error("Package root not found: " + name);
       dir = up;
@@ -110,6 +116,7 @@ function lookupRoots(editor) {
 /**
  * @param {string} root
  * @param {string} out
+ * @param {boolean | "hosted"} fullApi
  */
 export async function buildLintScope(root, out, fullApi = false) {
   const editor = path.join(root, "packages/editor");
@@ -119,7 +126,16 @@ export async function buildLintScope(root, out, fullApi = false) {
   mkdirSync(out, { recursive: true });
   writeFileSync(
     input,
-    fullApi ? "export {DEFAULT_LINTER_CONFIG,fixDocument} from " + JSON.stringify(api) + ";" : importSurface(editor),
+    fullApi === "hosted"
+      ? [
+          'export {fetchEffectiveLintConfig,fixLintDoc,writeMarkdownlintRule,removeFrontmatterSchemaField} from "@/editor/lint-config-client";',
+          'export {setHostLintAvailable} from "@/lib/host-features";',
+          'export {attachOkFetch} from "@/lib/ok-fetch";',
+          importSurface(editor, true),
+        ].join("\n")
+      : fullApi
+        ? "export {DEFAULT_LINTER_CONFIG,fixDocument} from " + JSON.stringify(api) + ";"
+        : importSurface(editor) + '\nexport {propertiesForDoc} from "@/editor/lint-config-data";',
   );
   /** @type {unknown} */
   const manifest = JSON.parse(readFileSync(path.join(vault, "package.json"), "utf8"));
@@ -163,11 +179,14 @@ export async function buildLintScope(root, out, fullApi = false) {
     const dest = path.join(out, chunk.fileName);
     mkdirSync(path.dirname(dest), { recursive: true });
     writeFileSync(dest, chunk.code);
-    const members = Object.keys(chunk.modules);
+    const members = Object.keys(chunk.modules).map((file) => withoutQuery(file).replaceAll("\\", "/"));
     chunks[chunk.fileName] = {
       bytes: gzipSync(chunk.code, { level: 9 }).length,
+      metadata: members
+        .map((file) => file.split("/core/src/markdown/lint/").at(1) ?? "")
+        .filter((file) => /^(?:applies-to|config-schemas|okf-frontmatter\/schemas|plugin-definitions)\.ts$/.test(file)),
       engines: packageRoots
-        .filter(([, dir]) => members.some((file) => file.startsWith(dir + path.sep)))
+        .filter(([, dir]) => members.some((file) => file.startsWith(dir + "/")))
         .map(([name]) => name),
     };
   }
@@ -222,6 +241,7 @@ export function exerciseLint({ out, chunks }, profile, blockMarkdown = false) {
     for (const file of files) getChunk(file);
     Object.assign(stage, {
       engines: [...new Set(files.flatMap((file) => getChunk(file).engines))].sort(),
+      metadata: [...new Set(files.flatMap((file) => getChunk(file).metadata))].sort(),
       gzip9: files.reduce((sum, file) => sum + getChunk(file).bytes, 0),
     });
   }
