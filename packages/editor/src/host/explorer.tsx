@@ -7,7 +7,6 @@ import { I18nProvider } from "@lingui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ExternalHandoffGateProvider } from "@/components/handoff/ExternalHandoffGate";
 import { FileTree, type HostTreePathActions } from "@/components/FileTree";
 import { PageListProvider } from "@/components/PageListContext";
 import { DropdownMenuContainer } from "@/components/ui/dropdown-menu";
@@ -174,30 +173,28 @@ export function OkExplorer({
                 <DocumentProvider host={host as never}>
                   <OkFetchContext value={request}>
                     <PageListProvider>
-                      <ExternalHandoffGateProvider>
-                        <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
-                          <div
-                            ref={attachExplorer}
-                            className="ok-root ok-explorer-root"
-                            lang={active ?? target}
-                            data-testid="ok-explorer"
-                            style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
-                          >
-                            <DropdownMenuContainer value={menuContainer}>
-                              <TreeRefresh value={watchDirectories}>
-                                <FileTree
-                                  newNotePrefix={newNotePrefix}
-                                  treeCommand={treeCommand}
-                                  visibleFilePaths={visibleFilePaths}
-                                  requestSystemDelete={onDelete}
-                                  folderCount={folderCount}
-                                  hostPathActions={hostPathActions}
-                                />
-                              </TreeRefresh>
-                            </DropdownMenuContainer>
-                          </div>
-                        </SidebarProvider>
-                      </ExternalHandoffGateProvider>
+                      <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
+                        <div
+                          ref={attachExplorer}
+                          className="ok-root ok-explorer-root"
+                          lang={active ?? target}
+                          data-testid="ok-explorer"
+                          style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
+                        >
+                          <DropdownMenuContainer value={menuContainer}>
+                            <TreeRefresh value={watchDirectories}>
+                              <FileTree
+                                newNotePrefix={newNotePrefix}
+                                treeCommand={treeCommand}
+                                visibleFilePaths={visibleFilePaths}
+                                requestSystemDelete={onDelete}
+                                folderCount={folderCount}
+                                hostPathActions={hostPathActions}
+                              />
+                            </TreeRefresh>
+                          </DropdownMenuContainer>
+                        </div>
+                      </SidebarProvider>
                     </PageListProvider>
                   </OkFetchContext>
                 </DocumentProvider>

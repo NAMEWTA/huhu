@@ -12,18 +12,28 @@ const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"
   exports: Record<string, { default: string; types: string }>;
 };
 const runtime = (key: string) => path.resolve(root, manifest.exports[key]!.default);
-const inputs = { rich: runtime("./rich"), inspector: path.join(notes, "CommentsHost.tsx") };
+const inputs = {
+  rich: runtime("./rich"),
+  inspector: path.join(notes, "CommentsHost.tsx"),
+  tree: runtime("./ok-explorer"),
+};
+const fileTree = path.join(app, "components/FileTree.tsx");
+const externalGate = path.join(app, "components/handoff/ExternalHandoffGate.tsx");
 const panel = [
   "comments/CommentsPanel.tsx",
   "comments/CommentListPanel.tsx",
   "comments/ThreadCard.tsx",
   "comments/CommentSendFooter.tsx",
+  "comments/use-comment-delivery.ts",
+  "components/handoff/useHandoffDispatch.ts",
   "components/handoff/AgentSplitButton.tsx",
   "components/handoff/OpenInAgentMenuItem.tsx",
 ].map((file) => path.join(app, file));
 const normalize = (file: string) => file.replaceAll("\\", "/").replace(/\.[jt]sx?$/, "");
 const owners = [
   ...Object.values(inputs),
+  fileTree,
+  externalGate,
   path.join(notes, "CommentsPanelSurface.tsx"),
   path.join(root, "src/rich/comments.tsx"),
   ...panel,
@@ -31,8 +41,8 @@ const owners = [
 if (manifest.exports["./comments-panel"]) owners.push(runtime("./comments-panel"));
 const files = new Map(owners.map((file) => [normalize(file), file]));
 
-// Keep the production consumer, package exports and the complete send-footer
-// chain. Other editor features and third-party runtime code stay external.
+// Follow the file tree and comment send-footer chains from the production
+// package exports. Other features and third-party runtime code stay external.
 function resolveOwner(id: string, importer?: string) {
   if (id === "@huhu/editor/rich" || id === "@huhu/editor/comments-panel") {
     return runtime(id.replace("@huhu/editor", "."));
@@ -83,6 +93,9 @@ test("普通正文保留批注桥接，详情批注页首次打开才加载面�
   const rich = closure("rich", false);
   const closed = closure("inspector", false);
   const opened = closure("inspector", true);
+  const tree = closure("tree", true);
+  expect(tree.has(normalize(fileTree))).toBe(true);
+  expect(tree.has(normalize(externalGate))).toBe(false);
   expect(chunks.get("rich.js")?.exports).toEqual(
     expect.arrayContaining(["startComment", "onCommentPosted", "onCommentThreadOpened", "useCommentsReadOnlySync"]),
   );
@@ -90,6 +103,7 @@ test("普通正文保留批注桥接，详情批注页首次打开才加载面�
     expect(opened.has(file), file).toBe(true);
     expect(closed.has(file), file).toBe(false);
     expect(rich.has(file), file).toBe(false);
+    expect(tree.has(file), file).toBe(false);
   }
   expect(chunks.get("rich.js")?.exports).not.toContain("CommentsPanelHost");
   expect(opened.has(normalize(runtime("./comments-panel")))).toBe(true);

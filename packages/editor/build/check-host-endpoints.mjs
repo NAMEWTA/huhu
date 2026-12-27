@@ -142,7 +142,6 @@ const excludedApi = new Map([
   ["/api/audit", "Q2 服务端审计"],
   ["/api/handoff", "Q2 上游 Agent handoff"],
   ["/api/install-skill", "Q2 上游 Agent 安装"],
-  ["/api/installed-agents", "Q2 OpenWithAi 路由"],
   ["/api/lint/config", "Q2 上游 lint"],
   ["/api/share/construct-url", "Q2 上游分享"],
   ["/api/skill/install-state", "Q2 上游 Agent 安装"],

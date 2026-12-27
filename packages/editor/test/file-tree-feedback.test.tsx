@@ -19,7 +19,6 @@ import {
 } from "../src/vendor/open-knowledge/app/src/components/file-tree-icon-sprite";
 import { FileTree, type FileTreeHandle } from "../src/vendor/open-knowledge/app/src/components/FileTree";
 import { PageListProvider } from "../src/vendor/open-knowledge/app/src/components/PageListContext";
-import { ExternalHandoffGateProvider } from "../src/vendor/open-knowledge/app/src/components/handoff/ExternalHandoffGate";
 import { SidebarProvider } from "../src/vendor/open-knowledge/app/src/components/ui/sidebar";
 import { TooltipProvider } from "../src/vendor/open-knowledge/app/src/components/ui/tooltip";
 import {
@@ -44,6 +43,71 @@ const newEntry = (path: string): HostFsEntry => ({
   kind: "file",
   size: 5,
   mtimeMs: 1_700_000_000_000,
+});
+
+function renderTree(query: QueryClient, children: ReactNode) {
+  return render(
+    <QueryClientProvider client={query}>
+      <TooltipProvider>
+        <HostConfigProvider>
+          <DocumentProvider>
+            <PageListProvider>
+              <SidebarProvider>{children}</SidebarProvider>
+            </PageListProvider>
+          </DocumentProvider>
+        </HostConfigProvider>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test.each(["web", "desktop"])("%s 文件树初次列举、窗口恢复和打开路径菜单均不探测外部代理", async (host) => {
+  const detectProtocol = vi.fn(async () => ({ installed: false }));
+  const list = vi.fn(async () => ({ entries: [newEntry(path)] }));
+  const request = createHostFetch(
+    filesRoutes({
+      list,
+      isDisplayHidden: () => false,
+      showHidden: () => true,
+      createPage: vi.fn(),
+      createFolder: vi.fn(),
+      duplicate: vi.fn(),
+      rename: vi.fn(),
+      workspace: () => ({ root: "/vault", separator: "/" }),
+    }),
+  );
+  const requests: string[] = [];
+  const stop = attachOkFetch((input, init) => {
+    requests.push(String(input));
+    return request(input, init);
+  });
+  const query = new QueryClient();
+  vi.stubGlobal("okDesktop", host === "desktop" ? { platform: "win32", shell: { detectProtocol } } : undefined);
+  try {
+    renderTree(query, <FileTree />);
+    const row = () =>
+      document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot?.querySelector(`[data-item-path="${path}"]`);
+    await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
+    const listed = list.mock.calls.length;
+    expect(listed).toBeGreaterThan(0);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(listed));
+    fireEvent.contextMenu(row()!, { composed: true });
+    const copy = await screen.findByRole("menuitem", { name: "Copy path" });
+    fireEvent.keyDown(copy, { key: "ArrowRight" });
+    const full = await screen.findByRole("menuitem", { name: "Full path" });
+    expect(full.getAttribute("aria-disabled")).toBeNull();
+    expect(requests).toContain("/api/workspace");
+    expect(requests).not.toContain("/api/installed-agents");
+    expect(detectProtocol).not.toHaveBeenCalled();
+  } finally {
+    cleanup();
+    query.clear();
+    stop();
+    vi.unstubAllGlobals();
+  }
 });
 
 test.each([
@@ -168,23 +232,12 @@ test.each([
       });
       const query = new QueryClient();
       try {
-        render(
-          <QueryClientProvider client={query}>
-            <TooltipProvider>
-              <HostConfigProvider>
-                <DocumentProvider>
-                  <PageListProvider>
-                    <ExternalHandoffGateProvider>
-                      <SidebarProvider>
-                        <FileTree ref={tree} />
-                        <Toaster />
-                      </SidebarProvider>
-                    </ExternalHandoffGateProvider>
-                  </PageListProvider>
-                </DocumentProvider>
-              </HostConfigProvider>
-            </TooltipProvider>
-          </QueryClientProvider>,
+        renderTree(
+          query,
+          <>
+            <FileTree ref={tree} />
+            <Toaster />
+          </>,
         );
         await waitFor(() => expect(listed).toBe(true));
         if (workspace) {
@@ -294,11 +347,9 @@ test("B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长
               }}
             >
               <PageListProvider>
-                <ExternalHandoffGateProvider>
-                  <SidebarProvider>
-                    <FileTree />
-                  </SidebarProvider>
-                </ExternalHandoffGateProvider>
+                <SidebarProvider>
+                  <FileTree />
+                </SidebarProvider>
               </PageListProvider>
             </DocumentProvider>
           </HostConfigProvider>
