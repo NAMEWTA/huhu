@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -57,10 +56,37 @@ export async function pair(proto: Page, app: Page, id: string, state: object) {
   expect(right.mode).toBe(left.mode);
   expect(right.density).toBe(left.density === "standard" || !left.density ? "default" : left.density);
   if (left.fontSetting && right.fontSetting) expect(right.fontSetting).toBe(left.fontSetting);
-  const size = (file: string) => execFileSync("magick", ["identify", "-format", "%wx%h", file], { encoding: "utf8" });
-  expect(size(left.file)).toBe(size(right.file));
-  const combined = test.info().outputPath(id + ".pair.png");
-  execFileSync("magick", [left.file, right.file, "+append", combined]);
+  // Decode the actual PNGs in a blank test page. Never put a product image
+  // into the prototype document or resize either side to fit the other.
+  const sheet = await proto.context().newPage();
+  try {
+    const sources = await Promise.all([left.file, right.file].map((file) => readFile(file, "base64")));
+    const png = await sheet.evaluate(async (sources) => {
+      const images = await Promise.all(
+        sources.map(async (source) => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + source;
+          await image.decode();
+          return image;
+        }),
+      );
+      const [a, b] = images;
+      if (!a || !b || a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight)
+        throw new Error("原型与工作台截图的像素尺寸不一致");
+      const canvas = document.createElement("canvas");
+      canvas.width = a.naturalWidth * 2;
+      canvas.height = a.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(a, 0, 0);
+      context.drawImage(b, a.naturalWidth, 0);
+      const data = canvas.toDataURL("image/png");
+      if (!data.startsWith("data:image/png;base64,")) throw new Error("无法生成对照图");
+      return data.slice(data.indexOf(",") + 1);
+    }, sources);
+    await writeFile(test.info().outputPath(id + ".pair.png"), Buffer.from(png, "base64"));
+  } finally {
+    await sheet.close();
+  }
   await writeFile(
     test.info().outputPath(id + ".json"),
     JSON.stringify({ left, right, state, disposition: "待逐图目审" }, null, 2),
