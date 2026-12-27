@@ -34,6 +34,7 @@ import {
   PlanSchema,
   PlanListPageSchema,
   PlanMutationResultSchema,
+  pluginUninstallTarget,
   type Occurrence,
 } from "../../packages/contracts/src/index.js";
 import type { CapabilityResult, PluginStatus, TaskDto } from "../../packages/contracts/src/index.js";
@@ -556,6 +557,50 @@ test("外部扩展（ACC-PL-03/04）：发现页安装快速剪藏，权限确�
     await page.getByTestId("plugin-uninstall-confirm").click();
     await expect.poll(() => existsSync(path.join(vault, ".huhu/plugins/external/quick-clip"))).toBe(false);
     expect(existsSync(path.join(vault, ".huhu/plugins/data/quick-clip/keep.txt"))).toBe(true);
+  } finally {
+    await app.close();
+    rmTree(vault);
+  }
+});
+
+test("插件中心勾选擦除后另一端同版本换包，原确认关闭并保留新包数据", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  const source = test.info().outputPath("replacement");
+  const id = "replace-example";
+  mkdirSync(source, { recursive: true });
+  writeFileSync(
+    path.join(source, "huhu-plugin.json"),
+    JSON.stringify({ id, title: "换包示例", description: "", version: "1.0.0", origin: "external" }),
+  );
+  const app = await launch(vault);
+  try {
+    const page = await app.firstWindow();
+    await engineReady(page);
+    writeFileSync(path.join(source, "main.mjs"), "export function activate() {}");
+    const install = () => call<PluginStatus>(page, "plugins.install", { source, grants: [], enable: true });
+    const first = await install();
+    await page.getByRole("button", { name: "插件中心" }).first().click();
+    await page.getByRole("tab", { name: "外部 1" }).click();
+    const uninstall = page.getByTestId("plugin-uninstall");
+    const dialog = page.getByTestId("plugin-uninstall-dialog");
+    await uninstall.click();
+    await dialog.getByRole("checkbox").check();
+    await call(page, "plugins.uninstall", pluginUninstallTarget(first));
+    const next = await install();
+    expect(next.contentDigest).toBe(first.contentDigest);
+    expect(next.installationId).not.toBe(first.installationId);
+    const keep = path.join(vault, ".huhu/plugins/data", id, "kept");
+    writeFileSync(keep, "新数据");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("plugin-change-error")).toContainText("重新确认卸载");
+    await uninstall.click();
+    await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(uninstall).toBeFocused();
+    expect(await call<PluginStatus[]>(page, "plugins.list", {})).toContainEqual(expect.objectContaining(next));
+    expect(readFileSync(keep, "utf8")).toBe("新数据");
   } finally {
     await app.close();
     rmTree(vault);
@@ -4696,7 +4741,7 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
     ["sample-default-off", false],
     ["sample-default-omitted", undefined],
   ] as const;
-  const records: Record<string, { version: string; grants: string[] }> = {};
+  const records: Record<string, { version: string; installationId: string; grants: string[] }> = {};
   const trust: Record<string, string> = {};
   for (const [id, defaultEnabled] of samples) {
     const { version, digest } = samplePackage(
@@ -4705,7 +4750,7 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
       defaultEnabled === undefined ? {} : { defaultEnabled },
       marker,
     );
-    records[id] = { version, grants: [] };
+    records[id] = { version, installationId: randomUUID(), grants: [] };
     trust[id] = digest;
   }
   mkdirSync(path.join(vault, ".huhu/local"), { recursive: true });
@@ -4908,13 +4953,13 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     ["old-default-on", true, false],
     ["old-default-off", false, true],
   ] as const;
-  const records: Record<string, { version: string; grants: string[]; enabled: boolean }> = {};
+  const records: Record<string, { version: string; installationId: string; grants: string[]; enabled: boolean }> = {};
   const trust: Record<string, string> = {};
   const protectedPaths: string[] = [];
   for (const [id, defaultEnabled, enabled] of fixtures) {
     const dir = path.join(vault, ".huhu/plugins/external", id, "1.0.0");
     const { version, digest } = samplePackage(dir, id, { defaultEnabled, permissions: ["notes.write"] });
-    records[id] = { version, grants: ["notes.write"], enabled };
+    records[id] = { version, installationId: randomUUID(), grants: ["notes.write"], enabled };
     trust[id] = digest;
     const data = path.join(vault, ".huhu/plugins/data", id);
     mkdirSync(data, { recursive: true });

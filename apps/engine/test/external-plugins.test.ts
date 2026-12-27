@@ -18,7 +18,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { HuhuError } from "@huhu/contracts";
+import { HuhuError, pluginUninstallTarget, type PluginStatus } from "@huhu/contracts";
 import { NotesService } from "@huhu/plugin-notes/engine";
 import { discoverSkillIndex } from "@huhu/vault/bundled-skills";
 import { zipSync } from "fflate";
@@ -77,6 +77,13 @@ const call = (
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ capability, input, requestId: `r${n++}`, idempotencyKey: `key-${n++}-xxxxxxxx`, intentKey }),
   }).then((r) => r.json() as Promise<Reply>);
+
+async function uninstall(e: RunningEngine, id: string, eraseData?: boolean) {
+  const rows: PluginStatus[] = (await call(e, "plugins.list")).data;
+  const row = rows.find((plugin) => plugin.id === id);
+  if (!row) throw new Error(`插件不存在：${id}`);
+  return call(e, "plugins.uninstall", { ...pluginUninstallTarget(row), eraseData });
+}
 
 /** 写一个临时扩展到目录，返回目录。 */
 function fixture(
@@ -368,7 +375,7 @@ describe("外部扩展（W16.2）", () => {
     expect(() => process.kill(calls[0]!.data as number, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
     expect(await runPid("installed-cold")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
 
-    expect(await call(e, "plugins.uninstall", { id: "default-off" })).toMatchObject({ ok: true });
+    expect(await uninstall(e, "default-off")).toMatchObject({ ok: true });
     expect(await install(disabled, true)).toMatchObject({
       ok: true,
       data: { selectionSource: "user", desiredEnabled: true, runtimeState: "active" },
@@ -376,7 +383,7 @@ describe("外部扩展（W16.2）", () => {
     const pid = (await runPid("default-off")).data as number;
     const sentinel = path.join(vault, ".huhu/plugins/data/default-off/kept");
     writeFileSync(sentinel, "保留业务数据");
-    expect(await call(e, "plugins.uninstall", { id: "default-off" })).toMatchObject({ ok: true });
+    expect(await uninstall(e, "default-off")).toMatchObject({ ok: true });
     expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
     expect(readFileSync(sentinel, "utf8")).toBe("保留业务数据");
     expect(JSON.parse(readFileSync(preferenceFile, "utf8")).overrides).toEqual({
@@ -387,7 +394,7 @@ describe("外部扩展（W16.2）", () => {
       data: { selectionSource: "default", desiredEnabled: false, runtimeState: "inactive" },
     });
     const records = JSON.parse(readFileSync(path.join(vault, ".huhu/plugins/external.json"), "utf8"));
-    expect(records["default-off"]).toEqual({ version: "1.0.0", grants: [] });
+    expect(records["default-off"]).toEqual({ version: "1.0.0", installationId: expect.any(String), grants: [] });
   }, 12_000);
 
   test("已安装的非法清单保留原名称和定位诊断，卸载后保留数据", async () => {
@@ -419,6 +426,8 @@ describe("外部扩展（W16.2）", () => {
       desiredEnabled: true,
       runtimeState: "inactive",
       reasonCode: "invalid-manifest",
+      installationId: expect.any(String),
+      contentDigest: expect.any(String),
       error: expect.stringContaining("defaultEnabled"),
     });
     expect(await call(e, "plugins.setEnabled", { id, enabled: true })).toMatchObject({
@@ -432,7 +441,7 @@ describe("外部扩展（W16.2）", () => {
       ok: false,
       error: { code: "NAME_CONFLICT" },
     });
-    expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
+    expect(await call(e, "plugins.uninstall", pluginUninstallTarget(row))).toMatchObject({ ok: true });
     expect((await call(e, "plugins.list")).data.find((plugin: { id: string }) => plugin.id === id)).toBeUndefined();
     expect(readFileSync(keep, "utf8")).toBe("保留");
   });
@@ -502,14 +511,201 @@ describe("外部扩展（W16.2）", () => {
     await call(e, "plugins.install", { source: src, grants: ["notes.write"] });
     const data = path.join(vault, ".huhu/plugins/data/quick-clip");
     writeFileSync(path.join(data, "state.json"), "{}");
-    expect((await call(e, "plugins.uninstall", { id: "quick-clip" })).ok).toBe(true);
+    expect((await uninstall(e, "quick-clip")).ok).toBe(true);
     expect(existsSync(path.join(vault, ".huhu/plugins/external/quick-clip"))).toBe(false);
     expect(existsSync(path.join(data, "state.json"))).toBe(true);
     expect((await call(e, "plugins.list")).data.some((p: { id: string }) => p.id === "quick-clip")).toBe(false);
     // 重新安装后再卸载并擦除
     await call(e, "plugins.install", { source: src, grants: ["notes.write"] });
-    expect((await call(e, "plugins.uninstall", { id: "quick-clip", eraseData: true })).ok).toBe(true);
+    expect((await uninstall(e, "quick-clip", true)).ok).toBe(true);
     expect(existsSync(data)).toBe(false);
+  });
+
+  test("同 ID 复装后，旧卸载确认不能停用新包或擦除数据", async () => {
+    const vault = tmp();
+    const e = await start(vault);
+    const id = "reinstalled";
+    const install = (value: string) =>
+      call(e, "plugins.install", {
+        source: fixture(id, [], `export function activate() {} // ${value}`),
+        grants: [],
+        enable: true,
+      });
+    const first = await install("first");
+    expect(first).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    const stale = pluginUninstallTarget(first.data);
+    expect(await call(e, "plugins.uninstall", stale)).toMatchObject({ ok: true });
+    const next = await install("second");
+    expect(next).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    const current = pluginUninstallTarget(next.data);
+    expect(current.expectedVersion).toBe(stale.expectedVersion);
+    expect(current.expectedInstallationId).not.toBe(stale.expectedInstallationId);
+    expect(current.expectedDigest).not.toBe(stale.expectedDigest);
+    const keep = path.join(vault, ".huhu/plugins/data", id, "kept");
+    writeFileSync(keep, "新数据");
+    const changes: unknown[] = [];
+    const off = e.events.subscribe((event) => {
+      if (event.type === "plugin.stateChanged" && (event.payload as { id: string }).id === id)
+        changes.push(event.payload);
+    });
+    try {
+      for (const target of [
+        stale,
+        { ...current, expectedVersion: "0.9.0" },
+        { ...current, expectedDigest: stale.expectedDigest },
+        { ...current, expectedDigest: null },
+        { ...current, expectedInstallationId: null },
+      ]) {
+        expect(await call(e, "plugins.uninstall", { ...target, eraseData: true })).toMatchObject({
+          ok: false,
+          error: { code: "VERSION_CONFLICT" },
+        });
+      }
+      for (const target of [
+        { id },
+        { id, expectedVersion: current.expectedVersion, expectedDigest: current.expectedDigest },
+        { id, expectedVersion: current.expectedVersion, expectedInstallationId: current.expectedInstallationId },
+      ]) {
+        expect(await call(e, "plugins.uninstall", { ...target, eraseData: true })).toMatchObject({
+          ok: false,
+          error: { code: "INVALID_INPUT" },
+        });
+      }
+    } finally {
+      off();
+    }
+    expect(changes).toEqual([]);
+    expect(readFileSync(keep, "utf8")).toBe("新数据");
+    expect((await call(e, "plugins.list")).data).toContainEqual(expect.objectContaining(next.data));
+    expect(await call(e, "plugins.uninstall", { ...current, eraseData: true })).toMatchObject({ ok: true });
+    expect(existsSync(keep)).toBe(false);
+  });
+
+  test("原包重装生成新的安装标识，调整授权和重启保持标识不变", async () => {
+    const vault = tmp();
+    const id = "same-package";
+    const source = fixture(id, ["notes.read"], "export function activate() {}");
+    let e = await start(vault);
+    const install = () => call(e, "plugins.install", { source, grants: ["notes.read"] });
+    const first = await install();
+    expect(first).toMatchObject({ ok: true, data: { installationId: expect.any(String) } });
+    const old = pluginUninstallTarget(first.data);
+    expect(await call(e, "plugins.grants.update", { id, grants: [] })).toMatchObject({ ok: true });
+    await e.shutdown();
+    engines.splice(engines.indexOf(e), 1);
+    e = await start(vault);
+    expect((await call(e, "plugins.list")).data).toContainEqual(expect.objectContaining(first.data));
+    expect(await call(e, "plugins.uninstall", old)).toMatchObject({ ok: true });
+    const next = await install();
+    expect(next).toMatchObject({ ok: true, data: { installationId: expect.any(String) } });
+    const current = pluginUninstallTarget(next.data);
+    expect(current.expectedInstallationId).not.toBe(old.expectedInstallationId);
+    expect(current).toEqual({ ...old, expectedInstallationId: next.data.installationId });
+    const data = path.join(vault, ".huhu/plugins/data", id);
+    mkdirSync(data, { recursive: true });
+    const keep = path.join(data, "new-data");
+    writeFileSync(keep, "新数据");
+    expect(await call(e, "plugins.uninstall", { ...old, eraseData: true })).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT" },
+    });
+    expect(readFileSync(keep, "utf8")).toBe("新数据");
+    expect((await call(e, "plugins.list")).data).toContainEqual(expect.objectContaining(next.data));
+    expect(await call(e, "plugins.uninstall", { ...current, eraseData: true })).toMatchObject({ ok: true });
+    expect(existsSync(keep)).toBe(false);
+  });
+
+  test("安装记录无效时仅允许移除损坏包，不能运行或擦除数据", async () => {
+    const vault = tmp();
+    const id = "invalid-installation";
+    let e = await start(vault);
+    const source = fixture(id, [], "export function activate() {}", { defaultEnabled: true });
+    const installed = await call(e, "plugins.install", { source, grants: [] });
+    expect(installed).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    await e.shutdown();
+    engines.splice(engines.indexOf(e), 1);
+    const records = path.join(vault, ".huhu/plugins/external.json");
+    const index = JSON.parse(readFileSync(records, "utf8"));
+    delete index[id].installationId;
+    const broken = JSON.stringify(index);
+    writeFileSync(records, broken);
+    const keep = path.join(vault, ".huhu/plugins/data", id, "kept");
+    writeFileSync(keep, "保留");
+    e = await start(vault);
+    const row = (await call(e, "plugins.list")).data.find((plugin: PluginStatus) => plugin.id === id);
+    expect(row).toMatchObject({ id, reasonCode: "invalid-manifest", runtimeState: "inactive", permissions: [] });
+    expect(row.installationId).toBeUndefined();
+    const target = pluginUninstallTarget(row);
+    expect(await call(e, "plugins.uninstall", { ...target, eraseData: true })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(readFileSync(records, "utf8")).toBe(broken);
+    expect(await call(e, "plugins.uninstall", target)).toMatchObject({ ok: true });
+    expect(readFileSync(keep, "utf8")).toBe("保留");
+    expect(existsSync(path.join(vault, ".huhu/plugins/external", id))).toBe(false);
+  });
+
+  test("停用期间包内容变化，移动扩展包和数据前再次核对摘要", async () => {
+    const vault = tmp();
+    const e = await start(vault);
+    const id = "changed-while-stopping";
+    const source = fixture(id, [], "export function activate() {}");
+    const installed = await call(e, "plugins.install", { source, grants: [], enable: true });
+    expect(installed).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    const main = path.join(vault, ".huhu/plugins/external", id, "1.0.0/main.mjs");
+    const keep = path.join(vault, ".huhu/plugins/data", id, "kept");
+    writeFileSync(keep, "保留");
+    const off = e.events.subscribe((event) => {
+      if (event.type !== "plugin.stateChanged") return;
+      const changed = event.payload as { id: string; state: string };
+      if (changed.id === id && changed.state === "disabled") writeFileSync(main, "// 新内容");
+    });
+    try {
+      const input = { ...pluginUninstallTarget(installed.data), eraseData: true };
+      expect(await call(e, "plugins.uninstall", input)).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT" },
+      });
+    } finally {
+      off();
+    }
+    expect(readFileSync(main, "utf8")).toBe("// 新内容");
+    expect(readFileSync(keep, "utf8")).toBe("保留");
+    expect((await call(e, "plugins.list")).data).toContainEqual(
+      expect.objectContaining({ id, selectionSource: "user", desiredEnabled: true, reasonCode: "hash-mismatch" }),
+    );
+  });
+
+  test("缺包仍可卸载，缺摘要的确认不能擦除已恢复的同版本包", async () => {
+    const vault = tmp();
+    const id = "missing-package";
+    const source = fixture(id, [], "export function activate() {}");
+    let e = await start(vault);
+    expect(await call(e, "plugins.install", { source, grants: [] })).toMatchObject({ ok: true });
+    await e.shutdown();
+    engines.splice(engines.indexOf(e), 1);
+    const dir = path.join(vault, ".huhu/plugins/external", id, "1.0.0");
+    rmSync(dir, { recursive: true });
+    const data = path.join(vault, ".huhu/plugins/data", id);
+    mkdirSync(data, { recursive: true });
+    const keep = path.join(data, "kept");
+    writeFileSync(keep, "保留");
+    e = await start(vault);
+    const row = (await call(e, "plugins.list")).data.find((plugin: PluginStatus) => plugin.id === id);
+    expect(row).toMatchObject({ id, reasonCode: "invalid-manifest" });
+    const missing = pluginUninstallTarget(row);
+    expect(missing.expectedDigest).toBeNull();
+    cpSync(source, dir, { recursive: true });
+    expect(await call(e, "plugins.uninstall", { ...missing, eraseData: true })).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT" },
+    });
+    expect(existsSync(dir)).toBe(true);
+    rmSync(dir, { recursive: true });
+    expect(await uninstall(e, id)).toMatchObject({ ok: true });
+    expect(readFileSync(keep, "utf8")).toBe("保留");
+    expect((await call(e, "plugins.list")).data).not.toContainEqual(expect.objectContaining({ id }));
   });
 
   test("清单校验：与内置冲突、未知权限、main 越界/缺失、符号链接都被拒绝，且不留文件", async () => {
@@ -613,7 +809,8 @@ describe("外部扩展（W16.2）", () => {
         expect.objectContaining({ id: "broken", runtimeState: "failed", error: expect.stringContaining("boom") }),
       ]),
     );
-    expect((await call(e, "plugins.uninstall", { id: "constructor" })).ok).toBe(false);
+    const missing = pluginUninstallTarget({ id: "constructor", version: "1.0.0" });
+    expect(await call(e, "plugins.uninstall", missing)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   });
 
   test("安装失败的回滚不会删掉卸载时保留的旧数据", async () => {
@@ -623,7 +820,7 @@ describe("外部扩展（W16.2）", () => {
     await call(e, "plugins.install", { source: good, grants: [] });
     const keep = path.join(vault, ".huhu/plugins/data/keeper/keep.txt");
     writeFileSync(keep, "保留");
-    await call(e, "plugins.uninstall", { id: "keeper" });
+    expect(await uninstall(e, "keeper")).toMatchObject({ ok: true });
     vi.spyOn(e.registry, "confirmPluginInstall").mockImplementationOnce(() => {
       throw new HuhuError("INVALID_INPUT", "合成安装提交失败");
     });
@@ -689,7 +886,7 @@ describe("外部扩展（W16.2）", () => {
     const newName = "fixture.retry.released";
     const original = fixture(id, [], "export function activate() {}", { contributes: { capabilities: [oldName] } });
     expect(await call(e, "plugins.install", { source: original, grants: [] })).toMatchObject({ ok: true });
-    expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
+    expect(await uninstall(e, id)).toMatchObject({ ok: true });
     seedPluginPreferences(vault, { tasks: true });
     const stable = [
       ".huhu/plugins/external.json",
@@ -764,7 +961,7 @@ describe("外部扩展（W16.2）", () => {
       return write(file, contents, options);
     });
     try {
-      expect(await call(e, "plugins.uninstall", { id, eraseData: true })).toMatchObject({
+      expect(await uninstall(e, id, true)).toMatchObject({
         ok: false,
         error: { code: "VERSION_CONFLICT" },
       });
@@ -795,7 +992,7 @@ describe("外部扩展（W16.2）", () => {
     expect(await install(original)).toMatchObject({ ok: true });
     expect(await install(canonical)).toMatchObject(conflict);
     expect(await install(alias)).toMatchObject(conflict);
-    expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
+    expect(await uninstall(e, id)).toMatchObject({ ok: true });
 
     const failed = fixture(id, [], "export function activate() {}", {
       contributes: { capabilities: [oldName, newName] },
@@ -818,7 +1015,7 @@ describe("外部扩展（W16.2）", () => {
     const e = await start(vault);
     const before = JSON.stringify((await call(e, "plugins.list")).data);
     for (const id of ["tasks", "notes", "automations"]) {
-      const r = await call(e, "plugins.uninstall", { id, eraseData: true });
+      const r = await uninstall(e, id, true);
       expect(r.ok, id).toBe(false);
       expect(r.error?.code, id).toBe("NOT_FOUND");
     }
@@ -1140,7 +1337,7 @@ describe("外部扩展（W16.2）", () => {
             { capability: "plugins.setEnabled", input: { id, enabled: true } },
             { capability: "plugins.resetToDefault", input: { id } },
             { capability: "plugins.setEnabled", input: { id: "mcp", enabled: false } },
-            { capability: "plugins.uninstall", input: { id, eraseData: true } },
+            { capability: "plugins.uninstall", input: { ...pluginUninstallTarget(row), eraseData: true } },
           ];
           for (const { capability, input } of operations) {
             expect(await call(reader, capability, input), `${capability} ${JSON.stringify(input)}`).toMatchObject({
@@ -1496,7 +1693,7 @@ const saved=await context.call("notes.create",{name:text,body:text},"first-note"
           version: "1.1.0",
         },
       );
-      expect(await call(e, "plugins.uninstall", { id })).toMatchObject({ ok: true });
+      expect(await uninstall(e, id)).toMatchObject({ ok: true });
       expect(await call(e, "plugins.install", { source: update, grants })).toMatchObject({ ok: true });
       if (entry === "http") handle = await openMcpSession(endpoint(e), token);
       expect(await invoke(write, { text: "old-schema" })).toMatchObject(expectError("INVALID_INPUT"));

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import type { Occurrence } from "../../../packages/contracts/src/index.js";
+import { pluginUninstallTarget, type Occurrence, type PluginStatus } from "../../../packages/contracts/src/index.js";
 import { fixtureReceiptPath } from "../../fixtures/automation-action/receipts.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -16,11 +16,10 @@ const actions = async (page: Page) =>
     (action) => action.actionId === actionId,
   );
 const install = async (page: Page, extension: string) => {
-  expect(await call(page, "plugins.install", { source: extension, grants, enable: true })).toMatchObject({
-    id,
-    runtimeState: "active",
-  });
+  const plugin = await call<PluginStatus>(page, "plugins.install", { source: extension, grants, enable: true });
+  expect(plugin).toMatchObject({ id, runtimeState: "active" });
   await expect.poll(() => actions(page)).toHaveLength(1);
+  return plugin;
 };
 
 test("已安装的登记扩展在真实时钟到期后交付一次笔记回执", async () => {
@@ -28,7 +27,7 @@ test("已安装的登记扩展在真实时钟到期后交付一次笔记回执",
   const { page, vault, close } = await openApp({}, withPluginChoices({ notes: true, automations: true }));
   try {
     await engineReady(page);
-    await install(page, source);
+    const plugin = await install(page, source);
     const target = { kind: "fixture-object", id: "first" };
     const at = new Date(Date.now() + 5_000).toISOString();
     const draft = { actionId, target, params: {}, intent: "enabled", trigger: { kind: "once", at } };
@@ -76,7 +75,7 @@ test("已安装的登记扩展在真实时钟到期后交付一次笔记回执",
     await expect.poll(() => actions(page)).toEqual([]);
     await call(page, "plugins.grants.update", { id, grants });
     await expect.poll(() => actions(page)).toHaveLength(1);
-    await call(page, "plugins.uninstall", { id });
+    await call(page, "plugins.uninstall", pluginUninstallTarget(plugin));
     await expect.poll(() => actions(page)).toEqual([]);
   } finally {
     await close();

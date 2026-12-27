@@ -1109,7 +1109,14 @@ test("管理调用核对双向连带集合并原子保存，连带停用者保�
 
 test("管理投影保留损坏扩展与启动失败，非工作台收不到原始诊断", async () => {
   const f = await setup("http");
-  f.plugins.reportInvalidManifest({ id: "broken-extension", title: "损坏扩展", version: "1.0.0", error: secretMarker });
+  const installationId = randomUUID();
+  f.plugins.reportInvalidManifest({
+    id: "broken-extension",
+    title: "损坏扩展",
+    version: "1.0.0",
+    installationId,
+    error: secretMarker,
+  });
   f.plugins.register({
     manifest: PluginManifestSchema.parse({
       id: "failed-builtin",
@@ -1134,10 +1141,11 @@ test("管理投影保留损坏扩展与启动失败，非工作台收不到原�
   };
   expect(await f.desktop("plugins.list")).toMatchObject({
     ok: true,
-    data: expect.arrayContaining([expect.objectContaining({ ...diagnostic, error: secretMarker })]),
+    data: expect.arrayContaining([expect.objectContaining({ ...diagnostic, installationId, error: secretMarker })]),
   });
   const visible = await f.via("plugins.list");
   expect(visible).toEqual(expect.arrayContaining([expect.objectContaining(diagnostic)]));
+  expect(JSON.stringify(visible)).not.toContain(installationId);
   expect(JSON.stringify(visible)).not.toContain(secretMarker);
   expect(await f.desktop("plugins.resetToDefault", { id: "failed-builtin" })).toMatchObject({
     ok: true,

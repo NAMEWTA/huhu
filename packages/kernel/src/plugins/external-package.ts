@@ -12,14 +12,39 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { errors, PluginManifestSchema, type PluginManifest } from "@huhu/contracts";
+import { errors, PluginManifestSchema, PluginStatusSchema, type PluginManifest } from "@huhu/contracts";
 import { unzipSync } from "fflate";
+import { z } from "zod";
 import type { PluginManager } from "../plugin-manager.js";
 import { BUILTIN_ONLY_PERMISSIONS, PERMISSION_TABLE } from "../permissions.js";
 import { externalCommandDescriptors } from "./command-descriptors.js";
 
 const MAX_FILES = 300;
 const MAX_BYTES = 8 * 1024 * 1024;
+
+const installation = z.object({
+  version: PluginManifestSchema.shape.version,
+  installationId: PluginStatusSchema.shape.installationId.unwrap(),
+  grants: z.array(z.string()),
+});
+const location = installation.pick({ version: true });
+type Installation = z.infer<typeof installation> | { version: string; installationId: null; grants: [] };
+
+/** 无效记录只留下能安全定位的目录。不能据此运行、授予权限或擦除数据。 */
+export function installationRecords(records: Record<string, unknown>): Record<string, Installation> {
+  const rows: [string, Installation][] = [];
+  for (const [id, value] of Object.entries(records ?? {})) {
+    if (!PluginManifestSchema.shape.id.safeParse(id).success) continue;
+    const parsed = installation.safeParse(value);
+    if (parsed.success) rows.push([id, parsed.data]);
+    else {
+      const dir = location.safeParse(value);
+      if (dir.success) rows.push([id, { version: dir.data.version, installationId: null, grants: [] }]);
+    }
+  }
+  return Object.fromEntries(rows);
+}
+
 export interface ExternalInfo {
   manifest: PluginManifest;
   main: string;

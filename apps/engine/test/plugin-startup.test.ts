@@ -43,7 +43,7 @@ type FixtureManifest = { defaultEnabled?: boolean; activation?: "on-demand"; dep
 
 function preparePackages(vault: string, marker: string, packages: Record<string, FixtureManifest>): void {
   const state = path.join(vault, ".huhu");
-  const records: Record<string, { version: string; grants: string[] }> = {};
+  const records: Record<string, { version: string; installationId: string; grants: string[] }> = {};
   const trust: Record<string, string> = {};
   for (const [id, { echo, ...properties }] of Object.entries(packages)) {
     const version = "1.0.0";
@@ -87,7 +87,7 @@ function preparePackages(vault: string, marker: string, packages: Record<string,
     mkdirSync(root, { recursive: true });
     writeFileSync(path.join(root, "huhu-plugin.json"), manifest);
     writeFileSync(path.join(root, "main.mjs"), script);
-    records[id] = { version, grants: [] };
+    records[id] = { version, installationId: randomUUID(), grants: [] };
     const digest = createHash("sha256")
       .update("huhu-plugin.json\0")
       .update(manifest)

@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -22,13 +22,13 @@ import {
   AutomationPreflightResultSchema,
   errors,
   HuhuError,
-  PluginManifestSchema,
   type AutomationObjectRef,
   type AutomationRegistration,
   type CapabilityResult,
   type PlanParams,
   type PluginManifest,
   type PluginStatus,
+  type PluginUninstallInput,
 } from "@huhu/contracts";
 import { HUHU_DIR, resolveInVault } from "@huhu/vault";
 import type { HuhuApi } from "../context.js";
@@ -39,16 +39,18 @@ import type { Dispatcher } from "../dispatcher.js";
 import type { PluginPreferences } from "../plugin-preferences.js";
 import { externalCommandDescriptors, type ExternalCommandDescriptor } from "./command-descriptors.js";
 import { PLUGIN_HOST_SCRIPT, hostEnv } from "./host-script.js";
-import { type ExternalInfo, reject, packageDigest, inspectPackage, discoverExamples } from "./external-package.js";
+import {
+  type ExternalInfo,
+  reject,
+  packageDigest,
+  inspectPackage,
+  discoverExamples,
+  installationRecords,
+} from "./external-package.js";
 export { type ExternalInfo } from "./external-package.js";
 
 const READY_TIMEOUT_MS = 15_000;
 const RUN_TIMEOUT_MS = 60_000;
-
-interface Record_ {
-  version: string;
-  grants?: string[];
-}
 
 export interface PermissionInfo {
   name: string;
@@ -127,15 +129,9 @@ export class ExternalPlugins {
 
   constructor(private readonly d: ExternalDeps) {}
 
-  private get recordFile(): string {
-    return `${HUHU_DIR}/plugins/external.json`;
-  }
-  private get trustFile(): string {
-    return `${HUHU_DIR}/local/external-trust.json`;
-  }
-  private get ownerFile(): string {
-    return `${HUHU_DIR}/plugins/external-owners.json`;
-  }
+  private readonly recordFile = `${HUHU_DIR}/plugins/external.json`;
+  private readonly trustFile = `${HUHU_DIR}/local/external-trust.json`;
+  private readonly ownerFile = `${HUHU_DIR}/plugins/external-owners.json`;
   private pkgDir(id: string, version: string): string {
     return resolveInVault(this.d.root, `${HUHU_DIR}/plugins/external/${id}/${version}`);
   }
@@ -150,18 +146,8 @@ export class ExternalPlugins {
       return fallback;
     }
   }
-  private records(): Record<string, Record_> {
-    const records = this.readJson<Record<string, Record_>>(this.recordFile, {});
-    return Object.fromEntries(
-      Object.entries(records ?? {}).flatMap(([id, record]) => {
-        if (
-          !PluginManifestSchema.shape.id.safeParse(id).success ||
-          !PluginManifestSchema.shape.version.safeParse(record?.version).success
-        )
-          return [];
-        return [[id, { version: record.version, ...(record.grants && { grants: record.grants }) }]];
-      }),
-    );
+  private records() {
+    return installationRecords(this.readJson(this.recordFile, {}));
   }
   private writeJson(file: string, value: unknown): void {
     this.writeIndex(file, Buffer.from(`${JSON.stringify(value, null, 2)}\n`));
@@ -234,7 +220,7 @@ export class ExternalPlugins {
     const all = this.records();
     const r = Object.hasOwn(all, id) ? all[id] : undefined;
     const trusted = this.trusted();
-    if (!r || !Object.hasOwn(trusted, id)) return "untrusted";
+    if (!r?.installationId || !Object.hasOwn(trusted, id)) return "untrusted";
     const key = this.contentDigest(id);
     return key && trusted[id] === key ? null : "hash-mismatch";
   }
@@ -250,6 +236,7 @@ export class ExternalPlugins {
     }
   }
 
+  /** 信任绑定版本 + 包内容哈希：同版本的文件被替换后不再自动运行。 */
   trust(id: string, expectedDigest: string): Promise<void> {
     return this.mutate(async () => {
       const current = this.installed.get(id);
@@ -259,9 +246,10 @@ export class ExternalPlugins {
       if (!isDeepStrictEqual(current.info.manifest, info.manifest) || current.info.main !== info.main) {
         reject("扩展清单或入口已变化，请重新安装并确认权限");
       }
-      const grants = this.records()[id]?.grants;
+      const record = this.records()[id];
+      if (!record?.installationId) throw errors.versionConflict("");
+      const { grants, installationId } = record;
       if (
-        !Array.isArray(grants) ||
         new Set(grants).size !== grants.length ||
         grants.some((grant) => !info.manifest.permissions.includes(grant))
       ) {
@@ -269,15 +257,13 @@ export class ExternalPlugins {
       }
       if (current.digest !== digest) {
         await this.d.plugins.unregister(id);
-        this.register(info, digest);
+        this.register(info, digest, installationId);
       }
       const latest = this.contentDigest(id);
       if (latest !== digest) throw errors.versionConflict(latest ?? "");
       this.changeIndex(this.trustFile, id, digest);
     });
   }
-  /** 信任绑定版本 + 包内容哈希：同版本的文件被替换后不再自动运行。 */
-
   permissionInfo(manifest: PluginManifest): PermissionInfo[] {
     return manifest.permissions.map((name) => ({ name, capabilities: PERMISSION_TABLE[name] ?? [] }));
   }
@@ -286,20 +272,19 @@ export class ExternalPlugins {
     const all = this.records();
     if (!Object.hasOwn(all, id)) return [];
     const declared = this.d.plugins.permissionsOf(id);
-    const granted = all[id]?.grants;
-    return Array.isArray(granted) ? granted.filter((name) => declared.includes(name)) : [];
+    return all[id]!.grants.filter((name) => declared.includes(name));
   }
 
   setGrants(id: string, grants: string[]): Promise<void> {
     return this.mutate(async () => {
-      const all = this.records();
-      if (!Object.hasOwn(all, id) || !this.installed.has(id)) throw errors.notFound("扩展授权");
+      const record = this.records()[id];
+      if (!record?.installationId || !this.installed.has(id)) throw errors.notFound("扩展授权");
       const declared = this.d.plugins.permissionsOf(id);
       if (new Set(grants).size !== grants.length || grants.some((name) => !declared.includes(name)))
         throw errors.invalidInput("授权超出扩展清单");
-      const previous = all[id]!.grants ?? [];
+      const previous = record.grants;
       if (previous.length === grants.length && grants.every((grant) => previous.includes(grant))) return;
-      this.changeIndex(this.recordFile, id, { version: all[id]!.version, grants });
+      this.changeIndex(this.recordFile, id, { ...record, grants });
       await this.refreshAutomation.get(id)?.();
     });
   }
@@ -332,7 +317,7 @@ export class ExternalPlugins {
     const records = Object.entries(this.records());
     const savedOwners =
       this.readJson<Record<string, { version: string; names: string[] }> | null>(this.ownerFile, null) ?? {};
-    for (const [id, { version }] of records) {
+    for (const [id, { version, installationId }] of records) {
       const entry = Object.hasOwn(savedOwners, id) ? savedOwners[id] : undefined;
       if (
         this.builtinIds.has(id) ||
@@ -344,10 +329,10 @@ export class ExternalPlugins {
       try {
         this.d.registry.reservePluginNames(id, entry.names);
       } catch (error) {
-        this.reportInvalid(id, version, error);
+        this.reportInvalid(id, version, installationId, error);
       }
     }
-    for (const [id, { version }] of records) {
+    for (const [id, { version, installationId }] of records) {
       if (
         this.builtinIds.has(id) ||
         this.d.plugins.has(id) ||
@@ -355,29 +340,31 @@ export class ExternalPlugins {
       )
         continue;
       try {
+        if (!installationId) throw errors.invalidInput("扩展安装记录无效，只能移除扩展包并保留数据");
         const info = this.inspect(this.pkgDir(id, version));
         if (info.manifest.id !== id || info.manifest.version !== version) reject("安装记录与清单的 id 或版本不一致");
-        this.register(info, packageDigest(info.dir, version));
+        this.register(info, info.contentDigest, installationId);
       } catch (error) {
-        this.reportInvalid(id, version, error);
+        this.reportInvalid(id, version, installationId, error);
       }
     }
   }
 
-  private reportInvalid(id: string, version: string, error: unknown): void {
+  private reportInvalid(id: string, version: string, installationId: string | null, error: unknown): void {
     this.d.plugins.reportInvalidManifest({
       id,
       title: id,
       version,
+      ...(installationId && { installationId }),
       error: error instanceof Error ? error.message : String(error),
     });
   }
 
-  private register(info: ExternalInfo, digest: string, pendingInstall = false): void {
+  private register(info: ExternalInfo, digest: string, installationId: string, pendingInstall = false): void {
     const { id } = info.manifest;
     this.installed.set(id, { info, digest });
     try {
-      this.d.plugins.register(this.entry(info), pendingInstall);
+      this.d.plugins.register({ ...this.entry(info), installationId }, pendingInstall);
     } catch (error) {
       this.installed.delete(id);
       throw error;
@@ -550,9 +537,10 @@ export class ExternalPlugins {
           )
             reject("安装时扩展内容已变化，请重新检查");
           if (!hadData) rollback.push(() => rmSync(data, { recursive: true, force: true }));
-          rollback.push(this.changeIndex(this.recordFile, id, { version, grants }));
+          const installationId = randomUUID();
+          rollback.push(this.changeIndex(this.recordFile, id, { version, installationId, grants }));
           rollback.push(this.changeIndex(this.trustFile, id, digest));
-          this.register(copied, digest, true);
+          this.register(copied, digest, installationId, true);
           let releaseNames: (() => void) | undefined;
           rollback.push(async () => {
             await this.d.plugins.unregister(id);
@@ -594,16 +582,28 @@ export class ExternalPlugins {
   }
 
   /** 卸载：默认保留数据目录（ACC-PL-04）；eraseData 单独选择。 */
-  uninstall(id: string, eraseData: boolean): Promise<void> {
+  uninstall(input: PluginUninstallInput): Promise<void> {
+    const { id, expectedVersion, expectedInstallationId, expectedDigest, eraseData } = input;
     return this.mutate(async () => {
-      const records = this.records();
-      const record = Object.hasOwn(records, id) ? records[id] : undefined;
-      if (!record || this.builtinIds.has(id)) throw errors.notFound(`不是已安装的外部扩展：${id}`);
-      const directories = [path.dirname(this.pkgDir(id, record.version)), ...(eraseData ? [this.dataDir(id)] : [])];
+      const assertTarget = () => {
+        const records = this.records();
+        const record = Object.hasOwn(records, id) ? records[id] : undefined;
+        if (!record || this.builtinIds.has(id)) throw errors.notFound(`不是已安装的外部扩展：${id}`);
+        if (
+          record.installationId !== expectedInstallationId ||
+          record.version !== expectedVersion ||
+          (this.contentDigest(id) ?? null) !== expectedDigest
+        )
+          throw errors.versionConflict(record.version);
+        if (!record.installationId && eraseData) throw errors.invalidInput("无法核对安装标识，不能擦除扩展数据");
+      };
+      assertTarget();
+      const directories = [path.dirname(this.pkgDir(id, expectedVersion)), ...(eraseData ? [this.dataDir(id)] : [])];
       const rollback: (() => void | Promise<void>)[] = [];
       const removed: string[] = [];
       try {
         await this.d.plugins.unregister(id, async () => {
+          assertTarget();
           for (const dir of directories) {
             if (!lstatSync(dir, { throwIfNoEntry: false })) continue;
             const staged = mkdtempSync(`${dir}.removed-`);

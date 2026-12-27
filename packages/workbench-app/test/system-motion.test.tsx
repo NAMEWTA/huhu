@@ -8,6 +8,7 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SshModule } from "../../../plugins/ssh/src/ui/SshModule.js";
 import { SettingsPagesContext } from "../../workbench/src/contributions.js";
+import { CapabilityError } from "../../workbench/src/engine-client/client.js";
 import { GatewayModule } from "../../workbench/src/gateway/GatewayModule.js";
 import { HealthModule } from "../../workbench/src/health/HealthModule.js";
 import { SshHostGrants } from "../../workbench/src/gateway/SshHostGrants.js";
@@ -510,6 +511,8 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
     title: "扩展甲",
     description: "",
     version: "1",
+    contentDigest: "1:abc",
+    installationId: "73b5bee1-2951-424f-9840-c7eafcf51496",
     origin: "external",
     runtimeState: "active",
     desiredEnabled: true,
@@ -532,13 +535,19 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
   await pointer(dialog(), "pointerdown", -10, -10);
   expect(dialog()).not.toBeNull();
   const action = confirm();
+  const target = {
+    id: "one",
+    expectedVersion: "1",
+    expectedDigest: "1:abc",
+    expectedInstallationId: extension.installationId,
+  };
   await act(() => {
     action.click();
     action.click();
   });
   expect(fixtures.call).toHaveBeenCalledExactlyOnceWith(
     "plugins.uninstall",
-    { id: "one", eraseData: false },
+    { ...target, eraseData: false },
     { write: true },
   );
   expect(erase().disabled).toBe(true);
@@ -546,12 +555,12 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
   expect(action.disabled).toBe(true);
   await esc();
   expect(dialog().getAttribute("aria-busy")).toBe("true");
-  await act(async () => reject(new Error("卸载暂不可用")));
+  await act(async () => reject(new CapabilityError("INTERNAL", "卸载暂不可用", { outcome: "rejected" })));
   expect(dialog().querySelector('[role="alert"]')?.textContent).toBe("卸载暂不可用");
   expect(erase().disabled).toBe(false);
   await click(erase());
   await act(async () => confirm().click());
-  expect(fixtures.call).toHaveBeenLastCalledWith("plugins.uninstall", { id: "one", eraseData: true }, { write: true });
+  expect(fixtures.call).toHaveBeenLastCalledWith("plugins.uninstall", { ...target, eraseData: true }, { write: true });
   expect(dialog()).toBeNull();
 });
 

@@ -622,7 +622,7 @@ test("工具授权读取失败只显示未核实，真实重读仍区分未知�
 });
 
 test("卸载扩展的明确确认与默认保留数据保持独立，取消不发写请求", async () => {
-  rows = [plugin("扩展", { origin: "external" })];
+  rows = [plugin("扩展", { origin: "external", reasonCode: "invalid-manifest" })];
   reply = (capability) => {
     if (capability !== "plugins.uninstall") return failed("NOT_FOUND");
     rows = [];
@@ -633,16 +633,78 @@ test("卸载扩展的明确确认与默认保留数据保持独立，取消不�
   await click(byId("plugin-uninstall"));
   expect(currentDialog()).toBe(byId("plugin-uninstall-dialog"));
   expect(currentDialog().querySelector("input")?.checked).toBe(false);
+  expect(currentDialog().querySelector("input")?.disabled).toBe(true);
   await click(button("取消", currentDialog()));
   expect(requests.filter((r) => r.capability === "plugins.uninstall")).toHaveLength(0);
   await click(byId("plugin-uninstall"));
   expect(currentDialog().querySelector("input")?.checked).toBe(false);
   await click(byId("plugin-uninstall-confirm"));
   expect(requests.filter((r) => r.capability === "plugins.uninstall")).toEqual([
-    { capability: "plugins.uninstall", input: { id: "扩展", eraseData: false } },
+    {
+      capability: "plugins.uninstall",
+      input: {
+        id: "扩展",
+        expectedVersion: "1.0.0",
+        expectedInstallationId: null,
+        expectedDigest: null,
+        eraseData: false,
+      },
+    },
   ]);
   expect(byId("plugin-action-result").textContent).toContain("扩展已卸载");
   expect(currentDialog()).toBeNull();
+});
+
+test("卸载提交遭遇换包冲突，即使列表仍是原摘要也作废本次擦除确认", async () => {
+  const installationId = "5aef08aa-fc76-44f4-980f-3aea42996553";
+  rows = [plugin("扩展", { origin: "external", installationId, contentDigest: "1.0.0:first" })];
+  reply = () => failed("VERSION_CONFLICT");
+  await mount();
+  await click(button("外部 1"));
+  await click(byId("plugin-uninstall"));
+  await click(currentDialog().querySelector("input")!);
+  await click(byId("plugin-uninstall-confirm"));
+  expect(requests.filter((r) => r.capability === "plugins.uninstall")).toEqual([
+    {
+      capability: "plugins.uninstall",
+      input: {
+        id: "扩展",
+        expectedVersion: "1.0.0",
+        expectedInstallationId: installationId,
+        expectedDigest: "1.0.0:first",
+        eraseData: true,
+      },
+    },
+  ]);
+  expect(currentDialog()).toBeNull();
+  expect(byId("plugin-change-error").textContent).toContain("重新确认卸载");
+  await click(byId("plugin-uninstall"));
+  expect(currentDialog().querySelector("input")?.checked).toBe(false);
+});
+
+test.each(["TypeError", "INTERNAL"])("卸载时遇到 %s，回读未变化也关闭旧确认并清除擦除选择", async (failure) => {
+  const installationId = "bd804d45-2a62-4dce-86b5-4d9abcdfdc11";
+  rows = [plugin("扩展", { origin: "external", installationId, contentDigest: "1.0.0:first" })];
+  reply = (capability) => {
+    if (capability !== "plugins.uninstall") return failed("NOT_FOUND");
+    if (failure === "TypeError") throw new TypeError("Failed to fetch");
+    return failed("INTERNAL");
+  };
+  await mount();
+  await click(button("外部 1"));
+  await click(byId("plugin-uninstall"));
+  await click(currentDialog().querySelector("input")!);
+  const reads = () => requests.filter((r) => r.capability === "plugins.list").length;
+  const before = reads();
+  await click(byId("plugin-uninstall-confirm"));
+  expect(reads()).toBeGreaterThan(before);
+  expect(currentDialog()).toBeNull();
+  expect(byId("plugin-change-error").textContent).toContain("卸载结果仍待确认");
+  await click(byId("plugin-uninstall"));
+  expect(currentDialog().querySelector("input")?.checked).toBe(false);
+  const calls = requests.filter((r) => r.capability === "plugins.uninstall");
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.input).toMatchObject({ expectedInstallationId: installationId, eraseData: true });
 });
 
 function gridEntries() {

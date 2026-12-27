@@ -76,10 +76,10 @@ const pluginConfirmation = z.strictObject({
   trustContent: z.string().optional(),
 });
 
-function publicPluginStatus(caller: string, { error, contentDigest, ...status }: PluginStatus): PluginStatus {
-  return isWorkbenchCaller(caller)
-    ? { ...status, ...(error && { error }), ...(contentDigest && { contentDigest }) }
-    : status;
+function publicPluginStatus(caller: string, status: PluginStatus): PluginStatus {
+  if (isWorkbenchCaller(caller)) return status;
+  const { error: _error, contentDigest: _digest, installationId: _installation, ...visible } = status;
+  return visible;
 }
 
 function matchesConfirmation(actual: readonly string[], confirmation: readonly string[] = []): boolean {

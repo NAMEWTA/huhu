@@ -174,7 +174,7 @@ export function PluginCenterDialogs({
                 variant="danger"
                 data-testid="plugin-uninstall-confirm"
                 loading={busy}
-                disabled={writeBlocked}
+                disabled={writeBlocked || !uninstallOpen}
                 onClick={() => void submitUninstall()}
               >
                 卸载
@@ -186,8 +186,11 @@ export function PluginCenterDialogs({
             <input
               type="checkbox"
               checked={uninstall.erase}
-              disabled={busy}
-              onChange={(event) => setUninstall({ ...uninstall, erase: event.currentTarget.checked })}
+              disabled={busy || !uninstallOpen || !uninstall.installationId}
+              onChange={(event) => {
+                const erase = event.currentTarget.checked;
+                setUninstall((draft) => draft && { ...draft, erase });
+              }}
             />
             同时擦除扩展数据（不可恢复）
           </label>

@@ -1,4 +1,10 @@
-import { desiredEnabled, PluginManifestSchema, PluginStatusSchema, type PluginManifest } from "@huhu/contracts";
+import {
+  desiredEnabled,
+  PluginManifestSchema,
+  PluginStatusSchema,
+  PluginUninstallInputSchema,
+  type PluginManifest,
+} from "@huhu/contracts";
 import { z } from "zod";
 import type { ExternalPlugins } from "../plugins/external.js";
 import { bindCapability, defineCapability, defineCapabilityDescriptor } from "./define.js";
@@ -112,9 +118,9 @@ export function registerExternalPluginCapabilities(
       defineCapability({
         name: "plugins.uninstall",
         ...admin,
-        input: z.object({ id: z.string(), eraseData: z.boolean().default(false) }),
+        input: PluginUninstallInputSchema,
         output: z.object({ ok: z.literal(true) }),
-        handler: async (_c, i) => (await external.uninstall(i.id, i.eraseData), { ok: true as const }),
+        handler: async (_c, i) => (await external.uninstall(i), { ok: true as const }),
       }),
     ),
     registry.register(

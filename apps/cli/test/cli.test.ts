@@ -10,7 +10,13 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync,
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityCatalogEntrySchema, CapabilityResultSchema, HuhuErrorSchema } from "@huhu/contracts";
+import {
+  CapabilityCatalogEntrySchema,
+  CapabilityResultSchema,
+  HuhuErrorSchema,
+  PluginStatusSchema,
+  pluginUninstallTarget,
+} from "@huhu/contracts";
 import { boot, type RunningEngine } from "@huhu/engine";
 import { createMcpServer as createSharedMcp, MAX_BODY_BYTES } from "@huhu/kernel";
 import { Vault } from "@huhu/vault";
@@ -489,11 +495,13 @@ describe("CLI", () => {
       expect(await desktop("gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
       httpSession = await openMcpSession(endpoint, mcpToken);
       await check("not-found", missing);
-      expect(await install(source)).toMatchObject({ ok: true });
+      const installed = await install(source);
+      if (!installed.ok) throw new Error(installed.error.message);
+      const target = pluginUninstallTarget(PluginStatusSchema.parse(installed.data));
       await check("handler-missing", unbound);
       expect(await desktop("plugins.setEnabled", { id, enabled: false })).toMatchObject({ ok: true });
       await check("plugin-disabled", { code: "PLUGIN_DISABLED", details: { plugin: id } });
-      expect(await desktop("plugins.uninstall", { id })).toMatchObject({ ok: true });
+      expect(await desktop("plugins.uninstall", target)).toMatchObject({ ok: true });
       await check("not-found", missing);
       const conflict = { ok: false, error: { code: "NAME_CONFLICT" } };
       expect.soft(await install(fixture("review-other", capability))).toMatchObject(conflict);

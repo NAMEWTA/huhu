@@ -379,6 +379,63 @@ test.each(["回执前", "回执后", "回执后失权再恢复"])(
   },
 );
 
+test.each(["版本", "摘要", "安装标识"])("插件中心重同步后同 ID 扩展的%s变化，旧擦除确认失效", async (field) => {
+  const plugin: PluginStatus = {
+    id: "example",
+    title: "示例扩展",
+    description: "",
+    version: "1.0.0",
+    origin: "external",
+    contentDigest: "1.0.0:first",
+    installationId: "c27bc108-0193-460e-b1bf-b93990236902",
+    activation: "vault-open",
+    defaultEnabled: false,
+    selectionSource: "default",
+    desiredEnabled: false,
+    runtimeState: "inactive",
+    permissions: [],
+    dependsOn: [],
+    optionalDeps: [],
+    missingOrDisabledDeps: [],
+    contributes: { modules: [], settingsPages: [], capabilities: [] },
+  };
+  respond = (name) => {
+    if (name === "vault.info") return { view: "metadata", id: "v", readOnly: false };
+    if (name === "plugins.preferences.status") return { state: "ready", revision: 1 };
+    if (name === "plugins.list") return [plugin];
+    return undefined;
+  };
+  registry.register({ modules: [moduleOf("plugins", PluginCenterModule)] });
+  await mount();
+  await visit("plugins");
+  await tick();
+  const origins = host.querySelector('[role="tablist"][aria-label="插件来源"]')!;
+  await click([...origins.querySelectorAll("button")].find((node) => node.textContent?.trim() === "外部 1")!);
+  await tick();
+  const dialog = () => host.querySelector<HTMLDialogElement>('[data-testid="plugin-uninstall-dialog"][open]');
+  const open = async () => {
+    await click(host.querySelector<HTMLButtonElement>('[data-testid="plugin-uninstall"]')!);
+    await tick();
+    return dialog()!.querySelector("input")!;
+  };
+  const resync = async (epoch: string) => {
+    proofEpoch = Socket.current.epoch = epoch;
+    await act(() => Socket.current.send("resync"));
+    await tick();
+  };
+  await click(await open());
+  await resync("b");
+  expect(dialog()!.querySelector("input")?.checked).toBe(true);
+  if (field === "版本") plugin.version = "2.0.0";
+  else if (field === "安装标识") plugin.installationId = "14da399a-a081-49a2-bde1-33979f0ec92e";
+  else plugin.contentDigest = "1.0.0:replacement";
+  await resync("c");
+  expect(dialog()).toBeNull();
+  expect(host.querySelector('[data-testid="plugin-change-error"]')?.textContent).toContain("重新确认卸载");
+  expect((await open()).checked).toBe(false);
+  expect(writes).toEqual([]);
+});
+
 test("日记时钟隐藏期间停转，跨日返回后立即校时", async () => {
   vi.setSystemTime(new Date("2026-12-23T23:59:45Z"));
   function Daily() {

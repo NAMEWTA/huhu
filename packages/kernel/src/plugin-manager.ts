@@ -15,6 +15,7 @@ export type PluginState = "active" | "disabled" | "failed";
 
 export interface PluginEntry {
   manifest: PluginManifest;
+  installationId?: string;
   apply: (ctx: Context, api: HuhuApi) => void | Promise<void>;
   /** Host-supplied current grants for an external plugin. */
   grantedPermissions?: () => readonly string[];
@@ -36,7 +37,7 @@ interface DependencyBlock {
   missingOrDisabledDeps: string[];
 }
 
-type InvalidManifest = Pick<PluginStatus, "id" | "title" | "version" | "error">;
+type InvalidManifest = Pick<PluginStatus, "id" | "title" | "version" | "error" | "installationId">;
 
 export type PluginAdmission = Extract<PluginReasonCode, "untrusted" | "hash-mismatch" | "read-only">;
 
@@ -91,8 +92,10 @@ export class PluginManager {
     const info = this.invalidManifests.get(id);
     if (!info) return;
     const selection = this.policy.selection(id);
+    const contentDigest = this.policy.contentDigest?.(id);
     return {
       ...info,
+      ...(contentDigest && { contentDigest }),
       description: "",
       origin: "external",
       activation: "vault-open",
@@ -170,17 +173,7 @@ export class PluginManager {
     if (!rt) return this.invalidManifestStatus(id);
     if (rt.pendingInstall) return;
     const manifest = rt.entry.manifest;
-    const {
-      title,
-      description,
-      version,
-      origin,
-      activation,
-      dependsOn,
-      optionalDeps,
-      permissions,
-      defaultEnabled = false,
-    } = manifest;
+    const { title, description, version, origin, activation, dependsOn, optionalDeps, permissions } = manifest;
     const { modules, settingsPages, capabilities } = manifest.contributes;
     const selection = this.policy.selection(id);
     const desired = desiredEnabled(manifest, selection);
@@ -207,13 +200,14 @@ export class PluginManager {
       optionalDeps,
       permissions,
       contributes: { modules, settingsPages, capabilities },
-      defaultEnabled,
+      defaultEnabled: manifest.defaultEnabled ?? false,
       selectionSource: selection.source,
       desiredEnabled: desired,
       runtimeState: active ? "active" : reasonCode === "activation-failed" ? "failed" : "inactive",
       ...(reasonCode && { reasonCode }),
       missingOrDisabledDeps: deps?.missingOrDisabledDeps ?? [],
       ...(rt.error && { error: rt.error }),
+      ...(rt.entry.installationId && { installationId: rt.entry.installationId }),
       ...(contentDigest && { contentDigest }),
     };
   }
