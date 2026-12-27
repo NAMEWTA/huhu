@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
@@ -411,11 +411,35 @@ test("B08 保存、评论刷新、属性更新和列表更新保留活动实例�
       await expect.poll(persisted).toContain(committed);
     };
 
-    await page.keyboard.insertText("先保存");
-    committed += "先保存";
-    await keepComposition("jia", "甲", async () => {
-      await expect.poll(persisted).toContain("正文先保存");
-    });
+    // 在组合输入前发起真实保存，等组合开始后才放行。组合期间不会启动新的自动保存。
+    const release = Promise.withResolvers<void>();
+    const endpoint = "**/api/v1/call";
+    let sent: string | undefined;
+    const holdFirstSave = async (route: Route) => {
+      const request = route.request();
+      if (sent === undefined && request.method() === "POST") {
+        const body = request.postDataJSON() as { capability?: string; input?: { path?: string; text?: string } };
+        if (body.capability === "notes.save" && body.input?.path === name && typeof body.input.text === "string") {
+          sent = body.input.text;
+          await release.promise;
+        }
+      }
+      await route.fallback();
+    };
+    await page.route(endpoint, holdFirstSave);
+    try {
+      await page.keyboard.insertText("先保存");
+      committed += "先保存";
+      await expect.poll(() => sent).toContain("正文先保存");
+      expect(persisted()).not.toContain("正文先保存");
+      await keepComposition("jia", "甲", async () => {
+        release.resolve();
+        await expect.poll(persisted).toContain("正文先保存");
+      });
+    } finally {
+      release.resolve();
+      await page.unroute(endpoint, holdFirstSave);
+    }
 
     await keepComposition("yi", "乙", async () => {
       await call(page, "comments.create", { path: name, target: "body", quote: "正文先保存", text: "后台新增批注" });
