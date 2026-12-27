@@ -70,3 +70,7 @@
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
 [整库复制换机](../../2026-12-22-workbench-delivery-program/source/windows-unit-821c6bd49.json)重新打开 SSH 凭据通过。[桌面真实 SFTP](../../2026-12-22-workbench-delivery-program/source/windows-journeys-821c6bd49.json)首屏、键盘和单一菜单通过 1/1。单次结果不替代 p95。
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。d3ba3add8 回环 5000 项 5/5，p95 48.4 ms，桌面首帧 30.9 ms。原 71.7 ms 及 55.9 ms 超限保留。复制库带 SSH 密码，指纹信任只在本机。待最终复验。 [原驱动](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-d3ba3add8.json) [独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d3ba3add8.json)

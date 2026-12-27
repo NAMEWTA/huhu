@@ -347,3 +347,7 @@ A01 与 A14 [旧端](../../2026-12-22-workbench-delivery-program/source/windows-
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 在 `0690ece67` 做了[三项定位取样与字体布局诊断](../../2026-12-22-workbench-delivery-program/source/windows-profile-0690ece67.json)。长文原驱动加采样的结果含失败、超时、跳过，不能与无采样热测合并。保留冷开到可操作、保存到完整核对的边界。
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。d3ba3add8 三档桌面冷启与恢复 6/6，L3 恢复到首次操作 13339.4 ms。现行浮层探针双端各 16 步通过，单轮 INP 88/40 ms。超目标，未作提速判断。 [Windows 单轮](../../2026-12-22-workbench-delivery-program/source/windows-e13-d3ba3add8.json)

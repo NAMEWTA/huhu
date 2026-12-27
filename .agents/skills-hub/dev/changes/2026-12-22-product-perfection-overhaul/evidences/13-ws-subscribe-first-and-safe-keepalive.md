@@ -85,3 +85,7 @@ Lead 补跑真实四槽受保护与双终端组合。a13-four-live-01，1 过，
 ## 2026-12-26 · Windows 计划和入口 62aff085f
 
 [Windows 到期计划](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-62aff085f.json)。桌面和 Web 分别 1 成 0 败，提交已含 ce540ca3d。两个宿主均在原 60 秒窗口内从 0 到 1，同一计划及预定时刻，scheduled、skipped 和 task-completed 符合断言。未记录精确领取时刻，不以观察区间起止代替。
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。d3ba3add8 独立桌面四槽、双终端和切回等 11/11。六种空闲态两端覆盖，桌面到期计划含一次失败及补验，稳定工作集 751–853 MiB 超限。 [空闲及首败](../../2026-12-22-workbench-delivery-program/source/windows-e13-d3ba3add8.json) [独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d3ba3add8.json)

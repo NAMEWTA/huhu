@@ -46,3 +46,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
 [手动同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-44d1d67be.json)在图谱和更改区打开同一预览，三项勾选取消后重开均关闭，普通同步确认和合并冲突本地提交号可回读。换仓后须重新确认目标。[认证与预览](../../2026-12-22-workbench-delivery-program/source/windows-unit-44d1d67be.json) 11 过，行数另案。
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。1c1fae42d 实机同步与纯推送组 4/4。d3ba3add8 加测暴露同步预览、地址和冲突续推缺口，dbc229898 已整合修复，待复验。 [首败和对照](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8-regressions.json)

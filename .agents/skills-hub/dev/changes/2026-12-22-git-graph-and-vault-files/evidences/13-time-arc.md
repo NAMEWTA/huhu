@@ -84,3 +84,7 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `0690ece67` 在 Windows [w49-tasks](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)中再次覆盖 4 个时段、夜间、准确输入、原时钟框、DST 和两端保存，相关用例 2/2。
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。0690ece67 四时段、夜间、精确输入、原时钟框及 DST 双端读回 2/2。dbc229898 补全天边界、反向拖动和窄屏触控滚动断言，待实跑。 [双端读回](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)

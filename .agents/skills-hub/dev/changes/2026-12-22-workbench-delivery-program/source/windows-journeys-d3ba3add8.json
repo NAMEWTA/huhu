@@ -1,0 +1,176 @@
+{
+  "commit": "d3ba3add87302b82cf392671e8c8d62c7630089d",
+  "build": "d3ba3add87302b82cf392671e8c8d62c7630089d",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w82-skills",
+      "stats": {
+        "startTime": "2026-12-27T00:29:12.769Z",
+        "duration": 11911.527,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "7d96d27dffe4b33db2e9d75ce750b065a6a9fb9c5c7f1f035113bd2006ff7ae0",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "1dd07700e029ce774b95d225bd864071c86fa90f",
+          "line": 142,
+          "name": "B2 自建个人技能真实目录、保存重开；同目录后来新增内容只读且随包技能不变",
+          "result": "passed",
+          "ms": 7290,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6da1156aa9d630ee5abbaabe00123d54b7151bc9",
+          "line": 2475,
+          "name": "重新打开 Vault 时覆盖自带技能，保留相同文件和自定义内容",
+          "result": "passed",
+          "ms": 3178,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w82-sftp",
+      "stats": {
+        "startTime": "2026-12-27T00:29:46.866Z",
+        "duration": 7529.955,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "460161d1006b47524c4ae81f2ce342123569e4cc63caca5d153df7d9c3a1fa0b",
+      "cases": [
+        {
+          "spec": "tests/e2e/ssh/sftp-virtual-table.spec.ts",
+          "specBlob": "1fef8252183f101508292295f613738a059833ab",
+          "line": 22,
+          "name": "A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区",
+          "result": "passed",
+          "ms": 6632,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w83-keep",
+      "stats": {
+        "startTime": "2026-12-27T00:32:50.931Z",
+        "duration": 63529.687,
+        "expected": 11,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "2070aac70fdf3ea55adf9c60d69762b8fdccb7cb823748225702f47dc8c3c76c",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 11,
+          "name": "A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新打开",
+          "result": "passed",
+          "ms": 3146,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 隐藏",
+          "result": "passed",
+          "ms": 3955,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 恢复默认",
+          "result": "passed",
+          "ms": 4933,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 服务端已添加但响应丢失",
+          "result": "passed",
+          "ms": 4751,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 155,
+          "name": "A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 SSH 与 HomeCLI 保留",
+          "result": "passed",
+          "ms": 14484,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-terminals.spec.ts",
+          "specBlob": "a1e3ad9957c4ea40dab0a2e01cc6450941a6c059",
+          "line": 72,
+          "name": "A13 桌面四个非终端槽满员后打开第五页，HomeCLI 与 SSH 原连接仍可交互",
+          "result": "passed",
+          "ms": 7133,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 661,
+          "name": "保险箱离场当帧清除明文，锁库回执前快返也无法复用会话",
+          "result": "passed",
+          "ms": 4720,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 662,
+          "name": "保险箱离场后另一客户端关闭锁定策略，快返收到同代跳过回执才恢复操作",
+          "result": "passed",
+          "ms": 5004,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 867,
+          "name": "A05 主页全局锁前读时快返，首帧不挂个人页且原代只写一次",
+          "result": "passed",
+          "ms": 4086,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 908,
+          "name": "A05 他端锁事件后回读失败，快返首帧无旧代个人页和目录请求",
+          "result": "passed",
+          "ms": 4798,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 1010,
+          "name": "A05 手动锁回执丢失后才收到锁事件，快返再次发令只核对，追平后可另行锁定",
+          "result": "passed",
+          "ms": 4855,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

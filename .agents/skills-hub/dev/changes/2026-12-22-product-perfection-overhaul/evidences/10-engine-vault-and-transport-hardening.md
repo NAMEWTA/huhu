@@ -63,3 +63,7 @@
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
 [Windows 文件操作](../../2026-12-22-workbench-delivery-program/source/windows-unit-764c442a0.json)实跑 149 过、38 未选。NTFS 沿用同名旧文件的创建时间，跨独占移动保留同一文件句柄后，完整多步操作 98/98，另有同名替换拒认、技能安装和回执检查。完整清理后复制到另一目录不再重认暂存文件。
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。d3ba3add8 连续创建崩溃与回放 4/4、操作 98/98、技能 1/1。首次安装 11 份文件，日志刷盘 50→39，数据刷盘仍为 11，耗时未证明改善。 [单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8.json) [计数与回读](../../2026-12-22-workbench-delivery-program/source/windows-skill-install-d3ba3add8.json)

@@ -41,3 +41,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
 部分。1c1fae42d 纯推送、同步组 4/4 和冲突回读通过。33fe24f34 定向单测 16/16。待候选及包验。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-33fe24f34.json) [手册](../../2026-12-22-workbench-delivery-program/source/windows-unit-bca6a65cf.json)
+
+## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
+
+部分。d3ba3add8 加测 16 败 1 过，含误发目标和撤权。dbc229898 已整合在途历史、分叉回执、目标和续推修正，待复验。 [首败和对照](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8-regressions.json)

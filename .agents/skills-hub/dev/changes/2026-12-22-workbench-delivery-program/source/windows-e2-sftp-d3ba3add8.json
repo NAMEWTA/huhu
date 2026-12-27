@@ -1,0 +1,179 @@
+{
+  "id": "win-sftp83-20261227T003010394Z-74309f58",
+  "sha": "d3ba3add87302b82cf392671e8c8d62c7630089d",
+  "driver": {
+    "browser.mjs": "420db2e24cd7d507e71377640b33670445b97c2375b91c746be74d1532c13da6",
+    "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+    "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+    "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+    "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+    "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+    "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+    "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+    "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+    "sftp-entry.mjs": "937b375c11554e8bb42b214a1c999a47f575b3eff4192571fdc7c84c26530442",
+    "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+  },
+  "lockfile": "ac9363847a6173fd27d267e4864550f7813dc5fa9b12a76418b21b23ce32a571",
+  "resourceBudget": {
+    "kind": "original",
+    "ramStartGiB": 20,
+    "ramStopGiB": 6,
+    "diskStartGiB": 41,
+    "diskStopGiB": 40,
+    "diskUsedMax": 0.85,
+    "inodeUsedMax": 0.9
+  },
+  "endSha": "d3ba3add87302b82cf392671e8c8d62c7630089d",
+  "productClean": true,
+  "driverUnchanged": true,
+  "state": "complete",
+  "memory": "bytes, process.memoryUsage.rss and process.resourceUsage.maxRSS * 1024; per Node worker, excludes browser descendants and supervisor",
+  "phases": [
+    "sftp"
+  ],
+  "timeoutSecondsPerWorker": 1800,
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "node": "v24.21.0",
+    "sqlite": "3.53.4",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+    "threads": 20,
+    "powerReported": "unknown",
+    "idleReported": "shared"
+  },
+  "mode": "Windows 合成目录，5000 项、五次新上下文，原驱动正式模式。首次手工额外指定 tsx 包，运行前报 ERR_MODULE_NOT_FOUND，未取得样本。使用原脚本自带装载器后执行。",
+  "hashes": {
+    "events.ndjson": "79ad0fd89050341909264c12a0dea74c410d9ef59e46e5b034df514963d4a42d",
+    "report.json": "efbae5cb302519ae44274d95bee55057410ff3698ff1c7a9eb672aa321e98713"
+  },
+  "stages": [
+    {
+      "name": "sftp",
+      "done": true,
+      "minAvailable": 36343115776,
+      "minVolumeFree": 44697636864,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "planned": {
+        "sftp.prepareBundle": 1,
+        "sftp.context": 5,
+        "sftp.firstScreen": 5
+      },
+      "totals": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 3355.9536999999996,
+            "p50": 3355.9536999999996,
+            "p95": 3355.9536999999996,
+            "max": 3355.9536999999996
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 798031872,
+          "okMs": [
+            3355.9536999999996
+          ]
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 134.28519999999844,
+            "p50": 148.1854999999996,
+            "p95": 184.79319999999825,
+            "max": 184.79319999999825
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 843415552,
+          "okMs": [
+            148.8076000000001,
+            184.79319999999825,
+            148.1854999999996,
+            134.28519999999844,
+            140.54479999999603
+          ]
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 33.60000002384186,
+            "p50": 35.800000071525574,
+            "p95": 48.39999997615814,
+            "max": 48.39999997615814
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 843415552,
+          "okMs": [
+            35.800000071525574,
+            48.39999997615814,
+            35.10000002384186,
+            36,
+            33.60000002384186
+          ]
+        }
+      }
+    }
+  ],
+  "desktop": {
+    "a20-sftp-5000-first-visible-frame": {
+      "requestCount": 1,
+      "capability": "ssh.sftp.list",
+      "decoded": 5000,
+      "commitMs": 22.5,
+      "firstFrameMs": 30.899999976158142,
+      "elapsedMs": 34.699999928474426,
+      "bounds": {
+        "top": 613.71875,
+        "bottom": 800,
+        "left": 545,
+        "right": 1220,
+        "padTop": 22,
+        "padBottom": 1086,
+        "ownerTop": 581.71875,
+        "ownerHeight": 480,
+        "headerBottom": 613.71875,
+        "rowTop": 613.71875,
+        "rowBottom": 641.71875,
+        "scrollTop": 0,
+        "innerHeight": 800
+      },
+      "firstIndex": 0,
+      "lastIndex": 6,
+      "mounted": 24,
+      "visible": 7,
+      "geometryVerified": true
+    },
+    "a20-sftp-trusted-wheel": {
+      "before": 139552,
+      "innerOverscrollY": "auto",
+      "outerOverscrollY": "contain",
+      "innerCanScrollY": false,
+      "trusted": true,
+      "targetInOwner": true,
+      "targetInInner": true,
+      "after": 0
+    }
+  }
+}
