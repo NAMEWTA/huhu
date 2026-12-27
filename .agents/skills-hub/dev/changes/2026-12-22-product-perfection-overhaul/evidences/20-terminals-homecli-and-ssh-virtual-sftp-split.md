@@ -78,3 +78,7 @@
 ## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
 
 [宿主和派遣](../../2026-12-22-workbench-delivery-program/source/windows-unit-c516846b8.json)新增测试在 6bf1401a4 缺少控制目录时失败。fdec6f2a9 让四种派遣使用独立实例运行目录，派遣 2/2、模块 3/3，Linux 依赖外部二进制一项未选。[真实副本与终端](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c516846b8.json)验证 SSH 密码随库解锁，主机指纹独立，SSH 与 HomeCLI 保活。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+独立复核发现选择设备目录的 homecli 子目录作为资料库，会使设备控制文件落入普通内容区。同一物理库在设备目录恢复后重开，旧四个控制根又全部不可见。[首败及复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-1f8d822b5.json)。9b827c6d8 经 1f8d822b5 合入，始终使用 vault.runtimeDir、提供方和物理实例定位控制目录。宿主 4/4，包含四类 launch 夹具跨重开可读。两次派遣筛选各 1/1。未实跑 Linux 受控 CLI。持久登录凭据仍由库内凭据保护实现管理。

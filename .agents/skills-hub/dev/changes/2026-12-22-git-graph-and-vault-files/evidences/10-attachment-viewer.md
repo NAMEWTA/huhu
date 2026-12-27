@@ -28,3 +28,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/notes/test/image-view.test.tsx；viewers.spec.ts:750、48、172旧普通图片/TXT/PDF入口。
 - 原后续缺口（历史记录，不替代已知新事实）：独立媒体 owner，补 attachment-viewer 原生/独立Web；不构造特殊防御复现。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)覆盖 TXT/PDF/HTML、超限及资源释放，[fc5c6590f](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)覆盖两端原图、焦点与在途换图。仍需核对同版换库、删除和解码失败重试。

@@ -1,0 +1,93 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v99-put-red",
+      "sha256": "5171ec391a7bea1c70f7368508840afc7ff03bc84945f63bf07cdad4442e3cba",
+      "file": "apps/engine/test/package-transfer-receipts.test.ts",
+      "commit": "1f8d822b5163878e0d586abe47d6f85ceddd6244",
+      "blob": "f7280cc3d63ba027285a7c8093edfac909ad0914",
+      "testRef": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "observation": "登记意图时返回 INVALID_INPUT，旧实现拒绝持久意图。采用新增用例格式化前源码，首个保存即被拒绝，尚未执行后续断言。",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "v100-put",
+      "sha256": "c05bc2f4fcf072a42f2383d3baf83d4c3148b86fad3ee34699c1d10440873779",
+      "file": "apps/engine/test/package-transfer-receipts.test.ts",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "blob": "f7280cc3d63ba027285a7c8093edfac909ad0914",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v100-browser",
+      "sha256": "425b1e04a0eec4d15c08f998ca2fd47248439f9a853e7c839aa88e2093537b79",
+      "file": "packages/kernel/test/browser-package.test.ts",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "blob": "4cda3f18cc75ccedcfc52308885d8293bab8cb83",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v100-progress",
+      "sha256": "9564e516d0d32dfc9665a975fd8e196879e48dfcb731eb0bd475fa67f6b49938",
+      "file": "packages/kernel/test/package-progress.test.ts",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "blob": "ae56884e36f9821a0251b769a5f4d2b90ef49abe",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v100-knowledge",
+      "sha256": "9ec552affa5768a67e7389a888aa99d0c7d21a880b47d681d0b1dde624f4ecc6",
+      "file": "apps/engine/test/knowledge-package.test.ts",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "blob": "9e4a1043d6b31e125a9a65b557784c7c53d4edbc",
+      "counts": {
+        "passed": 1
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c100-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "command": "node node_modules/oxlint/bin/oxlint apps/engine/test/package-transfer-receipts.test.ts apps/engine/src/boot-package-hooks.ts apps/engine/src/boot.ts packages/kernel/src/capabilities/package.ts packages/kernel/test/browser-package.test.ts packages/kernel/test/package-progress.test.ts packages/kernel/src/capabilities/package-upload.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c100-kernel",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "command": "node node_modules/typescript/bin/tsc -p packages/kernel/tsconfig.json --noEmit",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c100-engine",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "command": "node node_modules/typescript/bin/tsc -p apps/engine/tsconfig.json --noEmit",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c100-size",
+      "sha256": "7b8c0fa0e7cc4fb18f6abb39165f28c8f99fe1d8025b06236a0098d3b45d60e6",
+      "commit": "ebcdeb2e602143b7f352249abb3a261e6b9a2b3a",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

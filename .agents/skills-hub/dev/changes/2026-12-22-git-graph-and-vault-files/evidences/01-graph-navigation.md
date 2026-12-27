@@ -51,3 +51,7 @@
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
 部分。1c1fae42d 实机 1001 与 10000 条图逐页、窄屏、深页命中通过。待同版终验。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[图谱和窄屏复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)含 390px 工作区起步、切父与双设备。[跨页](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)含 1001 与 10000 规模。仍需分离 HEAD、浅克隆、换库和重连实机。

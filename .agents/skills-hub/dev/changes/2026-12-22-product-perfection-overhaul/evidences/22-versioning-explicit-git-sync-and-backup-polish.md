@@ -58,3 +58,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
 
 [导入导出](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)首轮三项失败。a28746692 对四个完整派遣目录名不分大小写执行双向排除，包括计算条目。保留工作空间与 SSH 密码。整文件 59/59。Git 同步计划主库和伴随文件由[推拉](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json)单独验证。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[Web 持久意图](../../2026-12-22-workbench-delivery-program/source/windows-unit-ebcdeb2e6.json)最初被服务器拒绝。保存和服务器还原现支持原键核对。上传在实际领取 PUT 后，以原句柄核对 restore，隔离不同主体，拒绝二次领取。[不完整上传](../../2026-12-22-workbench-delivery-program/source/windows-unit-37a01d7fa.json)首轮收到 400 但查不到失败回执，现核实已领取但未提交时记录失败，目标不创建。未领取、授权失效或回执不可用仍不能推断结果。[存储与双端](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) 4/4。原 Git 定向 60 项通过，另 111 项未选。

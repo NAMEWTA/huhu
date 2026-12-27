@@ -27,3 +27,7 @@
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `0690ece67` [两端实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 4/4。受管示例与重启、窄屏导航、首页工作室整板冲突、Web 深链登录及恢复均有命中。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+看板订正见 B15。[草稿 13/13](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)与[关窗、卡片和首页工作室 3/3](../../2026-12-22-workbench-delivery-program/source/windows-journeys-838038060.json)。失去写权限、暂时读不到本库视图时阻止提交，继续修改保留冲突标记。

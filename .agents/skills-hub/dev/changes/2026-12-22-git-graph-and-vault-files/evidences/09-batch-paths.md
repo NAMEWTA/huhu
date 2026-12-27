@@ -23,3 +23,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/editor/test/file-tree-feedback.test.tsx；explorer-keyboard原普通入口。
 - 原后续缺口（历史记录，不替代已知新事实）：同 Notes tree owner+host adapter 普通路径回读，Web只相对。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)覆盖定位、Web 与拒绝，两个首败在 [bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)复验。仍需检查换库撤权、触控、取消删除与页签入口。

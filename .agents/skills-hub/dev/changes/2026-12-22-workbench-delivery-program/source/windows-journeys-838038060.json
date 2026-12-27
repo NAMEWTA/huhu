@@ -1,0 +1,49 @@
+{
+  "commit": "83803806098dc4f02476a8f478e102b14d928801",
+  "build": "b68c067b7aee321c5f8e6fc9b82459c149508299",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w104-home",
+      "stats": {
+        "startTime": "2026-12-27T02:18:14.877Z",
+        "duration": 45526.704000000005,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "4893039c031a21108d9a3c94d0160f1dda8b2ca3d28fffec22ee3cdaf669ccaa",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "8c39d87fcdc03970bdd1a228a96fdc85731fc2bb",
+          "line": 692,
+          "name": "B15 关窗确认期间另一端保存整板，保留草稿和未结算笔记，采用最新后再关闭",
+          "result": "passed",
+          "ms": 5349,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a17-studio.spec.ts",
+          "specBlob": "4d66ffa75117b2429761bb6c70b040570063ca89",
+          "line": 20,
+          "name": "A17 首页工作室窄屏读回整板，排序取消、标题、习惯、修订冲突、停用占位及零卡恢复",
+          "result": "passed",
+          "ms": 5493,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/b15-dashboard-card-settings.spec.ts",
+          "specBlob": "9076a143be4aa5db909a9a61abff8d8a9da3e3a9",
+          "line": 6,
+          "name": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+          "result": "passed",
+          "ms": 12855,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

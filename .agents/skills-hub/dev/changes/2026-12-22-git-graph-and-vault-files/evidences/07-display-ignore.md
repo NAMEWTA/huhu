@@ -52,3 +52,7 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-26 · 显示规则实测成本 af29cfd2e
 
 [Windows 一万文件成本](../../2026-12-22-workbench-delivery-program/source/windows-display-cost-af29cfd2e.json)，真实独立桌面，HUHU_DISPLAY_RULE_PERF=1，单 worker 执行 tests/e2e/knowledge/display-rule-scale-cost.spec.ts。操作从点击保存计到回到知识库、展开目录计数和前两项一致且首行可命中。首次保存/清空 613.2/522.9 ms，预热各一次单列，热操作各 30 成、0 败、0 超时、0 跳过。保存 p50/p95 为 517.8/682.8 ms，清空为 442.0/895.2 ms。取升序第 15/29 个。两组最长帧间隔 131.2 和 53.5 ms。每次另查五页、逐窗核对全部路径和磁盘偏好，最多同时挂载 41 行。文件和 Git 可见路径摘要前后一致。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[大树与规则](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json)对应当时的一万项两百行。外部目录删除传入授权的实际类型，但旧实现只找带尾斜线的目录写法，导致 /out 仍生效且版本未变。移除首行还会使后行字面 BOM 变成文件头。[三个反例与复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)。e4ce76f75 区分文件、链接和目录，保留否定、同前缀、通配和字面行首。纯函数 4/4，服务层筛选 5/5，另 45 项未选。

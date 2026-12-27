@@ -38,3 +38,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
 部分。1c1fae42d 重暂存早于读回，两次失败。9e665ccdf 按回执分隔操作，实机 2/2，刷新失败只重读 1/1。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [完整回执复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9e665ccdf.json) [重读](../../2026-12-22-workbench-delivery-program/source/windows-unit-9e665ccdf.json)
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[分组与确认](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9e665ccdf.json)覆盖部分暂存与漂移，[多行提交](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)单列。只读冲突、成功后的单次刷新仍需实机。

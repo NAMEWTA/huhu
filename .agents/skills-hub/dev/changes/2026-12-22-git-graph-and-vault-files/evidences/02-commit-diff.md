@@ -43,3 +43,7 @@
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
 部分。此前两档热测各 30/30。1c1fae42d 双父、改名、手机 Web 及只读联验通过。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[第二父与比较](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)和[只读图谱](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)仅计对应实测。受限旧名、缺父、超限与切文件的迟到响应待补。

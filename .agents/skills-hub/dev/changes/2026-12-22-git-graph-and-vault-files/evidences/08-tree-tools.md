@@ -24,3 +24,7 @@
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。按实机复核标签列表、完整标签视图和返回文件树的入口。bccecc338 已更新图文。待同版。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)文件标签、键盘触控、弹层返回与叠加场景。星标、日记、档案模板和降动效覆盖待补。

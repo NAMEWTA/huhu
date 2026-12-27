@@ -27,3 +27,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实�
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/tasks/test/task-references.test.tsx、TaskReferences.tsx 现有；task-journey普通入口。
 - 原后续缺口（历史记录，不替代已知新事实）：A19 Tasks与Notes公共契约，补真实已存在笔记点击与草稿。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[改名与回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json)通过。带斜线目录遇 MDX 首页返回普通目录，跨模块打开又可能误选大小写相近的相邻目录。[单测反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)。4294ae32e 限定已授权目录和精确首页，歧义不代选，无首页保持目录，任务 3/3、笔记导航 7/7。新双端首页旅程待新构建。

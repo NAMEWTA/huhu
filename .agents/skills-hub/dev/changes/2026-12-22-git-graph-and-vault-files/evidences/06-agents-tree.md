@@ -22,3 +22,7 @@
 ## 2026-12-26 · Windows 实机与故障复核
 
 初次随包和个人技能的目录已返回子项，但旧树将技能包内部条目全部过滤。三条新增反例均在修前失败。只为宿主授权、显示隐藏、非链接、无嵌套点段的文件树行开放例外，未改全局文档识别。f1ac428cd 的 host-files 24/24，来源重放 1594 项字节一致。Windows 运行 tests/e2e/knowledge/agents-files.spec.ts 和 agents-display-scope.spec.ts。[e67894e5a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 的四项直接操作通过，组合的来源断言同时碰到将离开的保存状态。[686fd6eaf](../../2026-12-22-workbench-delivery-program/source/windows-journeys-686fd6eaf.json) 补齐随包正文比对后，发现返回设置时仍打开的个人技能回到磁盘正文。eef63659a 新建双端产物后[五项 5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json)，含来源只读、刷新、外改、受控栅格、个人保存重开、完整草稿和受限检索与 MCP 集合复核。仍须最终同版验收。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[eef63659a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json)技能树、自建和受管来源、外部改写及组合场景 5/5。早期 e67894e5a 和 686fd6eaf 首败保留。[bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)覆盖父子权限失效。待同版权限与无索引证明。

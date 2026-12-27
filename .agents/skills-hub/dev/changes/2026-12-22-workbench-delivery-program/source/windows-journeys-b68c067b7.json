@@ -1,0 +1,122 @@
+{
+  "commit": "b68c067b7aee321c5f8e6fc9b82459c149508299",
+  "build": "b68c067b7aee321c5f8e6fc9b82459c149508299",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w102-package",
+      "stats": {
+        "startTime": "2026-12-27T02:10:20.029Z",
+        "duration": 164052.022,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "f43a0c5f6792623909582e6828a40242b1fe49414f0556b4fa7cbb3472bd004f",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 16,
+          "name": "B14 关闭前备份开关在两次独立进程重开后控制切库确认",
+          "result": "passed",
+          "ms": 27500,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 81,
+          "name": "B14 存储实际回执：索引取消与重试、清除确认、数据包同名拒绝、提示开关重开",
+          "result": "passed",
+          "ms": 8928,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-layout.spec.ts",
+          "specBlob": "1d46589990a0ccbcb4a07b16ace1d7a06b0d0648",
+          "line": 49,
+          "name": "四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件",
+          "result": "passed",
+          "ms": 28261,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/web-file-transfer.spec.ts",
+          "specBlob": "41100e3b46d984901d902363868e7601903276f8",
+          "line": 49,
+          "name": "无保存器大文件与数据包",
+          "result": "passed",
+          "ms": 50848,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w102-home",
+      "stats": {
+        "startTime": "2026-12-27T02:13:06.201Z",
+        "duration": 43644.512,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "0a3c712ec28af38cdf4ca3b7cf448a08c4a2bb9797bba00591909e9601cfdd45",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "44c929e484f9a1743b5733ceaef56ee1d27711cc",
+          "line": 692,
+          "name": "B15 关窗确认期间另一端保存整板，保留草稿和未结算笔记，采用最新后再关闭",
+          "result": "failed",
+          "ms": 5131,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a17-studio.spec.ts",
+          "specBlob": "4d66ffa75117b2429761bb6c70b040570063ca89",
+          "line": 20,
+          "name": "A17 首页工作室窄屏读回整板，排序取消、标题、习惯、修订冲突、停用占位及零卡恢复",
+          "result": "passed",
+          "ms": 5644,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/b15-dashboard-card-settings.spec.ts",
+          "specBlob": "9076a143be4aa5db909a9a61abff8d8a9da3e3a9",
+          "line": 6,
+          "name": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+          "result": "passed",
+          "ms": 13394,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w102-reminder",
+      "stats": {
+        "startTime": "2026-12-27T02:13:51.447Z",
+        "duration": 25847.854,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "fe8c3fb7f03ad0b3c4ceb4f380e62fc86f83c93248a06ea1b27f3b947c901986",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/task-web-links-and-reminders.spec.ts",
+          "specBlob": "6ee83e446b57bb1b4e744ec36b1ae17e189db691",
+          "line": 13,
+          "name": "B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整、启停及删除同一提醒",
+          "result": "passed",
+          "ms": 10741,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

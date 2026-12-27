@@ -34,3 +34,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-26 · Windows 整合版 62aff085f
 
 [Windows 桌面提醒组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-times 包含已完成任务不提醒、改期同步、窄屏贴边编辑同一提醒跨 19 点、午夜与纽约夏令时边界后从自动化回读。三条实跑通过。另两条派遣依赖 Linux 受控运行环境，按条件跳过。
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[提醒 33/33](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)。写权或列表权变化时忽略已受理请求导致草稿未结算，新增反例原为 1 过 5 败。88c520f4a 保留当前任务与引擎的请求归属，已成功的草稿清空，列表可用后回读。未知仍以原意图核对，切库不回填。[真实桌面与独立 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) B11/B12 通过，含同一计划改期冲突、保留输入、写次数及重新读回。

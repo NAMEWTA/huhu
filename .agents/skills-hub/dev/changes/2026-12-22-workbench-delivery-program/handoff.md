@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-27 10:24 派遣目录、上传回执、看板与外部操作
+
+本地整合 5156453d2。[302 个分支头](source/delivery-branches-20261226.tsv)全部可达，275 个直接为合并第二亲，27 个经后代可达。10:07 回读 100 个远端头与 23 个标签无变化。main 和 origin/main 仍为 e39ebed98，均未包含这批整合。没有推送或启动 Actions。
+
+设备目录变化不再割断同一物理资料库的 HomeCLI 派遣回执。Web 数据包的持久结果和短期上传许可分开，桌面与 Web 均按原意图核对。b68c067b7 构建的[存储和双端提醒](source/windows-journeys-b68c067b7.json)通过，关窗提示重复匹配的首败已保留，[同一构建复验](source/windows-journeys-838038060.json) 3/3。5156453d2 的[纯推送、字面规则和目录首页](source/windows-unit-5156453d2.json)定向 28/28。编辑器基础类型检查两处 ImportMeta.hot 失败。
+
+从编辑器测试工程归属、A16 历史前缀豁免和已排期的原生 B12 回执接续，复验 B04/B07/B11 实机。[逐票进度](source/delivery-tickets-20261226.md)和[本轮明细](source/delivery-20261226.md)分列范围。A01、A12、A14 性能缺口与最终同版仍在，未发布、未回收、未归档。
+
 ## 2026-12-27 09:45 凭据迁移、派遣与界面验收
 
 整合 f6c15c09b，构建 c516846b8。库内密码与本机 SSH 指纹分开，[SSH 副本、MCP 与双终端](source/windows-journeys-c516846b8.json)通过。A12 前两项、A15 三项和 A16 外缘几何有 Windows 定向依据。保留首次 Home 停在 201px，[两轮逐键复验](source/windows-journeys-f6c15c09b.json)均通过。详见[过程](source/delivery-20261226.md)与[逐票](source/delivery-tickets-20261226.md)。

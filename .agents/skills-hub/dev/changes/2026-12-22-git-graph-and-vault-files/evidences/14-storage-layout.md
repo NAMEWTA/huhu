@@ -36,3 +36,9 @@
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
 部分。1c1fae42d 存储 6/6，含两次进程重开、提示开关、未完成操作、SQLite 写锁重试和原列表超时。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [关闭提示直接返回的首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2594e6bdc.json)
+
+## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
+
+[旧版拒绝意图键，修正后服务器端](../../2026-12-22-workbench-delivery-program/source/windows-unit-ebcdeb2e6.json)四组各通过一项。[已领取的中断上传](../../2026-12-22-workbench-delivery-program/source/windows-unit-37a01d7fa.json)未提交时留下失败回执，上传领取和写入结果分开。7afee86fb 继承原操作号，桌面和 Web 同一引擎重开时支持回查，换引擎隔离。切换用途或附件选项后清旧结果。进程重启后不恢复界面的待查状态。服务器未领取请求时不得把找不到回执当作可重发。
+
+[导出与进度、浏览器数据包、存储布局](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)旧界面 5 过 4 败，整合后 2/2、7/7、4/4。[真实存储与迁移](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) 4/4，包含宽窄分区、原文件、清除与重建、导入同名拒绝和提示设置跨进程重开。故障与 SQLite 锁的既有独立结论仍限原版本。
