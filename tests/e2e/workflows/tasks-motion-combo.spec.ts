@@ -1377,27 +1377,50 @@ test("B12 B13 受邀 Web 触控末行编辑与取消回焦，连续横拖四时�
         // Reaching the last pixel does not finish a kinetic scroll. A tap
         // during that gesture stops the fling instead of activating the row.
         const gesture = await scroll.evaluateHandle((node) => {
-          let ended = false;
-          node.addEventListener(
-            "scrollend",
-            () => {
-              ended = true;
-            },
-            { once: true },
-          );
-          return () => ended;
+          const controller = new AbortController();
+          const events: string[] = [];
+          for (const type of ["scroll", "scrollend", "touchend", "touchcancel"]) {
+            node.addEventListener(type, () => events.push(type), { signal: controller.signal, passive: true });
+          }
+          return {
+            read: () => ({ events, connected: node.isConnected, top: node.scrollTop }),
+            stop: () => controller.abort(),
+          };
         });
-        const x = box.x + box.width / 4;
-        await touch("touchStart", x, box.y + box.height * 0.85);
         try {
-          for (const fraction of [0.7, 0.55, 0.4, 0.25, 0.15])
-            await touch("touchMove", x, box.y + box.height * fraction);
+          const x = box.x + box.width / 4;
+          await touch("touchStart", x, box.y + box.height * 0.85);
+          try {
+            for (const fraction of [0.7, 0.55, 0.4, 0.25, 0.16, 0.151, 0.15]) {
+              await touch("touchMove", x, box.y + box.height * fraction);
+              if ((await remaining()) <= 1) break;
+            }
+            // Hold contact briefly at rest before lifting, to end the gesture
+            // deliberately rather than flinging over the scroll boundary.
+            await web.evaluate(async () => {
+              for (let n = 0; n < 8; n++) await new Promise(requestAnimationFrame);
+            });
+          } finally {
+            await release("touchEnd");
+          }
+          await expect.poll(remaining).toBeLessThan(before);
+          // At the physical edge Chromium can deliver touchend without scrollend.
+          await expect.poll(() => gesture.evaluate((probe) => probe.read().events)).toContain("touchend");
+          if ((await remaining()) > 1)
+            await expect.poll(() => gesture.evaluate((probe) => probe.read().events)).toContain("scrollend");
         } finally {
-          await release("touchEnd");
+          const result = await gesture.evaluate((probe) => {
+            probe.stop();
+            return probe.read();
+          });
+          await gesture.dispose();
+          await test
+            .info()
+            .attach("reminder-swipe-" + swipe, {
+              body: JSON.stringify({ before, ...result }),
+              contentType: "application/json",
+            });
         }
-        await expect.poll(remaining).toBeLessThan(before);
-        await expect.poll(() => gesture.evaluate((ended) => ended())).toBe(true);
-        await gesture.dispose();
       }
       await expect.poll(remaining).toBeLessThanOrEqual(1);
       await expect(header).toBeInViewport({ ratio: 1 });
