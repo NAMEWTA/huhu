@@ -1,0 +1,4 @@
+interface:
+  display_name: "SQLite 存储与迁移专项"
+  short_description: "排查 SQLite 迁移外键损坏、事务原子性、WAL 与 FTS5 卡顿、sqlite-vec 重建、导出截断及大行/驱动 OOM"
+  default_prompt: "使用 $tech-sqlite 在隔离副本上核对实际驱动、表结构与并发路径，排查当前 SQLite 的迁移、事务、性能或导出问题。"

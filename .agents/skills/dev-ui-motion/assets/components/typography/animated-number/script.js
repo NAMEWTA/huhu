@@ -22,7 +22,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountAnimatedNumber(node, {show = false, value = 9840, step = 500} = {}) {
+function mountAnimatedNumber(node, {
+  show = false,
+  value = 9840,
+  step = 500,
+  stiffness = 190,
+  damping = 24,
+  format = n => Math.round(n).toLocaleString('zh-CN'),
+  min = -Infinity,
+  max = Infinity
+} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,38 +46,63 @@ function mountAnimatedNumber(node, {show = false, value = 9840, step = 500} = {}
   function motionChanged() {
     if (reduce.matches) {
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      x = goal; v = 0;
+      draw();
     }
   }
 
   const out = one('output'), buttons = all('button');
-  let goal = value, x = goal, v = 0, last, frame;
-  const format = n => Math.round(n).toLocaleString('zh-CN');
-  function draw() { out.textContent = format(x); }
+  const clamp = n => Math.min(max, Math.max(min, n));
+  let goal = clamp(value), x = goal, v = 0, last = 0, frame = 0;
+  function draw() {
+    if (out) out.textContent = format(x);
+  }
+  function syncButtons() {
+    if (buttons[0]) buttons[0].disabled = goal <= min;
+    if (buttons[1]) buttons[1].disabled = goal >= max;
+  }
   function tick(now) {
-    const dt = Math.min(.032, (now-last)/1000) / speed();
+    const rawDt = Math.min(0.032, Math.max(0, (now - last) / 1000)) / speed();
     last = now;
-    v += ((goal-x)*190 - v*24)*dt;
-    x += v*dt;
-    if (Math.abs(goal-x) + Math.abs(v) < .1 || reduce.matches) {
+    if (rawDt > 0) {
+      const steps = Math.max(1, Math.ceil(rawDt / 0.008));
+      const dt = rawDt / steps;
+      for (let s = 0; s < steps; s++) {
+        v += ((goal - x) * stiffness - v * damping) * dt;
+        x += v * dt;
+      }
+    }
+    if (Math.abs(goal - x) + Math.abs(v) < 0.1 || reduce.matches) {
       x = goal; v = 0; frame = 0;
-    } else frame = requestAnimationFrame(tick);
+    } else {
+      frame = requestAnimationFrame(tick);
+    }
     draw();
   }
   function set(n) {
     if (!Number.isFinite(n)) return;
-    goal = n;
-    out.setAttribute('aria-label',format(n));
-    out.setAttribute('aria-live','off');
-    if (reduce.matches) { x = goal; v = 0; draw(); }
-    else if (!frame && goal !== x) {
-      last = performance.now(); frame = requestAnimationFrame(tick);
+    goal = clamp(n);
+    if (out) {
+      out.setAttribute('aria-label', format(goal));
+      out.setAttribute('aria-live', 'off');
+    }
+    syncButtons();
+    if (reduce.matches) {
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      x = goal; v = 0;
+      draw();
+    } else if (!frame && goal !== x) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
     }
   }
-  function play() { set(goal+step); }
-  on(buttons[0],'click',()=>set(goal-step));
-  on(buttons[1],'click',play);
-  set(value); draw();
-  cleanup(()=>cancelAnimationFrame(frame));
+  function play() { set(goal + step); }
+  if (buttons[0]) on(buttons[0], 'click', () => set(goal - step));
+  if (buttons[1]) on(buttons[1], 'click', play);
+  set(value);
+  draw();
+  cleanup(() => cancelAnimationFrame(frame));
 
   setTempo(show);
   on(reduce, 'change', motionChanged);
@@ -76,6 +110,7 @@ function mountAnimatedNumber(node, {show = false, value = 9840, step = 500} = {}
     set, setTempo, replay() { play(); },
     destroy() {
       life.abort();
+      cancelAnimationFrame(frame);
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
     }
   };

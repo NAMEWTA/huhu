@@ -1,0 +1,195 @@
+/* @part striped-breakdown-bars */
+.sbb-card {
+  --sbb-dur: 440ms;
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, var(--sbb-width, 520px));
+  padding: 3.4cqw 3.8cqw 3.2cqw;
+  border-radius: 3.4cqw;
+  background: #ffffff;
+  color: #191c22;
+  box-shadow: inset 0 0 0 1px #10182814, 0 18px 42px #0f172a16;
+  display: flex;
+  flex-direction: column;
+  gap: 3cqw;
+  font: 400 14px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+.sbb-card * { box-sizing: border-box }
+.sbb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.8cqw;
+}
+.sbb-hero { display: flex; flex-direction: column; gap: .6cqw; min-width: 0 }
+.sbb-eyebrow { display: flex; align-items: center; gap: 1.2cqw; flex-wrap: wrap }
+.sbb-eyebrow strong { font-size: max(11px, 2.4cqw); font-weight: 650; color: #4b5563 }
+.sbb-dim-pill {
+  font-size: max(8.5px, 1.8cqw);
+  font-weight: 600;
+  color: #525866;
+  background: #f3f4f6;
+  padding: .25cqw 1.1cqw;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.sbb-big-num {
+  font-size: max(22px, 5.8cqw);
+  font-weight: 750;
+  letter-spacing: -.03em;
+  line-height: 1.05;
+  color: #191c22;
+  font-variant-numeric: tabular-nums;
+}
+.sbb-pop-wrap { position: relative; flex: none }
+.sbb-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .9cqw;
+  padding: .7cqw 1.55cqw;
+  border-radius: 1.4cqw;
+  border: 1px solid #dfe3ea;
+  background: #ffffff;
+  color: #272b33;
+  font: 550 max(9.5px, 1.95cqw)/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.sbb-menu-btn:hover { border-color: #aeb6c4; background: #f9fafb }
+.sbb-menu-btn:focus-visible { outline: 2px solid #e85d35; outline-offset: 2px }
+.sbb-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 25;
+  min-width: 172px;
+  padding: 6px;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 14px 36px #0f172a24, inset 0 0 0 1px #10182816;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sbb-menu[hidden] { display: none }
+.sbb-menu-label {
+  padding: 4px 8px 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  color: #9ca3af;
+}
+.sbb-menu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font: 500 11.5px/1.25 system-ui, sans-serif;
+  color: #191c22;
+  transition: background-color 140ms ease;
+}
+.sbb-menu button:hover { background: #f3f4f6 }
+.sbb-menu button[aria-checked="true"] {
+  background: #fff3ee;
+  color: #c2410c;
+  font-weight: 650;
+}
+.sbb-menu button:focus-visible { outline: 2px solid #e85d35; outline-offset: -2px }
+.sbb-menu button em { font-style: normal; font-size: 10px; color: #9ca3af; font-weight: 500 }
+.sbb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2.2cqw;
+}
+.sbb-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1cqw;
+  padding: 1.1cqw 1.3cqw;
+  margin: -1.1cqw -1.3cqw;
+  border-radius: 1.8cqw;
+  outline: none;
+  transition: opacity 180ms ease, background-color 150ms ease;
+}
+.sbb-row:hover, .sbb-row[data-active="true"] { background: #f8f9fb }
+.sbb-row:focus-visible { outline: 2px solid #e85d35; outline-offset: 2px }
+.sbb-list[data-focus] .sbb-row:not([data-active="true"]) { opacity: .42 }
+.sbb-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.2cqw;
+  font-size: max(10px, 2.25cqw);
+  font-variant-numeric: tabular-nums;
+}
+.sbb-name-wrap { display: inline-flex; align-items: center; gap: 1.1cqw; min-width: 0 }
+.sbb-swatch { width: 8px; height: 8px; border-radius: 999px; flex: none; background: var(--sbb-col, #e85d35) }
+.sbb-name { color: #374151; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.sbb-vals { display: inline-flex; align-items: baseline; gap: 1.2cqw; flex: none }
+.sbb-pct {
+  font-size: max(8.5px, 1.85cqw);
+  font-weight: 650;
+  color: #525866;
+  background: #f1f3f7;
+  padding: .2cqw .95cqw;
+  border-radius: 999px;
+}
+.sbb-amt { color: #191c22; font-weight: 700 }
+.sbb-track {
+  height: max(16px, 3.8cqw);
+  border-radius: 1.2cqw;
+  overflow: hidden;
+  background: repeating-linear-gradient(-45deg, #eef0f5 0 3px, #ffffff 3px 7px);
+  box-shadow: inset 0 0 0 1px #e5e8ef;
+}
+.sbb-fill {
+  height: 100%;
+  width: var(--sbb-w, 48%);
+  border-radius: 1.1cqw;
+  background: var(--sbb-col, #e85d35);
+  transition: width var(--sbb-dur, 440ms) cubic-bezier(.22, 1, .36, 1), background-color 220ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sbb-fill, .sbb-row, .sbb-menu-btn, .sbb-menu button { transition: none }
+}
+@media (forced-colors: active) {
+  .sbb-card, .sbb-menu, .sbb-track { background: Canvas; color: CanvasText; border: 1px solid ButtonBorder; box-shadow: none }
+  .sbb-fill { background: Highlight }
+  .sbb-menu button[aria-checked="true"] { background: Highlight; color: HighlightText }
+  .sbb-menu-btn:focus-visible, .sbb-menu button:focus-visible, .sbb-row:focus-visible { outline: 2px solid Highlight }
+}
+/* @end */
+
+html, body { margin: 0; height: 100%; background: #edeff3 }
+.sbb-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  height: 100%;
+  padding: clamp(8px, 2.2vmin, 20px);
+  box-sizing: border-box;
+  container-type: size;
+  background: radial-gradient(circle at 22% 10%, #ffffff, #ebeef3 78%);
+}
+.sbb-demo:has(+ .sbb-tools:not([hidden])) { height: calc(100% - 52px); min-height: calc(100% - 52px) }
+.sbb-stage { width: 100%; display: grid; place-items: center; --sbb-width: min(94cqw, 138cqh, 540px) }
+.sbb-tools:not([hidden]) { display: flex; justify-content: center; align-items: start; gap: 10px; height: 52px }
+.sbb-tools button {
+  font: 13px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  color: #1f2937;
+  padding: 8px 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+}
+.sbb-tools button:is(:hover, [aria-pressed="true"]) { background: #191c22; color: #ffffff; border-color: #191c22 }

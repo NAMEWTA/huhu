@@ -27,6 +27,9 @@ function verifyContract(source) {
   once(verify, "uses: actions/checkout@v4\n        with:\n          fetch-depth: 0");
   once(verify, "run: node --test scripts/check-source-size.test.mjs");
   once(verify, "run: pnpm check:source-size");
+  const standalone = "      - run: pnpm --filter @huhu/web run build\n";
+  once(verify, "pnpm --filter @huhu/web run build");
+  sequence(verify, ["      - run: pnpm build\n", standalone, "run: node scripts/e2e-shards.mjs prepare"]);
   const sessions = verify.split("\n").filter((line) => line.includes("dbus-run-session --"));
   assert.equal(sessions.length, 3);
   for (const line of sessions)
@@ -127,6 +130,12 @@ for (const [name, before, after] of [
     "missing whole inventory",
     "Discover the original unsharded native journey identities",
     "Discover an arbitrary journey subset",
+  ],
+  ["missing standalone renderer", "      - run: pnpm --filter @huhu/web run build", ""],
+  [
+    "standalone renderer only on the first shard",
+    "      - run: pnpm --filter @huhu/web run build",
+    "      - if: matrix.shard == 1\n        run: pnpm --filter @huhu/web run build",
   ],
   ["parallel worker", "pnpm e2e --workers=1", "pnpm e2e --workers=2"],
   ["system credential gate", "HUHU_P6_CODEX_BIN", "HUHU_MCP_KEYRING_ACCEPTANCE"],

@@ -42,40 +42,130 @@ function mountInfiniteSlider(node, {show = false, pixelsPerSecond = 100, speedOn
   }
 
   const track = one('.track'), view = one('.window'), group = one('.set');
-  const copy = group.cloneNode(true);
-  copy.setAttribute('aria-hidden','true');
-  copy.inert = true;
-  track.append(copy);
   const control = one('button');
-  let loop, width, hover = false, paused = false;
-  function sync() {
-    control.setAttribute('aria-pressed',String(paused));
+  let loop = null, clones = [], width = 0, viewWidth = 0;
+  let hover = false, focused = false, paused = true, visible = true;
+  let rateFrame = null, currentRate = 1;
+
+  function clearClones() {
+    clones.forEach(c => c.remove());
+    clones = [];
+  }
+  function ensureClones(groupW, viewW) {
+    const needed = groupW > 0 ? Math.max(1, Math.ceil(viewW / groupW)) : 1;
+    if (clones.length === needed) return;
+    clearClones();
+    for (let i = 0; i < needed; i++) {
+      const copy = group.cloneNode(true);
+      copy.setAttribute('aria-hidden', 'true');
+      copy.inert = true;
+      track.append(copy);
+      clones.push(copy);
+    }
+  }
+  function targetRate() {
+    const active = (hover || focused) ? speedOnHover : pixelsPerSecond;
+    return Math.max(0, active / pixelsPerSecond / speed());
+  }
+  function syncButton() {
+    if (!control) return;
+    control.disabled = reduce.matches;
+    control.setAttribute('aria-pressed', String(paused));
+    control.setAttribute('aria-label', paused ? '继续滚动' : '暂停滚动');
+  }
+  function rampRate(immediate = false) {
+    cancelAnimationFrame(rateFrame);
+    rateFrame = null;
     if (!loop) return;
-    loop.updatePlaybackRate((hover ? speedOnHover : pixelsPerSecond)/pixelsPerSecond/speed());
-    if (paused) loop.pause();
-    else loop.play();
+    const goal = targetRate();
+    if (paused || !visible) {
+      loop.pause();
+      return;
+    }
+    if (goal <= .001 && (immediate || reduce.matches)) {
+      currentRate = 0;
+      loop.pause();
+      return;
+    }
+    loop.play();
+    if (immediate || reduce.matches) {
+      currentRate = goal;
+      loop.updatePlaybackRate(goal);
+      return;
+    }
+    const from = currentRate || .02;
+    const startTime = performance.now();
+    const duration = 220 * speed();
+    function tick(now) {
+      if (!loop || paused) { rateFrame = null; return; }
+      const t = Math.min(1, Math.max(0, (now - startTime) / duration));
+      const eased = 1 - Math.pow(1 - t, 3);
+      currentRate = from + (goal - from) * eased;
+      if (t >= 1 && goal <= .001) {
+        currentRate = 0;
+        loop.pause();
+        rateFrame = null;
+        return;
+      }
+      loop.updatePlaybackRate(Math.max(.01, currentRate));
+      if (t < 1) rateFrame = requestAnimationFrame(tick);
+      else rateFrame = null;
+    }
+    rateFrame = requestAnimationFrame(tick);
+  }
+  function sync(immediate = false) {
+    syncButton();
+    rampRate(immediate);
   }
   function start(reset = false) {
     const progress = reset ? 0 : loop?.effect.getComputedTiming().progress || 0;
+    cancelAnimationFrame(rateFrame);
+    rateFrame = null;
     loop?.cancel();
     loop = null;
     width = group.getBoundingClientRect().width;
-    if (reduce.matches || !width) return;
+    viewWidth = view.getBoundingClientRect().width;
+    if (reduce.matches || !width) {
+      clearClones();
+      syncButton();
+      return;
+    }
+    ensureClones(width, viewWidth);
     view.scrollLeft = 0;
-    const duration = width*1000/pixelsPerSecond;
-    const frames = [{transform:'translateX(0)'},{transform:'translateX(-50%)'}];
-    loop = track.animate(reverse ? frames.reverse() : frames,{duration,iterations:Infinity});
-    loop.currentTime = progress*duration;
-    sync();
+    const duration = width * 1000 / pixelsPerSecond;
+    const frames = [{transform:'translateX(0)'}, {transform:'translateX(' + (-width) + 'px)'}];
+    loop = track.animate(reverse ? frames.reverse() : frames, {duration, iterations:Infinity});
+    loop.currentTime = progress * duration;
+    currentRate = targetRate();
+    sync(true);
   }
-  const resize = new ResizeObserver(()=>{
-    if (group.getBoundingClientRect().width!==width) start();
+  const resize = new ResizeObserver(() => {
+    const nextW = group.getBoundingClientRect().width;
+    const nextV = view.getBoundingClientRect().width;
+    if (nextW !== width || nextV !== viewWidth) start();
   });
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync(true);
+  });
+  observer.observe(view);
+  cleanup(() => observer.disconnect());
   resize.observe(group);
-  cleanup(()=>{ resize.disconnect(); loop?.cancel(); copy.remove(); });
-  on(view,'pointerenter',()=>{ hover = true; sync(); });
-  on(view,'pointerleave',()=>{ hover = false; sync(); });
-  on(control,'click',()=>{ paused = !paused; sync(); });
+  resize.observe(view);
+  cleanup(() => {
+    resize.disconnect();
+    cancelAnimationFrame(rateFrame);
+    rateFrame = null;
+    loop?.cancel();
+    clearClones();
+  });
+  on(view, 'pointerenter', () => { hover = true; sync(); });
+  on(view, 'pointerleave', () => { hover = false; sync(); });
+  on(view, 'focusin', () => { focused = true; sync(); });
+  on(view, 'focusout', e => {
+    if (!view.contains(e.relatedTarget)) { focused = false; sync(); }
+  });
+  if (control) on(control, 'click', () => { paused = !paused; sync(true); });
   function changeTempo() { sync(); }
   function changeMotion() { start(true); }
   function play() { paused = false; start(true); }

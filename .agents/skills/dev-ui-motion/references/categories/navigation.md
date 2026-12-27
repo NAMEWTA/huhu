@@ -5,7 +5,7 @@
 
 移过项目时底色在不同宽度的按钮之间滑动，点击锁定，移出恢复已选项。
 
-AnimatedBackground Animated Background 分段控件 标签 背景 滑块 悬停 点击 高亮 animated tabs
+分段切换 列表 网格 滑动指示器 AnimatedBackground Animated Background 分段控件 标签 背景 滑块 悬停 点击 高亮 animated tabs
 
 [打开演示](../../assets/components/navigation/animated-background/index.html) · `animated-background`
 
@@ -40,6 +40,22 @@ Dock 底栏 导航 图标邻近放大 macOS dock magnification
 底部导航 底栏 标签栏 选项卡 分段控件 切换 相邻 跨项 回弹 荧光绿 胶囊 流动导航 液态导航 tab bar fluid tabs gooey navigation
 
 [打开演示](../../assets/components/navigation/fluid-tab-bar/index.html) · `fluid-tab-bar`
+
+## [汉堡菜单叉号变形](../../assets/components/navigation/menu-cross/guide.md)
+
+三条水平菜单线收拢至中轴、中线淡出，上下两线伴随轻盈过冲旋成关闭叉号。
+
+菜单 汉堡菜单 关闭 图标变形 导航切换 menu cross hamburger close
+
+[打开演示](../../assets/components/navigation/menu-cross/index.html) · `menu-cross`
+
+## [弹性分页指示点](../../assets/components/navigation/page-dots/guide.md)
+
+四页指示点切换时高亮胶囊随跨越距离弹性伸长滑向目标页，再顺滑收束为标准指示条。
+
+分页指示 轮播页码 指示点 弹性胶囊 导航 page dots pagination indicator
+
+[打开演示](../../assets/components/navigation/page-dots/index.html) · `page-dots`
 
 ## [工具栏展开面板](../../assets/components/navigation/toolbar-expandable/guide.md)
 

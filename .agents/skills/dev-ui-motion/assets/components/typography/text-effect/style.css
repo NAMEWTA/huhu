@@ -10,18 +10,17 @@ body:has(.mp-tools:not([hidden])) .mp-stage { bottom:56px; }
   color:#202127;
   font:400 clamp(10px,min(3.6cqw,5.35cqh),24px)/1.45 system-ui, "Microsoft YaHei", sans-serif;
   &, & * { box-sizing:border-box; }
-  & button, & input { color:inherit; font:inherit; }
-  & button { display:inline-flex; align-items:center; justify-content:center; border:0; background:none; padding:0; cursor:pointer; }
-  & button:disabled { cursor:default; }
+  & button { display:inline-flex; align-items:center; justify-content:center; border:0; background:none; padding:0; color:inherit; font:inherit; cursor:pointer; }
   & :focus-visible { outline:2px solid #4689ff; outline-offset:3px; }
-  & svg { display:block; flex:none; }
-  & svg:not(.art) { width:1.25em; height:1.25em; }
   text-align:center;
   & .text { display:block; font:500 2em/1.4 Georgia,"Songti SC",serif; text-align:center; margin:auto; }
   & .text span { display:inline-block; white-space:pre; }
   & div { display:flex; justify-content:center; gap:.5em; margin-top:1.8em; }
-  & [data-by] { padding:.55em 1.1em; border-radius:2em; font-size:.86em; background:#fff; }
-  & [aria-pressed=true] { background:#202733; color:white; }
+  & [data-by] { padding:.55em 1.15em; border-radius:2em; font-size:.86em; background:#fff; border:1px solid #20273316; box-shadow:0 .14em .4em #2027330d; transition:background-color calc(.18s * var(--mp-rate,1)) ease,color calc(.18s * var(--mp-rate,1)) ease,border-color calc(.18s * var(--mp-rate,1)) ease,transform calc(.12s * var(--mp-rate,1)) cubic-bezier(.22,1,.36,1),box-shadow calc(.18s * var(--mp-rate,1)) ease; }
+  & [data-by]:hover { background:#faf8f4; border-color:#2027332e; box-shadow:0 .22em .65em #20273314; }
+  & [data-by]:active { transform:scale(.95); }
+  & [aria-pressed=true] { background:#202733; color:white; border-color:#202733; box-shadow:0 .25em .75em #20273329; }
+  & [aria-pressed=true]:hover { background:#2c3545; border-color:#2c3545; }
 }
 @media (prefers-reduced-motion:reduce) {
   .mp-text-effect, .mp-text-effect * { animation:none !important; transition:none !important; }

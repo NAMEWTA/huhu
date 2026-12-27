@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>3D 气泡象限散点矩阵</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="bqc-demo">
+    <div class="bqc-stage">
+      <!-- @part bubble-quadrant-chart -->
+      <section class="bqc-card" lang="en" aria-label="Keyword effort against reward 3D bubble quadrant chart">
+        <header class="bqc-head">
+          <div class="bqc-title-group">
+            <div class="bqc-title-row">
+              <strong>Effort against reward</strong>
+              <span class="bqc-pill" data-easy-count>6 easy wins</span>
+            </div>
+            <span class="bqc-meta">Bigger spheres mean higher value per click</span>
+          </div>
+          <div class="bqc-tabs" role="tablist" aria-label="Keyword group">
+            <button type="button" role="tab" data-tab="ideas" aria-selected="true" tabindex="0">Ideas</button>
+            <button type="button" role="tab" data-tab="questions" aria-selected="false" tabindex="-1">Questions</button>
+            <button type="button" role="tab" data-tab="saved" aria-selected="false" tabindex="-1">Saved</button>
+          </div>
+        </header>
+
+        <div class="bqc-wrap" tabindex="0" role="slider" aria-label="Inspect keyword bubbles" aria-valuemin="1" aria-valuemax="12" aria-valuenow="4" aria-valuetext="tankless install">
+          <svg class="bqc-svg" viewBox="0 0 460 212" aria-hidden="true"></svg>
+          <div class="bqc-tip" hidden data-btip>
+            <div class="bqc-tip-name" data-b-name>tankless install</div>
+            <div class="bqc-tip-row"><i></i><span>Searches</span><strong data-b-searches>2,500</strong></div>
+            <div class="bqc-tip-row"><i></i><span>Difficulty</span><strong data-b-diff>25</strong></div>
+            <div class="bqc-tip-row"><i></i><span>Per click</span><strong data-b-cpc>$31</strong></div>
+          </div>
+        </div>
+
+        <div class="bqc-legend" aria-hidden="true">
+          <span><i class="bqc-sw-easy"></i>Easy win</span>
+          <span><i class="bqc-sw-mid"></i>Takes work</span>
+          <span><i class="bqc-sw-hard"></i>Hard</span>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="bqc-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

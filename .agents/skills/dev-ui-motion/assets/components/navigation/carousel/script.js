@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountCarousel(node, {show = false, initialIndex = 0, disableDrag = false} = {}) {
+function mountCarousel(node, {show = false, initialIndex = 0, disableDrag = false, onChange = () => {}} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,49 +41,75 @@ function mountCarousel(node, {show = false, initialIndex = 0, disableDrag = fals
 
   const view = one('.viewport'), strip = one('.strip');
   const pages = all('figure'), dots = all('.dot');
-  const prev = one('button:first-child'), next = one('button:last-child');
-  let index = 0, pointer, start;
-  function select(i) {
-    index = Math.max(0,Math.min(pages.length-1,i));
-    strip.style.transition = '';
-    strip.style.transform = 'translateX('+(-100*index)+'%)';
-    prev.disabled = index===0;
-    next.disabled = index===pages.length-1;
-    dots.forEach((el,k)=>el.setAttribute('aria-current',String(k===index)));
-    pages.forEach((el,k)=>el.inert = k!==index);
+  const prev = one('.arrows button:first-child'), next = one('.arrows button:last-child');
+  let index = -1, pointer = null, startX = 0, lastX = 0, lastTime = 0, velocity = 0, viewWidth = 0, startOffset = 0;
+
+  function select(i, notify = true, instant = false) {
+    const clamped = Math.max(0, Math.min(pages.length - 1, i));
+    const changed = index !== clamped;
+    index = clamped;
+    strip.style.transition = instant ? 'none' : '';
+    strip.style.transform = 'translateX(' + (-100 * index) + '%)';
+    if (instant) {
+      strip.getBoundingClientRect();
+      strip.style.transition = '';
+    }
+    if (prev) prev.disabled = index === 0;
+    if (next) next.disabled = index === pages.length - 1;
+    dots.forEach((el, k) => el.setAttribute('aria-current', String(k === index)));
+    pages.forEach((el, k) => { el.inert = k !== index; });
+    if (notify && changed) onChange(index);
   }
-  on(prev,'click',()=>select(index-1));
-  on(next,'click',()=>select(index+1));
-  dots.forEach((el,i)=>on(el,'click',()=>select(i)));
-  on(node,'keydown',e=>{
-    if (e.key!=='ArrowLeft' && e.key!=='ArrowRight') return;
+  if (prev) on(prev, 'click', () => select(index - 1));
+  if (next) on(next, 'click', () => select(index + 1));
+  dots.forEach((el, i) => on(el, 'click', () => select(i)));
+  on(node, 'keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    select(index+(e.key==='ArrowLeft' ? -1 : 1));
+    select(index + (e.key === 'ArrowLeft' ? -1 : 1));
   });
-  on(view,'pointerdown',e=>{
-    if (disableDrag || pointer!=null || e.button!==0) return;
+  on(view, 'pointerdown', e => {
+    if (disableDrag || pointer != null || e.button !== 0) return;
     pointer = e.pointerId;
-    start = e.clientX;
+    startX = lastX = e.clientX;
+    lastTime = performance.now();
+    velocity = 0;
+    viewWidth = view.getBoundingClientRect().width || 1;
+    // 按下时接住正在滑动的画面，避免先跳到上一轮的目标页。
+    startOffset = new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41;
+    strip.style.transform = 'translateX(' + startOffset + 'px)';
     view.setPointerCapture(pointer);
     strip.style.transition = 'none';
   });
-  on(view,'pointermove',e=>{
-    if (pointer!==e.pointerId) return;
-    strip.style.transform = 'translateX(calc('+(-100*index)+'% + '+((e.clientX-start)*.28)+'px))';
+  on(view, 'pointermove', e => {
+    if (pointer !== e.pointerId) return;
+    const now = performance.now();
+    const dt = now - lastTime;
+    if (dt > 0) velocity = (e.clientX - lastX) / dt;
+    lastX = e.clientX;
+    lastTime = now;
+    const delta = e.clientX - startX;
+    const minPos = -(pages.length - 1) * viewWidth;
+    let pos = startOffset + delta;
+    if (pos > 0) pos *= .28;
+    else if (pos < minPos) pos = minPos + (pos - minPos) * .28;
+    strip.style.transform = 'translateX(' + pos.toFixed(2) + 'px)';
   });
   function finish(e) {
-    if (pointer!==e.pointerId) return;
+    if (pointer !== e.pointerId) return;
     pointer = null;
-    const delta = e.type==='pointerup' ? e.clientX-start : 0;
-    select(index-(Math.abs(delta)>=10 ? Math.sign(delta) : 0));
+    const delta = e.type === 'pointerup' ? e.clientX - startX : 0;
+    const threshold = viewWidth * .18;
+    const flick = performance.now() - lastTime < 100 && Math.abs(delta) >= 24 && Math.abs(velocity) >= .45 && Math.sign(velocity) === Math.sign(delta);
+    select(index - (Math.abs(delta) >= threshold || flick ? Math.sign(delta) : 0));
   }
-  for (const type of ['pointerup','lostpointercapture','pointercancel']) on(view,type,finish);
-  cleanup(()=>{
-    if (pointer!=null && view.hasPointerCapture(pointer)) view.releasePointerCapture(pointer);
+  for (const type of ['pointerup', 'lostpointercapture', 'pointercancel']) on(view, type, finish);
+  cleanup(() => {
+    if (pointer != null && view.hasPointerCapture(pointer)) view.releasePointerCapture(pointer);
     strip.style.transition = '';
   });
-  select(initialIndex);
-  function play() { select((index+1)%pages.length); }
+  select(initialIndex, false, true);
+  function play() { select((index + 1) % pages.length); }
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

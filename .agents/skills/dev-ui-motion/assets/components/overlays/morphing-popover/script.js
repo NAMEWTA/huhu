@@ -39,33 +39,37 @@ function mountMorphingPopover(node, {show = false} = {}) {
   }
 
   const launch = one('.launch'), panel = one('section'), input = one('textarea');
-  function setOpen(open,focus = true) {
-    node.classList.toggle('open',open);
-    launch.setAttribute('aria-expanded',String(open));
+  const close = one('.close'), save = one('.save');
+  if (!panel.id) panel.id = 'mp-mp-' + Math.random().toString(36).slice(2, 7);
+  launch.setAttribute('aria-controls', panel.id);
+  function setOpen(open, focus = true) {
+    node.classList.toggle('open', open);
+    launch.setAttribute('aria-expanded', String(open));
     launch.inert = open;
     panel.inert = !open;
-    if (focus) (open ? input : launch).focus({preventScroll:true});
+    if (focus) (open ? (input || close || panel) : launch).focus({preventScroll:true});
   }
-  on(launch,'click',()=>setOpen(true));
-  on(one('.close'),'click',()=>setOpen(false));
-  on(one('.save'),'click',()=>{
-    one('span').textContent = input.value.trim() ? '改便签' : '写便签';
-    node.dispatchEvent(new CustomEvent('notechange',{detail:input.value,bubbles:true}));
+  on(launch, 'click', () => setOpen(true));
+  if (close) on(close, 'click', () => setOpen(false));
+  if (save) on(save, 'click', () => {
+    const label = one('.launch span');
+    if (label && input) label.textContent = input.value.trim() ? '改便签' : '写便签';
+    node.dispatchEvent(new CustomEvent('notechange', {detail:input ? input.value : '', bubbles:true}));
     setOpen(false);
   });
-  on(document,'pointerdown',e=>{
-    if (!panel.inert && !e.composedPath().includes(node)) setOpen(false,false);
+  on(document, 'pointerdown', e => {
+    if (!panel.inert && !e.composedPath().includes(node)) setOpen(false, false);
   });
-  on(node,'keydown',e=>{
-    if (!panel.inert && e.key==='Escape' && !e.isComposing) {
+  on(node, 'keydown', e => {
+    if (!panel.inert && e.key === 'Escape' && !e.isComposing) {
       e.preventDefault();
       e.stopPropagation();
       setOpen(false);
     }
   });
-  function play() { setOpen(panel.inert,false); }
-  setOpen(false,false);
-  cleanup(()=>setOpen(false,false));
+  function play() { setOpen(panel.inert, false); }
+  setOpen(false, false);
+  cleanup(() => setOpen(false, false));
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>六瓣状态分布</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="pf-demo">
+    <div class="pf-stage">
+      <!-- @part petal-funnel -->
+      <section class="pf-board" data-theme="dark" lang="en" aria-label="Radial six-petal conversion funnel">
+        <header class="pf-head">
+          <div class="pf-brand">
+            <strong>Status distribution</strong>
+            <span class="pf-green-pill" data-funnel-pill>76% active</span>
+          </div>
+          <div class="pf-actions">
+            <div class="pf-seg" role="group" aria-label="Period">
+              <button type="button" data-period="all" aria-pressed="true">All time</button>
+              <button type="button" data-period="q4" aria-pressed="false">Q4</button>
+            </div>
+            <button type="button" class="pf-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <div class="pf-card">
+          <div class="pf-body">
+            <div class="pf-svg-wrap">
+              <svg class="pf-svg" viewBox="0 0 240 240" role="img" aria-label="Six-petal radial conversion breakdown"></svg>
+            </div>
+            <div class="pf-info" aria-live="polite">
+              <div class="pf-eyebrow">
+                <i class="pf-swatch" data-swatch aria-hidden="true"></i>
+                <span data-eyebrow>All statuses</span>
+              </div>
+              <div class="pf-big">
+                <strong data-funnel-num>125</strong>
+                <span data-funnel-unit>consults</span>
+              </div>
+              <div class="pf-label" data-funnel-label>76% active</div>
+              <div class="pf-note" data-funnel-note>95 of 125 qualified or scheduled</div>
+              <div class="pf-pills" data-pills role="group" aria-label="Status shortcuts"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="pf-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

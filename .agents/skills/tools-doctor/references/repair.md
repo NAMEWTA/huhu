@@ -18,7 +18,7 @@ git rev-parse --path-format=absolute --git-common-dir
 
 - 分别读取零分隔的工作树清单和该公共 Git 目录下 `worktrees/*/gitdir` 的反向登记。将相对指针按其所在目录解析，核对目标检出的 `.git` 指针、绝对位置及真实目录身份。正向清单没命中也要查反向记录。失效登记保留原路径，核实是否涉及本次范围。
 - 即使当前根不是 Git 仓库，也要查拟搬目录内的检出，尤其 dev 的 `worktree/<检出>/.git` 和外仓指针。Windows 盘符别名、不同挂载下的相同子路径要借实际检出和反向指针交叉判断。登记命中、核对失败或信息矛盾时，保留涉及的工作树并交 `dev-worktree` 或原负责人处理。核实外仓授权后用安装参数 `--worktree-owner <主检出>` 交给 Git 迁移。严禁直接搬工作树、手改或删除登记来消除报错。
-- 在资料进入新位置前，保留旧位置保护并确认新位置的实际保护。项目根 `.gitignore` 要覆盖 `/temp/skills-hub/`（含 `worktree/` 和 `backups/`） 和使用 Home 时的 `/.agents/skills-hub/home/local.json`。Home 托管块中的网站缓存、贡献数据、ops 的 `env.md` 和已有用户规则同样逐项检查。只补缺少的适用项，保留注释、顺序、BOM、换行和用户否定项。
+- 在资料进入新位置前，保留旧位置保护并确认新位置的实际保护。项目根 `.gitignore` 要覆盖 `/temp/skills-hub/`（含 `worktree/` 和 `backups/`） 和使用 Home 时的本机映射文件。Home 托管块中的网站缓存、贡献数据、ops 的 `env.md` 和已有用户规则同样逐项检查。只补缺少的适用项，保留注释、顺序、BOM、换行和用户否定项。
 - 对实际新旧路径分别执行 `git check-ignore -v --no-index -- <路径>` 和 `git ls-files -- <路径>`，区分命中、显式例外和已经被跟踪。忽略不会撤销跟踪，若秘密暴露风险未排除，保持原安全位置并说明影响。无 Git 时核对本地规则并说明实际匹配未验证。
 
 ## 逐项确定目标

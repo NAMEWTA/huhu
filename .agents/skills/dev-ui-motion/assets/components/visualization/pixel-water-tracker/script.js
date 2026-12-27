@@ -1,7 +1,7 @@
 /* @part waterline-digits */
-function drawWaterDigits(ctx, liters, line, clip) {
+function drawWaterDigits(ctx, liters, line, clip, maxLiters = 2) {
   // 每 50 ml 翻动变化的位。上下两次绘字共用切过水面的同一个像素路径。
-  const units = Math.min(40, Math.max(0, liters * 20));
+  const units = Math.min(Math.max(40, Math.round(maxLiters * 20)), Math.max(0, liters * 20));
   const before = (Math.floor(units) / 20).toFixed(2);
   const after = (Math.ceil(units) / 20).toFixed(2);
   const mix = Math.min(1, Math.max(0, (units % 1 - .24) / .52));
@@ -43,8 +43,10 @@ function drawWaterDigits(ctx, liters, line, clip) {
   }
   ctx.save();
   write('#0a1c50');
-  ctx.clip(clip);
-  write('#ffdf42');
+  if (liters > 0) {
+    ctx.clip(clip);
+    write('#ffdf42');
+  }
   ctx.restore();
 }
 /* @end */
@@ -59,12 +61,14 @@ function mountPixelTank(canvas) {
   const bitmap = pixels.createImageData(90,100);
   const line = new Array(90);
   const colors = [[244,214,64],[255,255,245],[105,205,225],[26,88,198],[11,30,80]];
+  const hexColors = ['#f4d640','#fffef6','#6bd1e6','#1958c6','#0b1e50'];
   const bayer = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   let last = [1.25,{}];
   function draw(liters, options = {}) {
     last = [liters,options];
-    const {time = 0, tilt = 0, pour = 0, impact = 0, drain = 0, splash = 0} = options;
-    const level = 100 - Math.max(0, Math.min(2, liters)) * 32;
+    const {time = 0, tilt = 0, pour = 0, impact = 0, drain = 0, splash = 0, maxLiters = 2} = options;
+    const span = maxLiters > 0 ? maxLiters : 2;
+    const level = 100 - Math.max(0, Math.min(1, liters / span)) * 64;
     const water = new Path2D();
     for (let x = 0; x < 90; x++) {
       const distance = Math.abs(x-67);
@@ -104,7 +108,7 @@ function mountPixelTank(canvas) {
     pixels.putImageData(bitmap,0,0);
     // 水柱、气泡和回吸都以按钮下方第 67 列为中心。
     const fill = (x,y,i,w=1,h=1) => {
-      pixels.fillStyle = ['#f4d640','#fffef6','#6bd1e6','#1958c6','#0b1e50'][i];
+      pixels.fillStyle = hexColors[i];
       pixels.fillRect(Math.round(x),Math.round(y),w,h);
     };
     if (pour > 0) {
@@ -133,7 +137,7 @@ function mountPixelTank(canvas) {
     ctx.setTransform(canvas.width/900,0,0,canvas.height/1000,0,0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(layer,0,0,900,1000);
-    drawWaterDigits(ctx, liters, line, water);
+    drawWaterDigits(ctx, liters, line, water, span);
     ctx.font = '800 34px "Segoe UI",sans-serif';
     ctx.textAlign = 'right';
     for (let tick=1; tick<=8; tick++) {
@@ -145,7 +149,10 @@ function mountPixelTank(canvas) {
       ctx.fillRect(860-(major ? 40 : 22),y-5,major ? 40 : 22,10);
       if (major) {
         ctx.globalAlpha = below ? 1 : .68;
-        ctx.fillText(tick === 8 ? '2 L' : String(tick/4),804,y+11);
+        const mark = tick === 8
+          ? (Number.isInteger(span) ? span : +span.toFixed(1)) + ' L'
+          : String(+(tick * span / 8).toFixed(2));
+        ctx.fillText(mark,804,y+11);
       }
     }
     ctx.globalAlpha = 1;
@@ -166,16 +173,17 @@ function mountPixelTank(canvas) {
 /* @end */
 
 /* @part fish-jump */
-function drawFishJump(canvas, seconds) {
+function drawFishJump(canvas, seconds, waterline = 36) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0,0,90,100);
   if (seconds < 0 || seconds > 2.4) return;
+  const shift = waterline - 36;
   // 前段在水下摆尾上游，越过水线后沿抛物线下落，入水后减速。
   function position(t) {
-    if (t < 1) return [-9+53*t, 65+7*Math.sin(t*3.8)-23.7*t*t];
-    if (t < 1.8) return [44+43*(t-1), 16+131.25*(t-1.4)**2];
+    if (t < 1) return [-9+53*t, 65+shift+7*Math.sin(t*3.8)-23.7*t*t];
+    if (t < 1.8) return [44+43*(t-1), 16+shift+131.25*(t-1.4)**2];
     const u = t-1.8;
-    return [78.4+39*u, 37+73*u-52*u*u];
+    return [78.4+39*u, 37+shift+73*u-52*u*u];
   }
   const [x,y] = position(seconds);
   const [nextX,nextY] = position(seconds+.02);
@@ -202,7 +210,7 @@ function drawFishJump(canvas, seconds) {
     ctx.fillStyle = '#1d64cb';
     for (let j=0; j<5; j++) {
       const t = seconds-1-j*.04;
-      if (t>0 && t<.49) ctx.fillRect(Math.round(42+j*2+t*8),Math.round(36-68*t+141*t*t),1,2);
+      if (t>0 && t<.49) ctx.fillRect(Math.round(42+j*2+t*8),Math.round(waterline-68*t+141*t*t),1,2);
     }
   }
   // 逆向采样到整格可以避免旋转方块之间露缝。
@@ -222,18 +230,32 @@ function drawFishJump(canvas, seconds) {
 /* @end */
 
 /* @part water-tracker */
-function mountWaterTracker(node, {cups = 5, onChange} = {}) {
-  if (!Number.isInteger(cups) || cups < 0 || cups > 8) throw new RangeError('cups');
+function mountWaterTracker(node, {cups = 5, goalCups = 8, cupMl = 250, labels = {}, onChange} = {}) {
+  if (!Number.isInteger(goalCups) || goalCups <= 0) throw new RangeError('goalCups');
+  if (!Number.isFinite(cupMl) || cupMl <= 0) throw new RangeError('cupMl');
+  if (!Number.isInteger(cups) || cups < 0 || cups > goalCups) throw new RangeError('cups');
   const canvas = node.querySelector('.pw-tank');
   const tank = mountPixelTank(canvas);
   const fish = node.querySelector('.pw-fish');
   const add = node.querySelector('.pw-add');
   const undo = node.querySelector('.pw-undo');
   const output = node.querySelector('output');
+  const heading = node.querySelector('.pw-controls strong');
   const caption = node.querySelector('.pw-controls span');
   const events = new AbortController();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = u => Math.min(1,Math.max(0,u));
+  const goalLiters = goalCups * cupMl / 1000;
+  const litersOf = n => n * cupMl / 1000;
+  if (labels.title != null && heading) heading.textContent = labels.title;
+  if (cupMl !== 250 || labels.add != null) {
+    const unitLabel = labels.add ?? (cupMl + ' ml');
+    if (add.lastChild?.nodeType === 3) add.lastChild.textContent = ' ' + unitLabel;
+    add.setAttribute('aria-label', labels.addAria ?? ('Add ' + unitLabel));
+  }
+  if (cupMl !== 250 || labels.undoAria != null) {
+    undo.setAttribute('aria-label', labels.undoAria ?? ('Undo ' + cupMl + ' ml'));
+  }
   const actions = [[.43,1],[1.34,1],[4.77,1],[8.21,-1],[8.65,-1],[9.11,-1]];
   let target, displayed, motion, jump, shake, drag, frame, playback, next;
   function listen(el, name, fn) { el.addEventListener(name,fn,{signal:events.signal}); }
@@ -241,12 +263,14 @@ function mountWaterTracker(node, {cups = 5, onChange} = {}) {
   function tempo() { return playback != null || node.dataset.tempo === 'show' ? 1 : .52; }
 
   function announce() {
-    const left = 8-target;
-    const label = left ? left + (left === 1 ? ' glass' : ' glasses') + ' to go' : 'Goal reached';
+    const left = goalCups - target;
+    const label = left
+      ? (typeof labels.toGo === 'function' ? labels.toGo(left) : labels.toGo ?? (left + (left === 1 ? ' glass' : ' glasses') + ' to go'))
+      : (labels.reached ?? 'Goal reached');
     node.dataset.cups = target;
-    output.textContent = (target/4).toFixed(2) + ' L · ' + label;
+    output.textContent = litersOf(target).toFixed(2) + ' L · ' + label;
     caption.textContent = label;
-    add.setAttribute('aria-disabled',String(target === 8));
+    add.setAttribute('aria-disabled',String(target === goalCups));
     undo.setAttribute('aria-disabled',String(target === 0));
   }
   function release() {
@@ -268,7 +292,7 @@ function mountWaterTracker(node, {cups = 5, onChange} = {}) {
     target = displayed = value;
     node.style.removeProperty('transform');
     node.removeAttribute('data-fish');
-    tank.draw(value/4);
+    tank.draw(litersOf(value), {maxLiters: goalLiters});
     drawFishJump(fish,-1);
     announce();
   }
@@ -278,21 +302,25 @@ function mountWaterTracker(node, {cups = 5, onChange} = {}) {
     const t = (now-motion.start) / motion.speed;
     const ratio = clamp((t-motion.delay)/motion.duration);
     displayed = motion.from + (target-motion.from)*ratio;
-    if (ratio >= 1 && target === 8 && motion.sign > 0 && !jump) {
+    if (ratio >= 1 && target === goalCups && motion.sign > 0 && !jump) {
       jump = {start:motion.start + (motion.delay+motion.duration+.18)*motion.speed, speed:motion.speed};
     }
   }
   function change(sign, now, demo) {
     advance(now);
-    const value = Math.max(0,Math.min(8,target+sign));
+    const value = Math.max(0,Math.min(goalCups,target+sign));
     if (target === value) return;
+    const elapsed = motion ? (now - motion.start) / motion.speed : 0;
     const continuing = motion?.sign === sign && displayed !== target;
+    const remaining = continuing ? Math.max(0, motion.delay - elapsed) : 0;
     target = value;
     jump = null;
     announce();
-    const delay = sign > 0 && !continuing ? .36 : 0;
+    const pourSpan = .36;
+    const delay = sign > 0 ? (continuing ? remaining : pourSpan) : 0;
+    const pourLead = sign > 0 ? pourSpan - delay : 0;
     const duration = Math.abs(target-displayed) * (sign > 0 ? .69 : .48);
-    motion = {sign,start:now,from:displayed,delay,duration,speed:tempo()};
+    motion = {sign,start:now,from:displayed,delay,pourLead,pourSpan,duration,speed:tempo()};
     if (reduced.matches) settle(value);
     else schedule();
     if (!demo) onChange?.(value);
@@ -312,7 +340,7 @@ function mountWaterTracker(node, {cups = 5, onChange} = {}) {
         const [when,sign] = actions[next++];
         change(sign,playback+when,true);
       }
-      if (clock >= 10.78) { settle(5); return; }
+      if (clock >= 10.78) { settle(Math.min(5, goalCups)); return; }
     }
     frame = null;
     advance(now);
@@ -322,7 +350,7 @@ function mountWaterTracker(node, {cups = 5, onChange} = {}) {
       const end = motion.delay+motion.duration;
       const strength = 1-clamp((t-end)/.35);
       if (motion.sign > 0) {
-        pour = (motion.delay ? clamp(t/motion.delay) : 1) * (1-clamp((t-end)/.18));
+        pour = clamp((motion.pourLead + t) / motion.pourSpan) * (1-clamp((t-end)/.18));
         impact = clamp((t-motion.delay+.05)*10)*strength;
         tilt = -3.5*impact;
       } else {
@@ -354,7 +382,7 @@ function mountWaterTracker(node, {cups = 5, onChange} = {}) {
     const splash = clamp(1-Math.abs(age-1.85)/.24);
     if (age >= 2.4) jump = null;
     node.toggleAttribute('data-fish',age>=0 && age<2.4);
-    tank.draw(displayed / 4, {time:playback == null ? now : clock, tilt, pour, impact, drain, splash});
+    tank.draw(litersOf(displayed), {time:playback == null ? now : clock, tilt, pour, impact, drain, splash, maxLiters: goalLiters});
     drawFishJump(fish,age);
     if (motion || jump || shake || playback != null) schedule();
   }

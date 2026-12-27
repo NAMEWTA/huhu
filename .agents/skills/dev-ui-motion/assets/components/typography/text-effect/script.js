@@ -22,16 +22,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountTextEffect(node, {show = false, speedReveal = 1, speedSegment = 1} = {}) {
+function mountTextEffect(node, {show = false, per = 'word', preset, speedReveal = 1, speedSegment = 1} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
   const all = selector => Array.from(node.querySelectorAll(selector));
   const speed = () => show ? 1.55 : 1;
-  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,.85,.28,1)') {
+  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,1,.36,1)') {
     if (reduce.matches) return;
-    return el.animate(frames, {duration:ms*speed(), delay:delay*speed(), easing, fill:'backwards'});
+    return el.animate(frames, {duration:ms * speed(), delay:delay * speed(), easing, fill:'backwards'});
   }
   const chars = text => Array.from(new Intl.Segmenter(undefined, {granularity:'grapheme'}).segment(text), p => p.segment);
   function setTempo(value) {
@@ -45,32 +45,46 @@ function mountTextEffect(node, {show = false, speedReveal = 1, speedSegment = 1}
   }
 
   const text = one('.text');
-  const lines = (text.getAttribute('aria-label') || text.textContent).split('\n');
-  text.setAttribute('aria-label',lines.join('\n'));
-  let by = 'word';
-  function reveal(mode) {
+  const lines = (text.getAttribute('aria-label') || text.textContent).split('\n').map(line => line.trim());
+  text.setAttribute('aria-label', lines.join('\n'));
+  const presets = {
+    scale: {transform:'scale(.3)'},
+    blur: {filter:'blur(8px)', transform:'translateY(18px)'},
+    slide: {transform:'translateY(14px)'},
+    fade: {}
+  };
+  const defaultPreset = {char:'scale', word:'blur', line:'slide'};
+  const staggers = {char:30, word:50, line:100};
+  let by = per;
+  function reveal(mode = by, style = preset) {
     by = mode;
-    all('[data-by]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.by===mode)));
+    all('[data-by]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.by === mode)));
+    for (const effect of text.getAnimations({subtree:true})) effect.cancel();
     const nodes = [];
     for (const line of lines) {
       if (nodes.length) nodes.push(document.createElement('br'));
-      const units = mode==='line' ? [line] : mode==='char' ? chars(line) :
-        Array.from(new Intl.Segmenter('zh',{granularity:'word'}).segment(line),s=>s.segment);
+      const units = mode === 'line' ? [line] : mode === 'char' ? chars(line) :
+        Array.from(new Intl.Segmenter('zh', {granularity:'word'}).segment(line), s => s.segment);
       for (const unit of units) {
         const span = document.createElement('span');
         span.textContent = unit;
+        span.setAttribute('aria-hidden', 'true');
         nodes.push(span);
       }
     }
     text.replaceChildren(...nodes);
-    const initial = {char:{transform:'scale(.3)'},word:{filter:'blur(12px)',transform:'translateY(20px)'},line:{}}[mode];
-    const stagger = {char:30,word:50,line:100}[mode];
-    all('span').forEach((el,i)=>tween(el,[{...initial,opacity:0},{opacity:1,transform:'none',filter:'blur(0px)'}],
-      300/speedSegment,stagger*i/speedReveal));
+    const initial = presets[style ?? defaultPreset[mode]] ?? presets.fade;
+    const stagger = staggers[mode] ?? 50;
+    text.querySelectorAll('span').forEach((el, i) => tween(
+      el,
+      [{...initial, opacity:0}, {opacity:1, transform:'none', filter:'blur(0px)'}],
+      300 / speedSegment,
+      stagger * i / speedReveal
+    ));
   }
   function play() { reveal(by); }
-  all('[data-by]').forEach(b=>on(b,'click',()=>reveal(b.dataset.by)));
-  on(text,'click',play);
+  all('[data-by]').forEach(b => on(b, 'click', () => reveal(b.dataset.by)));
+  on(text, 'click', play);
   play();
 
   setTempo(show);

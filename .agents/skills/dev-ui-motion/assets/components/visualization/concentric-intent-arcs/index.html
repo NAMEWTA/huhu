@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>同心三环意图进度图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="cia-demo">
+    <div class="cia-stage">
+      <!-- @part concentric-intent-arcs -->
+      <section class="cia-card" lang="en" aria-label="Search intent concentric progress arcs">
+        <header class="cia-head">
+          <div class="cia-title-group">
+            <strong>What people want</strong>
+            <span class="cia-meta" data-intent-total>150 ideas by search intent</span>
+          </div>
+          <div class="cia-tabs" role="tablist" aria-label="Keyword group">
+            <button type="button" role="tab" data-tab="ideas" aria-selected="true" tabindex="0">Ideas</button>
+            <button type="button" role="tab" data-tab="questions" aria-selected="false" tabindex="-1">Questions</button>
+            <button type="button" role="tab" data-tab="saved" aria-selected="false" tabindex="-1">Saved</button>
+          </div>
+        </header>
+
+        <div class="cia-body">
+          <div class="cia-ring-box">
+            <svg class="cia-svg" viewBox="0 0 180 180" role="img" aria-label="Concentric intent progress arcs"></svg>
+            <div class="cia-center" aria-live="polite">
+              <strong data-arc-pct>61%</strong>
+              <span data-arc-lbl>Hire</span>
+            </div>
+          </div>
+          <div class="cia-rows" data-arc-rows></div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="cia-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

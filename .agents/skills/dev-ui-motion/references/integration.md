@@ -1,69 +1,83 @@
-# 在项目中复用源码
+# 在项目中复用与迁移源码
 
-## 从用户描述到具体代码
+## 从需求定位到独立源码
 
-把需求拆成用途、触发、前后状态、材质、运动和限定条件。例如“音量滑动时有一颗跟手的光点”先查“光点”与“滑块”。选择直接操控的轨道与发光层，排除时钟和设备联动。只提供图片时，区分画面可见的布局和自己补充的行为。视频需核对初态、变化峰值、终态与反向操作；无法读取的部分说明限制。
+1. 记下控件角色、触发动作、前后业务状态与容器宽度。在[离线画廊](../assets/gallery/index.html)或本技能目录用 `node scripts/motion.mjs search "保存 重试"` 查找。空格分隔的词需同时命中，完整标识优先。
+2. 打开命中目录的 `guide.md`，确认输入、回调、可中断的阶段和业务结果。单片段组件可用 `node scripts/motion.mjs extract submit-ring`。将输出的三段代码分别放进宿主模板、局部样式和脚本，按指南传入实际根节点。
+3. 多片段组件用 `extract 组件名 片段名`，工具按源码顺序合并所需依赖。只需要滚动数字时，用 `node scripts/motion.mjs extract sunrise-time-picker rolling-digits`。同一组件的 `arc-slider` 负责弧形输入。也可以单取[像素粒子](../assets/components/switches/pixel-particle-switch/guide.md)的 `particle-glyph`、[色温弧线](../assets/components/sliders/scene-lighting-panel/guide.md)的 `kelvin-arc` 或[自适应表格](../assets/components/cards/responsive-report-shell/guide.md)的 `adaptive-report-table`。
 
-打开命中的 guide.md，读目录内真实的 index.html、style.css、script.js。整件复用复制组件根节点、必要的图标、组件样式和挂载函数。先在隔离容器运行，再替换宿主数据。网页居中样式、预览背景、回放轨迹和控制栏仅在需要演示时带入。局部复用从片段表中查依赖，工具按文件和源码顺序合并，最外层 HTML 已包含的节点只放一次。提取结果是集成材料，按接法挂载函数。画廊直接引用 `assets/components/` 下的独立页，移植时从对应目录读取或按片段提取。
-
-## 从一组演示里只取一个动作
-
-先记选中格的编号、对象、可见起止和要保留的关系。若有多次循环，对照相同阶段和相反方向。示例中的时长只用于调校演示。目标页面的请求、手势或选中值决定实际节奏。需要判断整页是否适用时将可见事实和未知项交给 `dev-ui-design`。
-
-例如“喜欢第 11 格，给保存按钮用，别动旁边的取消”。在[日常微交互](../assets/components/feedback/everyday-actions/guide.md)里提取 `submit-ring`。保留宿主按钮、焦点和完整点击区域，把收窄、等待环、勾和结果文字放进内部显示层。已有提交函数继续决定等待和结果。若原组件已处理提交，只接绘制逻辑，避免再绑一次点击。用一个未完成的请求停在等待，再分别让它成功和失败。确认点击一次只写一次，取消按钮不移动。
-
-“喜欢第 03 格的计数”先分清意图。点赞属于二态选择，用 `like-burst`。修改购物车数量用 `count-stepper`，连按两次加号应处理两次。只想让金额变动时沿用 `rolling-digits`，保留币种与格式。沿边的亮线可表示活动，缺少真实进度时不从线段长度计算百分比。
-
-## 按交付物选实现
-
-先分清目标是可操作的控件、绘图场景还是导出文件。查项目已有依赖、版本、体积、运行端、离线要求与许可。能用原生实现满足输入、视觉和性能目标时保持零依赖。表中工具供宿主选用，库中示例直接开页即可操作。
-
-| 需要解决的问题 | 适用选择 | 接入时先试 |
+| 查询示例 | 命中组件或片段 | 迁移要点 |
 | --- | --- | --- |
-| 两态强调、少量矢量或多粒子联动 | 原生按钮配 CSS 过渡，需暂停和反转用 Web Animations API（WAAPI）。少量轮廓用 SVG，大量同类图元用 Canvas 和一条帧循环 | 让 DOM 承担命中和读屏。检查动画取消、像素密度、局部重绘和静止停帧。按[进度与接管](motion-techniques.md)处理拖动 |
-| AI 助手的工具状态、审批或运行列表 | affectUI 的单文件 React 组件适合已有相容宿主。核对实际组件的属性、版本、样式、授权与替代入口 | 先接一条真实事件。无所需运行条件时，在原组件上复用下方的状态映射 |
-| 布局共享、进出场、手势已有框架处理 | Motion。沿用宿主的布局标识、手势和卸载机制 | 试列表重排后焦点与键值是否仍指向原对象，防止 CSS 和库同时写 transform |
-| 多个元素和路径按节拍错峰 | Anime.js。统一安排多个目标的时间偏移 | 把选择器限制在实例内。重播前停旧编排，核对路由切换后没有遗留样式 |
-| 指标、跟随光点的目标不断变化 | Ola。事件写目标，绘制帧读当前值 | 连续改目标时看轨迹是否平滑。拖动热区直接跟手，对数量、价格仍按真实值提交和播报 |
-| 宿主自己渲染，只需数值补间 | Shifty。由调用方显式控制一段补间的进度、取消和串联 | 检查恢复时的起点及取消后的回调，避免再启一个独立时钟 |
-| 已有 CreateJS 场景，要串联等待、属性和回调 | TweenJS。跟随场景时间线 | 核对暂停、覆盖旧目标和解除时钟监听。跨过回调帧不能重复写业务数据 |
-| 播放设计师交付的矢量动画数据 | Lottie Web。先核对素材、字体、渲染器和可播放分段 | 断网试资源完整性。只在相应业务状态循环，卸载销毁播放器，减少动效选可读静帧 |
-| 共享二维路径和形状 | Two.js。需要在 SVG、Canvas 或 WebGL 间选渲染端时考虑 | 对照变换原点、线宽、遮罩和清晰度。单个图标优先内联 SVG |
-| 大量独立对象需要命中、拖放或变换 | Konva。将交互图层与静态图层分开 | 试缩放后指针坐标、拖出舞台、触摸取消和键盘等价操作，装饰层关闭命中 |
-| 深度、视角和遮挡决定结果 | LUME。用元素组织空间场景 | 试视口变化、低性能设备和资源释放。轻微倾斜可用二维变换，准备无三维能力时的平面入口 |
-| 按帧合成产品演示视频 | Remotion。相应 skills 用于指导项目创作，渲染由项目工具承担 | 由帧号和帧率算进度，锁定字体与数据。随机定位同一帧应得到相同画面 |
-| 旁白同步的矢量讲解 | Motion Canvas。将动作与讲解时间点配对 | 试听停顿、转场及音画同步，导出后核对时长和分辨率 |
-| 数学图形、公式与推导视频 | Manim。按数学对象组织场景 | 先试公式字体和对象对应关系，再看缩小后能否区分推导步骤 |
-| 编码短循环 GIF | gifenc。将已画好的帧量化、建立调色板并写入索引 | 试全局与分帧调色板，检查暗色带、透明边、帧延迟和首尾接缝。导出物无法验证真实触控 |
+| `保存 重试` / `提交 失败` | `buttons/submit-ring` | 保留外层按钮尺寸与焦点，接入真实 Promise `run(signal)`，拒绝后原位重试。 |
+| `点赞 计数` / `赞同 加一` | `buttons/like-burst` / `buttons/thumb-plus` | 用真实业务点赞状态与计数替换样例 `base`，高频购物车数量改用 `inputs/count-stepper`。 |
+| `验证码 粘贴` / `显示密码` | `inputs/otp-entry` / `inputs/reveal-password` | 保持单输入框处理选区与粘贴，切明文保留选区且失焦自动掩码。 |
+| `撒花 领取` / `导出 轻提示` | `feedback/claim-burst` / `feedback/export-action-toast` | 真实接口成功后才触发庆祝粒子或 Toast，高频日常操作克制撒花。 |
+| `拖动 时间` / `数字滚动` | `sunrise-time-picker` (`arc-slider` / `rolling-digits`) 或 `typography/flow-counter` | 分清连续指针位置、吸附规则与最终提交值；千分位分隔符不随数字滚动。 |
+| `斜纹 阈值` / `六瓣状态分布` | `visualization/hatched-threshold-chart` / `visualization/petal-funnel` | 通过 `options` 传入真实数据，保留实例唯一 SVG ID 与键盘擦洗。 |
 
-## 将单文件组件接入产品
+## 按反馈时机选组件
 
-1. 查宿主已安装的文件、类型、事件和使用限制。单文件内含样式的 React 组件仍需要匹配的 React 运行环境。沿用项目样式变体，按公开属性接入，不依赖额外全局样式、内部选择器或演示数据。本库迁移时把所需标记、局部样式和挂载逻辑一起带走，隔离类名与实例，避免外层再包一套卡片、阴影和焦点环。
-2. 让宿主事件决定视图。等待首段内容时只显示已知阶段，首段到达或请求失败就收起等待。工具按调用 ID 关联参数、执行和结果，批准与拒绝保留在原处，另等执行完成。树形运行按父 ID 组装，每个节点只报自身耗时与费用，核对单位和并行重叠。拒绝、停止和重试要接实际回调。未接通时不放可点的假操作。
-3. 同一条消息、面板或输入区保留一个主要动效。新旧状态在同一槽位交替，去掉被替换的加载器和重复数字。检查废弃样式是否仍被其他调用方使用。营销页的循环背景不要移到审批或高频工具区。
-4. 在现有主题入口映射组件实际读取的语义变量。先查颜色值格式，完整颜色直接传，裸 HSL 通道用 `hsl()` 包装。文字、表面、主色与前景、边框、焦点、警告和失败各自映射，字体、圆角、阴影与缓动沿用项目值。只有确定的值才覆盖。若深色切换发生在子树，在该子树重设映射，避免继承根节点已经算好的浅色值。
+先标出动作发生、等待响应和结果生效三个时刻。每个时刻优先给出一个明确的反馈。
 
-例如组件读取 `--aui-ink` 等变量时，在项目现有的主题选择器上接入。核对明暗两套实际计算值。正文与表面对比至少 4.5 比 1，焦点与相邻背景至少 3 比 1。
+| 交互时刻 | 推荐独立组件 | 避坑提醒 |
+| --- | --- | --- |
+| 指针悬停、聚焦预告 | [气泡提示](../assets/components/overlays/hint-bubble/guide.md)、[归档纸片落箱](../assets/components/buttons/archive-drop/guide.md)、[磁吸按钮](../assets/components/buttons/magnetic/guide.md)、[指针聚光](../assets/components/cards/spotlight/guide.md) | 仅移入不得触发真实写入，浮层不能遮挡下一次点击。 |
+| 按下、切换、选择 | [触点水波](../assets/components/feedback/tap-ripple/guide.md)、[弹性拉伸开关](../assets/components/switches/stretch-switch/guide.md)、[共享滑动底色](../assets/components/navigation/animated-background/guide.md)、[液滴跃迁玻璃导航](../assets/components/navigation/droplet-ripple-dock/guide.md) | 快速连点必须从当前显示帧无缝反转或重定向，不得排队卡死。 |
+| 表单输入、校验与排序 | [输错抖动](../assets/components/inputs/error-shake/guide.md)、[验证码输入](../assets/components/inputs/otp-entry/guide.md)、[密码显隐](../assets/components/inputs/reveal-password/guide.md)、[拖拽排序](../assets/components/gestures/drag-reorder/guide.md)、[日历区间](../assets/components/date-time/date-range/guide.md) | 抖动必须搭配可见错误文案；拖拽放下才提交顺序并支持 `Esc` 取消。 |
+| 等待内容、上传与异步提交 | [骨架扫光](../assets/components/progress/skeleton-swap/guide.md)、[四点弹跳](../assets/components/progress/bounce-loader/guide.md)、[门户滚动加载球](../assets/components/progress/rolling-logo-loader/guide.md)、[环形上传](../assets/components/progress/upload-circle/guide.md)、[点阵上传](../assets/components/progress/matrix-upload/guide.md)、[提交收缩环](../assets/components/buttons/submit-ring/guide.md) | 未知传输量不虚报百分比；100% 传输不等于服务端已确认成功。 |
+| 结果确认与轻量提示 | [领取撒花](../assets/components/feedback/claim-burst/guide.md)、[复制上滚](../assets/components/buttons/copy-roll/guide.md)、[发送飞箭](../assets/components/buttons/send-arrow/guide.md)、[导出轻提示](../assets/components/feedback/export-action-toast/guide.md)、[面容扫描](../assets/components/feedback/face-scan/guide.md) | 取消或重挂后必须废弃迟到的旧 Promise 结果，防止误触发成功态。 |
+| 数值、金额与文字呈现 | [逐位进位滚轮](../assets/components/typography/flow-counter/guide.md)、[月付年付价格切换](../assets/components/switches/price-switch/guide.md)、[弹簧数值](../assets/components/typography/animated-number/guide.md)、[字素打字机](../assets/components/typography/typewriter/guide.md)、[分段显现](../assets/components/typography/text-effect/guide.md) | 数字列统一 `tabular-nums`，读屏播报格式化终值而非中间跳变帧。 |
+| 展开浮层与内容换场 | [重叠头像展开](../assets/components/lists/avatar-fan/guide.md)、[详情展收卡](../assets/components/cards/disclosure/guide.md)、[按钮展开编辑浮层](../assets/components/overlays/morphing-popover/guide.md)、[共享元素详情弹窗](../assets/components/overlays/morphing-dialog/guide.md)、[内容面板换场](../assets/components/transitions/transition-panel/guide.md) | 保留元素身份、键盘焦点陷阱与关闭后的焦点归还。 |
+| 仪表盘图表与响应表格 | [仪表盘与数据可视化微动效](dashboard-motion.md) 中的 20 个图表、指标与反馈组件，以及[三端容器响应报表台](../assets/components/cards/responsive-report-shell/guide.md) | 优先用 `@container` 驱动宽/中/窄重排，不为窄侧栏绑定全局视口断点。 |
 
-```css
-:root, [data-theme="dark"] {
-  --aui-ink: var(--foreground);
-  --aui-surface: var(--background);
-  --aui-primary: var(--primary);
-  --aui-on-primary: var(--primary-foreground);
-  --aui-focus: var(--ring);
+## 框架接入与原生挂载
+
+以[点赞爆发计数](../assets/components/buttons/like-burst/guide.md)为例，提取 `like-burst` 后保留按钮、SVG 和状态播报节点。将根节点传给以下函数。假设 `total` 已包含当前用户的赞，`liked` 是布尔值，`onChange` 由宿主写入点赞状态。
+
+```js
+function mountPostLike(root, { liked, total, onChange }) {
+  return mountLikeBurst(root, {
+    base: total - Number(liked),
+    value: liked,
+    onChange
+  });
 }
 ```
 
-给实际分配空间的父层设 `container-type: inline-size`，用容器查询换行或收起次要元数据。避免按整个浏览器宽度推断侧栏宽度。依次在窄卡片、弹窗和独立窗口试长工具名、失败、空态与部分结果。按钮有名称，保留原生键盘激活与可见焦点，阶段变化用已有状态区播报。改系统的 `prefers-reduced-motion` 时中断运动并显示真实值。检查重复挂载、项目类型检查与构建结果，再记录哪些入口仍只有模拟。
+| 宿主 | 挂载与销毁 |
+| --- | --- |
+| React | 用 `useRef` 指向根节点。在 `useEffect` 中执行 `const ui = mountPostLike(ref.current, options)`，返回 `() => ui.destroy()`。确保依赖项稳定，避免每次渲染都重启动画。 |
+| Vue 3 | 在 `onMounted` 中执行 `ui = mountPostLike(el.value, options)`，在 `onBeforeUnmount` 中执行 `ui.destroy()`。 |
+| Svelte | 用 `bind:this={el}` 获取节点，在 `onMount(() => { const ui = mountPostLike(el, options); return () => ui.destroy() })` 中同步返回清理函数。 |
+| 原生页面 | 每个根节点各执行一次 `const ui = mountPostLike(el, options)`，换记录或移除节点前调用 `ui.destroy()`。 |
 
-## 保住原来的设计与功能
+本例可用 `ui.set(confirmedLiked)` 同步外部状态或回滚失败请求，不会再次调用 `onChange`。基础计数变更时重新挂载或把计数交给宿主渲染。其他组件以各自的接口为准。让框架和挂载函数各自管理明确的节点范围，避免框架渲染覆盖脚本生成的 SVG。
 
-- 从项目已有的语义控件、焦点、按键和状态管理接入。CSS 变量绑定项目 token，保留相对尺寸、遮罩、缓动、定位容器和裁切关系。缩放后重新检查热区和光晕边缘。
-- 原生页面为每个根节点各挂载一次。React 用 ref 和 effect，Vue 用模板引用及挂载钩子。框架管理值和事件时只保留一个写入方，手动修改的内部节点放在独立容器。卸载时调用 destroy，释放计时器、动画与事件。SVG 引用标识须按实例隔离。
-- 快速操作默认用实用参数。已明确要求照原片展示时选择演示节奏。拖动期间直接更新位置；连续变化让最新输入接管，避免排队。不要让动画结束事件决定提交结果。减少动效直接到达真实终态。
-- 例如迁移到价格显示，先以当前格式化金额初始化，再传入下一金额和按实际金额比较得出的方向。只复制数字片段，无需时钟的 AM、卡片背景、定时回放或设备偏移。读屏仅提供最终业务值。
+要在已有设计系统中复刻，保留原控件的语义、表单事件与焦点管理。外层命中区域固定，只让内层图形运动。按源码记录起止几何、曲线、弹簧参数、交错延迟、等待和反向规则，逐项迁入现有实现。比如提交过程保持 `idle → pending → done / error`，让真实请求决定何时离开等待态。
+
+将 `--mx-*`、`--hs-*` 等局部变量映射到文字、表面、边框、主色、焦点与结果色。完整颜色直接传，裸 HSL 通道用 `hsl()` 包装。深色主题在子树切换时，在同一子树重设映射。给分配实际宽度的父容器设置 `container-type: inline-size`，在侧栏和主栏各试一次。依赖 `cqh` 时还要核实高度参照，避免自动高度容器塌陷。
+
+## 接入宿主交互
+
+1. **划清唯一状态写入方**：表单已有 `submit` 时只留一个提交入口。异步按钮将真实请求传入 `run(signal, report)`，不要让表单和按钮各自提交一次。
+2. **剔除演示脚手架**：居中舞台背景、演示工具栏、假定时成功（`setTimeout(resolve, ...)`）和写死样例数组只留在示例页，不带入业务代码。
+3. **核实真实无障碍与焦点**：按钮保留可见名称或 `aria-label`，图标标 `aria-hidden="true"`，键盘 `Tab` / 方向键 / `Enter` / `Space` / `Esc` 完整可达，关闭浮层后焦点归还触发者。
+4. **废弃过期异步结果**：按请求对象或 `AbortController` 校验回调身份；取消、切换记录或卸载时先作废旧回调再中止请求，防止迟到响应覆写新状态。
+5. **实时响应系统偏好**：运行中切换 `prefers-reduced-motion: reduce` 时立即中断运动并呈现真实终态；在 `forced-colors: active` 下保持边界、焦点与读数清晰可见。
+
+## 按交付物选实现
+
+能用原生 CSS / WAAPI / SVG / Canvas 满足体验与性能目标时保持零依赖；若宿主已有成熟生态或面向视频/复杂图形，可按下表选型：
+
+| 需要解决的问题 | 适用选择 | 接入核查重点 |
+| --- | --- | --- |
+| 两态强调、弹簧交互、矢量变形或粒子场景 | 原生 CSS 过渡 + WAAPI + 内联 SVG / Canvas | DOM 承担命中与读屏，动画优先 `transform`/`opacity`，静止停帧，按[进度与接管](motion-techniques.md)处理中断。 |
+| 已有 React/Vue 布局共享与退场动画体系 | Motion（Framer Motion） | 检查列表重排后的 `key` 与焦点，避免 CSS transition 与库同时写 `transform`。 |
+| 多路径与多节点复杂时间线编排 | Anime.js | 选择器限定在组件实例内，重播前停止旧时间线，卸载清理内联样式。 |
+| 设计师交付的复杂矢量动效包 | Lottie Web | 核对离线资源与字体完整，按业务态控制循环，卸载销毁，减少动效选可读静帧。 |
+| 大量独立图形对象的命中与画布交互 | Konva / Canvas | 交互层与静态装饰层分离，检查缩放坐标、触摸取消与键盘等价入口。 |
+| 代码驱动产品演示或教学视频导出 | Remotion / Motion Canvas / Manim | 由帧号决定画面进度，锁定字体与数据。 |
 
 ## 在目标入口复验
 
-依次验证常态、反向、快速重复、指针取消、键盘、窄屏、减少动效和销毁重挂。对比相同状态的静态画面，再检查正常速度的连续运动。需要性能判断时用浏览器帧与绘制轨迹，注明设备和环境。复杂设计审计可交回 dev-ui-design，独立验收可用 dev-verify。
+迁移完成后，在目标项目中依次复验：常态操作、反向切换、快速连点打断、慢请求/失败/重试、指针取消、全键盘路径、窄容器与放大文字、中途切换 `prefers-reduced-motion` 与高对比度，以及多实例并排与销毁重挂。复杂整页审计交 `dev-ui-design`，端到端验收交 `dev-verify`。

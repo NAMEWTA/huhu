@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>双期面积对比擦洗图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="cac-demo">
+    <div class="cac-stage">
+      <!-- @part comparison-area-chart -->
+      <section class="cac-card" lang="en" aria-label="Dual-period daily clicks comparison area chart">
+        <header class="cac-head">
+          <div class="cac-title-group">
+            <div class="cac-title-row">
+              <strong>Clicks per day</strong>
+              <span class="cac-badge" data-total-clicks>4,812 clicks</span>
+            </div>
+            <span class="cac-meta" data-range-label>Oct 28 to Nov 24, against 28 days before</span>
+          </div>
+          <div class="cac-seg" role="group" aria-label="Date range">
+            <button type="button" data-range="28d" aria-pressed="true">28d</button>
+            <button type="button" data-range="7d" aria-pressed="false">7d</button>
+            <button type="button" data-range="90d" aria-pressed="false">90d</button>
+          </div>
+        </header>
+
+        <div class="cac-svg-wrap" tabindex="0" role="slider" aria-label="Scrub daily clicks" aria-valuemin="1" aria-valuemax="16" aria-valuenow="9" aria-valuetext="Nov 13: 182 clicks">
+          <svg class="cac-svg" viewBox="0 0 460 192" aria-hidden="true"></svg>
+          <div class="cac-tip" hidden data-area-tip>
+            <div class="cac-tip-head">
+              <strong data-tip-date>Nov 13</strong>
+              <span class="cac-delta" data-tip-diff data-sign="pos">+72%</span>
+            </div>
+            <div class="cac-tip-row"><i></i><span>This period</span><strong data-tip-now>182</strong></div>
+            <div class="cac-tip-row cac-tip-prev"><i></i><span>Prior period</span><strong data-tip-prev>106</strong></div>
+          </div>
+        </div>
+
+        <div class="cac-legend" aria-hidden="true">
+          <span><i class="cac-leg-solid"></i>This period</span>
+          <span><i class="cac-leg-dash"></i>Prior period</span>
+          <span><i class="cac-leg-hatch"></i>Weekend</span>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="cac-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

@@ -9,6 +9,14 @@ Dialog 对话框 弹窗 模态确认 遮罩 焦点 modal dialog
 
 [打开演示](../../assets/components/overlays/dialog/index.html) · `dialog`
 
+## [悬浮聚焦气泡提示](../../assets/components/overlays/hint-bubble/guide.md)
+
+组合淡入、微升与缩放三通道入场的无障碍气泡提示，支持悬停、键盘聚焦、触摸点按固定及 Escape 收起。
+
+气泡提示 Tooltip 悬停提示 键盘聚焦 气泡 弹出提示 入场组合 hint bubble popover
+
+[打开演示](../../assets/components/overlays/hint-bubble/index.html) · `hint-bubble`
+
 ## [共享元素详情弹窗](../../assets/components/overlays/morphing-dialog/guide.md)
 
 让同一张封面和标题从小卡片展开为详情，关闭时回到原处。

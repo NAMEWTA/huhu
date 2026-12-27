@@ -112,7 +112,14 @@ function mountIconRippleBg(canvas) {
   ].map(path => new Path2D(path));
   const mask = document.createElement('canvas');
   const ink = mask.getContext('2d');
-  let width, height, scale, last;
+  let width, height, scale, last, lensDirty = true, prevHitsPill = false;
+  function rgba(hex, alpha) {
+    const clean = hex.startsWith('#') && hex.length >= 7 ? hex : '#9b87f5';
+    const r = parseInt(clean.slice(1, 3), 16);
+    const g = parseInt(clean.slice(3, 5), 16);
+    const b = parseInt(clean.slice(5, 7), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha.toFixed(4) + ')';
+  }
   function stencil() {
     mask.width = canvas.width;
     mask.height = canvas.height;
@@ -135,40 +142,61 @@ function mountIconRippleBg(canvas) {
   }
   function draw(wave) {
     last = wave;
-    ctx.globalCompositeOperation = 'copy';
-    ctx.drawImage(mask, 0, 0);
-    ctx.globalCompositeOperation = 'source-in';
+    const list = Array.isArray(wave) ? wave : wave ? [wave] : [];
     const dim = '#a3a3bd24';
-    if (wave) {
-      const x = (width / 2 + wave.x) * scale, y = height * scale * 19/30;
-      const r = wave.radius, outer = r + 255;
-      const band = ctx.createRadialGradient(x, y, 0, x, y, outer * scale);
-      if (r > 255) band.addColorStop((r-255) / outer, dim);
-      band.addColorStop(r / outer, wave.color + 'e6');
-      band.addColorStop(1, dim);
-      ctx.fillStyle = band;
-    } else ctx.fillStyle = dim;
+    ctx.globalCompositeOperation = 'copy';
+    ctx.fillStyle = dim;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+    let hitsPill = false;
+    for (const item of list) {
+      const strength = Math.max(0, Math.min(1, item.alpha ?? 1));
+      if (!strength) continue;
+      const r = Math.max(0, item.radius), bandW = 255, outer = r + bandW;
+      if (r - bandW <= Math.hypot(Math.abs(item.x) + 467, 87)) hitsPill = true;
+      const x = (width / 2 + item.x) * scale, y = height * scale * 19/30;
+      const peak = .9 * strength;
+      const band = ctx.createRadialGradient(x, y, 0, x, y, outer * scale);
+      if (r < bandW) {
+        band.addColorStop(0, rgba(item.color, peak * (1 - r / bandW)));
+      } else {
+        band.addColorStop((r - bandW) / outer, rgba(item.color, 0));
+      }
+      band.addColorStop(r / outer, rgba(item.color, peak));
+      band.addColorStop(1, rgba(item.color, 0));
+      ctx.fillStyle = band;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(mask, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    if (hitsPill || prevHitsPill) lensDirty = true;
+    prevHitsPill = hitsPill;
   }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const unit = Math.max(80, Math.min(w, h * 1.18, 1080));
-    scale = unit / 1080 * Math.min(2, devicePixelRatio);
+    scale = unit / 1080 * Math.min(2, devicePixelRatio || 1);
     width = w * 1080 / unit;
     height = h * 1080 / unit;
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
+    lensDirty = true;
     stencil();
     draw(last);
   }
-  // 柱面透镜只采样被胶囊覆盖的窄带，越靠外沿，采样跨度越大。
+  // 柱面透镜只采样被胶囊覆盖的窄带，以半分辨率输出并跳过波前已离开的区域。
   function refract(lens) {
-    const glass = lens.getContext('2d');
-    const targetWidth = Math.max(1, Math.round(940 * scale));
-    if (lens.width !== targetWidth || lens.height !== Math.round(208 * scale)) {
+    if (!lens) return;
+    const targetWidth = Math.max(1, Math.round(470 * scale));
+    const targetHeight = Math.max(1, Math.round(104 * scale));
+    const resized = lens.width !== targetWidth || lens.height !== targetHeight;
+    if (!lensDirty && !resized) return;
+    if (resized) {
       lens.width = targetWidth;
-      lens.height = Math.max(1, Math.round(208 * scale));
+      lens.height = targetHeight;
     }
+    const glass = lens.getContext('2d');
     glass.clearRect(0, 0, lens.width, lens.height);
     const slice = t => (height * 19/30 + t * (70 + t * t * 17)) * scale;
     for (let i = 0; i < 20; i++) {
@@ -177,6 +205,7 @@ function mountIconRippleBg(canvas) {
       glass.drawImage(canvas, (width / 2 - 467) * scale, start, 934 * scale, end - start,
         0, top, lens.width, Math.round((i + 1) * lens.height / 20) - top);
     }
+    lensDirty = false;
   }
   resize();
   const observer = new ResizeObserver(resize);
@@ -188,11 +217,12 @@ function mountIconRippleBg(canvas) {
 /* @part halftone-glow */
 function mountHalftoneGlow(canvas) {
   const ctx = canvas.getContext('2d');
-  function draw(index, color, strength = 1) {
+  function draw(index, color, strength = 1, count = 5) {
     ctx.clearRect(0, 0, 940, 208);
     if (strength <= 0) return;
     ctx.fillStyle = color;
     const pitch = 13.8 * (.52 + .48 * strength);
+    const cx = 40 + (index + .5) * (860 / Math.max(1, count));
     for (let y = -9; y <= 9; y++) {
       for (let x = -9; x <= 9; x++) {
         const distance = Math.hypot(x, y);
@@ -200,7 +230,7 @@ function mountHalftoneGlow(canvas) {
         const intensity = Math.min(1, Math.max(0, (8.6 - distance) / 6));
         ctx.globalAlpha = strength * (.22 + .72 * intensity * intensity);
         ctx.beginPath();
-        ctx.arc(126 + index * 172 + x * pitch, 104 + y * pitch,
+        ctx.arc(cx + x * pitch, 104 + y * pitch,
           (1 + 3.6 * intensity) * strength, 0, 2 * Math.PI);
         ctx.fill();
       }
@@ -273,23 +303,35 @@ function mountDropletArc(canvas) {
 /* @end */
 
 /* @part droplet-dock */
-function mountDropletDock(scene, {index = 0, onChange} = {}) {
+function mountDropletDock(scene, {index = 0, colors: customColors, onChange} = {}) {
   const deck = scene.querySelector('.dr-deck');
   const buttons = [...deck.querySelectorAll('button')];
+  const count = buttons.length;
   const icons = buttons.map(button => button.querySelector('svg'));
-  const grid = mountIconRippleBg(scene.querySelector('.dr-grid'));
+  const gridEl = scene.querySelector('.dr-grid');
+  const grid = gridEl ? mountIconRippleBg(gridEl) : null;
   const lens = scene.querySelector('.dr-lens');
-  const dots = mountHalftoneGlow(scene.querySelector('.dr-dots'));
-  const arc = mountDropletArc(scene.querySelector('.dr-arc'));
-  const colors = ['#9b87f5','#38bdf8','#fb7185','#fbbf24','#34d399'];
-  const position = i => ({ x:196 + i * 172, y:576, color:colors[i] });
+  const dotsEl = scene.querySelector('.dr-dots');
+  const dots = dotsEl ? mountHalftoneGlow(dotsEl) : null;
+  const arcEl = scene.querySelector('.dr-arc');
+  const arc = arcEl ? mountDropletArc(arcEl) : null;
+  const palette = ['#9b87f5','#38bdf8','#fb7185','#fbbf24','#34d399'];
+  const colors = buttons.map((button, i) => {
+    const inline = button.style.getPropertyValue('--dr-color').trim();
+    const computed = inline || getComputedStyle(button).getPropertyValue('--dr-color').trim();
+    const chosen = customColors?.[i] || (/^#[0-9a-f]{6}$/i.test(computed) ? computed : palette[i % palette.length]);
+    button.style.setProperty('--dr-color', chosen);
+    return chosen;
+  });
+  const position = i => ({ x: 110 + (i + .5) * (860 / Math.max(1, count)), y: 576, color: colors[i] });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const forced = matchMedia('(forced-colors: active)');
   const still = () => reduced.matches || forced.matches;
   const events = new AbortController();
   const listen = (node, event, handler) => node.addEventListener(event, handler, {signal:events.signal});
   const clamp = t => Math.max(0, Math.min(1, t));
-  let active = 0, flight, drop, impact, frame, show = false, playback;
+  const ripples = [];
+  let active = 0, flight, drop, impact, frame, show = false, playback, hadRipples = false;
   function current(i) {
     active = i;
     buttons.forEach((button, n) => {
@@ -298,12 +340,15 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     });
   }
   function fill(i, amount) {
+    const icon = icons[i];
+    if (!icon) return;
     const v = clamp(amount);
-    icons[i].style.setProperty('--dr-wet', 136 * v + '%');
-    icons[i].style.setProperty('--dr-outline', String(1 - clamp((v - .75) / .25)));
+    icon.style.setProperty('--dr-wet', 136 * v + '%');
+    icon.style.setProperty('--dr-outline', String(1 - clamp((v - .75) / .25)));
   }
   function resetIcons() {
     for (const icon of icons) {
+      if (!icon) continue;
       icon.style.transform = '';
       icon.style.removeProperty('--dr-turn');
       icon.style.removeProperty('--dr-nod');
@@ -311,15 +356,18 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     }
     deck.style.transform = '';
   }
-  function field(wave) {
-    grid.draw(wave);
-    grid.refract(lens);
+  function field(waves) {
+    if (!grid) return;
+    grid.draw(waves);
+    if (lens) grid.refract(lens);
   }
   function rest() {
     resetIcons();
     buttons.forEach((button, i) => fill(i, i === active ? 1 : 0));
-    dots.draw(active, colors[active], still() ? 0 : .84);
-    arc.clear();
+    dots?.draw(active, colors[active], still() ? 0 : .84, count);
+    arc?.clear();
+    ripples.length = 0;
+    hadRipples = false;
     field();
   }
   function stop() {
@@ -337,45 +385,61 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     const duration = (448 + Math.abs(to.x - from.x) * .42) * speed;
     flight = {origin, from, to, start:now, delay, duration, speed};
     if (impact) {
-      field();
       resetIcons();
       impact = null;
     }
     current(next);
     scene.dataset.phase = delay ? 'launch' : 'flight';
   }
+  function paintRipples(now) {
+    if (!grid) { ripples.length = 0; return; }
+    const waves = [];
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      const ms = (now - r.time) / r.speed;
+      if (ms >= 1000) { ripples.splice(i, 1); continue; }
+      if (ms < 0) continue;
+      const alpha = clamp(ms / 45) * clamp((1000 - ms) / 220);
+      waves.push({ x: r.x, radius: (ms / 1000) * 1350, color: r.color, alpha });
+    }
+    if (waves.length || hadRipples) {
+      field(waves);
+      hadRipples = waves.length > 0;
+    }
+  }
   function hit(ms, target) {
     const t = ms / 1000;
-    field({x:target.x - 540, radius:t * 1350, color:target.color});
     if (impact.settled) return;
     if (ms >= 520) {
       resetIcons();
       fill(active, 1);
-      dots.draw(active, target.color, .84);
-      arc.clear();
+      dots?.draw(active, target.color, .84, count);
+      arc?.clear();
       impact.settled = true;
       return;
     }
     const impulse = (s, hz, decay) => Math.sin(s * hz) * Math.exp(-s * decay);
     const pressure = impulse(t, 28, 10);
-    const arm = (active - 2) / 2;
+    const arm = count > 1 ? (active - (count - 1) / 2) / ((count - 1) / 2) : 0;
     deck.style.transform = 'translateY(' + (6 * pressure) + '%) rotate(' + (2.4 * arm * pressure) + 'deg)';
     const icon = icons[active];
-    const kick = impulse(t, 31, 9);
-    const bounce = impulse(Math.max(0,t - .052), 29, 10);
-    icon.style.transform = 'translateY(' + (kick * 12) + '%)';
-    if (active === 0) icon.style.transform += ' scale(' + (1 - kick * .22) + ')';
-    if (active === 1) icon.style.setProperty('--dr-turn', (155 * impulse(t, 21, 6)) + 'deg');
-    if (active === 2) icon.style.transform += ' scale(' + (1 + .31 * kick + .13 * bounce) + ')';
-    if (active === 3) icon.style.transform += ' rotate(' + (-31 * impulse(t, 29, 6)) + 'deg)';
-    if (active === 4) {
-      icon.style.setProperty('--dr-nod', -20 * kick + '%');
-      icon.style.setProperty('--dr-lift', -16 * bounce + '%');
+    if (icon) {
+      const kick = impulse(t, 31, 9);
+      const bounce = impulse(Math.max(0,t - .052), 29, 10);
+      icon.style.transform = 'translateY(' + (kick * 12) + '%)';
+      if (active === 0) icon.style.transform += ' scale(' + (1 - kick * .22) + ')';
+      if (active === 1) icon.style.setProperty('--dr-turn', (155 * impulse(t, 21, 6)) + 'deg');
+      if (active === 2) icon.style.transform += ' scale(' + (1 + .31 * kick + .13 * bounce) + ')';
+      if (active === 3) icon.style.transform += ' rotate(' + (-31 * impulse(t, 29, 6)) + 'deg)';
+      if (active === 4) {
+        icon.style.setProperty('--dr-nod', -20 * kick + '%');
+        icon.style.setProperty('--dr-lift', -16 * bounce + '%');
+      }
     }
     const wet = clamp(ms / 96);
     fill(active, 1 - (1-wet) ** 2);
-    dots.draw(active, target.color, Math.min(1.08, clamp(ms / 106) * (.84 + .24 * Math.exp(-((ms-165) ** 2) / 22000))));
-    arc.splash(target, ms / 315);
+    dots?.draw(active, target.color, Math.min(1.08, clamp(ms / 106) * (.84 + .24 * Math.exp(-((ms-165) ** 2) / 22000))), count);
+    arc?.splash(target, ms / 315);
   }
   function paint(now) {
     if (flight) {
@@ -384,31 +448,38 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
       if (elapsed < delay && delay) {
         const f = 1 - clamp(elapsed / delay);
         fill(origin, f);
-        dots.draw(origin, from.color, .84 * f);
-        arc.emerge(from, 1 - f);
-        icons[origin].style.transform = 'scale(' + (1 - .14 * Math.sin(Math.PI*f)) + ')';
+        dots?.draw(origin, from.color, .84 * f, count);
+        arc?.emerge(from, 1 - f);
+        if (icons[origin]) icons[origin].style.transform = 'scale(' + (1 - .14 * Math.sin(Math.PI*f)) + ')';
+        paintRipples(now);
         return;
       }
       if (scene.dataset.phase !== 'flight') {
         scene.dataset.phase = 'flight';
         resetIcons();
         fill(origin, 0);
-        dots.draw(origin, from.color, 0);
+        dots?.draw(origin, from.color, 0, count);
       }
       const u = clamp((elapsed - delay) / duration);
-      drop = arc.draw(from, to, u);
-      if (u < 1) return;
-      impact = {target:to, time:start + delay + duration, speed};
+      drop = arc ? arc.draw(from, to, u) : { x: from.x + (to.x - from.x) * u, y: from.y, color: to.color };
+      if (u < 1) { paintRipples(now); return; }
+      const landTime = start + delay + duration;
+      impact = {target:to, time:landTime, speed};
+      if (grid) ripples.push({x:to.x - 540, color:to.color, time:landTime, speed});
       drop = flight = null;
       scene.dataset.phase = 'impact';
     }
+    paintRipples(now);
     if (impact) {
       const elapsed = (now - impact.time) / impact.speed;
       if (elapsed < 1000) hit(elapsed, impact.target);
       else {
         impact = null;
         scene.removeAttribute('data-phase');
-        rest();
+        resetIcons();
+        buttons.forEach((button, i) => fill(i, i === active ? 1 : 0));
+        dots?.draw(active, colors[active], still() ? 0 : .84, count);
+        arc?.clear();
       }
     }
   }
@@ -416,7 +487,7 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     if (playback) {
       const elapsed = now - playback.start;
       if (elapsed >= 6517) return stop();
-      while (playback.next < 5 && elapsed >= 1070 + 1250 * (playback.next - 1)) {
+      while (playback.next < count && elapsed >= 1070 + 1250 * (playback.next - 1)) {
         const i = playback.next++;
         const start = playback.start + 1070 + 1250 * (i - 1);
         paint(start);
@@ -424,7 +495,7 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
       }
     }
     paint(now);
-    if (flight || impact || playback) frame = requestAnimationFrame(tick);
+    if (flight || impact || playback || ripples.length) frame = requestAnimationFrame(tick);
   }
   function takeOver() {
     if (!playback) return;
@@ -448,8 +519,8 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     onChange?.(i);
   }
   function replay() {
-    if (onChange) return;
-    current(4);
+    if (onChange || count < 2) return;
+    current(count - 1);
     stop();
     if (still()) { current(0); rest(); return; }
     scene.setAttribute('data-playing', '');
@@ -459,13 +530,12 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     tick(start);
   }
   buttons.forEach((button, i) => {
-    button.style.setProperty('--dr-color', colors[i]);
     listen(button, 'pointerdown', takeOver);
     listen(button, 'click', () => select(i));
     listen(button, 'keydown', e => {
       if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === ' ' || e.key === 'Enter') takeOver();
-      const next = {ArrowRight:(i+1)%5, ArrowLeft:(i+4)%5, Home:0, End:4}[e.key];
+      const next = {ArrowRight:(i+1)%count, ArrowLeft:(i+count-1)%count, Home:0, End:count-1}[e.key];
       if (next === undefined) return;
       e.preventDefault();
       buttons[next].focus();
@@ -473,20 +543,20 @@ function mountDropletDock(scene, {index = 0, onChange} = {}) {
     });
   });
   listen(scene.ownerDocument, 'keydown', e => {
-    if (e.key === 'Escape' && !e.isComposing && (flight || playback || impact)) {
+    if (e.key === 'Escape' && !e.isComposing && (flight || playback || impact || ripples.length)) {
       e.preventDefault();
       stop();
     }
   });
   listen(reduced, 'change', stop);
   listen(forced, 'change', stop);
-  const resize = new ResizeObserver(() => grid.refract(lens));
-  resize.observe(scene);
+  const resize = grid && lens ? new ResizeObserver(() => grid.refract(lens)) : null;
+  resize?.observe(scene);
   current(Number.isInteger(index) && buttons[index] ? index : 0);
   rest();
   return {
     select, replay, setTempo(enabled) { show = enabled; },
-    destroy() { stop(); events.abort(); resize.disconnect(); grid.destroy(); }
+    destroy() { stop(); events.abort(); resize?.disconnect(); grid?.destroy(); }
   };
 }
 /* @end */

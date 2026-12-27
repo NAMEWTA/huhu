@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>点阵柱状图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="dm-demo">
+    <div class="dm-stage">
+      <!-- @part dot-matrix-chart -->
+      <section class="dm-board" data-theme="dark" lang="en" aria-label="Dot matrix progress bar chart">
+        <header class="dm-top">
+          <div class="dm-title">
+            <strong>Progress Matrix</strong>
+            <span class="dm-pill"><i aria-hidden="true"></i>live</span>
+          </div>
+          <div class="dm-controls">
+            <div class="dm-seg" role="group" aria-label="Metric series">
+              <button type="button" data-metric="total" aria-pressed="true"><i class="dm-dot dm-dot-blue" aria-hidden="true"></i>Total</button>
+              <button type="button" data-metric="impact" aria-pressed="false"><i class="dm-dot dm-dot-green" aria-hidden="true"></i>Impact</button>
+            </div>
+            <div class="dm-seg" role="group" aria-label="Time granularity">
+              <button type="button" data-gran="daily" aria-pressed="true">Daily</button>
+              <button type="button" data-gran="weekly" aria-pressed="false">Weekly</button>
+            </div>
+            <button type="button" class="dm-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <div class="dm-chart-card">
+          <div class="dm-chart-head">
+            <div class="dm-chart-meta">
+              <strong data-series-title>Active Volume</strong>
+              <span class="dm-chart-note" data-readout aria-live="polite">Hover or use ←/→ to inspect 28 periods</span>
+            </div>
+            <span class="dm-chart-total" data-sum>$2.84M</span>
+          </div>
+
+          <div class="dm-plot-wrap">
+            <div class="dm-yaxis" aria-hidden="true">
+              <span>$300K</span>
+              <span>$200K</span>
+              <span>$100K</span>
+              <span>$0</span>
+            </div>
+            <div class="dm-canvas-box" tabindex="0" role="slider" aria-label="Dot matrix period inspector" aria-valuemin="1" aria-valuemax="28" aria-valuenow="1" aria-valuetext="Mar 10: $24K">
+              <canvas class="dm-matrix-canvas" aria-hidden="true"></canvas>
+              <div class="dm-tip" hidden>
+                <div class="dm-tip-date" data-tip-date>Mar 16</div>
+                <div class="dm-tip-row"><i class="dm-dot" data-tip-dot aria-hidden="true"></i><span data-tip-label>Total</span><strong data-tip-val>$218K</strong></div>
+                <div class="dm-tip-row dm-tip-muted"><span>Change</span><strong data-tip-chg>+14%</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dm-xaxis" data-xaxis aria-hidden="true">
+            <span>Mar 10</span>
+            <span>Mar 16</span>
+            <span>Mar 23</span>
+            <span>Mar 30</span>
+            <span>Apr 6</span>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="dm-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 name: dev-archive
-description: 实施中同步子系统契约、项目知识和分层 AGENTS.md，或归档已结束的 Change。核对交付证据与项目反思，更新术语、ADR、背景和错误经验，处理替代关系与引用，按结果和主类型归档。
+description: 实施中同步子系统契约、项目知识和分层 AGENTS.md，核查失效链接、孤立主题和退役规则，或归档已结束的 Change。将核实过的事故经验归入现有主题，维护术语、ADR、背景和替代关系。事故还原由 dev-postmortem 负责。
 ---
 
 # 归档与项目记忆
@@ -9,7 +9,9 @@ description: 实施中同步子系统契约、项目知识和分层 AGENTS.md，
 
 ## 先分清调用目的
 
+- **只查知识是否失效。** 按[知识链接检查](references/knowledge-links.md)核对指定主题或目录，列出断链、孤立主题、重复与退役候选，再核对实际代码和验证入口。只读时交回范围、依据和建议，不修改资料。
 - **只维护知识或指令。** 独立整理或实施中调用时，接收实际变化、影响范围与依据。用[知识写法和逐层导航](references/knowledge.md)、[子系统契约](references/subsystem-reference.md)及[替代规则](references/retention.md)只处理命中内容。返回原任务，说明修改、无需修改的理由或缺口。不启动完整归档反思，不移动 Change。
+  - 收到 `dev-postmortem` 或原任务的事故证据与候选时，按[错误经验归并](references/knowledge.md#错误经验保留适用条件)更新唯一的现役说明和索引，交回检索入口与未验证项。事故过程留在原 Change。
 - **归档已结束事项。** 先查实际位置和交付终点，再按[收尾方法](references/change-closure.md)复用有效项目复盘，缺少时自动调用 `dev-reflect`，无需再次提醒。按项目合并经验，逐项核实能否移动。已完成归档的同一事项直接回报位置。
 
 ## 读取与落点

@@ -1,0 +1,226 @@
+/* @part kpi-balance-dots */
+.kbdot-board {
+  --kbdot-bg: #0e1014;
+  --kbdot-card: #15181f;
+  --kbdot-card-hi: #1b202a;
+  --kbdot-ink: #f4f6fb;
+  --kbdot-muted: #8b93a3;
+  --kbdot-border: #ffffff14;
+  --kbdot-border-hi: #ffffff2e;
+  --kbdot-track: #242934;
+  --kbdot-pill-bg: #ffffff10;
+  --kbdot-seg-bg: #1b1f27;
+  --kbdot-seg-on: #2a303d;
+  --kbdot-dur: 380ms;
+  color-scheme: dark;
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, var(--kbdot-width, 390px));
+  padding: clamp(11px, 2.8cqw, 22px);
+  border-radius: clamp(12px, 2.8cqw, 22px);
+  background: var(--kbdot-bg);
+  color: var(--kbdot-ink);
+  box-shadow: inset 0 0 0 1px var(--kbdot-border), 0 18px 46px #00000048;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2.4cqw, 18px);
+  font: 400 14px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
+  transition: background-color 240ms ease, color 240ms ease, box-shadow 240ms ease;
+}
+.kbdot-board[data-theme="light"] {
+  --kbdot-bg: #f5f7fa;
+  --kbdot-card: #ffffff;
+  --kbdot-card-hi: #f8fafc;
+  --kbdot-ink: #11141a;
+  --kbdot-muted: #656e7d;
+  --kbdot-border: #10182814;
+  --kbdot-border-hi: #1018282b;
+  --kbdot-track: #e8ecf2;
+  --kbdot-pill-bg: #1018280b;
+  --kbdot-seg-bg: #eaeef4;
+  --kbdot-seg-on: #ffffff;
+  color-scheme: light;
+  box-shadow: inset 0 0 0 1px var(--kbdot-border), 0 14px 36px #10182816;
+}
+.kbdot-board * { box-sizing: border-box }
+.kbdot-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(6px, 1.5cqw, 12px);
+}
+.kbdot-title { display: flex; align-items: center; gap: clamp(6px, 1.4cqw, 10px) }
+.kbdot-title strong {
+  font-size: clamp(12px, 2.6cqw, 18px);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.kbdot-controls { display: flex; align-items: center; gap: clamp(5px, 1.1cqw, 9px) }
+.kbdot-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--kbdot-seg-bg);
+  box-shadow: inset 0 0 0 1px var(--kbdot-border);
+}
+.kbdot-board button {
+  font: 500 clamp(9.5px, 1.75cqw, 12px)/1.2 system-ui, sans-serif;
+  color: var(--kbdot-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: clamp(3px, .65cqw, 6px) clamp(7px, 1.4cqw, 12px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.kbdot-board button:hover { color: var(--kbdot-ink) }
+.kbdot-board button:active { transform: scale(.96) }
+.kbdot-board button:focus-visible { outline: 2px solid #2b70ff; outline-offset: 2px }
+.kbdot-seg button[aria-pressed="true"] {
+  color: var(--kbdot-ink);
+  background: var(--kbdot-seg-on);
+  box-shadow: 0 1px 3px #00000024;
+}
+.kbdot-theme-btn {
+  background: var(--kbdot-seg-bg);
+  box-shadow: inset 0 0 0 1px var(--kbdot-border);
+  color: var(--kbdot-ink);
+}
+.kbdot-dot {
+  display: inline-block;
+  width: clamp(6px, 1.1cqw, 8px);
+  height: clamp(6px, 1.1cqw, 8px);
+  border-radius: 999px;
+  flex: none;
+}
+.kbdot-dot-orange { background: #ff6b1a }
+.kbdot-dot-green { background: #22c55e }
+
+.kbdot-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(10px, 2.5cqw, 18px) clamp(9px, 2.3cqw, 18px) clamp(10px, 2.2cqw, 16px);
+  border-radius: clamp(10px, 2cqw, 16px);
+  background: var(--kbdot-card);
+  box-shadow: inset 0 0 0 1px var(--kbdot-border);
+  transition: box-shadow 180ms ease, background-color 220ms ease;
+}
+.kbdot-card:is(:hover, :focus-within) {
+  background: var(--kbdot-card-hi);
+  box-shadow: inset 0 0 0 1px var(--kbdot-border-hi);
+}
+.kbdot-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(3px, .9cqw, 8px);
+  min-width: 0;
+}
+.kbdot-label {
+  font-size: clamp(11px, 3.8cqw, 14px);
+  font-weight: 500;
+  color: var(--kbdot-muted);
+  overflow-wrap: anywhere;
+}
+.kbdot-delta {
+  font-style: normal;
+  font-weight: 650;
+  font-size: clamp(8.5px, 1.55cqw, 11px);
+  padding: 2px clamp(4px, .9cqw, 7px);
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.kbdot-up { color: #24c668; background: #24c6681c }
+
+.kbdot-val {
+  margin-top: clamp(6px, 1.5cqw, 12px);
+  font-size: clamp(23px, 8.6cqw, 34px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.08;
+  color: var(--kbdot-ink);
+  font-variant-numeric: tabular-nums;
+}
+.kbdot-sub {
+  margin-top: clamp(3px, .75cqw, 6px);
+  font-size: clamp(10px, 3.2cqw, 12px);
+  color: var(--kbdot-muted);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.kbdot-viz-box {
+  margin-top: clamp(12px, 3cqw, 24px);
+  width: 100%;
+  height: clamp(35px, 16cqw, 60px);
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  outline: none;
+}
+.kbdot-viz-box:focus-visible { outline: 2px solid #2b70ff; outline-offset: 3px }
+.kbdot-mini-dots { display: block; width: 100%; height: 100% }
+
+@media (prefers-reduced-motion: reduce) {
+  .kbdot-board, .kbdot-board button, .kbdot-card { transition: none }
+  .kbdot-board button:active { transform: none }
+}
+@media (forced-colors: active) {
+  .kbdot-board, .kbdot-card, .kbdot-seg, .kbdot-theme-btn {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .kbdot-seg button[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .kbdot-dot { background: Highlight; forced-color-adjust: none }
+}
+/* @end */
+
+body { margin: 0; background: #090a0d }
+.kbdot-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: min(14px, 3cqw);
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 18% 15%, #241914, transparent 48%),
+    radial-gradient(ellipse at 85% 88%, #102422, transparent 48%),
+    #090a0d;
+}
+.kbdot-demo:has(+ .kbdot-tools:not([hidden])) { min-height: calc(100vh - 54px) }
+.kbdot-stage {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  --kbdot-width: min(94cqw, 148cqh, 390px);
+}
+.kbdot-tools:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  gap: 10px;
+  height: 54px;
+}
+.kbdot-tools button {
+  font: 13px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  color: #d8dde8;
+  padding: 8px 15px;
+  border: 1px solid #ffffff22;
+  border-radius: 999px;
+  background: #ffffff0e;
+}
+.kbdot-tools button:is(:hover, [aria-pressed="true"]) { background: #f2f4f8; color: #121418 }

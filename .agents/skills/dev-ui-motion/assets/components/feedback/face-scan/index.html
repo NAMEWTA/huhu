@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>面容扫描识别反馈</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="hs-stage">
+    <div class="hs-slot">
+      <!-- @part face-scan -->
+      <div class="hs" data-half="face-scan">
+        <button type="button" class="hs-hit">
+          <svg viewBox="0 0 68 68" stroke-width="4" aria-hidden="true">
+            <path d="M4 18v-7q0-7 7-7h7m32 0h7q7 0 7 7v7M4 50v7q0 7 7 7h7m32 0h7q7 0 7-7v-7"/>
+            <path class="hs-smile" d="M24 27v4m20-4v4m-9-3v8h-3m-7 7q9 8 18 0"/>
+            <path class="hs-scan" d="M6 34h56" stroke-width="3" stroke="var(--hs-orange)"/>
+          </svg>
+        </button><span role="status" class="hs-caption"></span>
+      </div>
+      <!-- @end -->
+    </div>
+    <div class="hs-tools">
+      <button type="button" data-replay>↻ 重播</button>
+      <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    </div>
+  </main>
+</body>
+</html>

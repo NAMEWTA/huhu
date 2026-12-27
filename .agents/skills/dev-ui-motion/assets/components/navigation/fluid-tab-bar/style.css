@@ -1,22 +1,26 @@
 /* @part liquid-pill */
 .ft-ink {
   display: block; width: 100%; aspect-ratio: 922 / 238; pointer-events: none;
-  filter: drop-shadow(0 .45em .65em #c6ff392e) drop-shadow(0 0 .2em #eeff990e);
+  filter: drop-shadow(0 .45em .65em color-mix(in srgb, var(--ft-accent-b, #c6ff39) 18%, transparent))
+          drop-shadow(0 0 .2em color-mix(in srgb, var(--ft-accent-a, #eeff99) 6%, transparent));
+}
+@media (forced-colors: active) {
+  .ft-ink { display: none }
 }
 /* @end */
 /* @part fluid-tabs */
 .ft-tabs {
-  position: relative; isolation: isolate; container-type: inline-size;
+  position: relative; isolation: isolate; contain: layout style; container-type: inline-size;
   width: min(100%,var(--ft-width,460px)); aspect-ratio: 922 / 238; border-radius: 999px;
   font: 500 16px/1 "Segoe UI",system-ui,sans-serif;
-  background: linear-gradient(#060608,#000003);
+  background: var(--ft-track, linear-gradient(#060608,#000003));
   box-shadow: inset 0 0 0 max(1px,.045em) #232327, inset 0 5px 4px #ffffff08;
   -webkit-tap-highlight-color: transparent; user-select: none;
 }
 .ft-tabs .ft-ink { position: absolute; inset: 0; z-index: -1; font-size: 4.8cqw }
 .ft-tabs button {
   box-sizing: border-box; position: absolute; top: 6.3%; height: 87.4%; padding: 0;
-  border-radius: 999px; border: none; background: none; color: #99999c;
+  border-radius: 999px; border: none; background: none; color: var(--ft-ink, #99999c);
   font: inherit; font-size: 5.1cqw; line-height: 1.15; letter-spacing: -.035em;
   cursor: pointer; touch-action: manipulation; overflow: clip;
 }
@@ -33,8 +37,18 @@
 }
 .ft-tabs svg { width: 4.55cqw; height: 4.55cqw; fill: currentColor }
 .ft-tabs span {
-  width: max-content; max-width: 36.66cqw; text-align: left; color: #000;
+  width: max-content; max-width: 36.66cqw; text-align: left; color: var(--ft-active-ink, #000);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .05em;
+}
+@media (forced-colors: active) {
+  .ft-tabs { border: 2px solid CanvasText; background: Canvas; box-shadow: none }
+  .ft-tabs button { color: ButtonText; border: 1px solid transparent }
+  .ft-tabs button::before, .ft-tabs button::after { display: none }
+  .ft-tabs span { color: inherit }
+  .ft-tabs button[aria-current="page"] {
+    background: Highlight; color: HighlightText; border-color: Highlight; forced-color-adjust: none;
+  }
+  .ft-tabs button:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px }
 }
 /* @end */
 

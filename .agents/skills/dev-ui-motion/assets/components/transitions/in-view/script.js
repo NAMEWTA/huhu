@@ -22,9 +22,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountInView(node, {show = false, once = false} = {}) {
+function mountInView(node, {show = false, once = false, root, targets, threshold = 0, rootMargin = '0px'} = {}) {
   const life = new AbortController();
-  const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
+  const on = (el, type, fn, opts) => el.addEventListener(type, fn, {signal:life.signal, ...opts});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
   const all = selector => Array.from(node.querySelectorAll(selector));
@@ -40,34 +40,59 @@ function mountInView(node, {show = false, once = false} = {}) {
     changeMotion();
   }
 
-  const scroller = one('.scroll'), rows = all('section');
+  const scroller = root === undefined ? one('.scroll') : root;
+  const rows = targets ? (typeof targets === 'string' ? all(targets) : Array.from(targets)) : all('section');
   const seen = new Set();
-  function update(row,visible) {
+  const minRatio = Array.isArray(threshold) ? threshold[0] : threshold;
+  let raf = 0, ioCallbacks = 0, ioScrollActive = false;
+
+  function update(row, visible) {
     if (visible && once) seen.add(row);
-    row.classList.toggle('waiting',!reduce.matches && !visible && !seen.has(row));
+    row.classList.toggle('waiting', !reduce.matches && !visible && !seen.has(row));
   }
   function measure() {
-    const area = scroller.getBoundingClientRect();
+    raf = 0;
+    const area = scroller ? scroller.getBoundingClientRect() : {top:0, bottom:window.innerHeight};
     for (const row of rows) {
       const box = row.getBoundingClientRect();
-      update(row,box.bottom>area.top && box.top<area.bottom);
+      const overlap = Math.max(0, Math.min(box.bottom, area.bottom) - Math.max(box.top, area.top));
+      const ratio = box.height > 0 ? overlap / box.height : (overlap > 0 ? 1 : 0);
+      const visible = minRatio > 0 ? ratio >= minRatio : (box.bottom > area.top && box.top < area.bottom);
+      update(row, visible);
     }
   }
-  rows.forEach(row=>row.classList.add('waiting'));
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries=>{
-      for (const entry of entries) update(entry.target,entry.isIntersecting);
-    },{root:scroller});
-    rows.forEach(row=>observer.observe(row));
-    cleanup(()=>observer.disconnect());
+  function scheduleMeasure() {
+    if (ioScrollActive || raf) return;
+    raf = requestAnimationFrame(measure);
   }
-  // 部分本地预览器保留观察器接口，却不发送可见性通知。
-  on(scroller,'scroll',measure);
-  on(window,'resize',measure);
+
+  rows.forEach(row => row.classList.add('waiting'));
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      ioCallbacks++;
+      if (ioCallbacks >= 2) {
+        ioScrollActive = true;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      }
+      for (const entry of entries) update(entry.target, entry.isIntersecting);
+    }, {root:scroller || null, threshold, rootMargin});
+    rows.forEach(row => observer.observe(row));
+    cleanup(() => observer.disconnect());
+  }
+  // 部分本地预览器保留观察器接口，却不发送滚动通知；仅在未确认回调前以 rAF 节流兜底。
+  on(scroller || window, 'scroll', scheduleMeasure, {passive:true});
+  on(window, 'resize', () => {
+    ioScrollActive = false;
+    scheduleMeasure();
+  }, {passive:true});
+  cleanup(() => cancelAnimationFrame(raf));
+
   function changeMotion() { measure(); }
   function play() {
-    scroller.scrollTo({top:scroller.scrollTop ? 0 : scroller.scrollHeight,
-      behavior:reduce.matches ? 'instant' : 'smooth'});
+    const targetEl = scroller || window;
+    const top = scroller ? scroller.scrollTop : window.scrollY;
+    const bottom = scroller ? scroller.scrollHeight : document.documentElement.scrollHeight;
+    targetEl.scrollTo({top:top ? 0 : bottom, behavior:reduce.matches ? 'instant' : 'smooth'});
   }
   measure();
 
@@ -77,6 +102,7 @@ function mountInView(node, {show = false, once = false} = {}) {
     setTempo, replay() { play(); },
     destroy() {
       life.abort();
+      cancelAnimationFrame(raf);
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
     }
   };

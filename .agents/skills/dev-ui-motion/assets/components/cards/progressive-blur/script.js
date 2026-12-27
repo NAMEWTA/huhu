@@ -27,44 +27,71 @@ function mountProgressiveBlur(node, {show = false, direction = 'bottom', blurLay
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
+  const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   const speed = () => show ? 1.55 : 1;
-  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,.85,.28,1)') {
-    if (reduce.matches) return;
-    return el.animate(frames, {duration:ms*speed(), delay:delay*speed(), easing, fill:'backwards'});
-  }
   function setTempo(value) {
     show = !!value;
     node.style.setProperty('--mp-rate', show ? '1.55' : '1');
   }
   function motionChanged() {
     if (reduce.matches) {
+      cancelAnimationFrame(frame);
+      frame = null;
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
     }
   }
 
-  const slider = one('input'), stack = one('div');
-  const count = Math.max(2,Math.floor(blurLayers));
+  const slider = one('input'), stack = one('div'), readout = one('output');
+  const count = Math.max(2, Math.floor(blurLayers));
   const angle = {top:0,right:90,bottom:180,left:270}[direction] ?? 180;
-  const layers = Array.from({length:count},(_,i)=>{
+  const layers = Array.from({length:count}, (_, i) => {
     const layer = document.createElement('i');
-    const stops = ['transparent','#000','#000','transparent'].map((color,k)=>
-      color+' '+100*(i+k)/(count+1)+'%');
-    layer.style.maskImage = 'linear-gradient('+angle+'deg,'+stops.join(',')+')';
+    const stops = ['transparent','#000','#000','transparent'].map((color, k) =>
+      color + ' ' + 100 * (i + k) / (count + 1) + '%');
+    const mask = 'linear-gradient(' + angle + 'deg,' + stops.join(',') + ')';
+    layer.style.webkitMaskImage = mask;
+    layer.style.maskImage = mask;
     return layer;
   });
   stack.replaceChildren(...layers);
-  function set(value) {
-    slider.value = String(value);
-    layers.forEach((layer,i)=>{
-      layer.style.backdropFilter = 'blur('+i*slider.valueAsNumber+'px)';
+  let current = blurIntensity, frame = null;
+  function apply(value, syncSlider = true) {
+    const n = Math.max(0, Number(value) || 0);
+    current = n;
+    if (syncSlider && slider) slider.value = String(n);
+    if (readout) readout.textContent = n.toFixed(2);
+    layers.forEach((layer, i) => {
+      const px = +(i * n).toFixed(3);
+      const blur = 'blur(' + px + 'px)';
+      layer.style.webkitBackdropFilter = blur;
+      layer.style.backdropFilter = blur;
     });
   }
-  on(slider,'input',()=>set(slider.value));
+  function set(value) {
+    cancelAnimationFrame(frame);
+    frame = null;
+    apply(value, true);
+  }
+  if (slider) on(slider, 'input', () => set(slider.valueAsNumber));
   set(blurIntensity);
   function play() {
-    set(slider.valueAsNumber<.8 ? 1.25 : .25);
-    tween(stack,[{opacity:0},{opacity:1}],450);
+    cancelAnimationFrame(frame);
+    frame = null;
+    const from = current;
+    const to = current < .8 ? 1.25 : .25;
+    if (reduce.matches) { apply(to, true); return; }
+    const start = performance.now();
+    const duration = 560 * speed();
+    function tick(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      const eased = 1 - Math.pow(1 - t, 3);
+      apply(t < 1 ? from + (to - from) * eased : to, true);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else frame = null;
+    }
+    frame = requestAnimationFrame(tick);
   }
+  cleanup(() => { cancelAnimationFrame(frame); frame = null; });
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

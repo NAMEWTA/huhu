@@ -1,0 +1,4 @@
+interface:
+  display_name: "项目事故复盘"
+  short_description: "核实失效机制、反例和预防证据，整理可复用的项目经验"
+  default_prompt: "请用 $dev-postmortem 复盘这次故障，核对版本、原因和已有保护，指出下次改动要重放的场景。"

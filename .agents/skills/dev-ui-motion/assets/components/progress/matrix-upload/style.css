@@ -4,6 +4,24 @@
   display: block; position: absolute; left: 50%; top: 50%; width: 143.75%; height: auto;
   aspect-ratio: 92 / 52; transform: translate(-50%, -50%);
 }
+@media (forced-colors: active) {
+  .mu-grid {
+    box-sizing: border-box;
+    border: 1px solid CanvasText;
+    border-radius: 999px;
+    overflow: hidden;
+    background: Canvas;
+  }
+  .mu-grid canvas { display: none }
+  .mu-grid::after {
+    content: "";
+    display: block;
+    width: var(--mu-progress, 0%);
+    height: 100%;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
 /* @end */
 /* @part upload-card */
 .mu-card {
@@ -61,8 +79,9 @@
   cursor: pointer;
   padding: 0 2cqw;
   touch-action: manipulation;
-  transition: background-color .16s, transform .14s;
+  transition: background-color .16s, color .16s, box-shadow .16s, transform .14s;
 }
+.mu-head button:hover { background: #fff }
 .mu-head button:active { transform: scale(.96) }
 .mu-head button:focus-visible { outline: 2px solid #73b4ff; outline-offset: 4px }
 .mu-stats {
@@ -75,13 +94,35 @@
 .mu-card:is([data-state=loading],[data-state=done]) .mu-stats { color: #eaf1fe }
 .mu-card:is([data-state=loading],[data-state=done]) button {
   text-align: right;
-  padding: 0;
+  padding: 0 2cqw;
   background: transparent;
   color: #f5f7ff;
   font: 600 max(18px,4cqw)/1 Consolas,monospace;
 }
+.mu-card[data-state=loading] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .28em;
+}
+.mu-card[data-state=loading] button::before {
+  content: "×";
+  font: 600 .78em/1 "Segoe UI",system-ui,sans-serif;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.mu-card[data-state=loading] button:is(:hover,:focus-visible) {
+  background: #ff9a8d22;
+  color: #ffb7ad;
+  box-shadow: inset 0 0 0 1px #ff9a8d55;
+}
+.mu-card[data-state=loading] button:is(:hover,:focus-visible)::before { opacity: .95 }
 .mu-card[data-state=loading] .mu-stats span:last-child { color: #6abaff }
 .mu-card[data-state=done] button { color: #60ebd6; font: 650 max(12px,2.45cqw)/1 "Segoe UI",system-ui,sans-serif }
+.mu-card[data-state=done] button:is(:hover,:focus-visible) {
+  background: #60ebd61a;
+  box-shadow: inset 0 0 0 1px #60ebd644;
+}
 .mu-card[data-state=done] .mu-stats span:last-child { color: #60ebd6 }
 .mu-card[data-state=done] svg { fill: #60ebd6 }
 .mu-card[data-state=error] .mu-stats span:last-child { color: #ff9a8d }
@@ -91,8 +132,14 @@
   .mu-stats { letter-spacing: -.04em }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mu-head button { transition: none }
+  .mu-head button, .mu-card[data-state=loading] button::before { transition: none }
   .mu-head button:active { transform: none }
+}
+@media (forced-colors: active) {
+  .mu-body { border: 1px solid CanvasText; box-shadow: none }
+  .mu-card::before { display: none }
+  .mu-head svg { border: 1px solid CanvasText; fill: CanvasText }
+  .mu-head button { border: 1px solid ButtonText }
 }
 /* @end */
 

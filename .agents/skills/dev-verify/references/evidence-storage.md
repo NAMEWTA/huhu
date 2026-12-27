@@ -4,7 +4,7 @@
 
 ## 运行原件不随 Git 提交
 
-本轮实施或测试产生且需要留下的日志、截图、录像、HAR、采样 JSON、覆盖率、状态库、渲染图和临时工具报告，写到项目根 `temp/skills-hub/dev/<change-id>/tasks/<task-stem>/<run-id>/`。`<task-stem>` 是票据文件名去掉 `.md`。Change 的组合运行写 `temp/skills-hub/dev/<change-id>/integration/<run-id>/`；没有所属 Change 的独立检查用 `temp/skills-hub/dev/<主题>/<run-id>/`，不为一次捕获补造 Change。每次运行使用可区分的新目录，并发与复跑不覆盖。仅需看终端结果时不落原件。系统诊断及 Herdr 自身取证使用项目根 `temp/skills-hub/system/`，不因通过 Herdr 启动就把开发测试输出改为系统原件。
+本轮实施或测试产生且需要留下的日志、截图、录像、HAR、采样 JSON、覆盖率、状态库、渲染图和临时工具报告，写到项目根 `temp/skills-hub/dev/<change-id>/tasks/<task-stem>/<run-id>/`。`<task-stem>` 是票据文件名去掉 `.md`。Change 的组合运行写 `temp/skills-hub/dev/<change-id>/integration/<run-id>/`；没有所属 Change 的独立检查用 `temp/skills-hub/dev/<主题>/<run-id>/`，不为一次捕获补造 Change。每次运行使用可区分的新目录，并发与复跑不覆盖。仅需看终端结果时不落原件。执行器的诊断原件由执行器管理，开发测试输出仍归本次开发验证。
 
 安装器为任一已选或迁移的业务域补根 `.gitignore` 的 `/temp/skills-hub/`。在 Git 项目留附件前用 `git check-ignore -q -- <目标相对路径>` 确认排除（退出码 0）。可用 `git check-ignore -v -- <目标相对路径>` 查来源，`!` 规则不是排除。用 `git ls-files -- <目标相对路径>` 确认未被跟踪。已跟踪或项目规则未排除时报告冲突，不覆盖、强制添加或擅自改索引。工具需要显式输出路径时传入本轮绝对路径；第三方工具只能在固定目录输出时优先用隔离实例，把需保留的捕获收集到本轮目录，不移动服务原生数据。
 

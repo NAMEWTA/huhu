@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>斜纹轨道构成进度条</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="sbb-demo">
+    <div class="sbb-stage">
+      <!-- @part striped-breakdown-bars -->
+      <section class="sbb-card" lang="en" aria-label="Gross volume striped breakdown bars">
+        <header class="sbb-head">
+          <div class="sbb-hero">
+            <div class="sbb-eyebrow">
+              <strong>Gross Volume</strong>
+              <span class="sbb-dim-pill" data-dim-pill>by Channel</span>
+            </div>
+            <div class="sbb-big-num" data-vol-total>$55,400</div>
+          </div>
+          <div class="sbb-pop-wrap">
+            <button type="button" class="sbb-menu-btn" aria-label="Change breakdown dimension" aria-haspopup="menu" aria-expanded="false" data-dim-btn>
+              <span data-dim-label>Channel</span>
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="sbb-menu" role="menu" aria-label="Break down gross volume by" hidden data-dim-menu>
+              <div class="sbb-menu-label">BREAK DOWN BY</div>
+              <button type="button" role="menuitemradio" data-dim="channel" aria-checked="true"><span>Channel</span><em>3</em></button>
+              <button type="button" role="menuitemradio" data-dim="payment" aria-checked="false"><span>Payment method</span><em>3</em></button>
+              <button type="button" role="menuitemradio" data-dim="country" aria-checked="false"><span>Country</span><em>3</em></button>
+            </div>
+          </div>
+        </header>
+
+        <div class="sbb-list" data-vol-list role="list" aria-label="Volume breakdown"></div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="sbb-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

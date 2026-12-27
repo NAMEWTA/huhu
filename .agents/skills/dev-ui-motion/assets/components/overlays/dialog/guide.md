@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | dialog | 淡入缩放弹窗 Dialog | - | 对提取的 .mp-dialog 调用 const demo = mountDialog(node)。卸载调用 demo.destroy()。 |
 
-原过渡为 200ms，透明度 0 到 1，缩放 0.9 到 1。用 Tab、Shift+Tab 循环检查两个操作，按 Esc 或点遮罩放弃。确认仅改变本地收藏状态，实际保存应由项目响应决定。
+原过渡为 200ms，透明度 0 到 1，配合轻微位移与缩放。用 Tab、Shift+Tab 在所有可聚焦元素间循环，按 Esc 或点遮罩放弃。支持通过 `onAccept` 接入业务保存逻辑，未传时默认切换本地演示文案。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。

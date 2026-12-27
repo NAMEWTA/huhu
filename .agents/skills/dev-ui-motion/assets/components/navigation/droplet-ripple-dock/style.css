@@ -54,7 +54,7 @@ body { margin: 0 }
   border: 0; border-radius: 50%; padding: 0; color: #e3e3eb; -webkit-tap-highlight-color: transparent
 }
 .dr-deck svg {
-  display: block; width: 55.814%; overflow: visible; pointer-events: none;
+  display: block; width: 55.814%; max-height: 48%; aspect-ratio: 1; overflow: visible; pointer-events: none;
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round
 }
 .dr-deck button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px }

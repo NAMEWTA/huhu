@@ -27,6 +27,7 @@ function mountImageComparison(node, {show = false, enableHover = false} = {}) {
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
+  const all = selector => Array.from(node.querySelectorAll(selector));
   const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   const speed = () => show ? 1.55 : 1;
   function setTempo(value) {
@@ -41,34 +42,44 @@ function mountImageComparison(node, {show = false, enableHover = false} = {}) {
   }
 
   const range = one('input');
-  let frame;
+  const [beforeBadge, afterBadge] = all('.frame > b');
+  let frame = null;
+  function apply(value, syncRange = true) {
+    const n = Math.max(0, Math.min(100, Number(value)));
+    const pct = Math.round(n * 1000) / 1000;
+    node.style.setProperty('--split', pct + '%');
+    if (syncRange) range.value = String(Math.round(n));
+    range.setAttribute('aria-valuetext', Math.round(n) + '% 黑白原片');
+    if (beforeBadge) beforeBadge.style.opacity = String(Math.max(0, Math.min(1, (n - 10) / 14)));
+    if (afterBadge) afterBadge.style.opacity = String(Math.max(0, Math.min(1, (90 - n) / 14)));
+  }
   function set(value) {
     cancelAnimationFrame(frame);
-    range.value = String(value);
-    node.style.setProperty('--split',range.value+'%');
-    range.setAttribute('aria-valuetext',range.value+'% 黑白原片');
+    frame = null;
+    apply(value, true);
   }
-  on(range,'input',()=>set(range.value));
-  on(range,'pointermove',e=>{
-    if (!enableHover || e.pointerType!=='mouse' || e.buttons) return;
+  on(range, 'input', () => set(range.valueAsNumber));
+  on(range, 'pointermove', e => {
+    if (!enableHover || e.pointerType !== 'mouse' || e.buttons) return;
     const box = range.getBoundingClientRect();
-    set(100*(e.clientX-box.left)/box.width);
+    if (box.width) set(100 * (e.clientX - box.left) / box.width);
   });
-  on(range,'pointerdown',()=>cancelAnimationFrame(frame));
-  cleanup(()=>cancelAnimationFrame(frame));
-  function changeMotion() { cancelAnimationFrame(frame); }
+  on(range, 'pointerdown', () => { cancelAnimationFrame(frame); frame = null; });
+  cleanup(() => { cancelAnimationFrame(frame); frame = null; });
+  function changeMotion() { cancelAnimationFrame(frame); frame = null; }
   function play() {
     set(50);
     if (reduce.matches) return;
     const start = performance.now();
     function tick(now) {
-      const t = Math.min(1,Math.max(0,(now-start)/(1550*speed())));
-      set(50+30*Math.sin(t*2*Math.PI));
-      if (t<1) frame = requestAnimationFrame(tick);
+      const t = Math.min(1, Math.max(0, (now - start) / (1550 * speed())));
+      apply(50 + 30 * Math.sin(t * 2 * Math.PI), true);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else frame = null;
     }
     frame = requestAnimationFrame(tick);
   }
-  set(range.value);
+  apply(range.valueAsNumber, true);
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

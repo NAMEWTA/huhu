@@ -10,21 +10,28 @@ body:has(.mp-tools:not([hidden])) .mp-stage { bottom:56px; }
   color:#202127;
   font:400 clamp(10px,min(3.6cqw,5.35cqh),24px)/1.45 system-ui, "Microsoft YaHei", sans-serif;
   &, & * { box-sizing:border-box; }
-  & button, & input { color:inherit; font:inherit; }
-  & button { display:inline-flex; align-items:center; justify-content:center; border:0; background:none; padding:0; cursor:pointer; }
-  & button:disabled { cursor:default; }
+  & button { display:inline-flex; align-items:center; justify-content:center; border:0; background:none; padding:0; color:inherit; font:inherit; cursor:pointer; }
   & :focus-visible { outline:2px solid #4689ff; outline-offset:3px; }
-  & svg { display:block; flex:none; }
-  & svg:not(.art) { width:1.25em; height:1.25em; }
-  width:8em; max-width:90cqw; height:3.4em; position:relative; overflow:hidden; background:white; border-radius:2em; box-shadow:0 .3em 1.5em #17171716,inset 0 0 0 1px #0001; transition:width calc(.4s * var(--mp-rate)),height calc(.4s * var(--mp-rate)),border-radius calc(.4s * var(--mp-rate));
-  &.open { width:21em; height:13.2em; border-radius:1.2em; }
-  & .launch { position:absolute; top:0; left:0; height:3.4em; width:8em; gap:.5em; white-space:nowrap; font-weight:570; border-radius:inherit; outline-offset:-3px; }
-  & section { padding:3.4em 1em 1em; transition:opacity calc(.16s * var(--mp-rate)) calc(.18s * var(--mp-rate)); }
-  & section[inert] { opacity:0; visibility:hidden; pointer-events:none; transition-delay:0s; }
-  & textarea { border:0; padding:.65em; width:100%; height:5.5em; display:block; font:inherit; resize:none; background:#f5f5f4; border-radius:.65em; }
+  & svg { display:block; flex:none; width:1.25em; height:1.25em; }
+  width:8em; max-width:90cqw; height:3.4em; overflow:hidden; background:white; border-radius:2em; box-shadow:0 .3em 1.5em #17171716,inset 0 0 0 1px #0001; transition:width calc(.32s * var(--mp-rate,1)) cubic-bezier(.22,1.08,.36,1),height calc(.32s * var(--mp-rate,1)) cubic-bezier(.22,1.08,.36,1),border-radius calc(.32s * var(--mp-rate,1)) cubic-bezier(.22,1,.36,1),box-shadow calc(.24s * var(--mp-rate,1)) ease;
+  &.open { width:21em; height:13.2em; border-radius:1.2em; box-shadow:0 .85em 2.4em #17171722,inset 0 0 0 1px #00000014; }
+  & .launch { position:absolute; top:0; left:0; height:3.4em; width:8em; gap:.5em; white-space:nowrap; font-weight:570; border-radius:inherit; outline-offset:-3px; transition:background-color calc(.16s * var(--mp-rate,1)) ease,transform calc(.12s * var(--mp-rate,1)) cubic-bezier(.22,1,.36,1); }
+  & .launch:not([inert]):hover { background:#f6f6f3; }
+  & .launch:not([inert]):active { transform:scale(.96); }
+  & .launch svg { transition:transform calc(.28s * var(--mp-rate,1)) cubic-bezier(.22,1,.36,1),opacity calc(.2s * var(--mp-rate,1)) ease; }
+  &.open .launch svg { transform:rotate(45deg) scale(.85); opacity:.42; }
+  & section { padding:3.4em 1em 1em; opacity:1; visibility:visible; transition:opacity calc(.18s * var(--mp-rate,1)) ease calc(.13s * var(--mp-rate,1)),visibility 0s linear 0s; }
+  & section[inert] { opacity:0; visibility:hidden; pointer-events:none; transition:opacity calc(.15s * var(--mp-rate,1)) ease,visibility 0s linear calc(.15s * var(--mp-rate,1)); }
+  & textarea { border:1px solid #00000016; padding:.65em .75em; width:100%; height:5.5em; display:block; font:inherit; color:inherit; resize:none; background:#f7f7f5; border-radius:.65em; box-shadow:inset 0 1px 2px #0000000a; transition:border-color calc(.18s * var(--mp-rate,1)) ease,box-shadow calc(.18s * var(--mp-rate,1)) ease,background-color calc(.18s * var(--mp-rate,1)) ease; }
+  & textarea:focus { outline:2px solid transparent; background:#fff; border-color:#4689ff99; box-shadow:0 0 0 3px #4689ff2e,inset 0 1px 2px #00000008; }
   & section div { display:flex; justify-content:flex-end; margin-top:.7em; gap:.5em; }
-  & section button { padding:.55em .9em; font-size:.9em; border-radius:.7em; }
+  & section button { padding:.55em .95em; font-size:.9em; border-radius:.7em; transition:background-color calc(.16s * var(--mp-rate,1)) ease,transform calc(.12s * var(--mp-rate,1)) cubic-bezier(.22,1,.36,1); }
+  & .close { background:#f1f1ee; color:#36363c; }
+  & .close:hover { background:#e5e5e0; }
+  & .close:active { transform:scale(.95); }
   & .save { background:#242420; color:white; }
+  & .save:hover { background:#383832; }
+  & .save:active { transform:scale(.95); }
 }
 @media (prefers-reduced-motion:reduce) {
   .mp-morphing-popover, .mp-morphing-popover * { animation:none !important; transition:none !important; }

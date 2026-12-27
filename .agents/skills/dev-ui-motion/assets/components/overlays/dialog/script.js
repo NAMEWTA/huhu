@@ -22,12 +22,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountDialog(node, {show = false} = {}) {
+function mountDialog(node, {show = false, onAccept} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
-  const all = selector => Array.from(node.querySelectorAll(selector));
   const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   function setTempo(value) {
     show = !!value;
@@ -39,45 +38,58 @@ function mountDialog(node, {show = false} = {}) {
     }
   }
 
+  const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
   const launch = one('.launch'), panel = one('[role=dialog]');
-  const close = one('.close');
-  function setOpen(open,focus = true) {
-    node.classList.toggle('open',open);
-    launch.setAttribute('aria-expanded',String(open));
+  const close = one('.close'), accept = one('.accept');
+  panel.setAttribute('aria-modal', 'true');
+  function focusables() {
+    return Array.from(panel.querySelectorAll(FOCUSABLE)).filter(el => !el.hidden && !el.closest('[hidden],[inert]'));
+  }
+  function setOpen(open, focus = true) {
+    node.classList.toggle('open', open);
+    launch.setAttribute('aria-expanded', String(open));
     launch.inert = open;
     panel.inert = !open;
-    if (focus) (open ? close : launch).focus({preventScroll:true});
+    if (focus) (open ? (close || focusables()[0] || panel) : launch).focus({preventScroll:true});
   }
-  on(launch,'click',()=>setOpen(true));
-  on(close,'click',()=>setOpen(false));
-  on(node,'click',e=>{
-    if (e.target===node && !panel.inert) setOpen(false);
+  on(launch, 'click', () => setOpen(true));
+  if (close) on(close, 'click', () => setOpen(false));
+  on(node, 'click', e => {
+    if (e.target === node && !panel.inert) setOpen(false);
   });
-  on(node,'keydown',e=>{
+  on(node, 'keydown', e => {
     if (panel.inert) return;
-    if (e.key==='Escape') {
+    if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       setOpen(false);
     }
-    if (e.key==='Tab') {
-      const actions = all('[role=dialog] button');
-      const index = actions.indexOf(e.target);
-      const delta = e.shiftKey ? -1 : 1;
+    if (e.key === 'Tab') {
+      const items = focusables();
       e.preventDefault();
-      actions[(index+delta+actions.length)%actions.length].focus();
+      if (!items.length) return;
+      const index = items.indexOf(document.activeElement);
+      const delta = e.shiftKey ? -1 : 1;
+      const next = index === -1 ? (e.shiftKey ? items.length - 1 : 0) : (index + delta + items.length) % items.length;
+      items[next].focus();
     }
   });
-  function play() { setOpen(panel.inert,false); }
-  setOpen(false,false);
-  cleanup(()=>setOpen(false,false));
+  function play() { setOpen(panel.inert, false); }
+  setOpen(false, false);
+  cleanup(() => setOpen(false, false));
+
   let saved = false;
-  on(one('.accept'),'click',()=>{
+  if (accept) on(accept, 'click', () => {
+    if (onAccept) {
+      if (onAccept({setOpen}) !== false) setOpen(false);
+      return;
+    }
     saved = !saved;
-    one('.launch span').textContent = saved ? '移出书单' : '加入书单';
-    one('strong').textContent = saved ? '移出周末书单？' : '加入周末书单？';
-    one('p').textContent = saved ? '原书和你的笔记会保留。' : '下次可以在书单中找到《荒野之声》。';
-    one('.accept').textContent = saved ? '移出' : '加入';
+    const label = one('.launch span'), title = one('strong'), body = one('p');
+    if (label) label.textContent = saved ? '移出书单' : '加入书单';
+    if (title) title.textContent = saved ? '移出周末书单？' : '加入周末书单？';
+    if (body) body.textContent = saved ? '原书和你的笔记会保留。' : '下次可以在书单中找到《荒野之声》。';
+    accept.textContent = saved ? '移出' : '加入';
     setOpen(false);
   });
 

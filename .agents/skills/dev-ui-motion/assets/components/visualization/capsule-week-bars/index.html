@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>近四周高亮胶囊柱图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="cwb-demo">
+    <div class="cwb-stage">
+      <!-- @part capsule-week-bars -->
+      <section class="cwb-card" lang="en" aria-label="12-week capsule bar chart highlighting the last 4 weeks">
+        <header class="cwb-head">
+          <div class="cwb-title-group">
+            <div class="cwb-title-row">
+              <strong>Calls from your profile</strong>
+              <span class="cwb-pill" data-calls-total>96 calls</span>
+            </div>
+            <span class="cwb-meta">Solid charcoal bars highlight the last 4 weeks</span>
+          </div>
+          <div class="cwb-seg" role="group" aria-label="12-week window">
+            <button type="button" data-period="recent" aria-pressed="true">Last 12w</button>
+            <button type="button" data-period="prior" aria-pressed="false">Prior 12w</button>
+          </div>
+        </header>
+
+        <div class="cwb-stage-box" data-cap-stage>
+          <div class="cwb-headroom">
+            <div class="cwb-hint" data-cap-hint>Hover or focus a week to compare</div>
+            <div class="cwb-tip" hidden data-cap-tip aria-live="polite">
+              <span class="cwb-tip-week" data-cap-week>Week of Nov 24</span>
+              <strong data-cap-val>12 calls</strong>
+              <span class="cwb-delta cwb-up" data-cap-delta>Up 1</span>
+            </div>
+          </div>
+
+          <div class="cwb-plot">
+            <div class="cwb-gridlines" aria-hidden="true">
+              <span data-grid-top>12</span>
+              <span data-grid-mid>6</span>
+              <span>0</span>
+            </div>
+            <div class="cwb-bars" data-caps role="group" aria-label="Weekly profile calls"></div>
+          </div>
+
+          <div class="cwb-xaxis" data-xaxis aria-hidden="true"></div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="cwb-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

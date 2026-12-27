@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>交互式韦恩重叠图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="voc-demo">
+    <div class="voc-stage">
+      <!-- @part venn-overlap-chart -->
+      <section class="voc-card" lang="en" aria-label="Interactive keyword overlap Venn diagram">
+        <header class="voc-head">
+          <div class="voc-title-group">
+            <strong>Keyword overlap</strong>
+            <span class="voc-meta">Areas illustrative · see counts</span>
+          </div>
+          <div class="voc-seg" role="group" aria-label="Channel">
+            <button type="button" data-ch="google" aria-pressed="true">Search</button>
+            <button type="button" data-ch="ai" aria-pressed="false">AI answers</button>
+          </div>
+        </header>
+
+        <div class="voc-body">
+          <div class="voc-diagram">
+            <svg class="voc-svg" viewBox="0 0 264 166" role="img" aria-label="Three-zone keyword overlap Venn diagram"></svg>
+          </div>
+
+          <aside class="voc-panel" data-venn-panel aria-live="polite">
+            <span class="voc-kicker" data-v-kicker>OPPORTUNITY GAP</span>
+            <strong class="voc-p-title" data-v-title>203 searches to go after</strong>
+            <div class="voc-p-metric">
+              <strong data-v-count>31 of 203</strong>
+              <span data-v-pct>16%</span>
+            </div>
+            <p class="voc-p-sub" data-v-sub>Hover, click, or press Enter on any region to inspect share</p>
+            <div class="voc-bar"><div class="voc-bar-fill" data-v-fill></div></div>
+            <div class="voc-chips" data-v-chips></div>
+          </aside>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="voc-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

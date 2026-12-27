@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>砖纹归因柱与影响列表</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="bab-demo">
+    <div class="bab-stage">
+      <!-- @part brick-attribution-bars -->
+      <section class="bab-card" lang="en" aria-label="Click loss attribution bricks and affected pages">
+        <header class="bab-head">
+          <div class="bab-title-row">
+            <strong>Why clicks were lost</strong>
+            <span class="bab-badge" data-total-lost>428 lost</span>
+          </div>
+          <div class="bab-filter-wrap">
+            <button type="button" class="bab-filter-btn" aria-haspopup="listbox" aria-expanded="false" data-filter-btn>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4h12M4 8h8M6.5 12h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <span data-filter-label>Every cause</span>
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="bab-popover" role="listbox" aria-label="Filter by loss cause" hidden data-popover></div>
+          </div>
+        </header>
+
+        <div class="bab-grid">
+          <div class="bab-left">
+            <div class="bab-share-slot" data-share-slot aria-live="polite">
+              <div class="bab-share-row">
+                <strong data-share-name>All 5 loss causes</strong>
+                <span data-share-pct>100%</span>
+              </div>
+              <div class="bab-share-track"><div class="bab-share-fill" data-share-fill></div></div>
+            </div>
+            <div class="bab-bricks" data-bricks role="group" aria-label="Loss attribution columns"></div>
+          </div>
+
+          <div class="bab-right">
+            <div class="bab-tbl-head">
+              <strong>Affected pages</strong>
+              <span data-table-status aria-live="polite">5 pages · 428 clicks</span>
+            </div>
+            <div class="bab-rows" data-rows></div>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="bab-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

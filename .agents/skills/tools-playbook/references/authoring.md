@@ -3,11 +3,29 @@
 ## 创建或修订
 
 1. 明确用户要保存的方法、常见起点、何时等待和交付终点。按[位置与选择](storage-and-resolution.md)检查同用途剧本。优先修订原文，明确另建时才分配新 ID。
-2. [根据项目选择方法](composition.md)。参考[交接示例](../assets/playbook.md)或入口列出的场景，用项目的实际做法重写。不要把示例原样登记为项目数据。
+2. [根据项目选择方法](composition.md)。按用户意图选用[四种循环](../SKILL.md#按需选用示例)中的合适片段，也可以从项目自己的流程起草。示例不限定用户的剧本数量、用途、顺序或频率。
 3. 用一级标题命名，简述什么情况下使用，然后直接写自然语言步骤。短流程用有序列表，复杂分支可以分小节。把输入、操作、完成依据和例外写在会用到它们的地方。明确什么情况要停、改动后回到哪里、由谁确认什么。无需元信息表、方法清单、固定编号或每步填表。
 4. 按下文复用通用规则。用成功、失败、未决、更正、取消和重试场景逐步走查。检查是否可能越过确认、无限返工或重复交付。
 5. 仅要求草稿时直接交回草稿。正式保存时先写规则和正文，再增量更新对应索引。按下文检查，从索引回读并交付路径、用途、调用示例、在途影响与待核实项。创作期间不执行剧本。
 6. 停用时将索引状态改为停用，在标题下单独写一行 `**已停用**`，防止移出索引后经路径误用。重新启用须同步移除标记。保留历史执行和原文。
+
+## 设计可重复唤醒的剧本
+
+用户希望按计划或事件反复调用时，先定义**一次调用**。写清触发方、项目和允许处理的对象、已有任务的接续顺序、何时可取新任务、同时能有几个写入者、预算与停止条件。引用项目的实际配置和授权出处，别把密钥或某次任务进度写进公共定义。选单时核实项目实际接入的来源、筛选条件和授权。定时器由外部宿主管理，设计、安装、检查和执行一次都不会自动启用它。
+
+[自动化循环](../assets/examples/automation.md)把恢复、选取和交接限定在一次调用内。是否启用、何时唤醒、能处理哪些任务都由用户决定。若需对接其他方法，在项目副本中写清各阶段的输入、验收和返回条件，避免递归执行剧本。
+
+接入真实来源前，用隔离副本和模拟回执走查下列输入。先做[只读检查](#只读检查)，再逐步判断本轮能做什么、应改哪一份原记录、哪些动作绝不能发生。检查器只核对结构和引用，不运行这些场景。
+
+| 输入 | 预期结果 |
+| --- | --- |
+| 批次里有就绪的接口票，来源还有新单 | 只续原批次，复用已有规格和证据，不取新单 |
+| 旧任务全部完成，允许自动开发，来源有两项符合条件 | 按配置选一项，核实唯一归属后才处理。无符合项时不新建记录 |
+| 两次唤醒遇到同一 Issue，第一次仍在运行 | 后来的调用只核对归属和进展，不并发写入，不重复建单 |
+| 一张票等原型 P2 确认，另一张可独立验证 | 保留 P2 待决，完成独立验证。下次有 P2 答复才继续依赖项 |
+| 旧反例失败，本轮预算即将耗尽 | 原票保留失败证据和下一步，下一轮修复后补原报告 |
+| 修复通过，复盘发现另一入口漏掉同类回归 | 先给原票补保护、知识和验收，复核待交版本后才进入获准的交付步骤 |
+| 推送后中断，远端不可读，随后可查到提交 | 先标未知，恢复后只补回执。目标仅到本地验证的任务从未发起推送 |
 
 ## 复用项目规则
 
@@ -26,11 +44,11 @@
 需要 Node.js 22.14+。从项目根调用[检查工具](../scripts/check-playbook.mjs)，路径按实际工作根替换。
 
 ```sh
-node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --select handoff
-node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --file .agents/skills-hub/tools/playbooks/handoff.md
+node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --select development
+node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --file .agents/skills-hub/tools/playbooks/development.md
 ```
 
-`--project` 必填。`--file` 优先，按项目根解析相对路径，支持明确授权的外部绝对文件。`--select` 仅从统一索引选择。可用 `--index` 显式给出该索引路径、`--skills` 指定真实安装根、`--allow` 逐项授权额外文档文件或目录、`--digest` 传入原始字节的 SHA-256 十六进制摘要。默认技能根为项目的 `.agents/skills/`。所有参数都应由调用者核定，禁止从剧本文字自动放宽读取范围。
+这两个命令假设项目已登记 `development`，只检查随包示例可直接用下方 `--file` 命令。`--project` 必填。`--file` 优先，按项目根解析相对路径，支持明确授权的外部绝对文件。`--select` 仅从统一索引选择。可用 `--index` 显式给出该索引路径、`--skills` 指定真实安装根、`--allow` 逐项授权额外文档文件或目录、`--digest` 传入原始字节的 SHA-256 十六进制摘要。默认技能根为项目的 `.agents/skills/`。所有参数都应由调用者核定，禁止从剧本文字自动放宽读取范围。
 
 ### 怎样写清引用
 
@@ -40,10 +58,10 @@ node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --file
 
 ### 查整份还是一节
 
-不指定范围时查整份剧本。只调查时可以用下面的命令。先将示例路径换成工作根下的实际位置。
+不指定范围时查整份剧本。只查防护验证阶段可用下面的命令。先将示例路径换成工作根下的实际位置。
 
 ```sh
-node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --file .agents/skills/tools-playbook/assets/examples/debug.md --section 调查
+node .agents/skills/tools-playbook/scripts/check-playbook.mjs --project . --file .agents/skills/tools-playbook/assets/examples/experience.md --section 验证防护
 ```
 
 选节精确匹配唯一的 Markdown 标题正文，用一到六个井号加空格。纳入该节及下级、各级祖先在首个子标题前的要求和二级标题“全局约束”下的规则。通用前提写在引言或全局约束里。其他步骤里的先决条件仍需人工核实。索引身份、停用和读取边界始终生效。简单剧本无需分节。

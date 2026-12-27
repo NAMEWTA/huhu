@@ -9,21 +9,13 @@ AnimatedNumber Animated Number 计数器 统计 金额 补间 千分位 spring c
 
 [打开演示](../../assets/components/typography/animated-number/index.html) · `animated-number`
 
-## [逐位数字滚轮](../../assets/components/typography/sliding-number/guide.md)
+## [逐位进位数字滚轮](../../assets/components/typography/flow-counter/guide.md)
 
-拖动数值条。各位沿最近方向翻滚，跨零、进位和固定小数同时更新。
+基于 Intl.NumberFormat 按位独立滚轮滚动，自动保留千分位逗号与小数点不滚动，连续改向从当前帧平滑接续。
 
-SlidingNumber Sliding Number 数字滚动 里程表 倒计时 补零 价格 odometer
+补零滚动 小数 拖动 数字滚动 Number Flow NumberFlow 计数器 数字翻滚 千分位 进位 反向 金额 flow counter
 
-[打开演示](../../assets/components/typography/sliding-number/index.html) · `sliding-number`
-
-## [环形旋转字](../../assets/components/typography/spinning-text/guide.md)
-
-沿圆周等角分布文字，点击中心反转方向，点击下方控件暂停。
-
-SpinningText Spinning Text 圆形印章 旋转 字环 圆周 reverse spinning
-
-[打开演示](../../assets/components/typography/spinning-text/index.html) · `spinning-text`
+[打开演示](../../assets/components/typography/flow-counter/index.html) · `flow-counter`
 
 ## [分段显现](../../assets/components/typography/text-effect/guide.md)
 
@@ -41,10 +33,10 @@ TextRoll Text Roll 翻牌 字母 翻滚 悬停 链接 roll 3D
 
 [打开演示](../../assets/components/typography/text-roll/index.html) · `text-roll`
 
-## [字符解码](../../assets/components/typography/text-scramble/guide.md)
+## [字素打字机光标](../../assets/components/typography/typewriter/guide.md)
 
-点击终端标题，随机符号从左到右稳定为目标文字。
+使用 Intl.Segmenter 按字素集群逐字键入与逆序删除，不拆碎复合表情符号，末端配闪烁橙色光标。
 
-TextScramble Text Scramble 乱码 随机字母 黑客 解密 打字 揭示 scramble
+打字机 Typewriter 逐字输入 删除 光标 字素 流式文字 AI 输出 typewriter
 
-[打开演示](../../assets/components/typography/text-scramble/index.html) · `text-scramble`
+[打开演示](../../assets/components/typography/typewriter/index.html) · `typewriter`

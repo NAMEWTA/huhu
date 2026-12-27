@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>双向镜像现金流柱图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="mcc-demo">
+    <div class="mcc-stage">
+      <!-- @part mirror-cashflow-chart -->
+      <section class="mcc-card" lang="en" aria-label="Diverging mirrored inflow and outflow cash flow bar chart">
+        <header class="mcc-head">
+          <div class="mcc-title-group">
+            <div class="mcc-title-row">
+              <strong>Cash Flow</strong>
+              <span class="mcc-net-pill" data-net-badge data-sign="pos">Net +$1.9K</span>
+            </div>
+            <div class="mcc-legend" aria-hidden="true">
+              <span><i class="mcc-dot-in"></i>Inflow</span>
+              <span><i class="mcc-dot-out"></i>Outflow</span>
+            </div>
+          </div>
+          <div class="mcc-seg" role="group" aria-label="Cash flow granularity">
+            <button type="button" data-cf="daily" aria-pressed="true">Daily</button>
+            <button type="button" data-cf="weekly" aria-pressed="false">Weekly</button>
+          </div>
+        </header>
+
+        <div class="mcc-wrap" tabindex="0" role="slider" aria-label="Scrub cash flow periods" aria-valuemin="1" aria-valuemax="24" aria-valuenow="10" aria-valuetext="May 17: Net +$1.9K">
+          <svg class="mcc-svg" viewBox="0 0 476 198" aria-hidden="true"></svg>
+          <div class="mcc-tip" hidden data-cash-tip>
+            <div class="mcc-tip-head">
+              <strong data-cf-date>May 17, 2026</strong>
+              <span class="mcc-tip-net" data-cf-net data-sign="pos">+$1.9K</span>
+            </div>
+            <div class="mcc-tip-row"><i class="mcc-dot-in"></i><span>Inflow</span><strong data-cf-in>$7.4K</strong></div>
+            <div class="mcc-tip-row"><i class="mcc-dot-out"></i><span>Outflow</span><strong data-cf-out>$5.5K</strong></div>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="mcc-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

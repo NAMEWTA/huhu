@@ -72,7 +72,7 @@ function mountParticleGlyph(canvas) {
   }
   function resize() {
     // 每格占整数个设备像素，端点的四边不落在半像素上。
-    const step = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio / 17)) * 4;
+    const step = Math.max(1, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1) / 17));
     canvas.width = canvas.height = step * 17;
     draw(progress, sparkle);
   }
@@ -108,7 +108,8 @@ function mountSquircleTrack(button) {
 /* @end */
 
 /* @part pixel-theme-switch */
-function mountPixelThemeSwitch(button) {
+function mountPixelThemeSwitch(button, { checked, onChange } = {}) {
+  if (typeof checked === 'boolean') button.setAttribute('aria-checked', String(checked));
   const scene = button.closest('.pp-scene');
   const track = mountSquircleTrack(button);
   const glyph = mountParticleGlyph(button.querySelector('.pp-glyph'));
@@ -119,7 +120,7 @@ function mountPixelThemeSwitch(button) {
   let progress = value, frame = 0, drag = null, replaying = false, show = false;
   function draw(p, glint = 0, pressure = 0) {
     progress = Math.min(1, Math.max(0, p));
-    scene.style.setProperty('--pp-light', progress * 100 + '%');
+    scene?.style.setProperty('--pp-light', progress * 100 + '%');
     track.draw(progress, pressure);
     glyph.draw(progress, glint);
   }
@@ -132,7 +133,10 @@ function mountPixelThemeSwitch(button) {
     if (value === next) return;
     value = next;
     button.setAttribute('aria-checked', String(Boolean(value)));
-    if (notify) button.dispatchEvent(new Event('change', {bubbles:true}));
+    if (notify) {
+      onChange?.(Boolean(value));
+      button.dispatchEvent(new Event('change', {bubbles:true}));
+    }
   }
   function release() {
     if (!drag) return;

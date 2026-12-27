@@ -1,0 +1,6 @@
+interface:
+  display_name: "项目指令审计与维护"
+  short_description: "主动检查项目指令与技能，更新过时内容，核实 CI 和权限规则"
+  default_prompt: "请运行 $tools-prompt-audit，核对当前项目并更新有确切依据的文档和技能，列出尚未落实的工程约束。"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>导出菜单与胶囊轻提示</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="eat-demo">
+    <div class="eat-stage">
+      <!-- @part export-action-toast -->
+      <section class="eat-card" lang="en" aria-label="Export dropdown menu and capsule toast">
+        <header class="eat-bar">
+          <div class="eat-doc">
+            <strong>Q4 Revenue Report</strong>
+            <span class="eat-doc-sub" data-last-status>Ready · 52 rows synced</span>
+          </div>
+          <div class="eat-export-wrap">
+            <button type="button" class="eat-export-btn" aria-haspopup="menu" aria-expanded="false" data-export-btn>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5m0 0L5.2 7.2M8 10l2.8-2.8M3 12.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Export</span>
+              <svg class="eat-caret" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="eat-menu" role="menu" aria-label="Export options" hidden data-export-menu></div>
+          </div>
+        </header>
+
+        <div class="eat-canvas" aria-hidden="true">
+          <div class="eat-preview-row">
+            <span class="eat-pill-stat"><em>Gross</em><strong>$55.4K</strong></span>
+            <span class="eat-pill-stat"><em>Net margin</em><strong>34.2%</strong></span>
+            <span class="eat-pill-stat"><em>Period</em><strong>Oct – Dec</strong></span>
+          </div>
+          <div class="eat-preview-hint">Choose an export format from the menu above</div>
+        </div>
+
+        <div class="eat-toast" role="status" aria-live="polite" data-toast hidden>
+          <span class="eat-toast-ico" aria-hidden="true">✓</span>
+          <span class="eat-toast-msg" data-toast-msg>overview.csv exported · 52 rows</span>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="eat-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

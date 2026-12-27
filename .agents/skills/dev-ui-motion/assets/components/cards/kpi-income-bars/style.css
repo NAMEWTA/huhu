@@ -1,0 +1,226 @@
+/* @part kpi-income-bars */
+.kinc-board {
+  --kinc-bg: #0e1014;
+  --kinc-card: #15181f;
+  --kinc-card-hi: #1b202a;
+  --kinc-ink: #f4f6fb;
+  --kinc-muted: #8b93a3;
+  --kinc-border: #ffffff14;
+  --kinc-border-hi: #ffffff2e;
+  --kinc-track: #242934;
+  --kinc-pill-bg: #ffffff10;
+  --kinc-seg-bg: #1b1f27;
+  --kinc-seg-on: #2a303d;
+  --kinc-dur: 380ms;
+  color-scheme: dark;
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, var(--kinc-width, 390px));
+  padding: clamp(11px, 2.8cqw, 22px);
+  border-radius: clamp(12px, 2.8cqw, 22px);
+  background: var(--kinc-bg);
+  color: var(--kinc-ink);
+  box-shadow: inset 0 0 0 1px var(--kinc-border), 0 18px 46px #00000048;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2.4cqw, 18px);
+  font: 400 14px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
+  transition: background-color 240ms ease, color 240ms ease, box-shadow 240ms ease;
+}
+.kinc-board[data-theme="light"] {
+  --kinc-bg: #f5f7fa;
+  --kinc-card: #ffffff;
+  --kinc-card-hi: #f8fafc;
+  --kinc-ink: #11141a;
+  --kinc-muted: #656e7d;
+  --kinc-border: #10182814;
+  --kinc-border-hi: #1018282b;
+  --kinc-track: #e8ecf2;
+  --kinc-pill-bg: #1018280b;
+  --kinc-seg-bg: #eaeef4;
+  --kinc-seg-on: #ffffff;
+  color-scheme: light;
+  box-shadow: inset 0 0 0 1px var(--kinc-border), 0 14px 36px #10182816;
+}
+.kinc-board * { box-sizing: border-box }
+.kinc-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(6px, 1.5cqw, 12px);
+}
+.kinc-title { display: flex; align-items: center; gap: clamp(6px, 1.4cqw, 10px) }
+.kinc-title strong {
+  font-size: clamp(12px, 2.6cqw, 18px);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.kinc-controls { display: flex; align-items: center; gap: clamp(5px, 1.1cqw, 9px) }
+.kinc-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--kinc-seg-bg);
+  box-shadow: inset 0 0 0 1px var(--kinc-border);
+}
+.kinc-board button {
+  font: 500 clamp(9.5px, 1.75cqw, 12px)/1.2 system-ui, sans-serif;
+  color: var(--kinc-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: clamp(3px, .65cqw, 6px) clamp(7px, 1.4cqw, 12px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.kinc-board button:hover { color: var(--kinc-ink) }
+.kinc-board button:active { transform: scale(.96) }
+.kinc-board button:focus-visible { outline: 2px solid #2b70ff; outline-offset: 2px }
+.kinc-seg button[aria-pressed="true"] {
+  color: var(--kinc-ink);
+  background: var(--kinc-seg-on);
+  box-shadow: 0 1px 3px #00000024;
+}
+.kinc-theme-btn {
+  background: var(--kinc-seg-bg);
+  box-shadow: inset 0 0 0 1px var(--kinc-border);
+  color: var(--kinc-ink);
+}
+.kinc-dot {
+  display: inline-block;
+  width: clamp(6px, 1.1cqw, 8px);
+  height: clamp(6px, 1.1cqw, 8px);
+  border-radius: 999px;
+  flex: none;
+}
+.kinc-dot-orange { background: #ff6b1a }
+.kinc-dot-green { background: #22c55e }
+
+.kinc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(10px, 2.5cqw, 18px) clamp(9px, 2.3cqw, 18px) clamp(10px, 2.2cqw, 16px);
+  border-radius: clamp(10px, 2cqw, 16px);
+  background: var(--kinc-card);
+  box-shadow: inset 0 0 0 1px var(--kinc-border);
+  transition: box-shadow 180ms ease, background-color 220ms ease;
+}
+.kinc-card:is(:hover, :focus-within) {
+  background: var(--kinc-card-hi);
+  box-shadow: inset 0 0 0 1px var(--kinc-border-hi);
+}
+.kinc-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(3px, .9cqw, 8px);
+  min-width: 0;
+}
+.kinc-label {
+  font-size: clamp(11px, 3.8cqw, 14px);
+  font-weight: 500;
+  color: var(--kinc-muted);
+  overflow-wrap: anywhere;
+}
+.kinc-delta {
+  font-style: normal;
+  font-weight: 650;
+  font-size: clamp(8.5px, 1.55cqw, 11px);
+  padding: 2px clamp(4px, .9cqw, 7px);
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.kinc-up { color: #24c668; background: #24c6681c }
+
+.kinc-val {
+  margin-top: clamp(6px, 1.5cqw, 12px);
+  font-size: clamp(23px, 8.6cqw, 34px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.08;
+  color: var(--kinc-ink);
+  font-variant-numeric: tabular-nums;
+}
+.kinc-sub {
+  margin-top: clamp(3px, .75cqw, 6px);
+  font-size: clamp(10px, 3.2cqw, 12px);
+  color: var(--kinc-muted);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.kinc-viz-box {
+  margin-top: clamp(12px, 3cqw, 24px);
+  width: 100%;
+  height: clamp(35px, 16cqw, 60px);
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  outline: none;
+}
+.kinc-viz-box:focus-visible { outline: 2px solid #2b70ff; outline-offset: 3px }
+.kinc-mini-ticks { display: block; width: 100%; height: 100% }
+
+@media (prefers-reduced-motion: reduce) {
+  .kinc-board, .kinc-board button, .kinc-card { transition: none }
+  .kinc-board button:active { transform: none }
+}
+@media (forced-colors: active) {
+  .kinc-board, .kinc-card, .kinc-seg, .kinc-theme-btn {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .kinc-seg button[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .kinc-dot { background: Highlight; forced-color-adjust: none }
+}
+/* @end */
+
+body { margin: 0; background: #090a0d }
+.kinc-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: min(14px, 3cqw);
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 18% 15%, #241914, transparent 48%),
+    radial-gradient(ellipse at 85% 88%, #102422, transparent 48%),
+    #090a0d;
+}
+.kinc-demo:has(+ .kinc-tools:not([hidden])) { min-height: calc(100vh - 54px) }
+.kinc-stage {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  --kinc-width: min(94cqw, 148cqh, 390px);
+}
+.kinc-tools:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  gap: 10px;
+  height: 54px;
+}
+.kinc-tools button {
+  font: 13px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  color: #d8dde8;
+  padding: 8px 15px;
+  border: 1px solid #ffffff22;
+  border-radius: 999px;
+  background: #ffffff0e;
+}
+.kinc-tools button:is(:hover, [aria-pressed="true"]) { background: #f2f4f8; color: #121418 }

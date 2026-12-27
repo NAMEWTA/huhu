@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>多粒度双波对比曲线</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="gsc-demo">
+    <div class="gsc-stage">
+      <!-- @part granularity-spline-chart -->
+      <section class="gsc-card" lang="en" aria-label="12-month dual-wave comparison spline chart">
+        <header class="gsc-head">
+          <div class="gsc-title-group">
+            <strong>Trend comparison</strong>
+            <div class="gsc-legend" aria-hidden="true">
+              <span><i class="gsc-dot-coral"></i>Your Business</span>
+              <span class="gsc-sim-leg" data-sim-leg><i class="gsc-dot-gray"></i>Similar Businesses</span>
+            </div>
+          </div>
+          <div class="gsc-pop-wrap">
+            <button type="button" class="gsc-chip-btn" aria-haspopup="menu" aria-expanded="false" data-gran-btn>
+              <span data-gran-label>Monthly</span>
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="gsc-menu" role="menu" aria-label="Granularity and comparison options" hidden data-gran-menu>
+              <div class="gsc-menu-label">GROUP BY</div>
+              <button type="button" role="menuitemradio" data-g="daily" aria-checked="false"><span>Daily</span><em data-pts="daily">36 pts</em></button>
+              <button type="button" role="menuitemradio" data-g="weekly" aria-checked="false"><span>Weekly</span><em data-pts="weekly">24 pts</em></button>
+              <button type="button" role="menuitemradio" data-g="monthly" aria-checked="true"><span>Monthly</span><em data-pts="monthly">12 pts</em></button>
+              <button type="button" role="menuitemradio" data-g="quarterly" aria-checked="false"><span>Quarterly</span><em data-pts="quarterly">4 pts</em></button>
+              <label class="gsc-switch-row">
+                <span>Similar businesses</span>
+                <input type="checkbox" checked data-sim-toggle>
+              </label>
+            </div>
+          </div>
+        </header>
+
+        <div class="gsc-wrap" tabindex="0" role="slider" aria-label="Scrub 12-month growth comparison" aria-valuemin="1" aria-valuemax="12" aria-valuenow="6" aria-valuetext="Jun 2026: Your Business 5.7%">
+          <svg class="gsc-svg" viewBox="0 0 460 198" aria-hidden="true"></svg>
+          <div class="gsc-tip" hidden data-spline-tip>
+            <div class="gsc-tip-head" data-st-date>Jun 2026</div>
+            <div class="gsc-tip-row"><i class="gsc-dot-coral"></i><span>Your Business</span><strong data-st-you>5.7%</strong></div>
+            <div class="gsc-tip-row gsc-tip-muted" data-st-sim-row><i class="gsc-dot-gray"></i><span>Similar</span><strong data-st-sim>3.0%</strong></div>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="gsc-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

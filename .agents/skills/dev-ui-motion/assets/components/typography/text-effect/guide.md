@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | text-effect | 分段显现 TextEffect | - | 对提取的 .mp-text-effect 调用 const demo = mountTextEffect(node)。卸载调用 demo.destroy()。 |
 
-`demo.reveal("word")` 切换单位。字、词、行默认错开 30、50、100ms，每段 300ms。示例有模糊上移、缩放和淡入三种预设。`speedReveal` 影响间隔，`speedSegment` 影响单段时长。
+`demo.reveal("word")` 切换单位，支持通过 `{ per, preset }` 或 `demo.reveal(per, preset)` 独立组合分段粒度与入场预设（`scale`、`blur`、`slide`、`fade`）。字、词、行默认错开 30、50、100ms，每段 300ms。`speedReveal` 影响间隔，`speedSegment` 影响单段时长。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。

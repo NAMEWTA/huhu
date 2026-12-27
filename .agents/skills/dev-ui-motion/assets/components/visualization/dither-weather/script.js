@@ -153,7 +153,8 @@ function mountWeatherScene(canvas) {
       ctx.fill(path);
     });
   }
-  let scene, start, duration, frame, last;
+  let scene, start, duration, frame, last, paused = false, visible = true;
+  const running = () => !paused && visible && !reduced.matches;
   function render(now) {
     const elapsed = Math.max(0,now-start);
     model(scene,reduced.matches ? 0 : elapsed/1000);
@@ -169,37 +170,56 @@ function mountWeatherScene(canvas) {
     last = now;
   }
   function tick(now) {
-    if (reduced.matches) return show(scene,0);
+    if (!running()) { frame = 0; return; }
     if (now-last>=32 || now-start<=duration) render(now);
     frame = requestAnimationFrame(tick);
+  }
+  function syncLoop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (running() && scene) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
   }
   function show(name,ms=340) {
     if (!['cloudy','sunny','shower','sunset','storm','night'].includes(name)) return;
     cancelAnimationFrame(frame);
+    frame = 0;
     duration = reduced.matches || !scene ? 0 : Math.max(0,ms);
     before.set(strength);
     oldColors.set(tone);
     canvas.dataset.scene = scene = name;
     start = performance.now();
     render(start);
-    if (!reduced.matches) frame = requestAnimationFrame(tick);
+    if (running()) frame = requestAnimationFrame(tick);
   }
   function resize() {
-    canvas.width = Math.max(1,Math.round(canvas.clientWidth*devicePixelRatio));
+    canvas.width = Math.max(1,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio || 1)));
     canvas.height = Math.ceil(canvas.width*rows/cols);
     paint();
   }
   const reset = () => show(scene,0);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  const io = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        syncLoop();
+      })
+    : null;
+  io?.observe(canvas);
   reduced.addEventListener('change',reset);
   resize();
   show('cloudy',0);
   return {
     show,
+    pause() { paused = true; syncLoop(); },
+    resume() { paused = false; syncLoop(); },
     destroy() {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      io?.disconnect();
       reduced.removeEventListener('change',reset);
     }
   };
@@ -208,30 +228,32 @@ function mountWeatherScene(canvas) {
 
 /* @part dot-temperature */
 function mountDotTemperature(canvas) {
-  // 5 列 × 7 行，每行的五位分别表示五个圆点。
+  // 5 列 × 7 行，每行的五位分别表示五个圆点；索引 10 为度数，11 为负号，12 为窄数字 1。
   const glyphs = [
     [14,17,19,21,25,17,14],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],
     [30,1,1,14,1,1,30],[2,6,10,18,31,2,2],[31,16,16,30,1,1,30],
     [6,8,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],
-    [14,17,17,15,1,2,12],[6,9,6]
+    [14,17,17,15,1,2,12],[6,9,6],[0,0,0,28,0,0,0],[8,24,8,8,8,8,28]
   ];
   const ctx = canvas.getContext('2d'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let frame, start, duration, next, previous = new Set();
+  const stride = 20;
+  let frame, start, duration, next, previous = new Set(), viewCols = 17;
   const visible = new Set();
   function paint(now) {
     const t = duration ? Math.min(1,(now-start)/duration) : 1;
-    const scale = canvas.width/17;
+    const scale = canvas.width/viewCols;
+    const yOff = (canvas.height/scale - 7)/2 + .5;
     ctx.setTransform(scale,0,0,scale,0,0);
-    ctx.clearRect(0,0,17,9);
+    ctx.clearRect(0,0,viewCols,canvas.height/scale + 1);
     visible.clear();
-    for (let i=0;i<119;i++) {
+    for (let i=0;i<stride*7;i++) {
       const lag = (i*37%101)/101;
       if (!(t>=lag*.66 ? next : previous).has(i)) continue;
       visible.add(i);
       const spark = t<1 && Math.abs(t-lag*.66)<.24;
       ctx.fillStyle = spark ? '#ffb135' : '#f6f6f6';
       ctx.beginPath();
-      ctx.arc(i%17+.5,Math.floor(i/17)+1,spark ? .32 : .37,0,Math.PI*2);
+      ctx.arc(i%stride+.5,Math.floor(i/stride)+yOff,spark ? .32 : .37,0,Math.PI*2);
       ctx.fill();
     }
   }
@@ -241,22 +263,37 @@ function mountDotTemperature(canvas) {
     if (duration && now-start<duration) frame = requestAnimationFrame(tick);
   }
   function show(value,ms=110) {
-    if (!Number.isInteger(value) || value<0 || value>99) return;
+    if (!Number.isInteger(value) || value<-99 || value>199) return;
     cancelAnimationFrame(frame);
     duration = !next || reduced.matches ? 0 : Math.max(0,ms);
     previous = new Set(visible);
     next = new Set();
-    [Math.floor(value/10),value%10,10].forEach((digit,k)=>{
-      glyphs[digit].forEach((line,y)=>{
-        for (let x=0;x<5;x++) if (line & (16>>x)) next.add(17*y+k*6+x);
+    const abs = Math.abs(value);
+    const wide = value>=100 || value<=-10;
+    viewCols = wide ? 20 : 17;
+    const tokens = [];
+    if (wide) {
+      tokens.push([value<0 ? 11 : 12, 0]);
+      tokens.push([Math.floor((abs%100)/10), 4]);
+      tokens.push([abs%10, 10]);
+      tokens.push([10, 15]);
+    } else {
+      if (value<0) tokens.push([11, 2]);
+      else if (abs>=10) tokens.push([Math.floor(abs/10), 0]);
+      tokens.push([abs%10, 6]);
+      tokens.push([10, 12]);
+    }
+    for (const [glyph, ox] of tokens) {
+      glyphs[glyph].forEach((line,y)=>{
+        for (let x=0;x<5;x++) if (line & (16>>x)) next.add(stride*y+ox+x);
       });
-    });
+    }
     canvas.dataset.value = value;
     start = performance.now();
     tick(start);
   }
   function resize() {
-    canvas.width = Math.max(1,Math.round(canvas.clientWidth*devicePixelRatio));
+    canvas.width = Math.max(1,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio || 1)));
     canvas.height = Math.ceil(canvas.width*8/17);
     if (next) paint(performance.now());
   }
@@ -279,22 +316,36 @@ function mountDotTemperature(canvas) {
 /* @end */
 
 /* @part hourly-weather */
-function mountDitherWeather(node,{index=0,unit='C',onChange}={}) {
-  const forecast = [
-    ['09h','Partly cloudy','cloudy',19,10],
-    ['12h','Clear sky','sunny',24,5],
-    ['15h','Sun shower','shower',21,30],
-    ['18h','Golden sunset','sunset',18,15],
-    ['21h','Thunderstorm','storm',15,85],
-    ['00h','Clear night','night',12,10]
+function mountDitherWeather(node,{forecast,location,high,low,index=0,unit='C',onChange}={}) {
+  const defaultForecast = [
+    { hour:'09h', condition:'Partly cloudy', scene:'cloudy', tempC:19, precip:10, humidity:54, wind:'12 km/h', uv:4 },
+    { hour:'12h', condition:'Clear sky', scene:'sunny', tempC:24, precip:5, humidity:42, wind:'10 km/h', uv:8 },
+    { hour:'15h', condition:'Sun shower', scene:'shower', tempC:21, precip:30, humidity:64, wind:'15 km/h', uv:5 },
+    { hour:'18h', condition:'Golden sunset', scene:'sunset', tempC:18, precip:15, humidity:61, wind:'9 km/h', uv:1 },
+    { hour:'21h', condition:'Thunderstorm', scene:'storm', tempC:15, precip:85, humidity:86, wind:'28 km/h', uv:0 },
+    { hour:'00h', condition:'Clear night', scene:'night', tempC:12, precip:10, humidity:72, wind:'6 km/h', uv:0 }
   ];
+  const items = (Array.isArray(forecast) && forecast.length ? forecast : defaultForecast).map(entry =>
+    Array.isArray(entry)
+      ? { hour:entry[0], condition:entry[1], scene:entry[2], tempC:entry[3], precip:entry[4],
+          humidity:entry[5], wind:entry[6], uv:entry[7] }
+      : entry
+  );
+  const temps = items.map(item => item.tempC);
+  const minTemp = Math.min(...temps), maxTemp = Math.max(...temps);
+  const highC = Number.isFinite(high) ? high : forecast ? maxTemp : 27;
+  const lowC = Number.isFinite(low) ? low : forecast ? minTemp : 16;
   const find = cls => node.querySelector('.dw-'+cls);
+  const place = node.querySelector('header strong');
+  if (location != null && place) place.textContent = location;
+  const metrics = node.querySelectorAll('dl dd');
   const sky = mountWeatherScene(find('sky'));
   const digits = mountDotTemperature(find('digits'));
-  const toggle = find('unit'), hours = find('hours');
+  const toggle = find('unit'), hours = find('hours'), live = find('live');
   const events = new AbortController(), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const listen = (el,name,fn) => el.addEventListener(name,fn,{signal:events.signal});
-  const valid = i => Number.isInteger(i) && i>=0 && i<forecast.length;
+  const count = items.length;
+  const valid = i => Number.isInteger(i) && i>=0 && i<count;
   let selected = valid(index) ? index : 0, fahrenheit = unit==='F', timer;
   const temp = c => fahrenheit ? Math.round(c*1.8+32) : c;
   function stop() {
@@ -302,22 +353,30 @@ function mountDitherWeather(node,{index=0,unit='C',onChange}={}) {
     node.removeAttribute('data-playing');
   }
   function update(changeScene,reset=false) {
-    const [time,name,scene,c,rain] = forecast[selected];
-    const unit = fahrenheit ? 'F' : 'C';
+    const { hour:time, condition:name, scene, tempC:c, precip:rain, humidity, wind, uv } = items[selected];
+    const scaleUnit = fahrenheit ? 'F' : 'C';
     const slow = node.hasAttribute('data-playing') || node.dataset.tempo==='show';
+    const shown = temp(c);
     find('condition').textContent = name+' · '+time;
-    find('range').textContent = 'H '+temp(27)+'° · L '+temp(16)+'°';
+    find('range').textContent = 'H '+temp(highC)+'° · L '+temp(lowC)+'°';
     find('precip').textContent = rain+'% precip · '+time;
-    find('summary').textContent = name+', '+temp(c)+'°'+unit;
-    toggle.querySelector('span').textContent = '°'+unit;
-    toggle.setAttribute('aria-label',temp(c)+'°'+unit+', switch to '+(fahrenheit?'Celsius':'Fahrenheit'));
+    find('summary').textContent = name+', '+shown+'°'+scaleUnit;
+    toggle.dataset.temp = shown+'°';
+    toggle.querySelector('span').textContent = scaleUnit;
+    toggle.setAttribute('aria-label',shown+'°'+scaleUnit+', switch to '+(fahrenheit?'Celsius':'Fahrenheit'));
+    if (metrics.length >= 3) {
+      metrics[0].textContent = typeof humidity === 'number' ? humidity+'%' : (humidity ?? '—');
+      metrics[1].textContent = typeof wind === 'number' ? wind+' km/h' : (wind ?? '—');
+      metrics[2].textContent = uv != null ? String(uv) : '—';
+    }
+    live?.setAttribute('aria-disabled', String(selected === 0));
     buttons.forEach((button,i)=>{
-      const [hour,condition,,degrees] = forecast[i];
+      const { hour, condition, tempC:degrees } = items[i];
       button.setAttribute('aria-pressed',String(i===selected));
-      button.setAttribute('aria-label',hour+' '+condition+', '+temp(degrees)+'°'+unit);
+      button.setAttribute('aria-label',hour+' '+condition+', '+temp(degrees)+'°'+scaleUnit);
       button.lastChild.textContent = temp(degrees)+'°';
     });
-    digits.show(temp(c),reset ? 0 : slow ? 145 : 105);
+    digits.show(shown,reset ? 0 : slow ? 145 : 105);
     if (changeScene) sky.show(scene,reset ? 0 : slow ? 470 : 250);
   }
   function select(i,imperial,auto=false) {
@@ -331,17 +390,19 @@ function mountDitherWeather(node,{index=0,unit='C',onChange}={}) {
     if (!auto) onChange?.({index:selected,unit:fahrenheit?'F':'C'});
   }
   hours.replaceChildren();
-  const buttons = forecast.map(([hour,,,c],i)=>{
+  hours.style.gridTemplateColumns = count === 6 ? '' : 'repeat('+count+',1fr)';
+  const span = Math.max(1, maxTemp - minTemp);
+  const buttons = items.map(({ hour, tempC:c },i)=>{
     const button = document.createElement('button');
     button.type = 'button';
     const label = document.createElement('span'), bar = document.createElement('i');
     label.textContent = hour;
-    bar.style.height = (.6+(c-12)*.16)+'cqw';
+    bar.style.height = (.6 + (c - minTemp) / span * 1.92) + 'cqw';
     button.append(label,bar,document.createTextNode(''));
     hours.append(button);
     listen(button,'click',()=>select(i,fahrenheit));
     listen(button,'keydown',e=>{
-      const j = {ArrowLeft:(i+5)%6,ArrowRight:(i+1)%6,Home:0,End:5}[e.key];
+      const j = {ArrowLeft:(i+count-1)%count,ArrowRight:(i+1)%count,Home:0,End:count-1}[e.key];
       if (!valid(j)) return;
       e.preventDefault();
       buttons[j].focus();
@@ -350,7 +411,7 @@ function mountDitherWeather(node,{index=0,unit='C',onChange}={}) {
     return button;
   });
   listen(toggle,'click',()=>select(selected,!fahrenheit));
-  listen(find('live'),'click',()=>select(0,fahrenheit));
+  if (live) listen(live,'click',()=>select(0,fahrenheit));
   listen(node,'keydown',e=>{
     if (e.key==='Escape' && node.hasAttribute('data-playing')) {
       e.preventDefault();

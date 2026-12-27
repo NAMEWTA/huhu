@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | carousel | 拖拽轮播 Carousel | - | 对提取的 .mp-carousel 调用 const demo = mountCarousel(node)。卸载调用 demo.destroy()。 |
 
-拖动超过 10px 后松手翻一张，短拖或取消回到原页。左右方向键、按钮、圆点和 demo.select(1) 共用零起的页码。disableDrag 可单独关掉拖动。原弹簧阻尼 18、刚度 90，离线用缓出近似。
+有效页码内 1:1 跟手拖动，越过首尾边界时施以 0.28 倍橡皮筋阻尼；拖动超过视口宽度的 18% 或快速轻扫松手翻页，否则回到原页。左右方向键、按钮、圆点和 demo.select(1) 共用零起的页码，支持 `{ initialIndex, disableDrag, onChange }`。原弹簧阻尼 18、刚度 90，离线用缓出近似。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。

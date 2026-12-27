@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>骨架扫光内容替换</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="hs-stage">
+    <div class="hs-slot">
+      <!-- @part skeleton-swap -->
+      <div class="hs" data-half="skeleton-swap">
+        <button type="button" class="hs-hit"><span class="hs-profile hs-rise hs-fade"><i></i><i></i><i></i><i></i></span></button>
+        <span role="status" class="hs-caption"></span>
+      </div>
+      <!-- @end -->
+    </div>
+    <div class="hs-tools">
+      <button type="button" data-replay>↻ 重播</button>
+      <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    </div>
+  </main>
+</body>
+</html>

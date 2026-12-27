@@ -30,9 +30,9 @@ function mountToolbarExpandable(node, {show = false} = {}) {
   const all = selector => Array.from(node.querySelectorAll(selector));
   const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   const speed = () => show ? 1.55 : 1;
-  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,.85,.28,1)') {
-    if (reduce.matches) return;
-    return el.animate(frames, {duration:ms*speed(), delay:delay*speed(), easing, fill:'backwards'});
+  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,1,.36,1)', fill = 'backwards') {
+    if (reduce.matches) return null;
+    return el.animate(frames, {duration:ms * speed(), delay:delay * speed(), easing, fill});
   }
   function setTempo(value) {
     show = !!value;
@@ -41,39 +41,95 @@ function mountToolbarExpandable(node, {show = false} = {}) {
   function motionChanged() {
     if (reduce.matches) {
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
+      sections.forEach((sec, i) => {
+        sec.hidden = i !== active;
+        sec.inert = i !== active;
+      });
     }
   }
 
-  const buttons = all('button'), sections = all('section'), content = one('.content');
-  let active = -1;
+  const row = one('.row'), content = one('.content');
+  const buttons = all('.row button'), sections = all('.content > section');
+  const prefix = 'mp-te-' + Math.random().toString(36).slice(2, 7) + '-';
+  buttons.forEach((button, i) => {
+    const sec = sections[i];
+    if (!sec) return;
+    if (!sec.id) sec.id = prefix + i;
+    button.setAttribute('aria-controls', sec.id);
+    sec.inert = sec.hidden;
+  });
+
+  let active = -1, closingAnim = null;
   function size() {
-    content.style.height = (sections[active]?.offsetHeight || 0)+'px';
+    const target = active >= 0 ? sections[active] : null;
+    content.style.height = (target ? target.offsetHeight : 0) + 'px';
   }
   function select(index) {
+    const previous = active;
     active = sections[index] ? index : -1;
-    buttons.forEach((button,i)=>{
-      button.setAttribute('aria-expanded',String(i===active));
-      sections[i].hidden = i!==active;
+    if (closingAnim) { closingAnim.cancel(); closingAnim = null; }
+    buttons.forEach((button, i) => button.setAttribute('aria-expanded', String(i === active)));
+
+    if (active === -1) {
+      const closing = sections[previous];
+      sections.forEach((sec, i) => {
+        sec.inert = true;
+        if (i !== previous) sec.hidden = true;
+      });
+      size();
+      if (closing && !reduce.matches) {
+        closing.getAnimations().forEach(a => a.cancel());
+        const anim = tween(closing, [{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(4px)'}], 180, 0, 'ease-out', 'forwards');
+        closingAnim = anim;
+        anim?.finished.then(() => {
+          if (closingAnim === anim) {
+            closingAnim = null;
+            closing.hidden = true;
+            anim.cancel();
+          }
+        }).catch(() => {});
+      } else if (closing) {
+        closing.hidden = true;
+      }
+      return;
+    }
+
+    sections.forEach((sec, i) => {
+      sec.getAnimations().forEach(a => a.cancel());
+      sec.hidden = i !== active;
+      sec.inert = i !== active;
     });
     size();
-    if (active>=0) tween(sections[active],[{opacity:0},{opacity:1}],220);
+    tween(sections[active], [{opacity:0, transform:'translateY(4px)'}, {opacity:1, transform:'none'}], 220);
   }
   const observer = new ResizeObserver(size);
-  sections.forEach(el=>observer.observe(el));
-  cleanup(()=>observer.disconnect());
-  buttons.forEach((b,i)=>on(b,'click',()=>select(active===i ? -1 : i)));
-  on(document,'pointerdown',e=>{
-    if (active!==-1 && !e.composedPath().includes(node)) select(-1);
+  sections.forEach(el => observer.observe(el));
+  cleanup(() => observer.disconnect());
+  buttons.forEach((b, i) => on(b, 'click', () => select(active === i ? -1 : i)));
+  on(row, 'keydown', e => {
+    const index = buttons.indexOf(e.target);
+    if (index === -1) return;
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (index + 1) % buttons.length;
+    else if (e.key === 'ArrowLeft') next = (index - 1 + buttons.length) % buttons.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = buttons.length - 1;
+    if (next === -1) return;
+    e.preventDefault();
+    buttons[next].focus();
   });
-  on(node,'keydown',e=>{
-    if (active!==-1 && e.key==='Escape') {
+  on(document, 'pointerdown', e => {
+    if (active !== -1 && !e.composedPath().includes(node)) select(-1);
+  });
+  on(node, 'keydown', e => {
+    if (active !== -1 && e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      buttons[active].focus();
+      buttons[active]?.focus();
       select(-1);
     }
   });
-  function play() { select(active===buttons.length-1 ? -1 : active+1); }
+  function play() { select(active === buttons.length - 1 ? -1 : active + 1); }
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

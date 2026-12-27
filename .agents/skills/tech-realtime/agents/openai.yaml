@@ -1,0 +1,4 @@
+interface:
+  display_name: "实时同步与流式协议专项"
+  short_description: "排查 WebSocket/SSE 断线重连、快照与增量对账、乐观更新身份、送达回执、背压及多端状态不一致"
+  default_prompt: "使用 $tech-realtime 用可控事件序列重放断线、乱序、回执与快照合并，定位当前实时同步或流式状态问题并验证修复。"

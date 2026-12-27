@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>日历跨行区间选择</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="hs-stage">
+    <div class="hs-slot">
+      <!-- @part date-range -->
+      <div class="hs" data-half="date-range">
+        <strong class="hs-month"></strong>
+        <div class="hs-dates" role="group" aria-label="选择起止日期，方向键移动"></div>
+        <span class="hs-live" role="status"></span>
+      </div>
+      <!-- @end -->
+    </div>
+    <div class="hs-tools">
+      <button type="button" data-replay>↻ 重播</button>
+      <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    </div>
+  </main>
+</body>
+</html>

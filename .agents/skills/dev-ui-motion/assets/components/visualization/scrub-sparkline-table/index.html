@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>行内折线擦洗联动表</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="sst-demo">
+    <div class="sst-stage">
+      <!-- @part scrub-sparkline-table -->
+      <section class="sst-card" lang="en" aria-label="Competitor side-by-side table with inline scrubbing sparklines">
+        <template data-spark><svg class="sst-spark-svg" viewBox="0 0 120 28" aria-hidden="true"></svg></template>
+        <header class="sst-head">
+          <div class="sst-title-group">
+            <div class="sst-title-row">
+              <strong>Side by side</strong>
+              <span class="sst-week-pill" data-week-pill>Latest · Nov 24</span>
+            </div>
+            <span class="sst-meta">Scrub any 12-week sparkline to replay live rank, keywords &amp; AI mentions</span>
+          </div>
+          <button type="button" class="sst-sync-btn" data-sync-btn aria-pressed="false">
+            <span class="sst-sync-dot" aria-hidden="true"></span>
+            <span>Sync rows</span>
+          </button>
+        </header>
+
+        <div class="sst-tbl" role="table" aria-label="Competitor metrics">
+          <div class="sst-tbl-head" role="row">
+            <span role="columnheader">Business</span>
+            <span role="columnheader">Last 12 weeks</span>
+            <span role="columnheader">Ranking</span>
+            <span role="columnheader">Named by AI</span>
+            <span role="columnheader" class="sst-h-rank">Rank</span>
+          </div>
+          <div class="sst-tbl-body" data-spark-rows></div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="sst-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

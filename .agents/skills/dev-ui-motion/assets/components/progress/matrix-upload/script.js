@@ -5,13 +5,13 @@ function drawMatrixCheck(ctx, seconds) {
   const head = (seconds - .42) * 32;
   const radius = (seconds - 1.13) * 48;
   if (radius > 0 && radius < 39) {
+    ctx.fillStyle = '#38f4d9';
     for (let x = -31.5; x < 32; x++) {
       for (let y = -9.5; y < 10; y++) {
         const d = Math.hypot(x, y * 1.7);
         const fade = Math.max(0, 1 - Math.abs(d - radius) / 3);
         if (!fade) continue;
         ctx.globalAlpha = fade * .56 * (1 - radius / 42);
-        ctx.fillStyle = '#38f4d9';
         ctx.fillRect(x - .3,y - .3,.6,.6);
       }
     }
@@ -61,20 +61,42 @@ function mountDotProgress(grid) {
       glow(edge - 32, 0, 7 + energy * 7, '#588affa8');
     }
     ctx.globalAlpha = 1;
-    const fill = ctx.createLinearGradient(-32,0,edge - 32,0);
-    fill.addColorStop(0,'#2780fa');
-    fill.addColorStop(.8,'#4bafff');
-    fill.addColorStop(1,'#d8f8ff');
-    for (let y = -rows / 2; y < rows / 2; y++) {
-      for (let col = 0; col < 64; col++) {
-        const dist = edge - col;
-        const lit = done ? success < .27 : dist > 0;
-        ctx.fillStyle = !lit ? '#202127' : done || dist < energy * 5 ? '#f6fcff' : fill;
-        ctx.globalAlpha = lit && done ? clamp(1.35 - success * 5) : 1;
-        ctx.fillRect(col - 31.8, y + .2, .6, .6);
+    const half = rows / 2;
+    if (done) {
+      const lit = success < .27;
+      ctx.fillStyle = lit ? '#f6fcff' : '#202127';
+      ctx.globalAlpha = lit ? clamp(1.35 - success * 5) : 1;
+      for (let y = -half; y < half; y++) {
+        for (let col = 0; col < 64; col++) ctx.fillRect(col - 31.8, y + .2, .6, .6);
+      }
+    } else {
+      const litEnd = Math.min(64, Math.max(0, Math.ceil(edge)));
+      const gradEnd = Math.min(litEnd, Math.max(0, Math.floor(edge - energy * 5) + 1));
+      if (gradEnd > 0) {
+        const fill = ctx.createLinearGradient(-32,0,edge - 32,0);
+        fill.addColorStop(0,'#2780fa');
+        fill.addColorStop(.8,'#4bafff');
+        fill.addColorStop(1,'#d8f8ff');
+        ctx.fillStyle = fill;
+        for (let y = -half; y < half; y++) {
+          for (let col = 0; col < gradEnd; col++) ctx.fillRect(col - 31.8, y + .2, .6, .6);
+        }
+      }
+      if (litEnd > gradEnd) {
+        ctx.fillStyle = '#f6fcff';
+        for (let y = -half; y < half; y++) {
+          for (let col = gradEnd; col < litEnd; col++) ctx.fillRect(col - 31.8, y + .2, .6, .6);
+        }
+      }
+      if (litEnd < 64) {
+        ctx.fillStyle = '#202127';
+        for (let y = -half; y < half; y++) {
+          for (let col = litEnd; col < 64; col++) ctx.fillRect(col - 31.8, y + .2, .6, .6);
+        }
       }
     }
     if (!still && (!done || success < 1.4)) {
+      ctx.fillStyle = '#ecf7ff';
       for (const p of sparks) {
         const age = (p.x + time * (1 + p.speed)) % 1;
         let x = edge - 32 - age * age * (3 + energy * 20);
@@ -85,7 +107,6 @@ function mountDotProgress(grid) {
           y = (p.y - .5) * 8 + spread * Math.sin(p.angle);
         }
         ctx.globalAlpha = done ? clamp(1 - success / 1.4) * p.speed : (.045 + .94 * energy) * (1 - age);
-        ctx.fillStyle = '#ecf7ff';
         ctx.fillRect(x, y, p.size, p.size);
       }
     }
@@ -111,7 +132,9 @@ function mountDotProgress(grid) {
       still = quiet;
       const percent = String(Math.floor(value * 100));
       if (grid.getAttribute('aria-valuenow') !== percent) grid.setAttribute('aria-valuenow', percent);
-      const height = 8 + 2 * Math.round(6 * (collapse || (1 - (1 - clamp((success - .2) / .36)) ** 3)));
+      grid.style.setProperty('--mu-progress', (value * 100).toFixed(1) + '%');
+      const fold = clamp(collapse);
+      const height = 8 + 2 * Math.round(6 * (fold || (1 - (1 - clamp((success - .2) / .36)) ** 3)));
       if (height !== rows) {
         rows = height;
         grid.style.aspectRatio = '64 / '+rows;
@@ -124,7 +147,7 @@ function mountDotProgress(grid) {
 /* @end */
 
 /* @part upload-card */
-function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
+function mountMatrixUpload(node, {run, sizeMB = 2400, subtitle, labels = {}} = {}) {
   if (!Number.isFinite(sizeMB) || sizeMB <= 0) throw new RangeError('sizeMB');
   const progress = mountDotProgress(node.querySelector('.mu-grid'));
   const [amount, rate] = node.querySelectorAll('.mu-stats span');
@@ -133,7 +156,17 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const size = (sizeMB / 1000).toFixed(2);
-  node.querySelector('.mu-head span').textContent = size + ' GB · 4K master';
+  const copy = {
+    upload: 'Upload', uploading: 'Uploading', cancel: 'Cancel upload',
+    canceled: 'Canceled', ready: 'Ready', finalizing: 'Finalizing',
+    uploaded: 'Uploaded', again: 'Upload again', retry: 'Retry',
+    failed: 'Failed', uploadFailed: 'Upload failed', ...labels
+  };
+  const meta = node.querySelector('.mu-head span');
+  if (meta) {
+    if (subtitle != null) meta.textContent = subtitle;
+    else if (!meta.textContent.trim()) meta.textContent = size + ' GB';
+  }
   let frame, request, start, fraction, speed, elapsed, slow, dead = false;
   const sample = [[0,0],[.4,.012],[1.2,.073],[2.2,.183],[3.2,.248],[3.7,.303],
     [4.2,.396],[5.2,.684],[6.2,1]];
@@ -144,7 +177,7 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
     button.textContent = text;
     button.title = action;
     button.setAttribute('aria-label', action);
-    status.textContent = key === 'loading' ? 'Uploading' : key === 'error' ? 'Upload failed' : text;
+    status.textContent = key === 'loading' ? copy.uploading : key === 'error' ? copy.uploadFailed : text;
   }
   function stop() {
     cancelAnimationFrame(frame);
@@ -153,16 +186,16 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
     request = null;
     active?.abort();
   }
-  function reset(message = 'Ready') {
+  function reset(message = copy.ready) {
     stop();
     fraction = speed = elapsed = 0;
-    state('idle','Upload');
+    state('idle',copy.upload);
     amount.textContent = '0.00 / ' + size + ' GB';
     rate.textContent = status.textContent = message;
     progress.draw(0,0,-1,true);
   }
   function cancel() {
-    if (!dead) reset('Canceled');
+    if (!dead) reset(copy.canceled);
   }
   function paint() {
     progress.draw(fraction,elapsed,-1,reduced.matches);
@@ -173,13 +206,13 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
     const loaded = (fraction * sizeMB / 1000).toFixed(2) + ' / ' + size + ' GB';
     if (amount.textContent !== loaded) amount.textContent = loaded;
     const left = speed ? Math.ceil((1-fraction) * sizeMB / speed) : 0;
-    const detail = fraction === 1 ? 'Finalizing' : Math.round(speed) + ' MB/s' +
+    const detail = fraction === 1 ? copy.finalizing : Math.round(speed) + ' MB/s' +
       (left ? ' · ' + left + 's left' : '');
     if (rate.textContent !== detail) rate.textContent = detail;
   }
   function succeed() {
     request = null;
-    state('done','Uploaded','Upload again');
+    state('done',copy.uploaded,copy.again);
     amount.textContent = size + ' GB in ' + elapsed.toFixed(1) + ' s';
     rate.textContent = 'avg ' + Math.round(sizeMB / Math.max(.01,elapsed)) + ' MB/s';
     const finished = performance.now();
@@ -188,7 +221,7 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
       node.style.setProperty('--mu-energy', String(Math.max(0,1 - t / 2)));
       if (t > 2.16 && node.hasAttribute('data-playing')) {
         // 仅回放淡出并折回待机。手动上传保留成功结果。
-        const collapse = Math.max(0, 1 - (t - 2.25) / .55);
+        const collapse = Math.min(1, Math.max(0, 1 - (t - 2.25) / .55));
         progress.draw(0,0,-1,true,collapse);
         if (t >= 2.96) { reset(); return; }
       } else {
@@ -202,7 +235,7 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
   function simulate(now) {
     const t = (now - start) / (slow ? 1000 : 380);
     if (t < 0) { frame = requestAnimationFrame(simulate); return; }
-    if (node.dataset.state !== 'loading') state('loading','0%','Cancel upload');
+    if (node.dataset.state !== 'loading') state('loading','0%',copy.cancel);
     elapsed = Math.min(t,6.2) * (slow ? 1 : .38);
     if (t >= 6.2) { succeed(); return; }
     const next = sample.findIndex(point => point[0] > t);
@@ -221,7 +254,7 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
   async function upload() {
     const job = new AbortController();
     request = job;
-    state('loading','0%','Cancel upload');
+    state('loading','0%',copy.cancel);
     animate(start);
     try {
       await run(job.signal, (loadedMB, mbps) => {
@@ -234,8 +267,8 @@ function mountMatrixUpload(node, {run, sizeMB = 2400} = {}) {
       if (request !== job) return;
       cancelAnimationFrame(frame);
       request = null;
-      state('error','Retry');
-      rate.textContent = 'Failed';
+      state('error',copy.retry);
+      rate.textContent = copy.failed;
       progress.draw(fraction,0,-1,true);
       return;
     }

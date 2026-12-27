@@ -53,17 +53,30 @@
   font: 850 5.1cqw/1 "Segoe UI",system-ui,sans-serif;
   box-shadow: 0 1.6cqw 2.6cqw -1.1cqw #10194077;
   touch-action: manipulation;
-  transition: transform .15s ease-out;
+  transition: transform .15s ease-out, background-color .15s, opacity .15s;
 }
+.pw-controls .pw-add:hover:not([aria-disabled=true]) { background: #142f7a }
 .pw-controls .pw-undo { color: inherit; width: 13.4cqw; background: #e5bf1c; box-shadow: none }
+.pw-controls .pw-undo:hover:not([aria-disabled=true]) { background: #d6ae0f }
 .pw-controls svg { width: 4.7cqw; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
-.pw-controls button[aria-disabled=true] { cursor: default }
+.pw-controls button[aria-disabled=true] { cursor: default; opacity: .42 }
 .pw-controls button:focus-visible { outline: 2px solid #152051; outline-offset: 3px }
 .pw-controls button:active:not([aria-disabled=true]) { transform: scale(.94) }
 @media (prefers-reduced-motion: reduce) {
   .pw-controls button { transition: none }
   .pw-controls button:active:not([aria-disabled=true]) { transform: none }
   .pw-card .pw-tank { cursor: auto }
+}
+@media (forced-colors: active) {
+  .pw-card { border: 2px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none }
+  .pw-card::after, .pw-card .pw-fish { display: none }
+  .pw-card .pw-tank { visibility: hidden }
+  .pw-card output {
+    inset: auto 7% 14%; width: auto; height: auto; clip-path: none; overflow: visible;
+    font: 800 max(22px, 10cqw)/1.2 "Segoe UI", system-ui, sans-serif; color: CanvasText;
+  }
+  .pw-controls button { border: 2px solid ButtonText; box-shadow: none }
+  .pw-controls button[aria-disabled=true] { opacity: 1; color: GrayText; border-color: GrayText }
 }
 /* @end */
 

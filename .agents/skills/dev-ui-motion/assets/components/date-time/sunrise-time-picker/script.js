@@ -106,21 +106,47 @@ function drawWakeRuler(svg) {
 function mountArc(arc, onValue, step = () => 5) {
   const input = arc.querySelector('input');
   const forced = matchMedia('(forced-colors: active)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const listen = (node, type, fn) => node.addEventListener(type, fn, { signal: events.signal });
   const last = Number(input.max);
   const fractionOfDay = minutes => minutes === last ? 1 : minutes / 1440;
-  let pointer = null, beforeDrag, current;
+  let pointer = null, beforeDrag, current, visualT = 0, glideFrame = 0;
   drawWakeRuler(arc.querySelector('.wake-orbit'));
 
+  function cancelGlide() {
+    cancelAnimationFrame(glideFrame);
+    glideFrame = 0;
+  }
   function place(t) {
+    visualT = t;
+    const y = wakeY(t);
     arc.style.setProperty('--x', wakeX(t) / 6 + '%');
-    arc.style.setProperty('--y', wakeY(t) / 2 + '%');
+    arc.style.setProperty('--y', y / 2 + '%');
+    arc.style.setProperty('--guide-y', y / 1.68 + '%');
     arc.style.setProperty('--slope', Math.atan(-Math.PI / 6 * Math.cos(Math.PI * t)) + 'rad');
+  }
+  function glideTo(targetT, ms = 165) {
+    cancelGlide();
+    if (reduced.matches || Math.abs(targetT - visualT) < .0008) { place(targetT); return; }
+    const fromT = visualT, start = performance.now();
+    function stepGlide(now) {
+      const u = Math.min(1, Math.max(0, (now - start) / ms));
+      const eased = 1 - (1 - u) ** 3;
+      place(fromT + (targetT - fromT) * eased);
+      if (u < 1) glideFrame = requestAnimationFrame(stepGlide);
+      else glideFrame = 0;
+    }
+    glideFrame = requestAnimationFrame(stepGlide);
   }
   function draw(minutes, animate = true, fraction) {
     const next = Math.min(last, Math.max(0, Math.round(minutes)));
-    place(fraction ?? fractionOfDay(next));
+    if (fraction !== undefined || !animate) {
+      cancelGlide();
+      place(fraction ?? fractionOfDay(next));
+    } else {
+      place(fractionOfDay(next));
+    }
     if (next === current && fraction !== undefined) return;
     const previous = current;
     current = next;
@@ -133,13 +159,16 @@ function mountArc(arc, onValue, step = () => 5) {
   function notify(type) {
     input.dispatchEvent(new Event(type, { bubbles: true }));
   }
-  function commit(minutes) {
-    const previous = current;
-    draw(minutes);
+  function commit(minutes, glideMs = 170) {
+    const previous = current, fromT = visualT;
+    const next = Math.min(last, Math.max(0, Math.round(minutes)));
+    draw(next, true, fromT);
+    glideTo(fractionOfDay(current), glideMs);
     if (current !== previous) { notify('input'); notify('change'); }
   }
   function move(e) {
     if (pointer !== e.pointerId) return;
+    cancelGlide();
     const rect = arc.getBoundingClientRect();
     const t = Math.max(0, Math.min(1, ((e.clientX - rect.left) / rect.width - .05) / .9));
     const previous = current, unit = step();
@@ -155,7 +184,7 @@ function mountArc(arc, onValue, step = () => 5) {
     pointer = null;
     if (arc.hasPointerCapture(id)) arc.releasePointerCapture(id);
     if (accepted) {
-      place(fractionOfDay(current));
+      glideTo(fractionOfDay(current), 115);
       if (current !== beforeDrag) notify('change');
     } else {
       const changed = current !== beforeDrag;
@@ -166,6 +195,7 @@ function mountArc(arc, onValue, step = () => 5) {
   listen(arc, 'pointerdown', e => {
     if (pointer !== null || e.button !== 0 || !e.isPrimary || input.disabled || forced.matches) return;
     e.preventDefault();
+    cancelGlide();
     arc.dataset.pointer = '';
     input.focus({ preventScroll: true });
     beforeDrag = current;
@@ -187,28 +217,49 @@ function mountArc(arc, onValue, step = () => 5) {
     e.preventDefault();
     commit(current + (e.key === 'PageUp' ? 60 : -60));
   });
+  listen(reduced, 'change', () => { if (reduced.matches) { cancelGlide(); place(fractionOfDay(current)); } });
   draw(input.valueAsNumber, false);
   return {
-    draw, commit, release, get value() { return current; }, get dragging() { return pointer !== null; },
-    destroy() { release(); events.abort(); delete arc.dataset.pointer; }
+    draw, commit, release, cancelGlide, get value() { return current; }, get dragging() { return pointer !== null; },
+    destroy() { cancelGlide(); release(); events.abort(); delete arc.dataset.pointer; }
   };
 }
 /* @end */
 
 /* @part shell */
-function mountWake(root) {
+function mountWake(root, { value, snap: initialSnap, onChange } = {}) {
   const events = new AbortController();
   const { signal } = events;
   const field = root.querySelector('.wake-time input');
   const digits = root.querySelector('.roll-digits');
   const period = root.querySelector('.wake-period');
   const track = root.querySelector('.wake-arc');
-  const snap = mountSnap(root.querySelector('.wake-snap'));
+  const rangeInput = track.querySelector('input');
+  const snapEl = root.querySelector('.wake-snap');
+  if (typeof initialSnap === 'boolean') {
+    const snapBox = snapEl.querySelector('input');
+    if (snapBox) snapBox.checked = initialSnap;
+  }
+  if (value !== undefined) {
+    let mins = NaN;
+    if (typeof value === 'number' && Number.isFinite(value)) mins = Math.round(value);
+    else if (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      const [h, m] = value.split(':').map(Number);
+      mins = h * 60 + m;
+    }
+    if (Number.isFinite(mins)) rangeInput.value = Math.min(1439, Math.max(0, mins));
+  }
+  const snap = mountSnap(snapEl);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const show = () => root.dataset.tempo === 'show';
-  let idle, playback;
+  let idle, playback, ready = false, lastNotified = -1;
   digits.setAttribute('aria-hidden', 'true');
 
+  function emitChange(minutes, phase, label) {
+    if (!ready || !onChange || root.hasAttribute('data-playing') || minutes === lastNotified) return;
+    lastNotified = minutes;
+    onChange({ minutes, time: wakeTime(minutes), phase, label });
+  }
   function active() {
     clearTimeout(idle);
     if (reduced.matches) return;
@@ -227,6 +278,12 @@ function mountWake(root) {
     if (direction) active();
   }
   const arc = mountArc(track, update, snap.step);
+  lastNotified = arc.value;
+  ready = true;
+  rangeInput.addEventListener('input', () => {
+    const [, phase, label] = wakePhases.findLast(([start]) => arc.value >= start);
+    emitChange(arc.value, phase, label);
+  }, { signal });
   track.addEventListener('pointerdown', () => {
     if (!arc.dragging) return;
     if (!field.validity.valid) field.value = wakeTime(arc.value);
@@ -237,19 +294,35 @@ function mountWake(root) {
   }
   root.addEventListener('click', e => {
     const button = e.target.closest('button[data-by]');
-    if (button && !button.disabled) arc.commit(Number(button.dataset.target));
+    if (button && !button.disabled) arc.commit(Number(button.dataset.target), show() ? 260 : 165);
   }, { signal });
   field.addEventListener('focus', () => field.select(), { signal });
   field.addEventListener('input', () => {
     if (!field.validity.valid) return;
     const [h,m] = field.value.split(':').map(Number);
-    arc.draw(h * 60 + m, false);
+    const next = h * 60 + m;
+    arc.draw(next, false);
+    const [, phase, label] = wakePhases.findLast(([start]) => arc.value >= start);
+    emitChange(arc.value, phase, label);
     active();
   }, { signal });
+  field.addEventListener('blur', () => {
+    if (!field.validity.valid) field.value = wakeTime(arc.value);
+  }, { signal });
   field.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.isComposing) return;
+    if (e.key === 'Escape') {
+      const committed = wakeTime(arc.value);
+      if (field.value !== committed || !field.validity.valid) {
+        e.preventDefault();
+        field.value = committed;
+        field.blur();
+      }
+      return;
+    }
+    if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (field.reportValidity()) track.querySelector('input').focus();
+    if (field.reportValidity()) rangeInput.focus();
   }, { signal });
 
   function interrupt() {
@@ -257,9 +330,11 @@ function mountWake(root) {
     cancelAnimationFrame(playback);
     root.removeAttribute('data-playing');
     arc.draw(arc.value, false);
+    lastNotified = arc.value;
   }
   function stop() {
     interrupt();
+    arc.cancelGlide();
     clearTimeout(idle);
     root.classList.remove('is-active');
     root.getAnimations({ subtree: true }).forEach(a => a.cancel());
@@ -286,11 +361,14 @@ function mountWake(root) {
       if (index < 0) {
         arc.draw(140);
         root.removeAttribute('data-playing');
+        lastNotified = arc.value;
         return;
       }
       const [a,from] = stops[index-1], [b,to] = stops[index];
       if (from !== to) {
-        const raw = from + (to - from) * (time - a) / (b - a);
+        const u = Math.min(1, Math.max(0, (time - a) / (b - a)));
+        const eased = u * u * (3 - 2 * u);
+        const raw = from + (to - from) * eased;
         arc.draw(Math.round(raw / snap.step()) * snap.step(), true, raw / 1440);
       } else if (index !== segment) arc.draw(to);
       segment = index;

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Node.js 运行时与服务端专项"
+  short_description: "排查 Node.js V8 内存与 OOM、流式背压、undici 代理/TLS、子进程与跨平台文件系统、以及本机 API 安全边界"
+  default_prompt: "使用 $tech-nodejs 核对实际 Node 运行时、内存分配曲线、网络/进程边界或安全入口，定位根因并给出可复验的修复。"

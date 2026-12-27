@@ -22,59 +22,52 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountBorderTrail(node, {show = false, size = 60, duration = 5000} = {}) {
-  const life = new AbortController();
-  const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
+function mountBorderTrail(node, { show = false, duration = 1450, size, busy = false } = {}) {
+  const scope = new AbortController();
+  const on = (el, type, fn) => el.addEventListener(type, fn, { signal: scope.signal });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const one = selector => node.querySelector(selector);
-  const speed = () => show ? 1.55 : 1;
-  function setTempo(value) {
-    show = !!value;
-    node.style.setProperty('--mp-rate', show ? '1.55' : '1');
-    changeTempo();
+  const button = node.querySelector('button');
+  const light = node.querySelector('i');
+  let animation;
+  if (size != null) node.style.setProperty('--trail-size', typeof size === 'number' ? size + 'px' : size);
+  function stop() {
+    animation?.cancel();
+    animation = null;
   }
-  function motionChanged() {
-    if (reduce.matches) {
-      for (const effect of node.getAnimations({subtree:true})) effect.cancel();
-    }
-    changeMotion();
+  function play() {
+    stop();
+    if (scope.signal.aborted || reduce.matches || document.hidden) return;
+    animation = light.animate([
+      { offsetDistance: '0%', opacity: busy ? 1 : 0 },
+      { offsetDistance: '10%', opacity: 1 },
+      { offsetDistance: '90%', opacity: 1 },
+      { offsetDistance: '100%', opacity: busy ? 1 : 0 }
+    ], { duration, iterations: busy ? Infinity : 1 });
+    animation.playbackRate = show ? 1 / 1.55 : 1;
   }
-
-  const control = one('button');
-  let animations = [], paused = false;
-  const light = one('i');
-  light.style.width = size+'px';
-  function build() {
-    animations.push(light.animate({offsetDistance:['0%','100%']},{duration,iterations:Infinity}));
+  function setBusy(value) {
+    busy = !!value;
+    button.setAttribute('aria-busy', String(busy));
+    if (busy) play();
+    else stop();
   }
-  function sync() {
-    for (const anim of animations) {
-      anim.playbackRate = 1/speed();
-      if (paused || reduce.matches) anim.pause();
-      else anim.play();
-    }
-    control.setAttribute('aria-pressed',String(paused));
-  }
-  function changeMotion() { if (!reduce.matches) start(); }
-  function changeTempo() { sync(); }
-  function start() {
-    for (const anim of animations) anim.cancel();
-    animations = [];
-    if (!reduce.matches) build();
-    sync();
-  }
-  function play() { paused = false; start(); }
-  on(control,'click',()=>{ paused = !paused; sync(); });
-  start();
-
-  setTempo(show);
-  on(reduce, 'change', motionChanged);
+  const highlight = () => {
+    if (!busy && animation?.playState !== 'running') play();
+  };
+  on(button, 'pointerenter', highlight);
+  on(button, 'focus', highlight);
+  on(button, 'blur', () => { if (!busy) stop(); });
+  on(button, 'pointerleave', () => { if (!busy && !button.matches(':focus-visible')) stop(); });
+  on(reduce, 'change', () => setBusy(busy));
+  on(document, 'visibilitychange', () => setBusy(busy));
+  setBusy(busy);
   return {
-    setTempo, replay() { play(); },
-    destroy() {
-      life.abort();
-      for (const effect of node.getAnimations({subtree:true})) effect.cancel();
-    }
+    setBusy, replay: play,
+    setTempo(value) {
+      show = !!value;
+      if (animation) animation.updatePlaybackRate(show ? 1 / 1.55 : 1);
+    },
+    destroy() { scope.abort(); stop(); button.removeAttribute('aria-busy'); }
   };
 }
 /* @end */
@@ -83,6 +76,18 @@ function mountDemo(root, params) {
   const tools = root.querySelector('.mp-tools');
   tools.hidden = params.has('embed');
   const demo = mountBorderTrail(root.querySelector('.mp-border-trail'), {show:params.has('show')});
+  const button = root.querySelector('.mp-border-trail button');
+  let timer;
+  button.onclick = () => {
+    if (timer) return;
+    demo.setBusy(true);
+    button.querySelector('b').textContent = '渲染中';
+    timer = setTimeout(() => {
+      timer = null;
+      demo.setBusy(false);
+      button.querySelector('b').textContent = '渲染预览';
+    }, 2400);
+  };
   const [replay, tempo] = tools.querySelectorAll('button');
   replay.onclick = () => demo.replay();
   tempo.setAttribute('aria-pressed', String(params.has('show')));
@@ -92,7 +97,7 @@ function mountDemo(root, params) {
     demo.setTempo(slow);
   };
   if (params.has('replay')) demo.replay();
-  return { ...demo, destroy() { replay.onclick = tempo.onclick = null; demo.destroy(); } };
+  return { ...demo, destroy() { clearTimeout(timer); button.onclick = replay.onclick = tempo.onclick = null; demo.destroy(); } };
 }
 
 {

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>密码明文眨眼切换</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="hs-stage">
+    <div class="hs-slot">
+      <!-- @part reveal-password -->
+      <div class="hs" data-half="reveal-password">
+        <div class="hs-secret">
+          <input type="password" aria-label="密码示例" autocomplete="off" spellcheck="false" placeholder="密码">
+          <button type="button" aria-label="显示密码" aria-pressed="false">
+            <svg viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
+              <path d="M2 12Q12 1 22 12Q12 23 2 12Z"/><circle cx="12" cy="12" r="2.7"/><path d="M4 20 20 4" pathLength="1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <!-- @end -->
+    </div>
+    <div class="hs-tools">
+      <button type="button" data-replay>↻ 重播</button>
+      <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    </div>
+  </main>
+</body>
+</html>

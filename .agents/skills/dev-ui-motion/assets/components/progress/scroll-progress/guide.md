@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | scroll-progress | 阅读进度线 ScrollProgress | - | 对提取的 .mp-scroll-progress 调用 const demo = mountScrollProgress(node)。卸载调用 demo.destroy()。 |
 
-进度为 scrollTop 除以滚动总长与可见高度之差，范围 0 至 1。没有溢出时归零。原弹簧刚度 200、阻尼 50、静止差 0.001，离线用短缓动。重播在页首和后一段之间切换。
+进度为 scrollTop 除以滚动总长与可见高度之差，范围 0 至 1，没有溢出时归零。支持传入 `{ target, output }` 绑定 `window` 或任意滚动容器，使用刚度 200、阻尼 50、静止差 0.001 的弹簧驱动并同步 `aria-valuenow`。重播在页首和后一段之间切换。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。

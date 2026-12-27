@@ -1,0 +1,4 @@
+interface:
+  display_name: "Android / Jetpack Compose 专项"
+  short_description: "排查 Jetpack Compose 快照并发崩溃、重组风暴、旧 API checkcast 闪退、Window 掉 60Hz、大图与长文本卡顿及 ART Profile 性能"
+  default_prompt: "使用 $tech-android 对照构建变体与目标 API 版本，排查当前 Android/Compose 的兼容性、并发、渲染或性能问题，并给出可验证修复与证据边界。"

@@ -1,0 +1,287 @@
+/* @part kpi-budget-meter */
+.kbud-board {
+  --kbud-bg: #0e1014;
+  --kbud-card: #15181f;
+  --kbud-card-hi: #1b202a;
+  --kbud-ink: #f4f6fb;
+  --kbud-muted: #8b93a3;
+  --kbud-border: #ffffff14;
+  --kbud-border-hi: #ffffff2e;
+  --kbud-track: #242934;
+  --kbud-pill-bg: #ffffff10;
+  --kbud-seg-bg: #1b1f27;
+  --kbud-seg-on: #2a303d;
+  --kbud-dur: 380ms;
+  color-scheme: dark;
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, var(--kbud-width, 390px));
+  padding: clamp(11px, 2.8cqw, 22px);
+  border-radius: clamp(12px, 2.8cqw, 22px);
+  background: var(--kbud-bg);
+  color: var(--kbud-ink);
+  box-shadow: inset 0 0 0 1px var(--kbud-border), 0 18px 46px #00000048;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2.4cqw, 18px);
+  font: 400 14px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
+  transition: background-color 240ms ease, color 240ms ease, box-shadow 240ms ease;
+}
+.kbud-board[data-theme="light"] {
+  --kbud-bg: #f5f7fa;
+  --kbud-card: #ffffff;
+  --kbud-card-hi: #f8fafc;
+  --kbud-ink: #11141a;
+  --kbud-muted: #656e7d;
+  --kbud-border: #10182814;
+  --kbud-border-hi: #1018282b;
+  --kbud-track: #e8ecf2;
+  --kbud-pill-bg: #1018280b;
+  --kbud-seg-bg: #eaeef4;
+  --kbud-seg-on: #ffffff;
+  color-scheme: light;
+  box-shadow: inset 0 0 0 1px var(--kbud-border), 0 14px 36px #10182816;
+}
+.kbud-board * { box-sizing: border-box }
+.kbud-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(6px, 1.5cqw, 12px);
+}
+.kbud-title { display: flex; align-items: center; gap: clamp(6px, 1.4cqw, 10px) }
+.kbud-title strong {
+  font-size: clamp(12px, 2.6cqw, 18px);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.kbud-controls { display: flex; align-items: center; gap: clamp(5px, 1.1cqw, 9px) }
+.kbud-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--kbud-seg-bg);
+  box-shadow: inset 0 0 0 1px var(--kbud-border);
+}
+.kbud-board button {
+  font: 500 clamp(9.5px, 1.75cqw, 12px)/1.2 system-ui, sans-serif;
+  color: var(--kbud-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: clamp(3px, .65cqw, 6px) clamp(7px, 1.4cqw, 12px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.kbud-board button:hover { color: var(--kbud-ink) }
+.kbud-board button:active { transform: scale(.96) }
+.kbud-board button:focus-visible { outline: 2px solid #2b70ff; outline-offset: 2px }
+.kbud-seg button[aria-pressed="true"] {
+  color: var(--kbud-ink);
+  background: var(--kbud-seg-on);
+  box-shadow: 0 1px 3px #00000024;
+}
+.kbud-theme-btn {
+  background: var(--kbud-seg-bg);
+  box-shadow: inset 0 0 0 1px var(--kbud-border);
+  color: var(--kbud-ink);
+}
+.kbud-dot {
+  display: inline-block;
+  width: clamp(6px, 1.1cqw, 8px);
+  height: clamp(6px, 1.1cqw, 8px);
+  border-radius: 999px;
+  flex: none;
+}
+.kbud-dot-orange { background: #ff6b1a }
+.kbud-dot-green { background: #22c55e }
+
+.kbud-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(10px, 2.5cqw, 18px) clamp(9px, 2.3cqw, 18px) clamp(10px, 2.2cqw, 16px);
+  border-radius: clamp(10px, 2cqw, 16px);
+  background: var(--kbud-card);
+  box-shadow: inset 0 0 0 1px var(--kbud-border);
+  transition: box-shadow 180ms ease, background-color 220ms ease;
+}
+.kbud-card:is(:hover, :focus-within) {
+  background: var(--kbud-card-hi);
+  box-shadow: inset 0 0 0 1px var(--kbud-border-hi);
+}
+.kbud-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(3px, .9cqw, 8px);
+  min-width: 0;
+}
+.kbud-label {
+  font-size: clamp(11px, 3.8cqw, 14px);
+  font-weight: 500;
+  color: var(--kbud-muted);
+  overflow-wrap: anywhere;
+}
+.kbud-delta {
+  font-style: normal;
+  font-weight: 650;
+  font-size: clamp(8.5px, 1.55cqw, 11px);
+  padding: 2px clamp(4px, .9cqw, 7px);
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.kbud-neutral { color: var(--kbud-ink); background: var(--kbud-pill-bg) }
+.kbud-val {
+  margin-top: clamp(6px, 1.5cqw, 12px);
+  font-size: clamp(23px, 8.6cqw, 34px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.08;
+  color: var(--kbud-ink);
+  font-variant-numeric: tabular-nums;
+}
+.kbud-sub {
+  margin-top: clamp(3px, .75cqw, 6px);
+  font-size: clamp(10px, 3.2cqw, 12px);
+  color: var(--kbud-muted);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.kbud-glow-wrap {
+  margin-top: auto;
+  padding-top: clamp(14px, 3.4cqw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.4cqw, 10px);
+  cursor: pointer;
+  outline: none;
+  border-radius: 6px;
+}
+.kbud-glow-wrap:focus-visible { outline: 2px solid #22c55e; outline-offset: 4px }
+.kbud-glow-track {
+  position: relative;
+  width: 100%;
+  height: clamp(10px, 4cqw, 14px);
+  border-radius: 999px;
+  background: var(--kbud-track);
+  box-shadow: inset 0 1px 2px #00000028;
+}
+.kbud-glow-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--kbud-ratio, 61%);
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16a34a 0%, #22c55e 76%, #4ade80 100%);
+  box-shadow: 0 0 14px #22c55e44;
+  transition: filter 180ms ease;
+}
+.kbud-glow-fill::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(6px, 1.3cqw, 9px);
+  height: clamp(6px, 1.3cqw, 9px);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 8px #ffffffcc;
+}
+.kbud-glow-target {
+  position: absolute;
+  left: var(--kbud-target, 75%);
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--kbud-muted);
+  opacity: .55;
+  transition: opacity 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+.kbud-glow-wrap:is(:hover, :focus-visible, [data-active="true"]) .kbud-glow-target {
+  opacity: 1;
+  background: #f59e0b;
+  transform: translateX(-50%) scaleY(1.18);
+}
+.kbud-glow-wrap:is(:hover, :focus-visible, [data-active="true"]) .kbud-glow-fill {
+  filter: brightness(1.08);
+}
+.kbud-glow-scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: clamp(8px, 1.4cqw, 10.5px);
+  color: var(--kbud-muted);
+  font-variant-numeric: tabular-nums;
+  transition: color 160ms ease;
+}
+.kbud-glow-wrap:is(:hover, :focus-visible, [data-active="true"]) .kbud-glow-scale { color: var(--kbud-ink) }
+
+@media (prefers-reduced-motion: reduce) {
+  .kbud-board, .kbud-board button, .kbud-card, .kbud-glow-fill, .kbud-glow-target, .kbud-glow-scale { transition: none }
+  .kbud-board button:active { transform: none }
+}
+@media (forced-colors: active) {
+  .kbud-board, .kbud-card, .kbud-seg, .kbud-theme-btn, .kbud-glow-track {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .kbud-seg button[aria-pressed="true"], .kbud-glow-fill {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .kbud-glow-target { background: CanvasText; opacity: 1 }
+  .kbud-dot { background: Highlight; forced-color-adjust: none }
+}
+/* @end */
+
+body { margin: 0; background: #090a0d }
+.kbud-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: min(14px, 3cqw);
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 18% 15%, #241914, transparent 48%),
+    radial-gradient(ellipse at 85% 88%, #102422, transparent 48%),
+    #090a0d;
+}
+.kbud-demo:has(+ .kbud-tools:not([hidden])) { min-height: calc(100vh - 54px) }
+.kbud-stage {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  --kbud-width: min(94cqw, 148cqh, 390px);
+}
+.kbud-tools:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  gap: 10px;
+  height: 54px;
+}
+.kbud-tools button {
+  font: 13px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  color: #d8dde8;
+  padding: 8px 15px;
+  border: 1px solid #ffffff22;
+  border-radius: 999px;
+  background: #ffffff0e;
+}
+.kbud-tools button:is(:hover, [aria-pressed="true"]) { background: #f2f4f8; color: #121418 }

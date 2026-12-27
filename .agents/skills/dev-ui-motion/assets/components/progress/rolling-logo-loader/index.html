@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>门户滚动加载球</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="rl-demo">
+    <!-- @part portal-loader -->
+    <div class="rl-stage">
+      <!-- @part rolling-logo -->
+      <div class="rl-status" role="status">
+        <div class="rl-track" aria-hidden="true">
+          <span class="rl-ball">
+            <i class="rl-shadow"></i>
+            <svg class="rl-logo" viewBox="0 0 48 48" focusable="false">
+              <path fill="#ed6154" d="M0 0h18v9H9v22a8 8 0 0 0 8 8h5v9h-5A17 17 0 0 1 0 31Z"/>
+              <path fill="#283ee8" d="M48 48H30v-9h9V17a8 8 0 0 0-8-8h-5V0h5a17 17 0 0 1 17 17Z"/>
+              <path fill="#283ee8" d="M16 16h6v6h-6zm10 10h6v6h-6z"/>
+              <path fill="#ed6154" d="M26 16h6v6h-6zM16 26h6v6h-6z"/>
+            </svg>
+          </span>
+        </div>
+        <span class="rl-label">正在加载门户</span>
+      </div>
+      <!-- @end -->
+      <!-- @part wave-field -->
+      <svg class="rl-waves" viewBox="0 0 1440 340" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <g fill="#75afff" opacity=".16" class="rl-wash">
+          <path/><path/>
+        </g>
+        <path fill="none" stroke="#639eff" stroke-width=".9" class="rl-threads"/>
+        <path fill="none" stroke="#518fff" opacity=".32" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="0 8"/>
+      </svg>
+      <!-- @end -->
+    </div>
+    <!-- @end -->
+    <button type="button" class="rl-toggle" aria-label="暂停动画" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M5 4h3v12H5zm7 0h3v12h-3z"/>
+        <path d="M6 3l11 7-11 7z"/>
+      </svg>
+    </button>
+    <div class="rl-tools" hidden>
+      <button type="button" data-tempo>实用节奏</button>
+      <button type="button" data-replay>重播</button>
+    </div>
+  </main>
+</body>
+</html>

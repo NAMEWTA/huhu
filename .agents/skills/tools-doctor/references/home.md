@@ -4,7 +4,7 @@
 
 ## 运行与回报
 
-1. 核实实际 Home 根和本次所需能力。尝试读取该根的 `.agents/skills-hub/home/AGENTS.md`。同一上下文已读同版本可复用。新会话、压缩后缺失、入口变化或 Home 根改变时重读。读取失败直接做最小只读检查，核对根、路径、文件类型与安装状态。
+1. 核实实际 Home 根和本次所需能力。只检查指定的目标，先核对其已登记的入口。同一上下文已读同版本可复用。新会话、压缩后缺失、入口变化或 Home 根改变时重读。读取失败直接做最小只读检查，核对根、路径、文件类型与安装状态。
 2. 使用 Node.js 22.14+ 在本机运行[诊断脚本](../scripts/home.mjs)。下面首行检查 Home 结构，第二行另查明确要求的技能。已安装 CLI 时也可使用第三行，任选一条即可。
 
    ```sh
@@ -21,11 +21,11 @@
 
 ## 有界只读检查
 
-从用户实际问题选择范围，读取有关 Home 记录。工具在 `.agents/skills-hub/home/` 检查普通 Markdown 的链接、项目日志与贡献 JSON 的结构。数据目录符号链接只报告路径，网站的 `node_modules/`、`dist/`、`.cache/` 和刷新锁跳过。单文件超过 1 MiB 时报告未检查。结构遍历最多读取 2000 个文件、总计 8 MiB，深度 10、目录 1000 个。达到预算时返回 `complete: false` 和具体未覆盖项。
+按用户指定的 Home 诊断范围，由工具检查普通 Markdown 的链接、项目日志与贡献 JSON 的结构。数据目录符号链接只报告路径，网站的 `node_modules/`、`dist/`、`.cache/` 和刷新锁跳过。单文件超过 1 MiB 时报告未检查。结构遍历最多读取 2000 个文件、总计 8 MiB，深度 10、目录 1000 个。达到预算时返回 `complete: false` 和具体未覆盖项。
 
 对 Home 外的 Markdown 指针只记录为外部入口，不能用文件存在或摘要替代项目证据。项目路径/身份按 `home-route` 取得，只检查登记范围，不遍历磁盘发现项目。技术事实或当前代码关系由项目当地 Agent 返回。
 
-没有 Home 资料、也未在同仓安装 Home 技能的目录，可以保持未初始化状态。已有 `.agents/skills-hub/home/`，或 `.agents/skills/home-*/SKILL.md` 是实际同仓普通文件时，必读 `AGENTS.md` 必须可读。只存在相似目录名、未选用的其他 domain 或外部符号链接不作为已安装 Home 技能的证据。工具不会因此创建入口或其他资料。
+没有 Home 资料、也未在同仓安装 Home 技能的目录，可以保持未初始化状态。已有 Home 记录，或 `.agents/skills/home-*/SKILL.md` 是实际同仓普通文件时，必读 `AGENTS.md` 必须可读。只存在相似目录名、未选用的其他 domain 或外部符号链接不作为已安装 Home 技能的证据。工具不会因此创建入口或其他资料。
 
 主入口缺失、没有正文、不可读或路径类型异常都报告具体 findings。扫描正文时支持 LF、CRLF 和文件开头的 BOM，旧安装标记按普通 HTML 注释处理。使用正文的实际相对路径检查已有指针。
 
@@ -46,7 +46,7 @@
 | notes、inbox、exclusions 的断链 | 只报路径与影响，不判结论真假 | home-knowledge |
 | history/归档的断链或接续线索缺失 | 只报结构；时间、去重与语义回查交 owner | home-history |
 | 贡献明细异常或过期 | 对已有 `website/contributions/<repo-id>.json` 检查校验值、项目 ID、成功节点和条数。无明细的旧站仍可读取日志 | home-project-changelog |
-| 身份表格式错误或重复 | 核对 `website/contributors.json` 中的 ID、规则和重复项。完整重叠检查、公开范围和统计口径用 `node .agents/skills-hub/home/website/scripts/site.mjs audit`，报告中省略邮箱与作者原名 | home-website |
+| 身份表格式错误或重复 | 核对 `website/contributors.json` 中的 ID、规则和重复项。完整重叠检查、公开范围和统计口径由网站负责人核实，报告中省略邮箱与作者原名 | home-website |
 | 项目日志文件异常、写入锁或旧目录 | 检查 `website/changelogs/<repo-id>.json` 的文件类型、版本、项目身份和成功区间引用。发现旧 `changelogs/` 时提示由日志技能核对并迁移。日志目录可缺省 | home-project-changelog |
 | relations 证据引用不可达 | 报结构位置；当前关系由项目取得新证据 | home-map |
 | coordination 主题目录引用缺失或待重建的状态视图 | 核对编号文件与原件，不用旧视图推断派遣状态 | home-tasks |
