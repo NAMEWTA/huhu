@@ -214,6 +214,23 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
     await expect(bridge).toHaveAccessibleName(/\S/u);
     await expect(bridge).toHaveText(offending);
     await expect(rich.locator(".raw-mdx-fallback-wrapper .cm-content")).toHaveCount(0);
+    // Record the actual caret at composition start, without a Playwright round trip
+    // between the history command and Chromium's first preedit.
+    await bridge.evaluate((el) => {
+      el.addEventListener(
+        "compositionstart",
+        () => {
+          const pm = el.closest(".ProseMirror") as HTMLElement & {
+            editor: { view: { posAtDOM(node: Node, offset: number): number }; state: { selection: { head: number } } };
+          };
+          const caret = el.ownerDocument.getSelection();
+          if (!caret?.focusNode || !el.contains(caret.focusNode)) return;
+          const here = pm.editor.view.posAtDOM(caret.focusNode, caret.focusOffset);
+          el.dataset.historyCaret = here === pm.editor.state.selection.head ? "aligned" : "diverged";
+        },
+        { once: true },
+      );
+    });
     await bridge.click();
     await reader.keyboard.press("End");
     await reader.keyboard.insertText("键入");
@@ -232,6 +249,7 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
     await cdp.send("Input.insertText", { text: "汉字" });
     await expect(bridge).toContainText("汉字");
     await expect.poll(disk).toContain("汉字");
+    expect(await bridge.getAttribute("data-history-caret")).toBe("aligned");
     expect(
       await bridge.evaluate(
         (el) =>
