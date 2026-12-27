@@ -383,7 +383,7 @@ test("全局新建直达任务与速记", async () => {
       await page.keyboard.press("Control+Shift+n");
       await expect(template).toHaveValue("quick-note");
       await expect(name).toBeFocused();
-      await expect(name).toHaveValue("");
+      await expect(name).toHaveValue(/^\d{4}-\d{2}-\d{2} $/);
       await name.fill("山行速记");
       await create.click();
       const notes = page.getByTestId("notes-module");

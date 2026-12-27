@@ -3053,7 +3053,18 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     const commit = page.getByRole("dialog", { name: "确认提交", exact: true });
     await expect(commit).toContainText("第一次提交");
     await expect(commit.getByRole("listitem")).toHaveText(["历史笔记.md"]);
-    await commit.getByRole("button", { name: "确认提交", exact: true }).click();
+    const [receipt] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        return (
+          request.method() === "POST" &&
+          new URL(request.url()).pathname === "/api/v1/call" &&
+          request.postDataJSON()?.capability === "git.commit.approved"
+        );
+      }),
+      commit.getByRole("button", { name: "确认提交", exact: true }).click(),
+    ]);
+    expect(await receipt.json()).toMatchObject({ ok: true });
     await expect(commit).toBeHidden();
     await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "提交历史", exact: true }).click();
