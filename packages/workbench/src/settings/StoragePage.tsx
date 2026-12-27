@@ -29,7 +29,7 @@ import "./storage.css";
 interface Info {
   name?: string;
   counts: Record<string, number>;
-  canManageIndex: boolean;
+  indexScopeAllowed: boolean;
   indexing: boolean;
   readOnly: boolean;
 }
@@ -71,7 +71,7 @@ export function StoragePage() {
     };
   }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
-  const canManageIndex = !info.isError && info.data?.canManageIndex === true;
+  const canManageIndex = !info.isError && info.data?.indexScopeAllowed === true;
   const canClear = canManageIndex && !info.data?.readOnly;
   useLayoutEffect(() => {
     if (!canClear) setConfirmClear(false);
@@ -266,7 +266,7 @@ export function StoragePage() {
                       </p>
                       <p className="hu-hint-text">{c.indexNote}</p>
                       {!canManageIndex && (
-                        <p className="hu-hint-text">当前只能查看授权范围内的统计。整库索引请在桌面端管理。</p>
+                        <p className="hu-hint-text">当前无法管理整库索引。请检查知识来源的访问范围和资料库状态。</p>
                       )}
                       <div className="row">
                         <Button

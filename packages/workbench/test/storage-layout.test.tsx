@@ -135,7 +135,7 @@ beforeEach(() => {
         counts: { files: 2, notes: 1 },
         indexing: false,
         readOnly: false,
-        canManageIndex: true,
+        indexScopeAllowed: true,
       };
     if (name === "vault.pendingOperations") return [];
     if (name === "vault.managedFiles") return { files: [], truncated: false };
@@ -189,7 +189,7 @@ test("B14 受管文件合计与索引分开，截断、筛选和读取失败都�
         counts: { files: 31, notes: 17 },
         indexing: false,
         readOnly: false,
-        canManageIndex: true,
+        indexScopeAllowed: true,
       };
     return read(id, name);
   });
@@ -329,7 +329,7 @@ test("B14 受限工作台可看统计，重建、取消和清除随资料库权�
     counts: { files: 2, notes: 1 },
     indexing: true,
     readOnly: false,
-    canManageIndex: false,
+    indexScopeAllowed: false,
   };
   const key = queryKey("a", "vault.info", {});
   queries.setQueryData(key, data);
@@ -343,11 +343,41 @@ test("B14 受限工作台可看统计，重建、取消和清除随资料库权�
   expect(actionButton("storage-reindex").disabled).toBe(true);
   expect(actionButton("storage-index-clear").disabled).toBe(true);
   await act(async () => {
-    queries.setQueryData(key, { ...data, indexing: false, canManageIndex: true });
+    queries.setQueryData(key, { ...data, indexing: false, indexScopeAllowed: true });
   });
   expect(actionButton("storage-reindex").disabled).toBe(false);
   expect(actionButton("storage-index-clear").disabled).toBe(false);
-  expect(fixture.action).not.toHaveBeenCalled();
+  // jsdom has no native modal implementation. Restore its original prototype after the test.
+  const prototype = HTMLDialogElement.prototype;
+  const original = Object.getOwnPropertyDescriptors(prototype);
+  Object.assign(prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+  try {
+    await click(actionButton("storage-index-clear"));
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("确认清除");
+    await act(async () => {
+      queries.setQueryData(key, { ...data, indexing: false });
+    });
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    await act(async () => {
+      queries.setQueryData(key, { ...data, indexing: false, indexScopeAllowed: true });
+    });
+    expect(actionButton("storage-index-clear").disabled).toBe(false);
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(fixture.action).not.toHaveBeenCalled();
+  } finally {
+    for (const name of ["showModal", "close"] as const) {
+      const descriptor = original[name];
+      if (descriptor) Object.defineProperty(prototype, name, descriptor);
+      else Reflect.deleteProperty(prototype, name);
+    }
+  }
 });
 
 test("B14 索引取消、失败和重试仅按实际回执显示状态，取消后还可重建", async () => {
