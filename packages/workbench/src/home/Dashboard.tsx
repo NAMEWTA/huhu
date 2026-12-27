@@ -133,7 +133,7 @@ export function Dashboard({
   const settingsPlacement = useRetainedValue(
     settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null,
   );
-  const settingsDefinition = settingsCard && definitions.get(settingsCard.widgetType);
+  const settingsDefinition = settingsCard ? definitions.get(settingsCard.widgetType) : undefined;
   const settingsCanCopy = Boolean(
     settingsCard && settingsDefinition?.maxInstances === null && allowed(settingsCard.widgetType),
   );

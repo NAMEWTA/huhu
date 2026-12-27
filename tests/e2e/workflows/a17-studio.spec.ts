@@ -43,9 +43,9 @@ async function openCardDialog(
   try {
     await trigger.press("Enter");
     await expect(field).toBeFocused();
-    const retry = dialog.getByRole("button", { name: "重试", exact: true });
+    const failure = dialog.getByRole("status").filter({ hasText: "加载失败" });
+    const retry = failure.getByRole("button", { name: "重试", exact: true });
     await expect(retry).toBeVisible();
-    await expect(dialog.getByRole("status").filter({ has: retry })).toContainText("加载失败");
     expect(attempts).toHaveLength(1);
     await expect(panel).toHaveCount(0);
     await field.fill("暂存输入");
