@@ -161,8 +161,7 @@ pre {
   color: var(--warning-text);
   background: var(--warning-bg);
 }
-.hu-badge-danger,
-.badge-error {
+.hu-badge-danger {
   color: var(--danger-text);
   background: var(--danger-bg);
 }

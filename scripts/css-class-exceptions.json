@@ -1,25 +1,12 @@
 {
   "说明": "历史遗留或第三方集成需要保留的不符合前缀的类名。分组写明原因；未登记的不符合类名会让 scripts/check-css-classes.mjs 失败。",
   "classes": {
-    "ui｜原因：保留现用的状态、布局和阅读样式类": [
-      "added",
-      "badge-accent",
-      "badge-error",
-      "badge-info",
-      "badge-neutral",
-      "badge-purple",
-      "blue",
-      "green",
-      "huhu-reading-task",
-      "violet",
-      "workbench"
-    ],
+    "ui｜原因：保留现用的状态、布局和阅读样式类": ["added", "workbench"],
     "homecli+ui｜原因：保留现用的状态、布局和阅读样式类": ["removed"],
-    "homecli+notes+ui｜原因：保留现用的状态、布局和阅读样式类": ["huhu-markdown-reading"],
     "notes+ssh+ui+versioning+workbench｜原因：保留现用的状态、布局和阅读样式类": ["row"],
     "automations+notes+tasks+ui｜原因：保留现用的状态、布局和阅读样式类": ["markdown"],
     "第三方覆盖｜原因：覆盖 sonner 运行时注入的样式": ["huhu-toast"],
-    "workbench｜原因：保留现用的状态、布局和阅读样式类": ["brand", "knowledge-container", "rail"],
+    "workbench｜原因：保留现用的状态、布局和阅读样式类": ["brand", "rail"],
     "editor｜原因：第三方（OK / ProseMirror）编辑器自带的类名，宿主 CSS 只在 .editor-ok-surface 作用域内按它们覆盖变量与字号，无法改名": [
       "tiptap-editor",
       "ProseMirror"

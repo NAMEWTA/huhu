@@ -2518,7 +2518,13 @@ test("设置：数据与存储——重建索引、导出数据包（结果带 S
     await page.getByRole("button", { name: "设置" }).first().click();
     await page.getByTestId("settings-nav-data").click();
     // 文件结构（默认分区）：受管文件列表与只读预览，可按领域筛选与搜索
-    await expect(page.getByTestId("storage-file").filter({ hasText: "备份内容.md" })).toBeVisible();
+    const entry = page.getByTestId("storage-file").filter({ hasText: "备份内容.md" });
+    await expect(entry).toBeVisible();
+    await expect(entry.locator("strong")).toHaveCSS("overflow-wrap", "anywhere");
+    await expect(entry.locator("small")).toHaveCSS("white-space", "normal");
+    const ownership = page.getByTestId("settings-storage").locator(".shell-storage-ownership");
+    await expect(ownership).toHaveCSS("display", "flex");
+    await expect(ownership.locator("p").first()).toHaveCSS("margin-top", "5px");
     await expect(page.getByTestId("storage-file").filter({ hasText: "vault.json" })).toBeVisible(); // .huhu 下的配置
     await page.getByTestId("storage-domain").selectOption("config");
     await expect(page.getByTestId("storage-file").filter({ hasText: "备份内容.md" })).toHaveCount(0);
@@ -2798,6 +2804,12 @@ test("首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自�
     await page.getByLabel("新习惯").fill("喝水");
     await page.getByRole("button", { name: "添加", exact: true }).click();
     await expect(page.getByTestId("habit-row")).toHaveCount(1);
+    const card = page.getByTestId("card-habits");
+    await expect(card.locator(".shell-habit-row")).toHaveCSS("display", "flex");
+    const heading = card.locator(".shell-card-head");
+    await expect(heading).toHaveCSS("flex-wrap", "wrap");
+    await expect(heading.locator("h2")).toHaveCSS("overflow-wrap", "anywhere");
+    await expect(heading.locator(".hu-badge-success")).toBeVisible();
     await page.getByLabel("喝水", { exact: true }).click();
     await expect(page.getByLabel("喝水", { exact: true })).toBeChecked();
     await app.close();
