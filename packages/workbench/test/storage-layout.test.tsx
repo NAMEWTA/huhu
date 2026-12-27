@@ -163,10 +163,12 @@ async function openPrompt() {
 
 test("B14 受管文件合计与索引分开，截断、筛选和读取失败都不误报总量", async () => {
   const read = fixture.read.getMockImplementation()!;
-  let unavailable = false;
+  let phase: "initial" | "unavailable" | "refreshed" = "initial";
   fixture.read.mockImplementation(async (id, name) => {
     if (name === "vault.managedFiles") {
-      if (unavailable) throw new Error("合成列表暂不可读");
+      if (phase === "unavailable") throw new Error("合成列表暂不可读");
+      if (phase === "refreshed")
+        return { truncated: false, files: [{ path: "清单.json", domain: "tasks", size: 768, mtimeMs: 3 }] };
       return {
         truncated: true,
         files: [
@@ -181,6 +183,8 @@ test("B14 受管文件合计与索引分开，截断、筛选和读取失败都�
   });
   await mount();
   await act(async () => {});
+  expect(queries.getQueryData(queryKey("a", "vault.info", {}))).toMatchObject({ counts: { files: 31, notes: 17 } });
+  expect(queries.getQueryData(queryKey("a", "vault.managedFiles", {}))).toMatchObject({ truncated: true });
   const metrics = () =>
     [...container.querySelectorAll(".shell-storage-metrics strong")].map((node) => node.textContent);
   expect(metrics()).toEqual(["2", "1.5 KB"]);
@@ -197,16 +201,19 @@ test("B14 受管文件合计与索引分开，截断、筛选和读取失败都�
   expect(message("storage-counts")).toBe("31 个文件 · 17 篇笔记已建立索引");
   expect(metrics()).toEqual(["2", "1.5 KB"]);
   await click(storageTab("文件结构"));
-  unavailable = true;
+  phase = "unavailable";
   await act(async () => queries.invalidateQueries({ queryKey: queryKey("a", "vault.managedFiles", {}) }));
   expect(message("storage-browser")).toContain("合成列表暂不可读");
   expect(metrics()).toEqual(["—", "—"]);
   expect(container.textContent).not.toContain("仅统计已返回的受管文件");
-  unavailable = false;
+  phase = "refreshed";
   const retry = [...container.querySelectorAll("button")].find((node) => node.textContent === "重试读取文件列表")!;
   await click(retry);
-  expect(metrics()).toEqual(["2", "1.5 KB"]);
+  expect(metrics()).toEqual(["1", "768 B"]);
+  expect(container.textContent).not.toContain("仅统计已返回的受管文件");
+  expect(message("storage-browser")).not.toContain("合成列表暂不可读");
   expect(fixture.write).not.toHaveBeenCalled();
+  expect(fixture.action).not.toHaveBeenCalled();
 });
 
 test("B14 备份提示与日期设置走同一保护队列，回读成功后重开仍保留已保存值", async () => {
