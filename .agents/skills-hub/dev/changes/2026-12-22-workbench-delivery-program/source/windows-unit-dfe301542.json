@@ -1,0 +1,209 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v206-switch",
+      "sha256": "88fea532e01068781549c6a3e4f72aa762b1760ccab499b723a7c9eca57cee82",
+      "file": "packages/ui/test/prominent-switch.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "a29467489566c00e28485f2a3d0c084736e150cc",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v206-badge",
+      "sha256": "ee2be7a803dbab49e42c41cf2f6e4a0aa2352f471e1c73ec579c3cd1a967399b",
+      "file": "plugins/mcp/test/tool-catalog-badge.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "c0e060ac43b2e5a10b3b61da193d8a21716cfd36",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v206-variable",
+      "sha256": "80b49bde1ba662994791296fa95d0220cc6d5ef5bcf0cb4b3ab750743479cfff",
+      "file": "plugins/ssh/test/file-table-virtual.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "9c9cc2bfa2265bd78ac96259b384186eba99e8e6",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v206-focus",
+      "sha256": "b0615f7e0b3c742433f8fed116366053231b0f4654f8f90ae75f6d624fe4d054",
+      "file": "packages/workbench/test/home-studio.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "943b252acac7b0fe26f85ddb5f6402ee738027fe",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v206-plugins",
+      "sha256": "e4f69a436cbad67f24343e5f0194260b271227414c13c5c88c17fad66ee16a09",
+      "file": "packages/workbench/test/plugin-center.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "8def55b360e02f8eaf27fc63a5c467f3a416ac5f",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v206-lock",
+      "sha256": "64c840c880f9069c42d50f6c353ae59a6d47ffdc69bd5d6e3f5b525422c150f6",
+      "file": "plugins/safe/test/personal-workspace.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "59db8653ba94cbf9a9d8ff117e2ba71d288a864e",
+      "selection": "保险箱锁梁只在已核实的代次变更后运动",
+      "counts": {
+        "passed": 2,
+        "skipped": 99
+      }
+    },
+    {
+      "label": "v206-header",
+      "sha256": "aa62a3ea02dd45d37aa408cd01b4bfe9597972389bb9ed75146b71d97ea9bcd1",
+      "file": "plugins/ssh/test/file-table-column-header.test.tsx",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "blob": "4968c17c12047a024ba297200474fd26939e80bc",
+      "counts": {
+        "passed": 5
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c206-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/ui/src/components/controls.tsx packages/ui/src/components/motion.tsx packages/ui/src/components/ui.tsx packages/ui/src/index.ts packages/workbench/src/home/FocusCard.tsx packages/workbench/src/plugins/PluginCenterDetail.tsx packages/workbench/src/plugins/PluginCenterDirectory.tsx plugins/mcp/src/ui/ToolPolicyCatalog.tsx plugins/safe/src/ui/useSafeLockMotion.ts plugins/ssh/src/ui/FileTable.tsx plugins/ssh/src/ui/FileTableColumnHeader.tsx plugins/ssh/src/ui/FileTableDataRow.tsx plugins/ssh/test/file-table-virtual.test.tsx tests/e2e/workflows/ledger.spec.ts tests/e2e/workflows/mcp-aggregation.spec.ts packages/ui/src/components/ProgressRing.tsx packages/ui/test/prominent-switch.test.tsx plugins/mcp/test/tool-catalog-badge.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-format",
+      "sha256": "45e5ec54694550efb49c5a674be676dee6a76bcc769c336189706c639bba3939",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/ui/src/components/controls.tsx packages/ui/src/components/motion.tsx packages/ui/src/components/ui.tsx packages/ui/src/index.ts packages/ui/src/styles/components/button-base.css packages/ui/src/styles/components/core.css packages/ui/src/styles/components/toggle.css packages/workbench/src/home/FocusCard.tsx packages/workbench/src/plugins/PluginCenterDetail.tsx packages/workbench/src/plugins/PluginCenterDirectory.tsx packages/workbench/src/plugins/plugin-center.css plugins/ledger/src/ui/ledger.css plugins/mcp/src/ui/ToolPolicyCatalog.tsx plugins/mcp/src/ui/tool-directory.css plugins/safe/src/ui/useSafeLockMotion.ts plugins/ssh/src/ui/FileTable.tsx plugins/ssh/src/ui/FileTableColumnHeader.tsx plugins/ssh/src/ui/FileTableDataRow.tsx plugins/ssh/src/ui/file-workspace-table.css plugins/ssh/test/file-table-virtual.test.tsx tests/e2e/workflows/ledger.spec.ts tests/e2e/workflows/mcp-aggregation.spec.ts packages/ui/src/components/ProgressRing.tsx packages/ui/test/prominent-switch.test.tsx plugins/mcp/test/tool-catalog-badge.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-size",
+      "sha256": "1f7216b7c15409a044daa1d876695c9a6dcfd94cc64aa67f71e89b6d82c11269",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-authors",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node scripts/check-ui-authors.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-style",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/stylelint/bin/stylelint.mjs packages/ui/src/styles/components/button-base.css packages/ui/src/styles/components/core.css packages/ui/src/styles/components/toggle.css packages/workbench/src/plugins/plugin-center.css plugins/ledger/src/ui/ledger.css plugins/mcp/src/ui/tool-directory.css plugins/ssh/src/ui/file-workspace-table.css",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-ownership",
+      "sha256": "7ddce0c2bf277f67c92b06c1f014595273806195dc0c6198837abf1a526fca24",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node scripts/check-css-ownership.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-classes",
+      "sha256": "29aa9ecea1ebf47b3926f27fafacd8c10b541e54c9b7b9bbc27ed8f833fcf088",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node scripts/check-css-classes.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-duplicates",
+      "sha256": "f93cbab3f775b7cd2b0d128e38d679f823a76148186093347a92647436f693b0",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node scripts/check-css-duplicates.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-layers",
+      "sha256": "74c198827d0b9d64727d6704cd235361a19fa1557bd83c86965ceabc22dc33d3",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node scripts/check-css-layers.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-ui",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/ui/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-mcp",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/mcp/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-ssh",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/ssh/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-safe",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/safe/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c206-workbench",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/workbench/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-206",
+      "sha256": "791060b6f8ddd7db963ec00cb2265a8df94be915bb8c6533533dcc7eb28bf1d8",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-206",
+      "sha256": "139809dcfc54e6d1de8473db163bb5e761bef6863259d680c5c4163991f5e260",
+      "commit": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

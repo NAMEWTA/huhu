@@ -1,0 +1,75 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v207-file-tree",
+      "sha256": "7d10f70d74225c9c523ee68c28256344bd51064631f07d4782442b532c7f89dc",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "blob": "085c7d99adc7067faaf46c1a40c43e539972061c",
+      "counts": {
+        "passed": 13
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c207-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/editor/src/vendor/open-knowledge/app/src/components/ui/dropdown-menu.tsx packages/editor/src/host/explorer.tsx tests/e2e/knowledge/vault-files-appearance.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c207-format",
+      "sha256": "2846752ed5ac7fe6db57baf4235432549268e59c0866a328e863264a6d5ad982",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/editor/src/host/explorer.tsx tests/e2e/knowledge/vault-files-appearance.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c207-size",
+      "sha256": "1ba859aa5e777cd4cdc4d5304200b7dd287b3ec370d6a1b9091ff52f1845ac9a",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c207-editor",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/editor/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c207-vendor",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/editor/tsconfig.vendor.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-207",
+      "sha256": "48063d38bb98f0c174a62e3428b1041654e611dbf3ed1015164ad4b6005dbf1f",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-207",
+      "sha256": "a38e00b9f011b652193cac8ff41976f9ce0580da31a2f3209e959e133c6cc5b6",
+      "commit": "191269eb4775dcace302b2a3aaee560ceea7c0ac",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

@@ -36,3 +36,7 @@
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
 Windows x64 仓库外目录包 `3f7ecf09e`，按 eaf77a8f0 的[实际宽高与整板用例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-packaged-eaf77a8f0.json)通过，使用独立桌面和合成资料库。常规与凭据校验使用明确分组，缺项、重复、替换和跳过一律拒收，见[清单及工作流检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-42f069a1e.json)。尚缺正式同版实包及三平台工作流。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[Windows 独立桌面采集](../../2026-12-22-workbench-delivery-program/source/windows-journeys-02d0e5692.json)在 dfe301542 上仅覆盖公开示例用例。已检查标签筛选后弹层收起、笔记属性日历显示当月和“已选”按钮，关闭后正文不变。实际查看 1440×900 合成资料库原图后更新 docs/screenshots/filter.png 和 date.png。73ab43b46 经 02d0e5692 合入，样例、整板保存覆盖、单页与选区复制范围、图片入口、提醒核对和键盘调时均更新。[脚本格式、行数及静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-02d0e5692.json)通过。

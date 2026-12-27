@@ -47,3 +47,9 @@ bb108dedc [定向检查](../../2026-12-22-workbench-delivery-program/source/wind
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
 [桌面和受邀 Web 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)。五项选区内、选区外行分别右键定位，每次仅一项目标。Web 截住实际目录回查后撤回一项授权，释放旧成功响应时整批复制失败，无新增剪贴板写入和成功提示。授权恢复后原受限项未选中，重选才复制两项。沿用截获的宿主定位与剪贴板接口。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[Windows 探测](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-boundary-dfe301542.json)在 320×568 受邀 Web 上超时。区分已展开抽屉与打开按钮，区分同名前缀点目录的引擎授权和界面隐藏后复测。键盘唤出的“复制路径”菜单挂在原生抽屉外，画面有矩形，中心命中的却是抽屉内元素。2063c530e 经 191269eb4 合入，文件树把本树作用域节点提供给菜单和子菜单。宽窗保留公共浮层。[定向单测 13/13 及构建、类型](../../2026-12-22-workbench-delivery-program/source/windows-unit-191269eb4.json)、[宽屏选区](../../2026-12-22-workbench-delivery-program/source/windows-journeys-191269eb4.json)通过。
+
+[修后窄屏第一组](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-boundary-191269eb4.json)菜单与子菜单可用，第二组长目录可见性报告 0.9856。比较观察器和元素矩形后，18px 三组父级与行起点在同一小数坐标，观察器仅将行顶取整，顶边差 0.375px。8ebe00814 经 89b593d64 合入，保留 99% 断言，只有树行与父级实际齐顶、可见区上界等于行顶、观察器按整像素取整且仅顶边至多半像素差时按真实矩形核对。[脚本检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-89b593d64.json)、[重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)及[八组实测](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)通过。逐组核对点目录授权、规则草稿取消与暂显、长标签滚动、键盘菜单、目录与子项选区、原图、无预览、焦点、存量文件和规则。多选用修饰键，剪贴板只截获本页写入。未覆盖纯触摸建立选区、系统剪贴板和 200% 缩放。

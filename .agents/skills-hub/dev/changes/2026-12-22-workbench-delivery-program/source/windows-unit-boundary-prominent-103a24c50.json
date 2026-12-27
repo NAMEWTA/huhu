@@ -1,0 +1,22 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v206-switch-red",
+      "sha256": "0974501e12b621f59935d7a943ceb33b5ea86346320bced6640b16afd6d68970",
+      "file": "packages/ui/test/prominent-switch.test.tsx",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "testRef": "dfe3015425393cea0406fc8940759375787f0c3b",
+      "selection": "只加测试，原开关没有突出样式和已确认反馈。",
+      "counts": {
+        "failed": 1
+      },
+      "formattedBlob": "a29467489566c00e28485f2a3d0c084736e150cc",
+      "overlaySourceSHA256": "55ecaea938c7ed882f15573e78b19f5cdd74cf02916f19708e7cd0cf28f73798",
+      "overlayDescription": "首次测试使用未格式化的同一用例，复验合入前按项目配置格式化。"
+    }
+  ],
+  "gates": []
+}

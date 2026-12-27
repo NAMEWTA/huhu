@@ -1,0 +1,32 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c211-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "a9125f5003033ff923c5ae1cde68e5b6b612eb9b",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/workflows/tasks-motion-combo.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c211-format",
+      "sha256": "2ac9e0bbfc9e0b199737957b8a0bc890aaa9da47ebc87d6c239b35064c383a54",
+      "commit": "a9125f5003033ff923c5ae1cde68e5b6b612eb9b",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/workflows/tasks-motion-combo.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c211-size",
+      "sha256": "57b5a88a19aaf5d1d6fe5e694ada467ef057a3f1966b059eeaa379c7b59ce5b9",
+      "commit": "a9125f5003033ff923c5ae1cde68e5b6b612eb9b",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

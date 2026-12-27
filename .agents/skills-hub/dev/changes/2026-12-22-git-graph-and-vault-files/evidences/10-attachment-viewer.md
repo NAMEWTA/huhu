@@ -48,3 +48,7 @@
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
 694d9a9aa 的[受邀 Web 用户与未知文件](../../2026-12-22-workbench-delivery-program/source/windows-journeys-694d9a9aa.json)复核撤权移除 Blob、重新授权时不挂载旧图片、无预览文件的属性。该回执中的首页超时单列在 A16，不计入图片验收。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[触控矩阵](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)及[工作台旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。

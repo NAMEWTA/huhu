@@ -43,3 +43,7 @@
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [Mail 保存与观察](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json)覆盖三个快捷键和健康时不轮询，[内搜、安全表格、余额动效与保险箱](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)配合[金额精度](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json)、[Safe 组件边界](../../2026-12-22-workbench-delivery-program/source/windows-unit-61173f04f.json)回读。[专项补验](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-482d949e7.json)覆盖日期窗口与图表 memo。邮件显示绝对时间，30 秒仅核对日期边界。余额按现有动效规范小幅位移，未引入滚轮动画。保留原全量门槛。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[共享职责检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dfe301542.json)和[Windows 工作台](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dfe301542.json)已覆盖插件中心、账本输入与保险箱锁梁。保险箱两项定向单测，仍须全量验收。

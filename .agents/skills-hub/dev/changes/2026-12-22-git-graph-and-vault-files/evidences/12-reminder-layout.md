@@ -58,3 +58,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
 [异页直达与回焦](../../2026-12-22-workbench-delivery-program/source/windows-unit-d4d3985b9.json) 47/47。计划所在行不在当前页时 Esc 回搜索框，不跳页抢焦点。 [重载首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-024f243d9.json)180 秒超时。窄屏已恢复任务详情，列表不可操作。8e9392d2b 直接核对恢复的任务、计划 ID、修订、台北时间与 UTC，[重测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5e1288cc2.json)通过，启停、删除、任务和文档回读均通过。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[dece0fea3 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dece0fea3.json)、[390×568 受邀 Web 触控首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dece0fea3.json)。末行已在视口内，第一次点编辑后未出现表单。增加滚动结束等待后，[a9125f500 静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-a9125f500.json)通过，[复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)在等待滚动结束事件时失败。未到四时段拖动与双端重开。继续按触摸事件与实际滚动位置定位，不以鼠标或重新填值补足。

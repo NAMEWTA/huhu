@@ -44,3 +44,7 @@
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [真实拖入、档案标签、日记](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)与[普通导入、同名不覆盖](../../2026-12-22-workbench-delivery-program/source/windows-journeys-3aca0383a.json)补足现有星标和模板证据。窄屏滑动两次缺少 scrollend，[触点诊断](../../2026-12-22-workbench-delivery-program/source/windows-pan-4c5c5cf2e.json)显示已达边界，仅等 touchend 和两帧仍未触发后续点击。5a6577e6b 按实际溢出逐帧移动，保留原滚动结束和点击断言，[5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[触控矩阵](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)及[工作台旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。

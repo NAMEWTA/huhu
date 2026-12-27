@@ -83,3 +83,9 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
 
 [生成器和来源检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-6741545b7.json)与[独立重放](../../2026-12-22-workbench-delivery-program/source/windows-unit-db65c20b0.json)。保留运行时生成的画布和批注选择样式。第一次测试发现独立重放环境没有 postcss、作用域包装使断言不匹配，清单亦待刷新。按固定源摘要校验后还有一处未挂载布局。4cd5e8bc0 删除余下 45 行，按实际选择器核对。 [构建、CSS 2/2、归属 4/4 与来源检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dde45812b.json)通过。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[首个职责检查](../../2026-12-22-workbench-delivery-program/source/windows-control-style-boundary-66d7925e9.json)在 66d7925e9 报出 15 处，覆盖 6 类功能。103a24c50 上仅覆盖[突出开关反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-prominent-103a24c50.json)失败，36cbac135 经 dfe301542 合入。进度环、锁梁动效、突出开关 44px 点击区与已确认状态动画、可变字重按钮、截断徽标交由共享控件处理。删除插件中心局部封装和覆盖样式，账本金额复用容器数字等宽设置。
+
+[本地单测和检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dfe301542.json)共 7 个文件、39 项通过，保险箱只选 2 项，另 99 项未选。职责、分层、归属、类名、重复、改动文件样式、格式、行数、五个子工程类型与桌面和 Web 构建均通过。[Windows 独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dfe301542.json)实际通过看板、账本 L2、MCP 三项、SFTP 一项。P7 两项因未启用取证跳过，设 HUHU_P7_CAPTURE=1 和全新目录后账本及插件中心两项均过。未计为整套通过。

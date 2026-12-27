@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-27 17:48 · 文件树抽屉菜单、界面职责和手册
+
+整合 a9125f500。[15 处职责违规已复验](source/windows-unit-dfe301542.json)，[八组触控文件树](source/windows-vault-files-appearance-89b593d64.json)与[两张手册新图](source/windows-journeys-02d0e5692.json)已核对。[分支登记](source/delivery-branches-20261226.tsv)413 行，尚未进入两端主线。先续 [B12/13 末行触摸](source/windows-journeys-a9125f500.json)和 E3 编辑器回调隔离，A12、A14、E3 及终验仍开放。未启动外部工作流。
+
 ## 2026-12-27 17:25 · 编辑器样式实取与随库 SSH 复验
 
 整合 103a24c50，双端构建成功。[A14 路由](source/windows-a14-66d7925e9.json)直达笔记 CSS 仍有 461947 字节，JS gzip 1425285 字节。[SSH 三项](source/windows-journeys-103a24c50.json)通过。17:22 远端 101 头、23 标签，整合线远端 51ccc1169，main 两端 e39ebed98。尚无本轮新增推送。接续[15 条界面职责违规](source/windows-control-style-boundary-66d7925e9.json)、B06–B10 触控场景、A24 公开说明与旧图，A12、A14 与 E3 仍超标，尚不能冻结。

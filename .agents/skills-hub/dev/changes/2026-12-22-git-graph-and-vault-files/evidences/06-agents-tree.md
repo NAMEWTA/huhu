@@ -42,3 +42,7 @@
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [完整旅程的首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-52290eca1.json)来自两处仍把根 .agents 当普通隐藏目录的断言。1d3f643b9 改验根 .agents 可见，保留 .huhu 与其他隐藏目录检查。[两项通过，完整路径进入 PDF 时等待超过 5 秒](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1558a7300.json)。现场为已选中手册并显示正在读取。原版原超时改用 D 盘暂存，[完整旅程和独立 PDF 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json)。未确认首次等待原因。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[触控矩阵](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)及[工作台旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。

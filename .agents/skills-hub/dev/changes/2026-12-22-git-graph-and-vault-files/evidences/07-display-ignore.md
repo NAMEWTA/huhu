@@ -76,3 +76,7 @@ db7952547 排除 .huhu/notes/ui-preferences.json 进入应用暂存、差异、�
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [实际规则与万项目录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)各 1/1，覆盖反选、移动、冲突、暂显与清空。[外部主体及只读库](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json) 3 过，拒绝伪造、越界和无权路径，原文与版本不变。应用 Git、默认同步与包排除本地树偏好，不改用户仓库已有外部 Git 文件。完整操作旅程的旧根目录断言见 B06。 [原标签、搜索、双链、重启](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1558a7300.json)及[隐藏后引用与保存](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json)通过。
+
+## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
+
+[触控矩阵](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)及[工作台旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。
