@@ -271,7 +271,10 @@ test("P7 U03 空资料库保留默认卡片，取消自定义不写布局", asyn
     expect.soft(Math.abs(glyph.x + glyph.width / 2 - hit.x - hit.width / 2)).toBeLessThanOrEqual(0.5);
     if (!coarse) {
       const module = page.getByTestId("home-module");
-      expect.soft((await module.boundingBox())!.y).toBe(80);
+      const titlebar = page.getByTestId("window-titlebar");
+      await expect.soft(titlebar).toHaveCSS("height", "40px");
+      const chrome = (await titlebar.boundingBox())!;
+      expect.soft((await module.boundingBox())!.y).toBe(chrome.y + chrome.height);
       await expect.soft(page.locator(".shell-status-bar")).toHaveCSS("height", "28px");
       const head = module.locator(".hu-page-head");
       await expect.soft(head.getByRole("heading", { name: "首页工作室" })).toBeVisible();

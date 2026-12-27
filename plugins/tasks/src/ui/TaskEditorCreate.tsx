@@ -80,6 +80,7 @@ export function renderTaskEditorCreate({
             variant="primary"
             disabled={!slotReady || draftInvalid || !writable}
             loading={saving}
+            data-form-commit=""
             data-testid="task-save"
           >
             {creating?.taskId ? "核对并续办提醒" : creating ? "核对并重试创建" : t.editor.save}

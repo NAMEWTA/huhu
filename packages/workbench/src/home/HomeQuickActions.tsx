@@ -44,7 +44,11 @@ function followForm(ui: StoreApi<UiState>, id: string, trigger: HTMLButtonElemen
     dialog.addEventListener(
       "click",
       (event) => {
-        if (event.target instanceof Element && event.target.closest('button[type="button"]')) resume();
+        const button = event.target instanceof Element ? event.target.closest('button[type="button"]') : null;
+        if (!button) return;
+        // 手动确认的表单不会触发 submit。成功后留在目标模块，失败后仍可取消返回。
+        if (button.hasAttribute("data-form-commit")) restore.current = false;
+        else resume();
       },
       { signal },
     );

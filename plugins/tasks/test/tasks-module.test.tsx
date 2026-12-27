@@ -3985,6 +3985,7 @@ test("新建详情空标签、加标签后再回车及原生隐式提交都不�
   expect(fixture.engine.call).not.toHaveBeenCalled();
   const confirm = get<HTMLButtonElement>("task-save");
   expect(confirm.type).toBe("button");
+  expect(confirm.hasAttribute("data-form-commit")).toBe(true);
   await click(confirm);
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
     "tasks.create",
