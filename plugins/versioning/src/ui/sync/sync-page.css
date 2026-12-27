@@ -22,6 +22,12 @@
   .hu-sync-source > button {
     margin-inline-start: auto;
   }
+  .hu-sync-history ul {
+    max-block-size: 12rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
   .hu-sync-comparison {
     max-inline-size: 860px;
   }

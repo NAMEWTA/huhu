@@ -14,6 +14,29 @@ import { syncView } from "./sync-view.js";
 import { useSyncOperations } from "./useSyncOperations.js";
 import { useSyncStatus } from "./useSyncStatus.js";
 
+function OutgoingHistory({ commits, paths }: { commits: string[]; paths: string[] }) {
+  return (
+    <div className="hu-sync-history" data-testid="sync-outgoing-history">
+      <p>待推送提交 · {commits.length}</p>
+      <ul>
+        {commits.map((id) => (
+          <li key={id} title={id}>
+            {id.slice(0, 12)}
+          </li>
+        ))}
+      </ul>
+      <p>涉及路径 · {paths.length}</p>
+      <ul>
+        {paths.map((file) => (
+          <li key={file} title={file}>
+            {file}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function SyncPage({
   writable,
   onResolve,
@@ -319,28 +342,7 @@ function SyncActions({
               </p>
               <p>只发送 HEAD {headPreview.approval.head.slice(0, 12)}。未提交和暂存内容均不纳入，不拉取或合并。</p>
               <p>远端当前提交：{headPreview.approval.upstream?.slice(0, 12) ?? "尚无提交"}</p>
-              {headPreview.commits.length ? (
-                <>
-                  <p>待推送提交 · {headPreview.commits.length}</p>
-                  <ul>
-                    {headPreview.commits.map((id) => (
-                      <li key={id} title={id}>
-                        {id.slice(0, 12)}
-                      </li>
-                    ))}
-                  </ul>
-                  <p>涉及路径 · {headPreview.paths.length}</p>
-                  <ul>
-                    {headPreview.paths.map((file) => (
-                      <li key={file} title={file}>
-                        {file}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p>没有待推送的已提交内容。</p>
-              )}
+              {headPreview.commits.length ? <OutgoingHistory {...headPreview} /> : <p>没有待推送的已提交内容。</p>}
               <div className="hu-row">
                 {!headUnknown ? (
                   <Button
@@ -372,17 +374,20 @@ function SyncActions({
               </p>
               <p>
                 {confirmation.mode === "pull"
-                  ? "只拉取，不在本地提交或向远端推送。"
-                  : confirmation.willCommit
+                  ? "只拉取，不提交工作区更改，也不向远端推送。"
+                  : confirmation.willCommitWorktree
                     ? "会将下方范围内的工作文件提交到本地，保留手工暂存。"
-                    : "本次不会自动创建本地候选提交。"}
+                    : "工作区没有需要提交的更改。"}
                 {confirmation.mode === "push"
                   ? "不合并远端，直接推送本地提交。"
-                  : confirmation.willMerge
-                    ? "会把下方远端更改合入本地。"
-                    : "当前无需合入远端更改。"}
+                  : confirmation.integration === "merge"
+                    ? "本地与远端将出现分叉，成功合入本地后会创建合并提交。"
+                    : confirmation.integration === "fast-forward"
+                      ? "本地分支会快进至远端提交。"
+                      : "当前无需合入远端更改。"}
                 {confirmation.mode === "sync" ? "合入成功且无冲突后推送。" : null}
               </p>
+              {confirmation.outgoing.commits.length ? <OutgoingHistory {...confirmation.outgoing} /> : null}
               <div className="hu-row">
                 <Button ref={cancel} disabled={busy} data-testid="sync-cancel" onClick={cancelReview}>
                   取消

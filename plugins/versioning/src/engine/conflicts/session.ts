@@ -25,6 +25,7 @@ export interface ConflictSession {
   localHead: string;
   remoteHead: string;
   remoteRef: string;
+  continuation?: { localBranch: string; destination: string };
   files: ConflictFile[];
   safeGeneration?: boolean;
   /** Absent is the original LCS algorithm. Never reinterpret an existing block index. */

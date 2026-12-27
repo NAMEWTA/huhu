@@ -331,6 +331,15 @@ test("B04 只推送已提交内容与原按范围同步入口区分", async () =
     const config = readFileSync(path.join(vault, ".git", "config"));
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
     await page.getByTestId("versioning-nav-sync").click();
+    await page.getByTestId("sync-push").click();
+    const confirmation = page.getByTestId("sync-confirmation");
+    await expect(confirmation).toContainText(head.slice(0, 12));
+    await expect(confirmation).toContainText(note);
+    await expect(confirmation).not.toContainText(localOnly);
+    await expect(page.getByTestId("sync-preview-result")).toContainText(localOnly);
+    await page.getByTestId("sync-cancel").click();
+    expect(git(remote, "for-each-ref", "--format=%(refname)")).toBe("");
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
     await page.getByTestId("sync-push-head").click();
     const preview = page.getByTestId("push-head-preview");
     await expect(preview).toContainText(head.slice(0, 12));

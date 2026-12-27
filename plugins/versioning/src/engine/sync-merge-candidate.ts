@@ -92,13 +92,13 @@ export class SyncMergeCandidate {
     throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: paths, sessionId: session.id } });
   }
 
-  async mergeRemote(remoteRef: string, remoteHead: string, policy: KnowledgeSyncPolicy | undefined): Promise<boolean> {
+  async mergeRemote(remoteRef: string, remoteHead: string, policy: KnowledgeSyncPolicy | undefined) {
     const localHead = await this.owner.head();
     if (
       localHead &&
       (await this.owner.git.run(["merge-base", "--is-ancestor", remoteHead, localHead], { okCodes: [1] })).code === 0
     )
-      return false;
+      return null;
     const base = localHead
       ? (await this.owner.git.run(["merge-base", localHead, remoteHead], { okCodes: [1] })).stdout.trim() || null
       : null;
@@ -155,8 +155,8 @@ export class SyncMergeCandidate {
       throw errors.invalidInput("本地 Git 状态已变化，请处理当前操作后重试");
     policy?.assertCurrent();
     if (localHead && verifiedTree) {
-      await this.owner.cf.mergeVerifiedTree(localHead, remoteHead, verifiedTree);
-      return true;
+      const head = await this.owner.cf.mergeVerifiedTree(localHead, remoteHead, verifiedTree);
+      return { head, committed: true };
     }
     try {
       await this.owner.git.run([
@@ -170,7 +170,6 @@ export class SyncMergeCandidate {
         ...(fastForward ? ["--ff-only"] : []),
         remoteHead,
       ]);
-      return true;
     } catch {
       const files = (
         await this.owner.git.run(["diff", "--name-only", "--diff-filter=U", "-z"]).catch(() => ({ stdout: "" }))
@@ -184,5 +183,15 @@ export class SyncMergeCandidate {
         });
       throw new HuhuError("GIT_CONFLICT", `同步冲突：${files.join("、")}`, { details: { files } });
     }
+
+    if (fastForward) return { head: remoteHead, committed: false };
+    const head = await this.owner.head();
+    if (
+      !head ||
+      (await this.owner.git.run(["show", "--no-patch", "--format=%P", head])).stdout.trim() !==
+        localHead + " " + remoteHead
+    )
+      throw new HuhuError("VERSION_CONFLICT", "合并后的 Git 提交已变化，请重新核对状态");
+    return { head, committed: true };
   }
 }
