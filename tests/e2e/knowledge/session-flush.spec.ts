@@ -718,8 +718,13 @@ test("B15 关窗确认期间另一端保存整板，保留草稿和未结算笔�
     await dialog.getByTestId("home-dashboard-save-leave").click();
     await expect(dialog).toHaveCount(0);
     const board = page.getByTestId("home-dashboard");
-    await expect(board.getByText(/其他会话已保存新版本/)).toBeVisible();
+    const conflict = board.getByRole("status").filter({ hasText: "其他会话已保存新版本" });
+    await expect(conflict).toBeVisible();
     await expect(hidden).toBeChecked();
+    await hidden.uncheck();
+    await hidden.check();
+    await expect(conflict).toBeVisible();
+    await expect(board.getByTestId("home-dashboard-save")).toBeDisabled();
     expect(await read()).toEqual(concurrent.board);
     expect(readFileSync(filename, "utf8")).not.toContain(last);
     await board.getByRole("button", { name: "对照最新版本" }).click();
