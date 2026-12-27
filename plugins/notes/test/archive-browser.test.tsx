@@ -453,16 +453,24 @@ test("回收站不可用：只进入永久删除确认，行保持", async () =>
 });
 
 // Exercise the real ArchiveView → BodyEditor → DocumentSession path with a controllable IME port.
+const preload = vi.hoisted(() => vi.fn<(locale: string) => Promise<void>>(() => Promise.resolve()));
+vi.mock("@huhu/editor/locale-preload", () => ({ preloadKnowledgeLocale: preload }));
 vi.mock("@huhu/editor/rich", () => ({
-  CompactMarkdownView({ value }: { value: string }) {
-    return <div data-testid="archive-body-read">{value}</div>;
+  CompactMarkdownView({ value, locale }: { value: string; locale?: string | null }) {
+    return (
+      <div data-testid="archive-body-read" data-locale={locale}>
+        {value}
+      </div>
+    );
   },
   CompactMarkdownInput({
     value,
+    locale,
     onChange,
     onPort,
   }: {
     value: string;
+    locale?: string | null;
     onChange(text: string): void;
     onPort(port: Pick<RichEditorPort, "flush" | "isComposing" | "onCompositionSettled"> | null): void;
   }) {
@@ -481,6 +489,7 @@ vi.mock("@huhu/editor/rich", () => ({
     }, [onPort]);
     return (
       <textarea
+        data-locale={locale === null ? "waiting" : locale}
         defaultValue={value}
         onInput={(event) => onChange(event.currentTarget.value)}
         onCompositionStart={() => {
@@ -542,7 +551,10 @@ async function mountRecord(session: DocumentSession, autosave = true) {
   await waitFor(() => expect(container.querySelector("h2")?.textContent).toBe(original.name));
 }
 
-test("档案正文只读后保留活动编辑稿，恢复写权限后保存原字段和新正文", async () => {
+test("档案正文等到英文设置，切换只读和语言后保留编辑稿并保存原字段和新正文", async () => {
+  const settings = Promise.withResolvers<Response>();
+  handlers["settings.get"] = () => settings.promise;
+  preload.mockClear();
   const id = vault();
   const original = contacts[0]!;
   const path = original.path + "index.md";
@@ -573,7 +585,12 @@ test("档案正文只读后保留活动编辑稿，恢复写权限后保存原�
     const setReadOnly = (readOnly: boolean) => {
       recordQueries.setQueryData(queryKey(id, "vault.info", { view: "metadata" }), { id, view: "metadata", readOnly });
     };
-    await waitFor(() => expect(input()?.value).toBe("原文"));
+    await waitFor(() => expect(input()?.dataset.locale).toBe("waiting"));
+    expect(preload).not.toHaveBeenCalled();
+    await act(async () => settings.resolve(ok({ editor: { knowledgeLocale: "en" } })));
+    await waitFor(() => expect(input()?.dataset.locale).toBe("en"));
+    expect(preload).toHaveBeenCalledExactlyOnceWith("en");
+    expect(input()?.value).toBe("原文");
     await act(async () => {
       input()!.value = "活动编辑稿";
       input()!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -581,13 +598,23 @@ test("档案正文只读后保留活动编辑稿，恢复写权限后保存原�
     });
     await waitFor(() => {
       expect(input()).toBeNull();
-      expect(container.querySelector('[data-testid="archive-body-read"]')?.textContent).toBe("活动编辑稿");
+      expect(container.querySelector('[data-testid="archive-body-read"][data-locale="en"]')?.textContent).toBe(
+        "活动编辑稿",
+      );
       expect(save().disabled).toBe(true);
     });
     await click(save());
     expect(writes).toEqual([]);
     await act(async () => setReadOnly(false));
     await waitFor(() => expect(input()?.value).toBe("活动编辑稿"));
+    const draft = input();
+    await act(async () => {
+      recordQueries.setQueryData(queryKey(id, "settings.get", {}), { editor: { knowledgeLocale: "zh-Hans" } });
+    });
+    await waitFor(() => expect(input()?.dataset.locale).toBe("zh-Hans"));
+    expect(input()).toBe(draft);
+    expect(input()?.value).toBe("活动编辑稿");
+    expect(writes).toEqual([]);
     await click(save());
     await waitFor(() =>
       expect(writes).toEqual([expect.objectContaining({ path, text: header + "活动编辑稿", expectedVersion: "v1" })]),

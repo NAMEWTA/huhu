@@ -175,13 +175,12 @@ export interface CompactPage {
   path: string;
   title?: string;
 }
-interface CompactBase {
+interface CompactBase extends Pick<OkRootProps, "className" | "locale"> {
   id: string;
   pages?: readonly CompactPage[];
   onOpenPath?(path: string, stillCurrent?: () => boolean): void;
   referenceResolve?(target: string): CompactReferenceResolution;
   referenceStatus?: CompactReferenceStatus;
-  className?: string;
 }
 export function CompactMarkdownView(props: CompactBase & { value: string }): ReactElement;
 export function CompactMarkdownInput(

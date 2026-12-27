@@ -12,7 +12,7 @@ import {
   type CompactReferenceResolution,
   type CompactReferenceStatus,
 } from "../host/compact-reference";
-import { OkRoot } from "./OkRoot";
+import { OkRoot, type OkRootProps } from "./OkRoot";
 import { RichMarkdownEditor, type RichEditorPort } from "./RichMarkdownEditor";
 import type { ReferenceCandidate } from "./at-reference";
 import { coreRoutes } from "../host/routes/core";
@@ -25,7 +25,7 @@ export interface CompactPage {
   title?: string;
 }
 
-interface CompactBase {
+interface CompactBase extends Pick<OkRootProps, "className" | "locale"> {
   /** 实例内唯一名（同一页面上不得重复）；也是 editor-cache 的键 */
   id: string;
   /** `[[…]]` 候选与链接解析用的文件清单 */
@@ -34,7 +34,6 @@ interface CompactBase {
   onOpenPath?(path: string, stillCurrent?: () => boolean): void;
   referenceResolve?(target: string): CompactReferenceResolution;
   referenceStatus?: CompactReferenceStatus;
-  className?: string;
 }
 
 const MD = /\.(md|mdx)$/i;
@@ -185,14 +184,20 @@ function useCompactHost(docName: string, props: CompactBase) {
     if (editor) refreshHostWikiReferenceScope(editor);
   }, [docName, scoped, pages, referenceStatus, referenceResolve, onOpenPath]);
   const routes: HostRoutes = catalog.routes;
-  return { routes, documentHost };
+  return {
+    routes,
+    documentHost,
+    ...(props.className ? { className: props.className } : {}),
+    // null 表示仍在等设置，只有未指定语言时才沿用当前语言。
+    ...(props.locale !== undefined ? { locale: props.locale } : {}),
+  };
 }
 
 export function CompactMarkdownView(props: CompactBase & { value: string }) {
   const docName = (props.referenceResolve ? "compact-reference-view/" : "compact-view/") + props.id;
-  const { routes, documentHost } = useCompactHost(docName, props);
+  const host = useCompactHost(docName, props);
   return (
-    <OkRoot routes={routes} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
+    <OkRoot {...host}>
       <RichMarkdownEditor
         docName={docName}
         value={props.value}
@@ -216,9 +221,9 @@ export function CompactMarkdownInput(
   },
 ) {
   const docName = (props.referenceResolve ? "compact-reference-input/" : "compact-input/") + props.id;
-  const { routes, documentHost } = useCompactHost(docName, props);
+  const host = useCompactHost(docName, props);
   return (
-    <OkRoot routes={routes} documentHost={documentHost} {...(props.className ? { className: props.className } : {})}>
+    <OkRoot {...host}>
       <RichMarkdownEditor
         docName={docName}
         value={props.value}

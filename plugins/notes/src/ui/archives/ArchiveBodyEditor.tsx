@@ -3,6 +3,7 @@ import type { RichEditorPort } from "@huhu/editor/rich";
 import { useReferenceIndex } from "@huhu/workbench";
 import { Suspense, lazy, useCallback, useRef } from "react";
 import type { DocumentSession } from "../documents/DocumentSession.js";
+import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 import { a } from "./i18n.js";
 import { message } from "./archive-view-lifecycle.js";
 
@@ -23,7 +24,13 @@ export function ArchiveBodyEditor({
   readOnly: boolean;
 }) {
   const refs = useReferenceIndex();
-  const document = { id: `archive:${path}`, value: splitDocument(text).body.replace(/^\r?\n/, ""), pages: refs.pages };
+  const locale = useKnowledgeEditorLocale();
+  const document = {
+    id: `archive:${path}`,
+    value: splitDocument(text).body.replace(/^\r?\n/, ""),
+    pages: refs.pages,
+    locale,
+  };
   const port = useRef<RichEditorPort | null>(null);
   const detach = useRef<(() => void) | undefined>(undefined);
   const onPort = useCallback(

@@ -1,7 +1,6 @@
 import { refreshNoteReads } from "./note-read-models.js";
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { useDiscoveredCapabilities } from "@huhu/workbench";
 import {
   useCrossfadePaneActive,
   useTextCopy,
@@ -14,12 +13,12 @@ import {
   CrossfadeSwitch,
   useRetainedValue,
 } from "@huhu/ui";
-import { isKnowledgeWikiPath, type EventPayload, type Settings } from "@huhu/contracts";
+import { isKnowledgeWikiPath, type EventPayload } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import {
   host,
   onOpenRequest,
-  useCapability,
+  useDiscoveredCapabilities,
   useEngine,
   useEngineEvents,
   useQueryClient,
@@ -49,7 +48,7 @@ import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shel
 import { captureDocumentProviderDrop } from "@huhu/editor/document-provider-lifetime";
 import { documentProviderScope, documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
-import { knowledgeLocale, usePreloadKnowledgeLocale } from "./useKnowledgeLocale.js";
+import { useKnowledgeSettings, useNotesCatalog } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import {
@@ -181,8 +180,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
     if (change !== "deleted") documentSessions.get(vaultId, path)?.notifyExternalChange(change, writeId);
   });
-  const settings = useCapability<Settings>("settings.get", {});
-  const chosenLocale = knowledgeLocale(settings);
+  const { locale: chosenLocale, dateTime } = useKnowledgeSettings();
   const locale = chosenLocale ?? "zh-Hans";
   const parkedDocument = useRef<{
     session: DocumentSession;
@@ -234,7 +232,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;
   }, []);
-  const explorerLists = useNotesExplorerLists(explorerFilters, selected, calendarClock, settings.data?.dateTime.zone);
+  const explorerLists = useNotesExplorerLists(explorerFilters, selected, calendarClock, dateTime?.zone);
   const { every, dailyDates, folders } = explorerLists;
   const refresh = () => refreshNoteReads(qc, vaultId, "files");
 
@@ -279,13 +277,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const inspectorActive = active && paneActive && knowledgeView === "files" && inspectable;
   const canComment = inspectorActive && !vault.error && vault.data?.readOnly === false;
   const comments = useNotesInspectorComments(inspectorOwner, scope, markdown, canComment);
-  // 文件树挂载时独立预取。读取日历文案或比较停放前后的语言无需词典。
-  const needsCatalog =
-    comments.needsEditor ||
-    tab?.kind === "archive-record" ||
-    requestedDialog?.kind === "new" ||
-    requestedDialog?.kind === "daily";
-  usePreloadKnowledgeLocale(needsCatalog ? chosenLocale : null);
+  useNotesCatalog(chosenLocale, comments.needsEditor, tab, requestedDialog);
   const outlineVisible = inspector && inspectorActive && inspectorTab === "outline";
   const headings = useNotesInspectorHeadings(editorPort, docText, outlineVisible);
   const selectedFile = inspectable ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
@@ -574,7 +566,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       engine,
       feedback,
     },
-    { tab, allowCreate, menu, locale, calendarWeekStart: settings.data?.dateTime.weekStartsOn ?? 1 },
+    { tab, allowCreate, menu, locale, calendarWeekStart: dateTime?.weekStartsOn ?? 1 },
   );
   function chooseView(view: typeof knowledgeView) {
     cancelPendingArchive();
