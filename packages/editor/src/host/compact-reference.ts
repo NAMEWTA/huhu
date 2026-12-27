@@ -49,8 +49,13 @@ export function createCompactReferenceCatalog(pages: readonly { path: string }[]
       const rooted = raw.startsWith("/");
       const target = (rooted ? raw.slice(1) : raw).trim();
       if (!target) return { state: "unresolved" };
+      if (target.endsWith("/")) {
+        if (!all.has(target)) return { state: "unresolved" };
+        // Pass an authorized file path through navigation even before Notes has loaded its own list.
+        const index = choose(docs.get(target + "index"));
+        return known(index) ? index : resolved(target);
+      }
       if (all.has(target)) return resolved(target);
-      if (target.endsWith("/")) return { state: "unresolved" };
       // Exact extension means this file, not another extension or a guessed path.
       // A short explicit filename may match one already authorized basename.
       const ext = md.test(target);

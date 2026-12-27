@@ -249,6 +249,17 @@ test("ordinary folder, archive record, explicit file and Web restore use the exi
   expect(report).toHaveBeenLastCalledWith("此文件不存在或当前身份无法访问。");
 });
 
+test("B11 跨模块目录请求只打开同一目录的首页，不跳到不同大小写的相邻目录", async () => {
+  await mount(await owner())();
+  const original = tab();
+  await step(() => api().openRequestedPath("folder", true, rows));
+  expect(tab()).toBe(original);
+  expect(shell().sidebar.views.files.expanded).toContain("folder");
+  const exact = { path: "folder/index.md", id: null, title: "folder" };
+  await step(() => api().openRequestedPath("folder", true, [...rows, exact]));
+  expect(tabFilePath(tab()!)).toBe(exact.path);
+});
+
 test("opening the same index in the archive waits for its real editor drain and advances one exact document route", async () => {
   const drainGate = Promise.withResolvers<void>();
   const drain = vi.fn(() => drainGate.promise);
