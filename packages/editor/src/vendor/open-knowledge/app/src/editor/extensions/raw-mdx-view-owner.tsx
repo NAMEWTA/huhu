@@ -2,7 +2,7 @@ import { Button } from '@huhu/ui/controls';
 import { Trash2 } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
 import type { NodeViewProps } from '@tiptap/core';
-import { Selection } from '@tiptap/pm/state';
+import { Selection, TextSelection } from '@tiptap/pm/state';
 import { NodeViewContent } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useConfigContext } from '@/lib/config-provider';
@@ -68,18 +68,46 @@ export function RawMdxViewOwner(props: NodeViewProps) {
     try { const pos = typeof getPos === 'function' ? getPos() : undefined; return typeof pos === 'number' ? pos : undefined; }
     catch (cause) { if (cause instanceof RangeError) return undefined; throw cause; }
   };
-  const activeRange = () => {
+  // Chromium focuses the nested editing host, not the outer ProseMirror.
+  // Its native caret can move without a PM transaction (End, click, selection).
+  const activeRange = (useBrowserSelection: boolean) => {
     const pos = readablePos(), view = getEditorView(editor);
     if (pos === undefined || !view || editor.isDestroyed || !editor.isEditable) return null;
     const active = view.state.doc.nodeAt(pos);
     if (active?.type.name !== 'rawMdxFallback') return null;
-    const range = view.state.selection;
-    if (range.from < pos + 1 || range.to > pos + active.nodeSize - 1) return null;
-    return {view,range,pos,active};
+    const source = body.current?.querySelector<HTMLElement>(marker);
+    if (!source || !source.contains(source.ownerDocument.activeElement)) return null;
+    const selection = source.ownerDocument.getSelection();
+    if (!selection) return null;
+    const start = pos + 1, end = pos + active.nodeSize - 1;
+    let range: Selection = view.state.selection;
+    if (useBrowserSelection) {
+      const { anchorNode, focusNode } = selection;
+      if (!anchorNode || !focusNode || !source.contains(anchorNode) || !source.contains(focusNode)) return null;
+      const anchor = view.posAtDOM(anchorNode, selection.anchorOffset);
+      const head = view.posAtDOM(focusNode, selection.focusOffset);
+      if (Math.min(anchor, head) < start || Math.max(anchor, head) > end) return null;
+      range = TextSelection.create(view.state.doc, anchor, head);
+    }
+    if (range.from < start || range.to > end) return null;
+    return { view, range, pos, active, source, selection };
+  };
+  // PM leaves DOM selection alone when its root is not the active element.
+  // Resolve both endpoints again after history has replaced the text node.
+  const restoreSourceSelection = () => {
+    const now = activeRange(false);
+    if (!now || now.view.composing || composing.current) return;
+    const resolve = (offset: number) => now.view.domAtPos(offset, offset === now.pos + 1 ? 1 : -1);
+    const anchor = resolve(now.range.anchor);
+    const head = now.range.empty ? anchor : resolve(now.range.head);
+    if (!now.source.contains(anchor.node) || !now.source.contains(head.node)) return;
+    now.selection.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);
   };
   const insertLiteral = (text: string) => {
-    const now=activeRange(); if (!now) return false;
-    now.view.dispatch(now.view.state.tr.insertText(text,now.range.from,now.range.to).scrollIntoView());
+    const now = activeRange(true);
+    if (!now) return false;
+    now.view.dispatch(now.view.state.tr.setSelection(now.range).insertText(text).scrollIntoView());
+    restoreSourceSelection();
     return true;
   };
   return (
@@ -110,14 +138,15 @@ export function RawMdxViewOwner(props: NodeViewProps) {
           const key = event.key.toLowerCase(), mod = event.metaKey || event.ctrlKey;
           if (mod && !event.altKey && (key === 'z' || key === 'y')) {
             event.preventDefault(); event.stopPropagation();
-            if (key === 'y' || event.shiftKey) editor.commands.redo(); else editor.commands.undo();
+            const changed = key === 'y' || event.shiftKey ? editor.commands.redo() : editor.commands.undo();
+            if (changed) restoreSourceSelection();
             return;
           }
           if (event.key === 'Enter' && !mod && !event.altKey && insertLiteral('\n')) {
             event.preventDefault(); event.stopPropagation(); return;
           }
           if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key) || mod || event.altKey || event.shiftKey) return;
-          const now=activeRange(); if (!now || !now.range.empty) return;
+          const now = activeRange(true); if (!now || !now.range.empty) return;
           const idx = now.range.head - (now.pos+1), txt=now.active.textContent;
           const previous=event.key === 'ArrowLeft' || event.key === 'ArrowUp';
           const exit = event.key === 'ArrowLeft' ? idx===0 : event.key === 'ArrowRight' ? idx===txt.length

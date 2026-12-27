@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "ebee55b9d4f085d9372f7ce75dfb04e382c306ca7a2b8e2bc5b17ada0109a1ad",
+      "sha256": "496ac36ac2a7f5d8487b2f5a269f7347521becb9f841df13a5489ae2cabf6834",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -4463,17 +4463,17 @@
       "target": "app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "f6bbee48c4c4d2a8d5aa86c56d849ddf992a2dad842e7f52aa8e5fbcc8c39252",
+      "sha256": "631222a0e6cdd03c9241aa90fc4b6d6e9e5cae29fbe97922b2bf0440faae562f",
       "method": "local",
-      "description": "PATCHES.md:768 - `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`"
+      "description": "PATCHES.md:768 - `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`：以真实按键撤销与重做，验证浏览器反向选区粘贴和换行后的光标。"
     },
     {
       "target": "app/src/editor/extensions/raw-mdx-view-owner.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "eb8fa27a1fa799e3c5d2b8230df2200c5cbeb3b462e1f8afb6e7e0d11fe88d4b",
+      "sha256": "5ac81307feddd788df0a4762daf20aa93ac5080f65648f1794317b79d9854891",
       "method": "local",
-      "description": "PATCHES.md:769 - `app/src/editor/extensions/raw-mdx-view-owner.tsx`"
+      "description": "PATCHES.md:769 - `app/src/editor/extensions/raw-mdx-view-owner.tsx`：仅在临时源编辑区持有焦点时，对齐历史命令后的原生选区。粘贴、换行及离开行的方向键读取当前浏览器选区。"
     },
     {
       "target": "app/src/editor/extensions/raw-mdx-view-runtime.ts",

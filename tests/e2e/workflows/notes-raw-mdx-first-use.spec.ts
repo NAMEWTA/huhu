@@ -216,20 +216,29 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
     await expect(rich.locator(".raw-mdx-fallback-wrapper .cm-content")).toHaveCount(0);
     // Record the actual caret at composition start, without a Playwright round trip
     // between the history command and Chromium's first preedit.
-    await bridge.evaluate((el) => {
+    const preedit = await bridge.evaluateHandle((el) => {
+      const state = { aligned: false };
       el.addEventListener(
         "compositionstart",
         () => {
           const pm = el.closest(".ProseMirror") as HTMLElement & {
-            editor: { view: { posAtDOM(node: Node, offset: number): number }; state: { selection: { head: number } } };
+            editor: {
+              view: { posAtDOM(node: Node, offset: number): number };
+              state: { selection: { head: number; anchor: number } };
+            };
           };
           const caret = el.ownerDocument.getSelection();
-          if (!caret?.focusNode || !el.contains(caret.focusNode)) return;
+          if (!caret?.focusNode || !caret.anchorNode || !el.contains(caret.focusNode) || !el.contains(caret.anchorNode))
+            return;
           const here = pm.editor.view.posAtDOM(caret.focusNode, caret.focusOffset);
-          el.dataset.historyCaret = here === pm.editor.state.selection.head ? "aligned" : "diverged";
+          const anchor = pm.editor.view.posAtDOM(caret.anchorNode, caret.anchorOffset);
+          const start = pm.editor.view.posAtDOM(el.querySelector("[data-node-view-content-react]")!, 0);
+          state.aligned =
+            here > start && here === pm.editor.state.selection.head && anchor === pm.editor.state.selection.anchor;
         },
         { once: true },
       );
+      return state;
     });
     await bridge.click();
     await reader.keyboard.press("End");
@@ -249,7 +258,8 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
     await cdp.send("Input.insertText", { text: "汉字" });
     await expect(bridge).toContainText("汉字");
     await expect.poll(disk).toContain("汉字");
-    expect(await bridge.getAttribute("data-history-caret")).toBe("aligned");
+    expect((await preedit.jsonValue()).aligned).toBe(true);
+    await preedit.dispose();
     expect(
       await bridge.evaluate(
         (el) =>
