@@ -1,6 +1,6 @@
 import { FileInput, Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useEffect, useRef, useState } from "react";
-import { CapabilityError, randomUuidV4, type EngineClient } from "../engine-client/client.js";
+import { randomUuidV4, type EngineClient } from "../engine-client/client.js";
 import {
   PackageTransferProgress,
   usePackageTransferProgress,
@@ -8,21 +8,37 @@ import {
 } from "./PackageTransferProgress.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { downloadBrowserTransfer } from "../engine-client/transfers.js";
+import { uncertainPackage, usePackageReceipts, type Imported } from "./package-receipts.js";
 
 type Archive = { filename: string; size: number; version: string };
-type Restore = { targetDir: string; files: number; knowledge?: { warning?: string } };
+function restored(result: Imported) {
+  return ["已导入 " + result.files + " 个文件至服务器新 Vault " + result.targetDir, result.knowledge?.warning]
+    .filter(Boolean)
+    .join("。");
+}
 
 export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   const engine = useEngine();
+  const receipts = usePackageReceipts(engine);
   const queries = useQueryClient();
   const available = useDiscoveredCapabilities();
-  const [destination, setDestination] = useState("client");
-  const [source, setSource] = useState("client");
-  const [filename, setFilename] = useState(() => "HUHU-" + new Date().toISOString().slice(0, 10) + ".zip");
-  const [attachments, setAttachments] = useState(true);
+  const previousExport = receipts.pending.export?.intent;
+  const previousImport = receipts.pending.import?.intent;
+  const originalExport = previousExport?.capability === "vault.browserPackage.save" ? previousExport.input : undefined;
+  const originalRestore =
+    previousImport?.capability === "vault.browserPackage.restore" ? previousImport.input : undefined;
+  const [destination, setDestination] = useState(originalExport ? "server" : "client");
+  const [source, setSource] = useState(originalRestore ? "server" : "client");
+  const [filename, setFilename] = useState(
+    () => originalExport?.filename ?? "HUHU-" + new Date().toISOString().slice(0, 10) + ".zip",
+  );
+  const [attachments, setAttachments] = useState(originalExport?.includeAttachments ?? true);
   const [file, setFile] = useState<File>();
-  const [archiveName, setArchiveName] = useState("");
-  const [restoreName, setRestoreName] = useState("");
+  const [archiveName, setArchiveName] = useState(originalRestore?.filename ?? "");
+  const [restoreName, setRestoreName] = useState(
+    originalRestore?.restoreName ??
+      (previousImport?.capability === "vault.browserPackage.upload" ? previousImport.input.restoreName : ""),
+  );
   const [pending, setPending] = useState<"export" | "import">();
   const [message, setMessage] = useState<{
     engine: EngineClient;
@@ -57,12 +73,16 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
     };
   }, [engine]);
 
-  async function run(kind: "export" | "import", work: (signal: AbortSignal, operationId: string) => Promise<string>) {
-    if (active.current) return;
+  async function run(
+    kind: "export" | "import",
+    work: (signal: AbortSignal, operationId: string) => Promise<string>,
+    checking = false,
+  ) {
+    if (active.current || checking !== !!receipts.pending[kind]) return;
     const controller = new AbortController();
     active.current = controller;
-    const operationId = randomUuidV4();
-    setOperation({ engine, operationId, kind, signal: controller.signal });
+    const operationId = receipts.pending[kind]?.intent.key ?? randomUuidV4();
+    if (!checking) setOperation({ engine, operationId, kind, signal: controller.signal });
     setPending(kind);
     setMessage(undefined);
     try {
@@ -70,7 +90,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
       if (active.current === controller && viewEngine.current === engine) setMessage({ engine, kind, text });
     } catch (cause) {
       if (active.current !== controller || viewEngine.current !== engine) return;
-      const unknown = cause instanceof CapabilityError && cause.details?.["outcome"] === "unknown";
+      const unknown = !checking && uncertainPackage(cause);
       const text = cause instanceof Error ? cause.message : "操作失败。";
       setMessage({
         engine,
@@ -79,7 +99,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
         text: controller.signal.aborted
           ? "请求已取消。已完成的写入可在服务器上核对。"
           : unknown
-            ? text + " 操作结果未知，请先在服务器核对。"
+            ? text + " 操作结果未知，请先核对。"
             : text,
       });
     } finally {
@@ -91,17 +111,52 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
     }
   }
 
+  function saved(path: string) {
+    void queries.invalidateQueries({ queryKey: [engine.vaultId, "vault.browserPackage.list"] });
+    return "已保存到服务器 " + path;
+  }
+
+  function check(kind: "export" | "import") {
+    void run(
+      kind,
+      async (signal) => {
+        const { intent, result } = await receipts.check(kind, signal);
+        if (signal.aborted || viewEngine.current !== engine) return "";
+        if (intent.capability === "vault.browserPackage.save" && "path" in result) {
+          setDestination("server");
+          setFilename(intent.input.filename);
+          setAttachments(intent.input.includeAttachments);
+          return saved(result.path);
+        }
+        if (
+          (intent.capability === "vault.browserPackage.restore" ||
+            intent.capability === "vault.browserPackage.upload") &&
+          "targetDir" in result
+        ) {
+          setRestoreName(intent.input.restoreName);
+          if (intent.capability === "vault.browserPackage.restore") {
+            setSource("server");
+            setArchiveName(intent.input.filename);
+          }
+          return restored(result);
+        }
+        throw new Error("回执与原操作不符。");
+      },
+      true,
+    );
+  }
+
   function prepareExport() {
+    if (!canExport || readOnly || !filename.trim()) return;
     void run("export", async (signal, operationId) => {
       const input = { filename: filename.trim(), includeAttachments: attachments };
       if (destination === "server") {
-        const saved = await engine.call<{ path: string }>("vault.browserPackage.save", input, {
-          write: true,
+        const result = await receipts.submit(
+          { capability: "vault.browserPackage.save", input, key: operationId },
           signal,
-          idempotencyKey: operationId,
-        });
-        void queries.invalidateQueries({ queryKey: [engine.vaultId, "vault.browserPackage.list"] });
-        return "已保存到服务器 " + saved.path;
+        );
+        if (!("path" in result)) throw new Error("导出结果不符。");
+        return saved(result.path);
       }
       const { handle } = await engine.call<{ handle: string }>("vault.browserPackage.download", input, {
         write: true,
@@ -115,31 +170,45 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   }
 
   function restore() {
+    if (!canImport || readOnly || !restoreName.trim()) return;
     void run("import", async (signal, operationId) => {
       const name = restoreName.trim();
-      let result: Restore;
+      let result;
       if (source === "client" && file) {
         const { handle } = await engine.call<{ handle: string }>(
           "vault.browserPackage.upload",
           { filename: file.name, bytes: file.size, restoreName: name },
           { write: true, signal, idempotencyKey: operationId },
         );
-        result = await engine.uploadBrowserTransfer<Restore>(handle, file, signal);
-        if (!result || typeof result.targetDir !== "string" || !Number.isSafeInteger(result.files))
-          throw new CapabilityError("INTERNAL", "数据包上传未收到有效回执。", { outcome: "unknown", handle });
+        signal.throwIfAborted();
+        if (!handle) throw new Error("未收到上传句柄。");
+        result = await receipts.submit(
+          {
+            capability: "vault.browserPackage.upload",
+            key: handle,
+            input: { restoreName: name },
+          },
+          signal,
+          file,
+        );
       } else if (source === "server" && chosenArchive) {
-        result = await engine.call<Restore>(
-          "vault.browserPackage.restore",
-          { filename: chosenArchive.filename, version: chosenArchive.version, restoreName: name },
-          { write: true, signal, idempotencyKey: operationId },
+        result = await receipts.submit(
+          {
+            capability: "vault.browserPackage.restore",
+            key: operationId,
+            input: { filename: chosenArchive.filename, version: chosenArchive.version, restoreName: name },
+          },
+          signal,
         );
       } else throw new Error("请选择 ZIP 数据包。");
-      return ["已导入 " + result.files + " 个文件至服务器新 Vault " + result.targetDir, result.knowledge?.warning]
-        .filter(Boolean)
-        .join("。");
+      if (!("targetDir" in result)) throw new Error("导入结果不符。");
+      return restored(result);
     });
   }
 
+  const clear = (kind: "export" | "import") => {
+    if (message?.kind === kind) setMessage(undefined);
+  };
   const status = (kind: "export" | "import") =>
     message?.engine === engine && message.kind === kind ? (
       <p role={message.error ? "alert" : "status"} data-testid={"package-" + kind + "-result"}>
@@ -152,6 +221,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
       <SettingsGroup title="导出数据包">
         <form
           className="hu-stack"
+          onChange={() => clear("export")}
           onSubmit={(event) => {
             event.preventDefault();
             prepareExport();
@@ -162,7 +232,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               aria-label="导出去向"
               data-testid="package-destination"
               value={destination}
-              disabled={!!pending}
+              disabled={!!pending || !!receipts.pending.export}
               onChange={(event) => setDestination(event.target.value)}
             >
               <option value="client">下载到本机</option>
@@ -175,22 +245,35 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               data-testid="package-filename"
               required
               value={filename}
-              disabled={!!pending}
+              disabled={!!pending || !!receipts.pending.export}
               onChange={(event) => setFilename(event.target.value)}
             />
           </Field>
           <SettingsRow title="包含附件">
-            <ChoiceSwitch label="包含附件" checked={attachments} disabled={!!pending} onChange={setAttachments} />
+            <ChoiceSwitch
+              label="包含附件"
+              checked={attachments}
+              disabled={!!pending || !!receipts.pending.export}
+              onChange={(value) => {
+                clear("export");
+                setAttachments(value);
+              }}
+            />
           </SettingsRow>
           <div className="row">
             <Button
               type="submit"
               variant="primary"
-              disabled={!canExport || readOnly || !!pending || !filename.trim()}
+              disabled={!canExport || readOnly || !!pending || !!receipts.pending.export || !filename.trim()}
               loading={pending === "export"}
             >
               {destination === "client" ? "下载到本机" : "保存到服务器"}
             </Button>
+            {receipts.pending.export && !pending && (
+              <Button type="button" onClick={() => check("export")}>
+                核对原导出
+              </Button>
+            )}
             {pending === "export" && (
               <Button
                 type="button"
@@ -212,6 +295,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
       <SettingsGroup title="导入数据包">
         <form
           className="hu-stack"
+          onChange={() => clear("import")}
           onSubmit={(event) => {
             event.preventDefault();
             restore();
@@ -222,7 +306,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               aria-label="导入来源"
               data-testid="package-source"
               value={source}
-              disabled={!!pending}
+              disabled={!!pending || !!receipts.pending.import}
               onChange={(event) => {
                 setSource(event.target.value);
                 setFile(undefined);
@@ -239,7 +323,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
                 data-testid="package-file"
                 accept=".zip,application/zip"
                 required
-                disabled={!!pending}
+                disabled={!!pending || !!receipts.pending.import}
                 onChange={(event) => setFile(event.currentTarget.files?.[0])}
               />
             </Field>
@@ -250,7 +334,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
                 data-testid="package-server-source"
                 value={archiveName}
                 required
-                disabled={!!pending || archives.isPending}
+                disabled={!!pending || !!receipts.pending.import || archives.isPending}
                 onChange={(event) => setArchiveName(event.target.value)}
               >
                 <option value="">请选择数据包</option>
@@ -269,7 +353,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               data-testid="package-restore-name"
               required
               value={restoreName}
-              disabled={!!pending}
+              disabled={!!pending || !!receipts.pending.import}
               onChange={(event) => setRestoreName(event.target.value)}
             />
           </Field>
@@ -280,6 +364,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               disabled={
                 !canImport ||
                 readOnly ||
+                !!receipts.pending.import ||
                 !!pending ||
                 !restoreName.trim() ||
                 (source === "client" ? !file?.size : !chosenArchive)
@@ -288,6 +373,11 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
             >
               导入到服务器新 Vault
             </Button>
+            {receipts.pending.import && !pending && (
+              <Button type="button" onClick={() => check("import")}>
+                核对原导入
+              </Button>
+            )}
             {pending === "import" && (
               <Button
                 type="button"

@@ -28,11 +28,61 @@ vi.mock("../src/engine-client/react.js", () => ({
 
 test.each([false, true])("桌面真实存储页导出用同一操作读字节、不伪造总量，取消=%s", async (cancelled) => {
   let operationId: string | undefined;
+  let importIntent: string | undefined;
+  let reads = 0;
   let exportSignal: AbortSignal | null | undefined;
   let finishExport!: (response: Response) => void;
   const progressIds: string[] = [];
   const request = vi.fn(async (_url: RequestInfo | URL, opts?: RequestInit) => {
+    if (_url instanceof URL) {
+      expect(_url.pathname).toBe("/api/v1/operations");
+      if (importIntent) {
+        expect(Object.fromEntries(_url.searchParams)).toEqual({
+          capability: "vault.importPackage",
+          intentKey: importIntent,
+        });
+        reads++;
+        return Response.json({
+          ok: true,
+          data: {
+            capability: "vault.importPackage",
+            operationId: "restore",
+            state: reads === 1 ? "accepted" : "completed",
+            result: {
+              ok: true,
+              data: { targetDir: reads === 2 ? "/synthetic/other" : "/synthetic/new", files: 3, vaultId: "restored" },
+            },
+          },
+        });
+      }
+      expect(Object.fromEntries(_url.searchParams)).toEqual({
+        capability: "vault.exportPackage",
+        intentKey: operationId,
+      });
+      return Response.json({
+        ok: true,
+        data: {
+          capability: "vault.exportPackage",
+          operationId: "published",
+          state: "completed",
+          result: {
+            ok: true,
+            data: {
+              path: "/synthetic/fixture.zip",
+              size: 123,
+              sha256: "a".repeat(64),
+              files: 1,
+              vaultId: client.vaultId,
+            },
+          },
+        },
+      });
+    }
     const body = JSON.parse(String(opts?.body));
+    if (body.capability === "vault.importPackage") {
+      importIntent = body.intentKey;
+      throw new TypeError("lost response");
+    }
     if (body.capability === "vault.exportPackage") {
       operationId = body.idempotencyKey;
       expect(body.input).toMatchObject({ dest: "/synthetic/fixture.zip", purpose: "backup", includeAttachments: true });
@@ -107,6 +157,8 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
     await act(async () => exportButton.click());
     expect(pickSavePath).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledTimes(1);
+    expect(button("对外分享").disabled).toBe(true);
+    expect(JSON.parse(String(request.mock.calls[0]![1]?.body)).intentKey).toBe(operationId);
     expect(operationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(host.querySelector("[data-testid=package-progress-waiting]")).not.toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(300));
@@ -130,6 +182,7 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
               size: 123,
               sha256: "a".repeat(64),
               files: 1,
+              vaultId: client.vaultId,
             },
           }),
         ),
@@ -142,6 +195,39 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
     await act(() => vi.advanceTimersByTimeAsync(2000));
     expect(request).toHaveBeenCalledTimes(2);
     expect(progressIds).toEqual([operationId]);
+    if (cancelled) {
+      expect(button("对外分享").disabled).toBe(true);
+      await act(async () => button("核对原导出").click());
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(pickSavePath).toHaveBeenCalledTimes(1);
+      expect(host.querySelector("[data-testid=storage-export-result]")?.textContent).toContain(
+        "/synthetic/fixture.zip",
+      );
+    }
+    expect(button("对外分享").disabled).toBe(false);
+    await act(async () => button("对外分享").click());
+    expect(host.querySelector("[data-testid=storage-export-result]")).toBeNull();
+    expect(host.textContent).not.toContain("/synthetic/fixture.zip");
+    if (!cancelled) {
+      const input = async (id: string, value: string) =>
+        act(async () => {
+          const node = host.querySelector<HTMLInputElement>(`[data-testid=${id}]`)!;
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(node, value);
+          node.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      await input("storage-import-zip", "/synthetic/fixture.zip");
+      await input("storage-import-target", "/synthetic/new");
+      await act(async () => host.querySelector<HTMLButtonElement>("[data-testid=storage-import]")!.click());
+      expect(importIntent).toBeTruthy();
+      for (let i = 0; i < 3; i++) {
+        expect(host.querySelector("[data-testid=storage-import-result]")).toBeNull();
+        await act(async () => button("核对原导入").click());
+      }
+      expect(host.querySelector("[data-testid=storage-import-result]")?.textContent).toContain("/synthetic/new");
+      expect(request).toHaveBeenCalledTimes(6);
+      await input("storage-import-target", "/synthetic/next");
+      expect(host.querySelector("[data-testid=storage-import-result]")).toBeNull();
+    }
   } finally {
     await act(async () => root.unmount());
     host.remove();
