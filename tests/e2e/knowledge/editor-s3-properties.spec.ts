@@ -106,18 +106,19 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
   }
 });
 
-test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入", async () => {
+async function slowPropertySave(field: "title" | "flag") {
   const { page, vault, close } = await openApp();
   try {
     const file = path.join(vault, "属性.md");
-    const original = "---\ntitle: 原题\nzip: 007\n---\n\n正文\n";
+    const original = "---\ntitle: 原题\nflag: false\nzip: 007\n---\n\n正文\n";
     const read = () => readFileSync(file, "utf8");
     writeFileSync(file, original);
     await gotoNotes(page);
     await treeItem(page, "属性.md").click();
     const editor = prose(page);
     await expect(editor).toContainText("正文");
-    const title = titleInput(await openNoteProperties(page));
+    const panel = await openNoteProperties(page);
+    const title = titleInput(panel);
     await expect(title).toHaveValue("原题");
     await editor.click();
     await expect(editor).toBeFocused();
@@ -142,9 +143,19 @@ test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入",
     await expect(editor).toContainText("正文首笔末字");
     expect(await source()).toBe(first);
     expect(read()).toBe(first);
-    await title.fill("新题");
-    await title.blur();
-    const final = first.replace("title: 原题", "title: 新题").replace("首笔", "首笔末字");
+    if (field === "title") {
+      await title.fill("新题");
+      await title.blur();
+    } else {
+      const flag = panel.locator('[data-testid="boolean-widget"][data-key="flag"]');
+      await expect(flag).not.toBeChecked();
+      await expect(editor).toBeFocused();
+      await flag.evaluate((element: HTMLElement) => element.click());
+      await expect(flag).toBeChecked();
+    }
+    const updated =
+      field === "title" ? first.replace("title: 原题", "title: 新题") : first.replace("flag: false", "flag: true");
+    const final = updated.replace("首笔", "首笔末字");
     await expect.poll(read, { timeout: 10_000 }).toBe(final);
     expect(await source()).toBe(final);
     await expect(page.getByTestId("save-state")).toHaveText("已保存");
@@ -152,7 +163,11 @@ test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入",
   } finally {
     await close();
   }
-});
+}
+
+test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入", async () => slowPropertySave("title"));
+
+test("C04：不转移焦点直接激活布尔属性时也只保存含末字的全文", async () => slowPropertySave("flag"));
 
 test("C04：先编辑未保存的属性，再写正文，一次保存包含两项修改", async () => {
   const { page, vault, close } = await openApp();

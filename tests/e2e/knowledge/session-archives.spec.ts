@@ -23,6 +23,30 @@ async function seed(page: Page) {
   await call(page, "archives.create", { type: "类型", name: "记录", fields: { 编号: "007" } });
 }
 
+test("档案空正文使用当前编辑器语言提示，切换语言不重建编辑器或写盘", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    await seed(page);
+    const original = readFileSync(path.join(vault, index), "utf8");
+    const language = (knowledgeLocale: "en" | "zh-Hans") =>
+      call(page, "settings.update", { patch: { editor: { knowledgeLocale } } });
+    await language("en");
+    await openRecord(page);
+    const editor = body(page);
+    await editor.click();
+    const hint = editor.locator("[data-placeholder]");
+    await expect(hint).toHaveAttribute("data-placeholder", "Type '/' for commands");
+    const mounted = await editor.elementHandle();
+    await language("zh-Hans");
+    await expect(hint).toHaveAttribute("data-placeholder", "输入“/”打开命令");
+    expect(await mounted.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(editor).toBeFocused();
+    expect(readFileSync(path.join(vault, index), "utf8")).toBe(original);
+  } finally {
+    await close();
+  }
+});
+
 for (const switching of [false, true]) {
   test(`档案正文慢桥在${switching ? "切换资料库" : "退出"}前结算并在新实例读回`, async () => {
     const { app, page, vault, close } = await openApp();
