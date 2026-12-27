@@ -287,9 +287,11 @@ function DocumentResults({ data, view, select }: { data: Search; view: Query["vi
 
 export function KnowledgeSearch({
   initialQuery,
+  visible = true,
   open,
 }: {
   initialQuery?: string | undefined;
+  visible?: boolean;
   open(path: string, locate?: string): void;
 }) {
   const { zone } = useWorkbenchTimeZone();
@@ -324,11 +326,11 @@ export function KnowledgeSearch({
         }
       : {},
     {
-      enabled: active?.view === "sessions",
+      enabled: visible && active?.view === "sessions",
     },
   );
   const documents = useCapability<Search>("knowledge.search", active?.view === "sessions" ? {} : active, {
-    enabled: !!active && active.view !== "sessions",
+    enabled: visible && !!active && active.view !== "sessions",
   });
   const current = active?.view === "sessions" ? history : documents;
   const loading = !!active && current.isFetching;
@@ -387,7 +389,7 @@ export function KnowledgeSearch({
         }}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!term.trim()) return;
+          if (!visible || !term.trim()) return;
           select(undefined);
           if (term.trim() === "*" && (view === "raw" || view === "auto")) {
             setInvalid(true);

@@ -345,22 +345,8 @@ export function useNotesRequestHandler(
   }, [engine]);
 }
 
-/** Invalidate private projections alongside pending search and tag intents. */
+// EngineProvider has already purged knowledge, memory and wiki reads before publishing the event.
+// Resetting them again here would refetch old inputs before React commits the cleared search.
 export function isPolicyScopedNoteRead(name: unknown) {
-  return (
-    typeof name === "string" &&
-    ([
-      "history.timeline",
-      "git.history",
-      "knowledge.search",
-      "knowledge.read",
-      "knowledge.context.get",
-      "knowledge.describe",
-      "knowledge.sources.list",
-      "knowledge.sessions.search",
-      "memory.timeline",
-    ].includes(name) ||
-      name.startsWith("wiki.") ||
-      name.startsWith("memory.skills."))
-  );
+  return name === "history.timeline" || name === "git.history";
 }
