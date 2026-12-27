@@ -20,7 +20,7 @@ const dictionary = (language: string) => ({
 
 // Real Babel macros, both real locale owners, and the same minifier as the
 // renderer. The fixture replaces only the entry points and compiler data.
-async function emitted(extra = "", changedCompiler = false) {
+async function emitted(extra = "", compiler: "fixture" | "changed" | "official" = "fixture") {
   const options = workbenchViteOptions(root);
   const plugins = (await Promise.all(options.plugins ?? []))
     .flat(2)
@@ -29,7 +29,8 @@ async function emitted(extra = "", changedCompiler = false) {
         !!p &&
         typeof p === "object" &&
         "name" in p &&
-        ["@rolldown/plugin-babel", "huhu-editor-catalog-keyspace"].includes(p.name),
+        (["@rolldown/plugin-babel", "huhu-editor-catalog-keyspace"].includes(p.name) ||
+          (compiler === "official" && p.name.startsWith("vite-plugin-lingui-"))),
     );
   const fixture: Plugin = {
     name: "catalog-test-input",
@@ -54,9 +55,9 @@ async function emitted(extra = "", changedCompiler = false) {
           }
           ${extra}
         `;
-      if (id !== en && id !== zh) return;
+      if (compiler === "official" || (id !== en && id !== zh)) return;
       const messages = dictionary(id === en ? "English" : "中文");
-      return changedCompiler && id === zh
+      return compiler === "changed" && id === zh
         ? "export const messages=" + JSON.stringify(messages)
         : "export const messages=JSON.parse(" + JSON.stringify(JSON.stringify(messages)) + ");";
     },
@@ -104,6 +105,12 @@ test("the first chosen catalog includes static descriptions from every lazy pane
 }, 30_000);
 
 test.each([
+  ["escaped dependency", "export function useTranslate() { const { t } = useLingui(); return [t]; }"],
+  [
+    "local effect",
+    `function useEffect(callback, list) { callback(list[0]); }
+   export function useTranslate(id) { const { t } = useLingui(); useEffect(read => read(id), [t]); }`,
+  ],
   ["computed descriptor", 'import {t} from "@lingui/core/macro"; export const read = input => t(input);'],
   ["computed ID", 'import {t} from "@lingui/core/macro"; export const read = id => t({id, message:"Title"});'],
   ["escaped hook", "export function useTranslate() { const { t } = useLingui(); return t; }"],
@@ -128,7 +135,47 @@ test.each([
 ])(
   "%s in a deferred module preserves both full catalogs",
   async (_, extra) => {
-    expect(await emitted(extra, extra === "")).toEqual({ english: dictionary("English"), chinese: dictionary("中文") });
+    expect(await emitted(extra, extra === "" ? "changed" : "fixture")).toEqual({
+      english: dictionary("English"),
+      chinese: dictionary("中文"),
+    });
   },
   30_000,
 );
+
+test("a deferred editor can track its translator as a React effect dependency", async () => {
+  const result = await emitted(`
+    import { useEffect as watch } from "react";
+    export function useLabel(visible) {
+      const { t } = useLingui();
+      watch(() => { if (visible) document.title = t({id:"later.panel",message:"Panel"}); }, [visible, t]);
+    }
+  `);
+  for (const catalog of [result.english, result.chinese]) {
+    expect(Object.keys(catalog).sort()).toEqual(["explicit.label", "later.jsx", "later.panel"]);
+  }
+}, 30_000);
+
+test("automatic IDs from a lazy panel select the corresponding entries in both real PO files", async () => {
+  const { english, chinese } = await emitted(
+    `
+    import { useEffect } from "react";
+    import { msg } from "@lingui/core/macro";
+    export const plain = msg\`Plain text\`;
+    export function useError() {
+      const { t } = useLingui();
+      useEffect(() => { document.title = t\`parse error\`; }, [t]);
+    }
+  `,
+    "official",
+  );
+  expect(Object.keys(english)).toEqual(Object.keys(chinese));
+  expect(
+    Object.keys(english)
+      .map((id) => [english[id], chinese[id]])
+      .sort(),
+  ).toEqual([
+    [["Plain text"], ["纯文本"]],
+    [["parse error"], ["解析错误"]],
+  ]);
+}, 30_000);

@@ -73,6 +73,23 @@ function closedBindings(program, reviewed) {
       if (parent.node.property.name === "locale") return true;
       return parent.node.property.name === "_" && validReference(parent, "_");
     }
+    // React compares dependency identities. This does not call the translator
+    // or expose it to application code. An arbitrary array or lookalike hook can.
+    if (name === "_" && parent.isArrayExpression()) {
+      const effect = parent.parentPath;
+      if (
+        !effect.isCallExpression() ||
+        effect.node.arguments[1] !== parent.node ||
+        !effect.get("callee").isIdentifier()
+      )
+        return false;
+      const binding = effect.scope.getBinding(effect.node.callee.name)?.path;
+      return (
+        binding?.isImportSpecifier() &&
+        binding.node.imported.name === "useEffect" &&
+        binding.parentPath.node.source?.value === "react"
+      );
+    }
     if (!parent.isCallExpression() || parent.node.callee !== ref.node) return false;
     if (name === "_") {
       const [arg] = parent.node.arguments;
