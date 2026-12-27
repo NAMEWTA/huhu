@@ -104,30 +104,6 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
       await connectWebWorkbench(page, access.link);
       const cdp = await page.context().newCDPSession(page);
       try {
-        const nav = page.getByTestId("workbench-nav-button");
-        const drawer = page.getByTestId("workbench-drawer");
-        const swipeDrawer = async (cancelFirst: boolean) => {
-          await nav.click();
-          await expect(drawer).toBeVisible();
-          await expect.poll(async () => (await drawer.boundingBox())?.x ?? -1).toBeCloseTo(0, 0);
-          const box = (await drawer.boundingBox())!;
-          const y = box.y + Math.min(box.height / 2, 200);
-          if (cancelFirst) {
-            await touch(cdp, "touchStart", box.x + 205, y);
-            await touch(cdp, "touchMove", box.x + 145, y);
-            await expect(drawer).toHaveAttribute("data-dragging", "");
-            expect((await drawer.boundingBox())!.x).toBeLessThan(-50);
-            await touch(cdp, "touchCancel");
-            await expect.poll(async () => (await drawer.boundingBox())?.x ?? -1).toBeCloseTo(0, 0);
-          }
-          await touch(cdp, "touchStart", box.x + 205, y);
-          await touch(cdp, "touchMove", box.x + 58, y);
-          await touch(cdp, "touchEnd");
-          await expect(drawer).toHaveCount(0);
-          await expect(nav).toBeFocused();
-        };
-        await swipeDrawer(false);
-
         await openModuleFromDrawer(page, "任务");
         const pane = page.getByTestId("task-pane");
         const opener = pane.getByRole("button", { name: `打开任务 ${task.title}`, exact: true });
@@ -151,9 +127,26 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
         await expect(pane).toHaveAttribute("data-detail", "closed");
         await expect(opener).toBeVisible();
         await expect(opener).toBeFocused();
-        // Chromium stops synthesizing clicks from later taps after CDP touchCancel.
-        // Exercise the actual tap and edge return first, then cancellation and a full second drag.
-        await swipeDrawer(true);
+
+        // Exercise the native tap before sending synthetic drag and cancellation sequences.
+        const nav = page.getByTestId("workbench-nav-button");
+        const drawer = page.getByTestId("workbench-drawer");
+        await nav.click();
+        await expect(drawer).toBeVisible();
+        await expect.poll(async () => (await drawer.boundingBox())?.x ?? -1).toBeCloseTo(0, 0);
+        const box = (await drawer.boundingBox())!;
+        const y = box.y + Math.min(box.height / 2, 200);
+        await touch(cdp, "touchStart", box.x + 205, y);
+        await touch(cdp, "touchMove", box.x + 145, y);
+        await expect(drawer).toHaveAttribute("data-dragging", "");
+        expect((await drawer.boundingBox())!.x).toBeLessThan(-50);
+        await touch(cdp, "touchCancel");
+        await expect.poll(async () => (await drawer.boundingBox())?.x ?? -1).toBeCloseTo(0, 0);
+        await touch(cdp, "touchStart", box.x + 205, y);
+        await touch(cdp, "touchMove", box.x + 58, y);
+        await touch(cdp, "touchEnd");
+        await expect(drawer).toHaveCount(0);
+        await expect(nav).toBeFocused();
       } finally {
         await cdp.detach();
       }
