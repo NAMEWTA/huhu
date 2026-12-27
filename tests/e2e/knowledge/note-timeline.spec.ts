@@ -4,13 +4,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
-import { treeItem } from "../helpers/tree.js";
+import { treeItem, treeMenu } from "../helpers/tree.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 const old = "B05-原稿.md",
   now = "B05-当前文稿.md",
   other = "B05-无关.md";
 const disk = Array.from({ length: 46 }, (_, i) => "第" + (i + 1) + "段实际正文。").join("\n\n") + "\n";
+const marker = "B05未落盘尾字";
+const target = path.basename(now, ".md");
+const tagged = "---\ntags: [旁文]\n---\n\n旁文独有内容\n";
 const ordinary = (root: string, ...args: string[]) =>
   execFileSync(
     "git",
@@ -35,37 +38,70 @@ const ordinary = (root: string, ...args: string[]) =>
     },
   ).trim();
 
-async function openFromTask(page: Page) {
-  const target = path.basename(now, ".md");
-  const body = "核对原文 [[" + target + "]]";
-  const task = await call<TaskDto>(page, "tasks.create", { title: "同一任务的文稿核对", body });
+async function openFromTask(page: Page, task: TaskDto, entry: "正文" | "相关资源") {
   await openModuleFromDrawer(page, "任务");
-  await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+  if (entry === "正文") await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
   const detail = page.getByTestId("task-detail");
   const related = detail.getByTestId("detail-references");
   const chip = detail.getByRole("button", { name: "Wiki link: " + target, exact: true });
-  const tab = page.getByTestId("document-tab").and(page.getByTitle(now, { exact: true }));
-  const doc = page.getByTestId("note-document");
-  const verifyTarget = async () => {
-    await expect(tab).toHaveCount(1);
-    await expect(tab).toBeVisible();
-    await expect(doc).toBeVisible();
-    await expect(tab).toHaveAttribute("aria-selected", "true");
-    await expect(doc.getByTestId("note-toolbar").locator(".notes-filename")).toHaveAttribute("title", now);
-    await expect(doc.getByTestId("markdown-editor")).toContainText("第1段实际正文。");
-  };
-  await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
-  await expect(related).toContainText(now);
-  await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
-  await chip.press("Enter");
-  await verifyTarget();
-  await openModuleFromDrawer(page, "任务");
   await expect(detail).toBeVisible();
   await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
   await expect(related).toContainText(now);
-  await related.getByRole("button", { name: target, exact: true }).click();
-  await verifyTarget();
-  return task;
+  await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
+  if (entry === "正文") await chip.press("Enter");
+  else await related.getByRole("button", { name: target, exact: true }).click();
+  const tab = page.getByTestId("document-tab").and(page.getByTitle(now, { exact: true }));
+  const doc = page.getByTestId("note-document");
+  await expect(tab).toHaveCount(1);
+  await expect(tab).toBeVisible();
+  await expect(doc).toBeVisible();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(doc.getByTestId("note-toolbar").locator(".notes-filename")).toHaveAttribute("title", now);
+  await expect(doc.getByTestId("markdown-editor")).toContainText("第1段实际正文。");
+}
+
+async function resumeFromTask(page: Page, task: TaskDto, vault: string) {
+  const doc = page.getByTestId("note-document");
+  const editor = doc.getByTestId("markdown-editor");
+  const file = treeItem(page, now);
+  const side = treeItem(page, other);
+  const draft = () => call(page, "notes.draft.get", { path: now });
+  const rules = () => call(page, "notes.hidden.get", {});
+  await side.click();
+  await expect(editor).toContainText("旁文独有内容");
+  await expect(editor).not.toContainText(marker);
+  await expect.poll(draft).toMatchObject({ text: disk + marker });
+  await openFromTask(page, task, "相关资源");
+  await doc.getByTestId("note-draft-restore").click();
+  const checkDraft = async () => {
+    await expect(doc.getByTestId("note-toolbar").locator(".notes-filename")).toHaveAttribute("title", now);
+    await expect(editor).toContainText(marker);
+    await expect(doc.getByTestId("note-save")).toBeEnabled();
+    expect(readFileSync(path.join(vault, now), "utf8")).toBe(disk);
+  };
+  await checkDraft();
+  await treeMenu(page, file, /隐藏/);
+  await expect(file).toHaveCount(0);
+  await expect(side).toBeVisible();
+  expect(await rules()).toMatchObject({ displayIgnore: "/" + now });
+  await checkDraft();
+  const tags = page.getByTestId("notes-section-tags");
+  await tags.press("Enter");
+  const picker = page.getByRole("dialog", { name: "标签筛选", exact: true });
+  await picker.getByRole("button", { name: "旁文", exact: true }).click();
+  await expect(tags).toHaveAccessibleName("标签列表 · 旁文");
+  await page.getByTestId("notes-hidden-manage").click();
+  await page.getByTestId("notes-hidden-restore").press("Enter");
+  await expect.poll(rules).toMatchObject({ displayIgnore: "" });
+  await expect(page.getByTestId("notes-hidden-manage")).toHaveCount(0);
+  await expect(side).toBeVisible();
+  await expect(file).toHaveCount(0);
+  await checkDraft();
+  await page.getByRole("button", { name: "清除标签", exact: true }).click();
+  await expect(file).toBeVisible();
+  await checkDraft();
+  expect(await draft()).toMatchObject({ text: disk + marker });
+  expect(readFileSync(path.join(vault, other), "utf8")).toBe(tagged);
 }
 
 for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
@@ -75,6 +111,7 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
     ? "组合 3 同一任务正文和相关资源进入同一页，比较未保存正文后返回原选区"
     : "文档详情原位比较草稿与提交 · " + mode;
   test(title, async () => {
+    if (viaTask) test.setTimeout(120_000);
     let historical = "";
     const { app, page, vault, close } = await openOwnedApp(
       {},
@@ -89,7 +126,7 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
         writeFileSync(path.join(p, now), disk);
         ordinary(p, "add", "--", now);
         ordinary(p, "commit", "-qm", "当前磁盘正文");
-        writeFileSync(path.join(p, other), "无关");
+        writeFileSync(path.join(p, other), viaTask ? tagged : "无关");
         ordinary(p, "add", "--", other);
         ordinary(p, "commit", "-qm", "不应列出的旁文件");
       }),
@@ -140,7 +177,11 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
       if (viaTask) {
         expect(checkpoint).toMatchObject({ path: now, id: expect.any(String) });
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1360, 900));
-        task = await openFromTask(page);
+        task = await call<TaskDto>(page, "tasks.create", {
+          title: "同一任务的文稿核对",
+          body: "核对原文 [[" + target + "]]",
+        });
+        await openFromTask(page, task, "正文");
       } else {
         await page.getByRole("button", { name: "知识库", exact: true }).first().click();
         await treeItem(page, now).click();
@@ -170,8 +211,8 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
       if (mode !== "阅读") {
         await field.click();
         await page.keyboard.press("ControlOrMeta+End");
-        await page.keyboard.insertText("B05未落盘尾字");
-        await expect(field).toContainText("B05未落盘尾字");
+        await page.keyboard.insertText(marker);
+        await expect(field).toContainText(marker);
         await page.keyboard.press("Shift+ArrowLeft");
       }
       const readPosition = () =>
@@ -206,7 +247,7 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
         await expect(compare).toBeVisible();
         await expect(compare).toContainText(choice === committed ? "较早的原文" : "原位检查点");
         await expect(compare).toContainText(mode === "阅读" ? "当前文稿（已保存）" : "当前文稿（未保存）");
-        if (mode !== "阅读") await expect(compare).toContainText("B05未落盘尾字");
+        if (mode !== "阅读") await expect(compare).toContainText(marker);
         if (viaTask) {
           const observed = reads.slice(at);
           expect(observed.length).toBeGreaterThan(0);
@@ -227,12 +268,18 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
         expect(await readPosition()).toEqual(before);
         if (mode !== "阅读") {
           await expect.poll(selectedText).toEqual(selected);
-          await expect(field).toContainText("B05未落盘尾字");
+          await expect(field).toContainText(marker);
         }
       }
       if (mode !== "阅读") {
         await page.keyboard.press("ControlOrMeta+z");
-        await expect(field).not.toContainText("B05未落盘尾字");
+        await expect(field).not.toContainText(marker);
+      }
+      if (task) {
+        await page.keyboard.press("ControlOrMeta+Shift+z");
+        await expect(field).toContainText(marker);
+        await test.step("切换文档后从任务相关资源恢复同一草稿，隐藏、筛标签再清除规则", () =>
+          resumeFromTask(page, task, vault));
       }
       expect(readFileSync(path.join(vault, now), "utf8")).toBe(disk);
       expect(ordinary(vault, "rev-parse", "HEAD")).toBe(head);
