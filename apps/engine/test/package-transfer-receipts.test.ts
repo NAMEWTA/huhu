@@ -1,6 +1,6 @@
 import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AccessKeyCreateResult, CapabilityResult, PublicHostStatus } from "@huhu/contracts";
@@ -79,6 +79,22 @@ test("Web 数据包只按原意图回读落盘结果，上传句柄不是导入�
     });
     expect(await call("restore", source, restoring)).toEqual(copy);
     const bytes = readFileSync(saved.path);
+    const incomplete = await call<{ handle: string }>("upload", {
+      ...archive,
+      bytes: bytes.length,
+      restoreName: "incomplete",
+    });
+    const rejected = await fetch(origin + "/api/v1/transfers/" + incomplete.handle, {
+      method: "PUT",
+      headers: { ...headers, "content-type": "application/octet-stream" },
+      body: bytes.subarray(1),
+    });
+    expect(rejected.status).toBe(400);
+    expect(await lookup("restore", incomplete.handle)).toMatchObject({
+      ok: true,
+      data: { state: "failed", result: { ok: false, error: { code: "INVALID_INPUT" } } },
+    });
+    expect(existsSync(path.join(path.dirname(saved.path), "incomplete"))).toBe(false);
     const { handle } = await call<{ handle: string }>("upload", {
       ...archive,
       bytes: bytes.length,

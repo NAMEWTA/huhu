@@ -179,6 +179,13 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
         reply(res, 200, { ok: true, data });
       }
     } catch (error) {
+      if (!committing && claim.transfer.direction === "upload") {
+        try {
+          await claim.transfer.incomplete?.();
+        } catch {
+          // Receipt failure cannot change the rejected upload into a committed write.
+        }
+      }
       if (res.destroyed) return;
       if (res.headersSent) return void res.destroy();
       const failure = signal.aborted ? new TransferError(403, "传输授权已结束") : transferFailure(error);

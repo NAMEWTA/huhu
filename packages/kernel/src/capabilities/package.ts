@@ -455,8 +455,11 @@ export function registerPackageCapabilities(
             session,
             maxBytes: maxUploadBytes,
             expectedSize: bytes,
+            async incomplete() {
+              await uploads.settle({ file: null, target, session }, handle, c.idempotencyKey, session.signal);
+            },
             async complete(file, signal) {
-              const result = await uploads.commit(
+              const result = await uploads.settle(
                 { file: file.path, target, session },
                 handle,
                 c.idempotencyKey,
