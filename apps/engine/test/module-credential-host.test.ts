@@ -1,6 +1,6 @@
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ModuleCredentials } from "@huhu/kernel";
@@ -60,9 +60,7 @@ test("模块凭据独立于 Safe 锁，跨设备 ZIP 恢复并重新分配资料
     const { localVaultInstanceId: instanceId } = source.moduleCredentialHost;
     assert(instanceId && source.moduleCredentialHost.localRoot);
     for (const [provider, dir] of Object.entries(homecliDispatchRoots(source.vault, source.moduleCredentialHost))) {
-      expect(dir).toBe(
-        path.join(path.dirname(source.moduleCredentialHost.localRoot), "homecli", provider + "-dispatch", instanceId),
-      );
+      expect(dir).toBe(path.join(source.vault.runtimeDir, "homecli", provider + "-dispatch", instanceId));
     }
     await safe(source, "safe.setup", { password: "fixture-only-test-safe" });
     await safe(source, "safe.lock");
@@ -123,6 +121,35 @@ test("模块凭据独立于 Safe 锁，跨设备 ZIP 恢复并重新分配资料
     await expect(restoredLogin()).resolves.toBe(true);
   } finally {
     await Promise.all([restored?.shutdown(), source?.shutdown()]);
+    rmSync(fixture, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+  }
+});
+
+test("设备目录恢复时四种派遣仍能找到原回执，资料库名 homecli 不与控制目录重叠", { timeout: 30_000 }, async () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), "huhu-dispatch-overlap-"));
+  const vaultPath = path.join(fixture, "homecli");
+  mkdirSync(vaultPath);
+  let engine: RunningEngine | undefined;
+  try {
+    engine = await boot({ vaultPath, create: true, moduleCredentialRoot: vaultPath });
+    expect(engine.moduleCredentialHost.localRoot).toBeUndefined();
+    const roots = homecliDispatchRoots(engine.vault, engine.moduleCredentialHost);
+    for (const dir of Object.values(roots)) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "launch.json"), "fixture");
+    }
+    await engine.shutdown();
+    engine = undefined;
+    engine = await boot({ vaultPath, desktopUserData: fixture });
+    assert(engine.moduleCredentialHost.localRoot);
+    const reopened = homecliDispatchRoots(engine.vault, engine.moduleCredentialHost);
+    expect(reopened).toEqual(roots);
+    for (const dir of Object.values(reopened)) {
+      expect(dir.startsWith(engine.vault.runtimeDir + path.sep)).toBe(true);
+      expect(readFileSync(path.join(dir, "launch.json"), "utf8")).toBe("fixture");
+    }
+  } finally {
+    await engine?.shutdown();
     rmSync(fixture, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
   }
 });
