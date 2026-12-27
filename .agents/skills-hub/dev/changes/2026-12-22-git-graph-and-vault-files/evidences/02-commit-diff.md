@@ -59,3 +59,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [旧版读取中途撤权或切项目、键盘全选与编码反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-acdd76c07.json)在 5fbc504e6 后由[图 9、选择 12、树 8](../../2026-12-22-workbench-delivery-program/source/windows-unit-93e78b192.json)复验。对照 [U14](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json) 的第二父文件集、增删行数、改名及只读摘要。93e78b192 [U14 复跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)首轮超时，重跑通过。另有浅克隆用例在 151 行匹配 4 个状态，未执行后面的旧名和迟到结果断言，保留未验。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[浅克隆与分离 HEAD](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)在 93e78b192 构建上通过。98485d5d6 将缺父提示限定到对应的状态区域，仍核对快速换文件时的晚到 blob、暂存和工作区。另见[切父与改名](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)。

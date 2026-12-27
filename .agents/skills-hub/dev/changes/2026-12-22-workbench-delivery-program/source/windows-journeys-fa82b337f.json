@@ -1,0 +1,176 @@
+{
+  "commit": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+  "build": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w136-list",
+      "stats": {
+        "startTime": "2026-12-27T04:44:14.849Z",
+        "duration": 14633.934,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "758db420ce0c14ff9b990011a2f7a15678360521dc44f0f03904e6ab1d738bb4",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/notes-list-behavior.spec.ts",
+          "specBlob": "78e10303a63c0434cc5ccb0206682084f8aa072d",
+          "line": 8,
+          "name": "A19 选中行菜单留在树内，标签胶囊与输入同排，长结果滚动后能打开并读回原文档",
+          "result": "passed",
+          "ms": 7174,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/notes-list-behavior.spec.ts",
+          "specBlob": "78e10303a63c0434cc5ccb0206682084f8aa072d",
+          "line": 88,
+          "name": "A19 自动保存不重列目录，关闭关联栏后不再读取反链，打开时重新校准",
+          "result": "passed",
+          "ms": 6149,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w136-css",
+      "stats": {
+        "startTime": "2026-12-27T04:44:31.677Z",
+        "duration": 6713.331999999999,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "6163401bea7961ba22ec5e785e90bd9b7885329d80caa1a8b5015d4bc1ac8838",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/css-cascade-ownership.spec.ts",
+          "specBlob": "57d1eda3c43b41e1e22cd710ddd31ba1a9ca13c3",
+          "line": 45,
+          "name": "A16 页头、外壳、存储和笔记的样式归属在断点两侧保持一致",
+          "result": "passed",
+          "ms": 621,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/css-cascade-ownership.spec.ts",
+          "specBlob": "57d1eda3c43b41e1e22cd710ddd31ba1a9ca13c3",
+          "line": 150,
+          "name": "A16 实际文稿在实时预览、阅读与源码间切换，正文可滚动且焦点留在现役编辑器",
+          "result": "passed",
+          "ms": 4854,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w136-keys",
+      "stats": {
+        "startTime": "2026-12-27T04:44:40.409Z",
+        "duration": 86612.819,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "e5f9c1173eb2c24cac936f989325d37b44e606614dde561c17cb6197b8515539",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 14,
+          "name": "A06 行内、右键与 Shift+F10 的目标一致，方向键和 Enter 可操作边缘菜单",
+          "result": "passed",
+          "ms": 4717,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 87,
+          "name": "A06/A10：三种入口显示同一限制，右键保留多选，空白菜单在根创建",
+          "result": "passed",
+          "ms": 5544,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 163,
+          "name": "A05：已挂载的树随外部 mkdir/rmdir 更新",
+          "result": "passed",
+          "ms": 5743,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 181,
+          "name": "A07：非 Markdown 副本送入系统回收站，外部还原保留字节",
+          "result": "passed",
+          "ms": 23588,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 210,
+          "name": "A07 拖到 Pierre 树空白处回到根目录，重名和移入自身保留原文件",
+          "result": "passed",
+          "ms": 6565,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 270,
+          "name": "B08 标签浮层与保留的树操作：不占首屏、真实纵向列表、键盘触控与逐层列举",
+          "result": "passed",
+          "ms": 6634,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 429,
+          "name": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+          "result": "passed",
+          "ms": 10184,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 933,
+          "name": "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位",
+          "result": "passed",
+          "ms": 7240,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 968,
+          "name": "B06 根技能目录与普通文本可复制实际授权父子选区，移走一项拒绝整批",
+          "result": "passed",
+          "ms": 5212,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "90ac990cd22b7d7a6c0e7448af1d250bff88a88a",
+          "line": 1034,
+          "name": "B09 配对诊断：已稳定可命中的真实中段控制键点击与五项路径复制",
+          "result": "passed",
+          "ms": 9688,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

@@ -70,3 +70,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [历史探针](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json) 3/3，包含重启后遗忘墓碑。[数据包与 SSH](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 60+2 通过。0e4940e6a 仅排除本机 SSH 信任文件。完整备份换机与 Git 新副本都可使用库内密码，需再次确认指纹。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+sync.ts 888 行，VersioningModule.tsx 264 行，buildDiffRows 单一实现位于 packages/ui/src/components/review-diff-model.ts。复核 [Shadow Git 历史 18 项与分页 6 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)、[历史页 5 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)及[引用锁与重启 2 项、范围恢复 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)。保留运行日志和二进制的跨场景核对。

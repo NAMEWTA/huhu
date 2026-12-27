@@ -42,3 +42,7 @@
 [旧版拒绝意图键，修正后服务器端](../../2026-12-22-workbench-delivery-program/source/windows-unit-ebcdeb2e6.json)四组各通过一项。[已领取的中断上传](../../2026-12-22-workbench-delivery-program/source/windows-unit-37a01d7fa.json)未提交时留下失败回执，上传领取和写入结果分开。7afee86fb 继承原操作号，桌面和 Web 同一引擎重开时支持回查，换引擎隔离。切换用途或附件选项后清旧结果。进程重启后不恢复界面的待查状态。服务器未领取请求时不得把找不到回执当作可重发。
 
 [导出与进度、浏览器数据包、存储布局](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)旧界面 5 过 4 败，整合后 2/2、7/7、4/4。[真实存储与迁移](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) 4/4，包含宽窄分区、原文件、清除与重建、导入同名拒绝和提示设置跨进程重开。故障与 SQLite 锁的既有独立结论仍限原版本。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[统计口径](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)及[重试后回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)各 5/5。重试由 2 项 1.5 KB 变为 1 项 768 B，筛选不改变 31 个索引文件和 17 篇笔记，全程无写。结合[四页宽窄屏往返、长中文和焦点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)及此前预览、待处理操作。

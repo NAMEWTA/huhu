@@ -65,3 +65,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [后台与手动同步竞争](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)在 9d3e91bfe 后 2/2，使用真实 bare 远端。前台排队时后台已经推送，陈旧批准不能再发，核对原意图、index 与未跟踪文件。桌面拉取的测试改为预览后提交确认号，保留 GIT_CONFLICT 的核对。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[同步实仓](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json) 48 过，Windows 文件名含星号用例 1 跳。核对历史已删、临门更换目标、远端前移和纯推送保留本地内容。[授权与发送中断](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)先 2 败后 3 过，明确未发送与结果未知分别恢复。结合[后台并发](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)及两端真实操作。未触发线上推送。

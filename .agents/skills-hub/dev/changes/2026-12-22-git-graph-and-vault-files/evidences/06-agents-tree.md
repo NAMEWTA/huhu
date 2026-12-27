@@ -34,3 +34,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [入口矩阵首败与修复](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)后，0918a428b 用真实 Web 会话复现前页 A.md 后来受限而末页 B 仍返回旧总数。e4fb4168c 在含游标的末页重新验证计入统计的路径，沿用 Dispatcher 的可见性复核。[引擎复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 2/2。另一个夹具首轮非末页取总数有误，改后仍少算通用列表的 .huhu。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+4b3057c7e 区分通用投影与工作台对 .huhu 的范围，保留末页撤权断言。[路径矩阵 8/8](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)覆盖相近前缀、受保护目录、硬链接、MCP、CLI 与冷建和增量索引。[桌面授权选区](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)验证移走一项后整批拒绝。

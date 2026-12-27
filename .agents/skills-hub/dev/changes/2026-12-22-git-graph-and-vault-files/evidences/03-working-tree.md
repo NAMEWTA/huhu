@@ -50,3 +50,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [入口与独立刷新](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json)和[重新确认与冲突](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)覆盖拒写后保稿、提交成功只刷新一次、刷新失败只重读。93e78b192 [真实长流程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)分别等待推送和本地提交超时。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[同版实仓回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)完成同路径不同字节的部分暂存、工作副本和仅提交所选版本核对，结合此前独立刷新、单项和整组、陈旧确认及多行说明用例。

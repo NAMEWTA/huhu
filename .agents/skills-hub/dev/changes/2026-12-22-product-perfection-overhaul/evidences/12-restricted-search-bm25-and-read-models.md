@@ -141,3 +141,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [五档受限热查](../../2026-12-22-workbench-delivery-program/source/windows-e2-pairs-81ed9dc1d.json)与[权限检查次数](../../2026-12-22-workbench-delivery-program/source/windows-search-cost-20261226.md)对照。独立复核确认稳定查询复用可见分区，来源是 Map。全可见零命中最快仍为 4119.782 ms。冷建批量写入或减少切片恢复点的重复守卫不能消除逐项物理授权，25 ms 未通过。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+独立复核了 [外部插件 29 过 1 跳](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json)（等长、同 mtime 换包重信和在途撤权）及 [Vault 故障矩阵 36/36](../../2026-12-22-workbench-delivery-program/source/windows-unit-61173f04f.json)（写前真实 junction 替换拒绝）。[受限检索四文件 44/44](../../2026-12-22-workbench-delivery-program/source/windows-unit-2cd52c811.json)。仍保留 L3 五档热查超标、取消与全进程 RSS 差距。没有将不同构建的功能检查记作性能通过。

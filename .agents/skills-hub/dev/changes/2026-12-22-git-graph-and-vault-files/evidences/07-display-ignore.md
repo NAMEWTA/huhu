@@ -68,3 +68,7 @@ ed2f483ed 对照树内部先投影、后端先写入显示规则再改名。保�
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [真实树](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json)与[规则及视图](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)核对万条路径、编译次数与树计数。移动、暂显、保存重开另见既有实机记录。[在 93e78b192 仅追加测试](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-93e78b192.json)后 4 项全败，默认同步和数据包可带入显示规则。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+db7952547 排除 .huhu/notes/ui-preferences.json 进入应用暂存、差异、同步及数据包。外部已暂存时明确处理，不改系统 Git 忽略和历史，不删除本地文件。[正常路径及回归](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)。[同名目录反例 3 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-ea1aabcba.json)后，797e36382 同时保留路径本身和后代，邻接普通路径和 SSH 凭证仍可同步。[数据包 62/62、B07 同步 4/4](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)。

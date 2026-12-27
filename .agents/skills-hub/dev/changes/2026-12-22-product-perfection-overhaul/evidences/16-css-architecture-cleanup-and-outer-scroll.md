@@ -67,3 +67,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [逐项核对](../../2026-12-22-workbench-delivery-program/source/windows-css-audit-549f95498.json)确认历史 27 项移除位置与拆分路径。[清理前](../../2026-12-22-workbench-delivery-program/source/windows-journeys-87ba06ff3.json)实际备份出入和完成任务使用现行样式。清理后 [17 项与前缀、层次](../../2026-12-22-workbench-delivery-program/source/windows-unit-549f95498.json)通过，1757 类、24 项使用中的豁免。[清理后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)样式 5/5 含 OK 编辑器和减动 Toast。断点构造 DOM 核对与实际工作台分别计，仍需逐项确认所有历史候选的实际使用。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[旧布局 AST 反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f5984a5e6.json)发现阅读、源文和分栏的旧选择器。f36f66a0d 同步删除 5 份笔记样式及导航无主规则，保留现役容器、焦点和 testid。[AST 2/2 与 CSS 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)通过，检查仍报告 24 条已登记历史例外。[双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-fa82b337f.json)后，[13 个断点及字号组合、真实长文稿三种模式](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json) 2/2，检查滚动、焦点与原文。未据此签收所有重复规则。

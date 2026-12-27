@@ -1,0 +1,30 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v127-ref",
+      "sha256": "e604bcd0288f3a892772e97495409c44fcb80b8080f986bf59aa993ff2edd5c0",
+      "file": "plugins/notes/test/reference-create.engine.test.ts",
+      "commit": "93e78b19228f6c15074969c44b0b58d3c686773d",
+      "blob": "f16459a0b59fc6f67005f4bc2aafc60bd8b0ff9d",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v127-preview",
+      "sha256": "6626411bc711ce5c086d75cbb5a621536b0e9f0f51ecd9e3505bb5cfc15cd5af",
+      "file": "plugins/homecli/test/workbench-tools.test.ts",
+      "commit": "93e78b19228f6c15074969c44b0b58d3c686773d",
+      "blob": "501860023b7d0cfa3840a61353a97ef30ae1e973",
+      "diagnostic": "GIT_TRACE2_EVENT 记录临时仓 Git 进程。超时点前可见的嵌套进程也计数，不叠加时长。",
+      "counts": {
+        "failed": 2,
+        "passed": 2
+      }
+    }
+  ],
+  "gates": []
+}

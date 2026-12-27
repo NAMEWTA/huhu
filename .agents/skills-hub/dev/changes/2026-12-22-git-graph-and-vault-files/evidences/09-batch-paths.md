@@ -31,3 +31,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [跨屏五项、锚点、原目录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)与[父子同选和批量失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)保留选区语义。93e78b192 [路径动作](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 3/3。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[修复虚拟树节点后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)跨屏选择、同选父子、拒绝剪贴板、真实 Web、根技能目录和中段控制键通过，仍需核对在途换库、多选删除与单项标签。

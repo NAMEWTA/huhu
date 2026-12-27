@@ -36,3 +36,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [标签与键盘](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)对照 explorer-keyboard 中的 CDP 触控、长列表滚动、降动效及焦点恢复。与显示规则叠加的重新计数另见 806b95900。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[星标与模板回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)在 93e78b192 构建打开 P7 采集开关，2/2。[资源树回归](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)含标签浮层、键盘触控、折叠定位和逐层列举。日记、档案和普通导入单独回读。

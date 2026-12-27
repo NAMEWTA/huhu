@@ -1,0 +1,32 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "install136",
+      "sha256": "b6397fc703733f1b9166384df21b85b642c61a2aad71b4e4a0fbc3924f2fcb89",
+      "commit": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+      "command": "pnpm install --offline --frozen-lockfile",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-45",
+      "sha256": "57f0c89846322aadc0c10efb022d28bd4eb342d6373bca736ff87734b736bc09",
+      "commit": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-45",
+      "sha256": "756129e905d1f8ef49b012ae8741f3b8b567dd85fe82946a29de74ade58883f6",
+      "commit": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

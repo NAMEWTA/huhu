@@ -39,3 +39,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实�
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [双端任务正文与相关资源](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json) 4/4，[路径与歧义](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json) 10/10。93e78b192 [撤权与创建](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 2+8 通过，真实引擎 1/2，取消与重复确认场景超时。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[同一产品真实引擎](../../2026-12-22-workbench-delivery-program/source/windows-unit-real-git-93e78b192.json)取消与重复确认重跑通过，2/2。未调整超时。结合此前 4 条真实入口、歧义、撤权及创建验证。

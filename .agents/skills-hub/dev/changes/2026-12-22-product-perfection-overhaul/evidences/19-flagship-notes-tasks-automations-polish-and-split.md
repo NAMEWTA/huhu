@@ -105,3 +105,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 955182913 用现有异步守卫表达延迟确认，保留切库与失权反例。[修复后类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)通过。93e78b192 [运行列表与回执](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 8/8。[隔离桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)已完成任务多日期、自动保存与隐藏反链通过。长列表返回读到平铺正文 191，需分辨是否真实错页。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[原文回读失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)后固定 240 项、末行正文及可见编辑器。[独立桌面诊断](../../2026-12-22-workbench-delivery-program/source/windows-pressed-row-ff525f345.json)按下与抬起同一路径且 scrollTop 均为 5688，中间 Preact 移除该按钮，未发 click。eb145c6f7 沿用 @pierre/trees 的补丁，将区分流式、吸顶及停放行的路径键交给 jsx 第三参数。独立审查复核了锁定版本的 key 读取和拖动处理。[离线锁定安装与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-fa82b337f.json)后，[回读、自动保存 2/2 和资源树 10/10](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)，无重试。

@@ -94,3 +94,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [HomeCLI 生命周期、交互、提供方与 SSH](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json)分别通过 8、5、8、5，另有 88 项未选。双检出预览两次超过 5 秒。5k 首屏以 d3ba3add8 的 48.4、30.9 ms 及[实机行为](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d3ba3add8.json)判定，书签另见 07d5913e7。两插件 src 最长源码 941 和 947 行，样式首行核对层序，[样式检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-549f95498.json)通过。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[真实 Git 再测首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-real-git-93e78b192.json)后，c6f07bc75 减少无须快照的状态与选择阶段写树，补查主工作区草稿、索引和提交父关系。仅两个真实多进程集成场景从默认 5 秒改为 30 秒。[HomeCLI 4/4](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)，两例实测约 15.93 和 7.73 秒。不能由超时调整推断提速。另核 [SSH 可见标签、面板与文档轮询](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)、[两主机与重开](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)，保留早期 5k 计时和续传记录。

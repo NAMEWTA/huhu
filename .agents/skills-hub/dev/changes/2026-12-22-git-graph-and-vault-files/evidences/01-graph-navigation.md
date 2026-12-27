@@ -67,3 +67,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [入口 8 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json)、[实仓图 3 项与选择](../../2026-12-22-workbench-delivery-program/source/windows-unit-93e78b192.json)、[U01 与独立仓库来回切换](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)核对当前目标、换库与多父分页。6590a70e6 只在选择后读正文，保留完整 OID、作者与原时区。5fbc504e6 补非默认编码与首行空白。长场景进入写操作后超时，未算整条通过。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[93e78b192 同一版本复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)独立桌面通过，时长 54.8 秒，保留此前两轮失败。窄屏首行、切父、改名比较、键盘回焦与工作区交叉覆盖，用例超时与产品无改动。

@@ -96,3 +96,7 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 补核 [2cd52c811 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2cd52c811.json)与[当前单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-806b95900.json)。同一指针越四时段、19 点月牙、反向与不吸附、键盘、边界、丢捕获、强制颜色、双实例与真实日期重开均有覆盖。[六张原件复核](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811.json)四张逐字节相同。按 RGBA 查看另外两张，[13:30 拖动](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811-B2-13-30-web-day-drag.png)中 32884 像素有变化，279 像素最大通道差超过 5，时刻、投影、快捷项及布局一致。[桌面重开](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811-B13-desktop-19-03-reopen.png)一像素一通道级差。保留 d84f7b3a4 原图。
+
+## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
+
+[只读和失权反例 8 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-reminder-93e78b192.json)后 d335f3990 禁止旧草稿在失权时送出，[40+27 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)通过。[时区重发反例 2 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f5984a5e6.json)后，18019b33a 跨重开保留原时区及业务键，[提醒 43 与自动化 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)通过。[核对被拒再现 2 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-ea1aabcba.json)后，c56865b84 区分首次明确拒绝与已受理但核对受阻，阻塞时不换键重发。[提醒 47 和自动化 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)通过。真实两端复验单列。
