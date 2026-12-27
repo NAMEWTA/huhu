@@ -47,3 +47,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实�
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
 [重载首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-024f243d9.json)180 秒超时。窄屏已恢复任务详情，列表不可操作。8e9392d2b 直接核对恢复的任务、计划 ID、修订、台北时间与 UTC，[重测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5e1288cc2.json)通过，启停、删除、任务和文档回读均通过。
+
+## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+[受邀 Web 1/1](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)。准备新建后，所有者在同一会话内收紧目录权限。确认框关闭，旧确认拒写，再次核对也不产生文件。正文和相关资源分别打开获准候选，撤权目录与独有正文未出现在列表、悬浮或提示中。任务版本、修订、正文、原件及目标目录逐项读回。

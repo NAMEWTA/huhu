@@ -61,3 +61,11 @@
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
 73cfca816 [合并门禁和反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-73cfca816.json)中 KnowledgeSearch.tsx 744 超出 738，ImageAndUnknown.tsx 456 超出 450。702848695 分离搜索结果和图片、未知预览职责。[复核](../../2026-12-22-workbench-delivery-program/source/windows-unit-480551510.json)行数、静态检查、笔记界面类型及五份测试 132 项通过。[本地枚举](../../2026-12-22-workbench-delivery-program/source/windows-discovery-73cfca816.json)按四分片各 64 文件，590、350、317、335 例合计 1592，无漏项或重叠。新增用例后需重算。未运行 Actions。
+
+## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+[包内用例清单与发布校验](../../2026-12-22-workbench-delivery-program/source/windows-unit-42f069a1e.json)。54900ded7 首测 24 过、4 败。原生监听用例合入后，实际常规 7 项，校验仍要求 6 项。c8efba188 明列监听和两卡整板用例，常规现为 8 项，完整包 9 项，独立凭据 1 项。按严格校验后的实际计数记录 macOS、Windows 结果，Linux 原有脚本按逐条摘要计数。63 项含错漏和重复反例均通过，未触发真实发行。
+
+## 2026-12-27 · 16:41 · A01 长文同条件回读与 A23 四分片清点
+
+[Windows 本地门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-gates-eaf77a8f0.json)和[四分片发现](../../2026-12-22-workbench-delivery-program/source/windows-discovery-eaf77a8f0.json)。eaf77a8f0 根 tsconfig 单项目通过。分片、工作流与类型覆盖契约 43/43，行数负例等 5/5，类型归属及 10 插件 684 能力通过。真实 Playwright --list 共 263 文件、1606 项。四组文件 66、66、65、66，分别 284、434、511、377 项，文件互斥、用例身份并集等于全集。两份 YAML 均解析，macos-26 一致。release.yml 的 package、linux-server 分别调用 scripts/verify-release-packaging.mjs，接入 check-asar-contents.mjs 的 verifyDesktopAsar 和 verifyServerArchive，保留三端安装包与 Linux 服务端。仅核查配置和发现，未跑全套或发布。

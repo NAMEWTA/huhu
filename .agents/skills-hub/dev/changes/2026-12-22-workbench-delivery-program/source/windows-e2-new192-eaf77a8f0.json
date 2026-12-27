@@ -1,0 +1,443 @@
+{
+  "id": "e2-new192-20261227T082512857Z-94cd44d6",
+  "sha": "eaf77a8f0721458a7ca35e93f997f8292010f5ab",
+  "driver": {
+    "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+    "editor.mjs": "65feccfc746ab65265cf94b63b41073b4e7185a9c38a7d7a21000e3182f11d11",
+    "engine.mjs": "8caa7bfeb6aae61837608d2a478e43c91361761c249e1dc38847134261f1d4a3",
+    "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+    "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+    "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+    "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+    "run.mjs": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+    "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+    "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+    "web-build-fingerprint.mjs": "e6274cbc0b39e70a36c3c9ce60bd1cebb65144c5c9525a6a11ab7d9bd5d8fee2",
+    "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+  },
+  "lockfile": "89c286935b903e637d7ec2f3ebb0749bc340a5a475448de83fba0e53345711aa",
+  "resourceBudget": {
+    "kind": "explicit-per-run",
+    "ramStartGiB": 20,
+    "ramStopGiB": 6,
+    "diskStartGiB": 40.75,
+    "diskStopGiB": 40,
+    "diskUsedMax": 0.85,
+    "inodeUsedMax": 0.9
+  },
+  "endSha": "eaf77a8f0721458a7ca35e93f997f8292010f5ab",
+  "productClean": true,
+  "driverUnchanged": true,
+  "state": "failed",
+  "memory": "bytes, process.memoryUsage.rss and process.resourceUsage.maxRSS * 1024; per Node worker, excludes browser descendants and supervisor",
+  "phases": [
+    "editor"
+  ],
+  "timeoutSecondsPerWorker": 1800,
+  "clock": "ms, monotonic. Success-only nearest rank ceil(n*p)-1. No OS cache eviction. Sequential fresh workers.",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "node": "v24.21.0",
+    "sqlite": "3.53.4",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+    "threads": 20,
+    "powerReported": "unknown",
+    "idleReported": "shared"
+  },
+  "hashes": {
+    "events.ndjson": "3eb28065372b6ac7fda34cc4f1a3ca5f609de0356b92292a49b4e1fe42b351db",
+    "report.json": "07248f5f58cc9f9a66bb998914bf130d59675d02ef9e19a8b98a3abb9062df2f"
+  },
+  "mode": "Windows 独立桌面，L3 合成资料。保留 20 GiB 内存启动、6 GiB 停止及各卷 40 GiB 停止条件。隔离副本仅允许启动预留从 1 GiB 调至 0.75 GiB，检查两卷。D 盘保存临时资料及报告。11 个测量模块、输入、操作和超时均未改。按键需在原期限内完成保存和 API、磁盘回读。成功样本按升序第 ceil(0.95n) 项。",
+  "stages": [
+    {
+      "name": "editor",
+      "done": true,
+      "minAvailable": 36835299328,
+      "minVolumeFree": 43936366592,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "planned": {
+        "editor.preEdit": 1,
+        "editor.host": 1,
+        "editor.workbench": 1,
+        "editor.open": 1,
+        "editor.focus": 1,
+        "editor.key": 20,
+        "editor.persist": 1,
+        "editor.terminal": 1,
+        "setup.seed": 1,
+        "setup.boot": 1,
+        "setup.waitIndex": 1,
+        "preflight.notes.list": 1,
+        "preflight.tasks.list": 1,
+        "preflight.notes.read": 2,
+        "preflight.tasks.read": 2,
+        "editor.legacy89": 1
+      },
+      "totals": {
+        "ok": 15,
+        "failed": 20,
+        "timeout": 1,
+        "skipped": 1
+      },
+      "fullReadback": false,
+      "series": {
+        "setup.seed": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 8923.504799999999,
+            "p50": 8923.504799999999,
+            "p95": 8923.504799999999,
+            "max": 8923.504799999999
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "setup.boot": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 15012.616299999998,
+            "p50": 15012.616299999998,
+            "p95": 15012.616299999998,
+            "max": 15012.616299999998
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "setup.waitIndex": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 0.8130000000019209,
+            "p50": 0.8130000000019209,
+            "p95": 0.8130000000019209,
+            "max": 0.8130000000019209
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "preflight.notes.list": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 75.1507000000056,
+            "p50": 75.1507000000056,
+            "p95": 75.1507000000056,
+            "max": 75.1507000000056
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "preflight.tasks.list": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1106.325499999999,
+            "p50": 1106.325499999999,
+            "p95": 1106.325499999999,
+            "max": 1106.325499999999
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "preflight.notes.read": {
+          "attempts": 2,
+          "success": 2,
+          "ms": {
+            "n": 2,
+            "min": 13.292500000003201,
+            "p50": 13.292500000003201,
+            "p95": 16.855400000000373,
+            "max": 16.855400000000373
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "preflight.tasks.read": {
+          "attempts": 2,
+          "success": 2,
+          "ms": {
+            "n": 2,
+            "min": 4.614699999998265,
+            "p50": 4.614699999998265,
+            "p95": 33.14860000000044,
+            "max": 33.14860000000044
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.preEdit": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 79.87670000000071,
+            "p50": 79.87670000000071,
+            "p95": 79.87670000000071,
+            "max": 79.87670000000071
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.host": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 212.0524000000005,
+            "p50": 212.0524000000005,
+            "p95": 212.0524000000005,
+            "max": 212.0524000000005
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.workbench": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 737.5709999999999,
+            "p50": 737.5709999999999,
+            "p95": 737.5709999999999,
+            "max": 737.5709999999999
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.open": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 37701.5123,
+            "p50": 37701.5123,
+            "p95": 37701.5123,
+            "max": 37701.5123
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.focus": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 187.10779999999795,
+            "p50": 187.10779999999795,
+            "p95": 187.10779999999795,
+            "max": 187.10779999999795
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.key": {
+          "attempts": 20,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 20,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "editor.persist": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 1,
+          "skipped": 0
+        },
+        "editor.terminal": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 1
+        },
+        "editor.legacy89": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 37656.563,
+            "p50": 37656.563,
+            "p95": 37656.563,
+            "max": 37656.563
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        }
+      }
+    }
+  ],
+  "seed": [
+    {
+      "meta": {
+        "notes": 10000,
+        "tasks": 2000,
+        "longBytes": 50000
+      },
+      "evidence": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "status": "ok"
+    }
+  ],
+  "failedSteps": [
+    {
+      "name": "editor.persist",
+      "reason": "editor-readback",
+      "status": "timeout",
+      "step": "operation"
+    },
+    {
+      "name": "editor.terminal",
+      "reason": "not-reached",
+      "status": "skipped"
+    }
+  ],
+  "command": "node run.mjs --phase editor --power unknown --idle shared --timeout-sec 1800 --resource-budget 20,6,40.75,40",
+  "supervisorChange": "仅复制 run.mjs 中的运行前资源校验 diskStopGiB<3 || diskStartGiB<diskStopGiB+1 改为 diskStopGiB<40 || diskStartGiB<diskStopGiB+0.75。其他检查不变。",
+  "confirmation": [
+    {
+      "name": "webBuild",
+      "sourceUtc": "2026-12-27T08:25:24.628Z",
+      "result": {
+        "entryName": "web.html",
+        "layout": "renderer-projection-v1",
+        "entry": "d97a0edd687eaa6a759fe2f9f70d85bb287e6ac2185e0a630e3c5fd4e833f57f",
+        "sourceAssetHash": "3b7732db5c17180d12c3a9f6164edbc5782defee9c40a8b95da1146c97e57630",
+        "fullArtifactHash": "77d24c60a080740e17cba56743d907641b253a6019dbf222c62c1dfc08966270",
+        "manifestSha256": "d3cbbdcb54fd705de574b9e8aa5aabfc2d2028c752b7db014be022561b17eaf0",
+        "sourceAssetCount": 503
+      }
+    },
+    {
+      "name": "browser",
+      "sourceUtc": "2026-12-27T08:25:51.722Z",
+      "result": {
+        "version": "158.0.8127.18",
+        "customBinary": false,
+        "viewport": [
+          1440,
+          900
+        ],
+        "deviceScaleFactor": 1
+      }
+    },
+    {
+      "name": "editor.step.begin",
+      "sourceUtc": "2026-12-27T08:26:31.373Z",
+      "result": {
+        "name": "save",
+        "limit": 60000
+      }
+    },
+    {
+      "name": "editor.step.end",
+      "sourceUtc": "2026-12-27T08:26:31.802Z",
+      "result": {
+        "name": "save",
+        "status": "ok"
+      }
+    },
+    {
+      "name": "editor.step.begin",
+      "sourceUtc": "2026-12-27T08:26:31.802Z",
+      "result": {
+        "name": "readback",
+        "limit": 65000
+      }
+    },
+    {
+      "name": "editor.liveReadback",
+      "sourceUtc": "2026-12-27T08:27:56.205Z",
+      "result": {
+        "fullReadback": true,
+        "apiMatch": true,
+        "diskMatch": true,
+        "changedVersion": true,
+        "bytes": 50020,
+        "savedSha256": "d2a886f7b162b7a81be1147bdee6ea24068e50c5818dbb5ded09d4f5f3e654a8"
+      }
+    },
+    {
+      "name": "editor.step.end",
+      "sourceUtc": "2026-12-27T08:27:36.808Z",
+      "result": {
+        "name": "readback",
+        "status": "timeout"
+      }
+    },
+    {
+      "name": "editor.write",
+      "sourceUtc": "2026-12-27T08:27:36.813Z",
+      "result": {
+        "write": "receipt",
+        "saves": 1,
+        "uiSaved": true,
+        "readbackStarted": true,
+        "readbackReturned": false
+      }
+    },
+    {
+      "name": "editor.unconfirmedTerminal",
+      "sourceUtc": "2026-12-27T08:27:56.238Z",
+      "result": {
+        "fullReadback": true,
+        "apiMatch": true,
+        "diskMatch": true,
+        "changedVersion": true,
+        "bytes": 50020,
+        "savedSha256": "d2a886f7b162b7a81be1147bdee6ea24068e50c5818dbb5ded09d4f5f3e654a8"
+      }
+    }
+  ]
+}

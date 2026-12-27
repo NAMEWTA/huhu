@@ -32,3 +32,7 @@
 ## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
 
 3f7ecf09e Windows 仓库外目录包补验。[锁定时的邮件和 MCP、备份还原](../../2026-12-22-workbench-delivery-program/source/windows-journeys-credentials-3f7ecf09e.json)和[原生监听](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f33f55882.json)通过。外写笔记可检索，改名后原路径消失，新路径及文件正文与 API 一致。 [夹具检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-f33f55882.json)覆盖 d61c8d944。独立引擎夹具改为提供随包技能目录，Linux 仍须最终工作流实跑。
+
+## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+Windows x64 仓库外目录包 `3f7ecf09e`，按 eaf77a8f0 的[实际宽高与整板用例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-packaged-eaf77a8f0.json)通过，使用独立桌面和合成资料库。常规与凭据校验使用明确分组，缺项、重复、替换和跳过一律拒收，见[清单及工作流检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-42f069a1e.json)。尚缺正式同版实包及三平台工作流。

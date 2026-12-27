@@ -4,7 +4,7 @@
 
 | 票 | 原票勾选 | 本轮核对 |
 | --- | --- | --- |
-| [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 3/4 | 部分。E2 同驱动 40 组与笔记、任务单读复算，任务两端各 30/30。旧端长文 20 次输入未按时确认，超时后写入落盘，禁止据此判定提速。 |
+| [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 4/4 | 已采样。81ed9dc1d 的五档热查、单读、监听、SFTP、导入与长文有记录。两级目录旧、新长文各 20/20，p95 4.5、7.1 ms。保留深目录超时和取消跳过。 |
 | [A02 桌面渲染器开启压缩与 Babel 编译精准过滤](../../2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md) | 4/4 | 部分。cad96c923 双构建成功，实取分宿主登记。待最终同版。 |
 | [A03 前置最小共享 UI 原语、清零过时 CSS 基线与迁出 git-history](../../2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md) | 3/3 | 部分。六个文件 21/21，生产 lint 及移除规则反证通过。待同版终验。 |
 | [A04 邮件富文本双轨发信、大信占位按需拉取与 K06 未知发信回查](../../2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md) | 4/4 | 定向通过。f02392ae8 两处分栏、K06 原版本回查与大信断网重试 4/4。UI09 两个 H5 窄宽、Web 和 Electron 4/4。已解除 mail.accounts.save 对系统凭据的依赖。 |
@@ -26,20 +26,20 @@
 | [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 分项核对齐备。HomeCLI 四套 Provider、预附着队列、观察、关闭及跨 SSH 隔离已有证据，待终验。 |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 2/3 | 部分。补验 Mail 内搜与日期边界、账本金额和图表、Safe 清敏。待四插件全量。 |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 分项核对齐备。真实遗忘、二进制冲突、日志保护、计划库排除、同名拒绝和导入字节进度有记录，待终验。 |
-| [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 0/3 | 部分。行数首败两处在 480551510 定向复核通过。73cfca816 本地枚举 256 份 spec 共 1592 例，四分片不重不漏。新用例和终验待重算。 |
-| [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 部分。Windows 非发布目录包补验 CLI 与 HTTP MCP、邮件、备份与原生文件监听。跨平台、同版终验与正式交付待办。 |
+| [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 1/3 | 部分。eaf77a8f0 根 TS 工程、43 项契约与 5 项行数测试通过。四分片发现并集为 263 文件、1606 项，接入 ASAR 与服务端校验。全仓与正式运行待验。 |
+| [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 部分。非发布 Windows 目录包补验看板和文件监听。已修复常规包与凭据清单计数。待同版终验、平台、主线和正式交付。 |
 | [B01 进入项目提交图并浏览拓扑](../../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 部分。34a815b94 重验 1001 条可见窗口及双档缩放，7f80b880d 组合图谱通过。万条旧回执另列，待终验。 |
 | [B02 从提交选文件和比较父版本](../../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | 部分。两端受限改名、同名异目录、空文件和仅换行的窗口、字节及禁止写入核对均通过。待同版矩阵。 |
-| [B03 在图和右栏暂存并提交](../../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 部分。7f80b880d 取消暂存再暂存、同路径后续编辑、只提交确认版本通过。已修正观察者刷新 stat 的副作用。待撤权和回执组合。 |
-| [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 部分。合成 bare 纯推送、普通同步独立文稿、范围取消和分叉冲突取消通过。拒收与发出后断线还需合验。 |
+| [B03 在图和右栏暂存并提交](../../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 分项。42f069a1e 确认后请求前撤权、真实提交响应及自动回查丢失后的显式查回 2/2。仅新增一项提交，暂存和后续编辑读回通过。待同版矩阵。 |
+| [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 分项。42f069a1e 临时裸仓拒收和成功后丢回执、401 认证失败 3/3，实际引擎发送次数与审核边界 3/3。待同版矩阵。 |
 | [B05 在原编辑器比较当前文件](../../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | 分项。4387bc1c4 受邀 Web 在项目历史读取期间撤权、换主体与释放迟到成功响应通过。待同版矩阵。 |
 | [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | 部分。末页权限复核、路径隔离 8/8 和授权选区回读已通过。待 F、P 合验。 |
 | [B07 在插件设置维护逐行忽略规则](../../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | 部分。规则、万项树、只读和外部越界、隐藏后的搜索和引用已有回读。待整体验收矩阵。 |
 | [B08 标签按需上浮并精简工具栏](../../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 部分。星标、模板、档案、日记、普通导入与重名拒绝已核。待整体验收矩阵。 |
-| [B09 复制整个选区并定位原件](../../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | 部分。bb108dedc 核对万文件 200 条规则、父子五项跨页两类复制和单锚点定位。宿主调用截获，未触碰系统剪贴板。待 P、U 汇总。 |
+| [B09 复制整个选区并定位原件](../../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | 分项。桌面选区内外各自单独定位、Web 两项回查中撤回一项与重新选择 2/2。宿主接口截获，未改系统剪贴板。待同版矩阵。 |
 | [B10 直接弹图并居中无预览操作](../../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 2/3 | 部分。694d9a9aa 补验 Web 撤权销毁图片及恢复授权时不重用旧图、未知文件属性。待 F、U、P 汇总。 |
-| [B11 修复任务正文的假缺页](../../2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md) | 2/3 | 部分。5e1288cc2 实机改名后任务正文和资源均指向新位置，重载后任务原文及文件回读通过。待在途撤权和组合。 |
+| [B11 修复任务正文的假缺页](../../2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md) | 2/3 | 分项。5e1288cc2 改名重载通过。42f069a1e 准备后收紧目录权限，旧确认拒写、两入口仅显示获准候选、任务修订和文件均未改。待同版矩阵。 |
 | [B12 让贴边提醒浮层完整可用](../../2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md) | 2/3 | 部分。计时与回焦分项通过。5e1288cc2 窄屏改期冲突、重载、修订、启停、删除与唯一更新通过。待终验。 |
 | [B13 一次拖动覆盖全天](../../2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md) | 4/5 | 部分。时段、捕获、失权见原票。63626bb69 补断线、跨 19:00、午夜和 DST 回读。待 T、U 汇总。 |
 | [B14 修正数据与存储四个分区](../../2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md) | 2/3 | 部分。34a815b94 四项通过。7f80b880d 两端核对文件与笔记增减，受限者不能中止所有者正在重建的索引，所有者取消成功。待同版组合 4。 |
-| [B15 卡片设置分组和草稿回读](../../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 2/3 | 部分。63626bb69 真实换主体、编辑和提交中撤权、迟到响应与磁盘字节通过。安装包和矩阵待验。 |
+| [B15 卡片设置分组和草稿回读](../../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 2/3 | 分项。42f069a1e 取消移除两卡、一次整板保存与刷新、冲突关窗通过。eaf77a8f0 补实际宽高，在桌面、Web 和 Windows 目录包重验通过。待同版矩阵。 |

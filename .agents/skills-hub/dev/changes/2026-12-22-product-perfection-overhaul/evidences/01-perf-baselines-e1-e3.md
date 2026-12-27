@@ -359,3 +359,9 @@ A01 与 A14 [旧端](../../2026-12-22-workbench-delivery-program/source/windows-
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [E2 双侧复算](../../2026-12-22-workbench-delivery-program/source/windows-e2-pairs-81ed9dc1d.json)保留六份输入摘要、成功与未完成样本。热操作 40 组和单读按同驱动分别对照，任务单读 30/30 对 30/30。旧版长文唯一一次写入在 65 秒期限外 23.604 秒才由 API 和磁盘一起证实。20 次无按时确认的键入不能进成功分位。新版 20/20，p95 6.1 ms。取消未执行和工作进程 RSS 另计，不推算全树峰值。
+
+## 2026-12-27 · 16:41 · A01 长文同条件回读与 A23 四分片清点
+
+[旧版 L3 汇总](../../2026-12-22-workbench-delivery-program/source/windows-e2-hot-ops-81ed9dc1d.json)与本机 `temp/skills-hub/dev/2026-12-26-delivery-0948/baselines/e2-hot-ops.json` 同字节。保留 12 月 22 日原件。单读笔记、任务各 30/30，p95 各 16.90、1530.65 ms。五档 40 组受限热查、两千文件最长间隔 1903.969 ms、五千行 SFTP 首屏 5/5、固定包导入 1 成功 0 失败，导入工作进程峰值 279871488 字节，另列取消跳过 1。只确认已测基线。
+
+[三轮长文原始分位与超时](../../2026-12-22-workbench-delivery-program/source/windows-l3-typing-eaf77a8f0.json)。独立桌面，电源未知和共享负载。旧端 81ed9dc1d、新端 eaf77a8f0 相邻运行，均为 10000 笔记、2000 任务、50000 字节长文，输入与磁盘摘要相同。临时监督器仅将附加磁盘启动余量由 1 GiB 调至 0.75 GiB，仍检查两卷 40 GiB 停止线及内存 20/6 GiB，测量模块、读写时限和样本接受条件均未改。仓库深目录[旧](../../2026-12-22-workbench-delivery-program/source/windows-e2-old192-81ed9dc1d.json)和[新](../../2026-12-22-workbench-delivery-program/source/windows-e2-new192-eaf77a8f0.json)均回读超时，各 0/20。D 盘三级临时目录[旧](../../2026-12-22-workbench-delivery-program/source/windows-o195-81ed9dc1d.json)仍超时，[新](../../2026-12-22-workbench-delivery-program/source/windows-n195-eaf77a8f0.json)20/20，p95 4.3 ms。两级目录[旧](../../2026-12-22-workbench-delivery-program/source/windows-o196-81ed9dc1d.json)和[新](../../2026-12-22-workbench-delivery-program/source/windows-n196-eaf77a8f0.json)各 20/20，输入 p95 为 4.5、7.1 ms，回读 58000.07、44334.43 ms，API、磁盘和修订均核对通过。每个位置仅一轮，不能归因或声称提速。深目录仍需修复。

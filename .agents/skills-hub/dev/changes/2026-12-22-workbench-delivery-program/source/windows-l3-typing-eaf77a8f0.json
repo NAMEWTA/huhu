@@ -1,0 +1,1053 @@
+{
+  "description": "Windows L3。三种临时目录深度的相邻两条依次为 81ed9dc1d 和 eaf77a8f0。保存及回读是否按时仅认独立控制进程的单调计时 decisions。readbackWallMs 为控制进程开始至引擎 liveReadback 的 UTC 差，仅供诊断。长于 500 ms 的引擎心跳间隔和 Web 分派耗时不能相加。",
+  "attempts": [
+    {
+      "id": "e2-old192-20261227T082023886Z-97dba252",
+      "host": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "eventsSha256": "cd4be785591166caef62b550e5c6cfbe8a9aabd343d735c23cea918070749069",
+      "input": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "driver": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+      "state": "failed",
+      "keys": {
+        "attempts": 20,
+        "success": 0,
+        "ms": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "failed": 20,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "readbackWallMs": 84215.0,
+      "requestsOver500Ms": [
+        {
+          "seq": 7,
+          "entry": "vault.info",
+          "durationMs": 14142.095,
+          "result": "ok"
+        },
+        {
+          "seq": 12,
+          "entry": "notes.list",
+          "durationMs": 12408.18,
+          "result": "ok"
+        },
+        {
+          "seq": 15,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 22953.76,
+          "result": "ok"
+        },
+        {
+          "seq": 14,
+          "entry": "notes.tags",
+          "durationMs": 6159.595,
+          "result": "ok"
+        },
+        {
+          "seq": 16,
+          "entry": "vault.info",
+          "durationMs": 13973.655,
+          "result": "ok"
+        },
+        {
+          "seq": 25,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 22531.748,
+          "result": "ok"
+        },
+        {
+          "seq": 24,
+          "entry": "notes.list",
+          "durationMs": 12551.47,
+          "result": "ok"
+        },
+        {
+          "seq": 29,
+          "entry": "notes.tags",
+          "durationMs": 6284.559,
+          "result": "ok"
+        },
+        {
+          "seq": 31,
+          "entry": "notes.list",
+          "durationMs": 13072.975,
+          "result": "ok"
+        },
+        {
+          "seq": 37,
+          "entry": "notes.save",
+          "durationMs": 38280.24,
+          "result": "ok"
+        },
+        {
+          "seq": 34,
+          "entry": "vault.info",
+          "durationMs": 14079.567,
+          "result": "ok"
+        },
+        {
+          "seq": 35,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 23944.154,
+          "result": "ok"
+        },
+        {
+          "seq": 38,
+          "entry": "vault.info",
+          "durationMs": 14163.773,
+          "result": "ok"
+        },
+        {
+          "seq": 39,
+          "entry": "notes.list",
+          "durationMs": 13096.085,
+          "result": "ok"
+        },
+        {
+          "seq": 41,
+          "entry": "notes.tags",
+          "durationMs": 6524.811,
+          "result": "ok"
+        },
+        {
+          "seq": 42,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 23310.077,
+          "result": "ok"
+        },
+        {
+          "seq": 48,
+          "entry": "notes.list",
+          "durationMs": 13172.825,
+          "result": "ok"
+        },
+        {
+          "seq": 49,
+          "entry": "vault.info",
+          "durationMs": 13749.844,
+          "result": "ok"
+        }
+      ],
+      "engineIntervalsOver500Ms": [
+        14222.125,
+        12468.664,
+        22971.837,
+        6234.143,
+        36619.388,
+        12571.221,
+        6380.35,
+        13085.021,
+        38037.674,
+        57147.685,
+        13199.587,
+        13862.979
+      ],
+      "limits": [
+        {
+          "name": "read",
+          "limit": 90000
+        },
+        {
+          "name": "mount",
+          "limit": 60000
+        },
+        {
+          "name": "save",
+          "limit": 60000
+        },
+        {
+          "name": "readback",
+          "limit": 65000
+        }
+      ],
+      "decisions": [
+        {
+          "name": "read",
+          "ms": 55574.464499999995,
+          "status": "ok"
+        },
+        {
+          "name": "mount",
+          "ms": 6988.593900000007,
+          "status": "ok"
+        },
+        {
+          "name": "save",
+          "ms": 49824.2877,
+          "status": "ok"
+        },
+        {
+          "name": "readback",
+          "ms": 65013.45939999999,
+          "status": "timeout",
+          "reason": "editor-readback"
+        }
+      ],
+      "peakRssBySampleProcess": {
+        "setup.seed": 658432000,
+        "editor.key": 208150528,
+        "editor.persist": 218304512,
+        "editor.terminal": null
+      },
+      "inputSamplesMs": []
+    },
+    {
+      "id": "e2-new192-20261227T082512857Z-94cd44d6",
+      "host": "eaf77a8f0721458a7ca35e93f997f8292010f5ab",
+      "eventsSha256": "3eb28065372b6ac7fda34cc4f1a3ca5f609de0356b92292a49b4e1fe42b351db",
+      "input": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "driver": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+      "state": "failed",
+      "keys": {
+        "attempts": 20,
+        "success": 0,
+        "ms": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "failed": 20,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "readbackWallMs": 84404.0,
+      "requestsOver500Ms": [
+        {
+          "seq": 14,
+          "entry": "notes.list",
+          "durationMs": 13115.161,
+          "result": "ok"
+        },
+        {
+          "seq": 17,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 23139.251,
+          "result": "ok"
+        },
+        {
+          "seq": 27,
+          "entry": "notes.list",
+          "durationMs": 12603.586,
+          "result": "ok"
+        },
+        {
+          "seq": 30,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 22827.957,
+          "result": "ok"
+        },
+        {
+          "seq": 43,
+          "entry": "notes.list",
+          "durationMs": 12814.943,
+          "result": "ok"
+        },
+        {
+          "seq": 57,
+          "entry": "notes.list",
+          "durationMs": 12782.897,
+          "result": "ok"
+        },
+        {
+          "seq": 46,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 22469.463,
+          "result": "ok"
+        }
+      ],
+      "engineIntervalsOver500Ms": [
+        13206.084,
+        23180.656,
+        35496.64,
+        12938.376,
+        12846.091,
+        22548.164
+      ],
+      "limits": [
+        {
+          "name": "read",
+          "limit": 90000
+        },
+        {
+          "name": "mount",
+          "limit": 60000
+        },
+        {
+          "name": "save",
+          "limit": 60000
+        },
+        {
+          "name": "readback",
+          "limit": 65000
+        }
+      ],
+      "decisions": [
+        {
+          "name": "read",
+          "ms": 614.3002999999953,
+          "status": "ok"
+        },
+        {
+          "name": "mount",
+          "ms": 316.86269999999786,
+          "status": "ok"
+        },
+        {
+          "name": "save",
+          "ms": 429.1457999999984,
+          "status": "ok"
+        },
+        {
+          "name": "readback",
+          "ms": 65005.29749999999,
+          "status": "timeout",
+          "reason": "editor-readback"
+        }
+      ],
+      "peakRssBySampleProcess": {
+        "setup.seed": 648433664,
+        "editor.key": 205750272,
+        "editor.persist": 205750272,
+        "editor.terminal": null
+      },
+      "inputSamplesMs": []
+    },
+    {
+      "id": "o195-20261227T082937990Z-26a3f936",
+      "host": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "eventsSha256": "d2428dddfd534e33c6465740416f8701b7b38a98ecc87c027fe369fceb2bac43",
+      "input": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "driver": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+      "state": "failed",
+      "keys": {
+        "attempts": 20,
+        "success": 0,
+        "ms": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "max": null
+        },
+        "failed": 20,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "readbackWallMs": 76078.0,
+      "requestsOver500Ms": [
+        {
+          "seq": 7,
+          "entry": "vault.info",
+          "durationMs": 9594.017,
+          "result": "ok"
+        },
+        {
+          "seq": 12,
+          "entry": "notes.list",
+          "durationMs": 8679.144,
+          "result": "ok"
+        },
+        {
+          "seq": 15,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 15662.657,
+          "result": "ok"
+        },
+        {
+          "seq": 16,
+          "entry": "vault.info",
+          "durationMs": 9380.069,
+          "result": "ok"
+        },
+        {
+          "seq": 24,
+          "entry": "notes.list",
+          "durationMs": 9954.145,
+          "result": "ok"
+        },
+        {
+          "seq": 14,
+          "entry": "notes.tags",
+          "durationMs": 4393.92,
+          "result": "ok"
+        },
+        {
+          "seq": 26,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 16396.89,
+          "result": "ok"
+        },
+        {
+          "seq": 29,
+          "entry": "notes.tags",
+          "durationMs": 4329.908,
+          "result": "ok"
+        },
+        {
+          "seq": 31,
+          "entry": "notes.list",
+          "durationMs": 9906.908,
+          "result": "ok"
+        },
+        {
+          "seq": 36,
+          "entry": "notes.save",
+          "durationMs": 9886.412,
+          "result": "ok"
+        },
+        {
+          "seq": 34,
+          "entry": "vault.info",
+          "durationMs": 9552.544,
+          "result": "ok"
+        },
+        {
+          "seq": 37,
+          "entry": "vault.info",
+          "durationMs": 9773.051,
+          "result": "ok"
+        },
+        {
+          "seq": 38,
+          "entry": "notes.list",
+          "durationMs": 9018.271,
+          "result": "ok"
+        },
+        {
+          "seq": 40,
+          "entry": "notes.tags",
+          "durationMs": 4431.558,
+          "result": "ok"
+        },
+        {
+          "seq": 41,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 16657.932,
+          "result": "ok"
+        },
+        {
+          "seq": 47,
+          "entry": "notes.list",
+          "durationMs": 8662.99,
+          "result": "ok"
+        },
+        {
+          "seq": 48,
+          "entry": "vault.info",
+          "durationMs": 9824.399,
+          "result": "ok"
+        },
+        {
+          "seq": 55,
+          "entry": "notes.list",
+          "durationMs": 8433.225,
+          "result": "ok"
+        },
+        {
+          "seq": 49,
+          "entry": "notes.list",
+          "durationMs": 8882.939,
+          "result": "ok"
+        }
+      ],
+      "engineIntervalsOver500Ms": [
+        9668.434,
+        8707.245,
+        15677.467,
+        9403.635,
+        14386.352,
+        16450.06,
+        4380.55,
+        9930.18,
+        9666.388,
+        39930.584,
+        8689.44,
+        9968.542,
+        17439.016
+      ],
+      "limits": [
+        {
+          "name": "read",
+          "limit": 90000
+        },
+        {
+          "name": "mount",
+          "limit": 60000
+        },
+        {
+          "name": "save",
+          "limit": 60000
+        },
+        {
+          "name": "readback",
+          "limit": 65000
+        }
+      ],
+      "decisions": [
+        {
+          "name": "read",
+          "ms": 44706.5895,
+          "status": "ok"
+        },
+        {
+          "name": "mount",
+          "ms": 658.1563000000024,
+          "status": "ok"
+        },
+        {
+          "name": "save",
+          "ms": 18015.557100000005,
+          "status": "ok"
+        },
+        {
+          "name": "readback",
+          "ms": 65013.10849999997,
+          "status": "timeout",
+          "reason": "editor-readback"
+        }
+      ],
+      "peakRssBySampleProcess": {
+        "setup.seed": 602722304,
+        "editor.key": 207011840,
+        "editor.persist": 207011840,
+        "editor.terminal": null
+      },
+      "inputSamplesMs": []
+    },
+    {
+      "id": "n195-20261227T083309281Z-7d1d52f8",
+      "host": "eaf77a8f0721458a7ca35e93f997f8292010f5ab",
+      "eventsSha256": "dd82b04ee539727e6d8727dbf6ae34ddcf0b131006ac4bd0c2e44419c5b1290a",
+      "input": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "driver": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+      "state": "complete",
+      "keys": {
+        "attempts": 20,
+        "success": 20,
+        "ms": {
+          "n": 20,
+          "min": 2.399999976158142,
+          "p50": 2.899999976158142,
+          "p95": 4.299999952316284,
+          "max": 11.799999952316284
+        },
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "readbackWallMs": 48524.0,
+      "requestsOver500Ms": [
+        {
+          "seq": 14,
+          "entry": "notes.list",
+          "durationMs": 8013.641,
+          "result": "ok"
+        },
+        {
+          "seq": 17,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 15473.385,
+          "result": "ok"
+        },
+        {
+          "seq": 27,
+          "entry": "notes.list",
+          "durationMs": 8130.659,
+          "result": "ok"
+        },
+        {
+          "seq": 30,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 15160.986,
+          "result": "ok"
+        },
+        {
+          "seq": 36,
+          "entry": "notes.list",
+          "durationMs": 9700.944,
+          "result": "ok"
+        },
+        {
+          "seq": 39,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 15213.614,
+          "result": "ok"
+        }
+      ],
+      "engineIntervalsOver500Ms": [
+        8087.438,
+        15496.119,
+        23358.291,
+        9792.003,
+        15317.636
+      ],
+      "limits": [
+        {
+          "name": "read",
+          "limit": 90000
+        },
+        {
+          "name": "mount",
+          "limit": 60000
+        },
+        {
+          "name": "save",
+          "limit": 60000
+        },
+        {
+          "name": "readback",
+          "limit": 65000
+        }
+      ],
+      "decisions": [
+        {
+          "name": "read",
+          "ms": 716.0408000000025,
+          "status": "ok"
+        },
+        {
+          "name": "mount",
+          "ms": 292.28269999999975,
+          "status": "ok"
+        },
+        {
+          "name": "save",
+          "ms": 442.0120999999999,
+          "status": "ok"
+        },
+        {
+          "name": "readback",
+          "ms": 48551.05169999998,
+          "status": "ok"
+        }
+      ],
+      "peakRssBySampleProcess": {
+        "setup.seed": 618868736,
+        "editor.key": 213315584,
+        "editor.persist": 213315584,
+        "editor.terminal": 618868736
+      },
+      "inputSamplesMs": [
+        11.799999952316284,
+        4,
+        3.1999999284744263,
+        4.299999952316284,
+        3.4000000953674316,
+        3.299999952316284,
+        3.5999999046325684,
+        3,
+        2.899999976158142,
+        3.5999999046325684,
+        3.0999999046325684,
+        2.600000023841858,
+        2.5,
+        2.399999976158142,
+        2.5,
+        2.399999976158142,
+        2.799999952316284,
+        2.899999976158142,
+        2.600000023841858,
+        2.5
+      ]
+    },
+    {
+      "id": "o196-20261227T083532900Z-8d91e0a8",
+      "host": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "eventsSha256": "26539c2bd16ab2c111f3f64d5793a6eb1f019b5af7e2c0da8d6666dbc2f5ce4d",
+      "input": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "driver": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+      "state": "complete",
+      "keys": {
+        "attempts": 20,
+        "success": 20,
+        "ms": {
+          "n": 20,
+          "min": 2.3000000715255737,
+          "p50": 3,
+          "p95": 4.5,
+          "max": 9.5
+        },
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "readbackWallMs": 57986.0,
+      "requestsOver500Ms": [
+        {
+          "seq": 7,
+          "entry": "vault.info",
+          "durationMs": 8827.179,
+          "result": "ok"
+        },
+        {
+          "seq": 12,
+          "entry": "notes.list",
+          "durationMs": 9069.98,
+          "result": "ok"
+        },
+        {
+          "seq": 14,
+          "entry": "notes.tags",
+          "durationMs": 3917.563,
+          "result": "ok"
+        },
+        {
+          "seq": 15,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 14802.117,
+          "result": "ok"
+        },
+        {
+          "seq": 16,
+          "entry": "vault.info",
+          "durationMs": 8386.424,
+          "result": "ok"
+        },
+        {
+          "seq": 24,
+          "entry": "notes.list",
+          "durationMs": 7556.526,
+          "result": "ok"
+        },
+        {
+          "seq": 26,
+          "entry": "notes.tags",
+          "durationMs": 3679.356,
+          "result": "ok"
+        },
+        {
+          "seq": 27,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 15986.152,
+          "result": "ok"
+        },
+        {
+          "seq": 31,
+          "entry": "notes.list",
+          "durationMs": 7944.196,
+          "result": "ok"
+        },
+        {
+          "seq": 36,
+          "entry": "notes.save",
+          "durationMs": 9374.758,
+          "result": "ok"
+        },
+        {
+          "seq": 34,
+          "entry": "vault.info",
+          "durationMs": 8908.612,
+          "result": "ok"
+        },
+        {
+          "seq": 37,
+          "entry": "vault.info",
+          "durationMs": 10196.503,
+          "result": "ok"
+        },
+        {
+          "seq": 38,
+          "entry": "notes.list",
+          "durationMs": 7872.697,
+          "result": "ok"
+        },
+        {
+          "seq": 40,
+          "entry": "notes.tags",
+          "durationMs": 4160.163,
+          "result": "ok"
+        },
+        {
+          "seq": 41,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 16021.577,
+          "result": "ok"
+        },
+        {
+          "seq": 47,
+          "entry": "notes.list",
+          "durationMs": 7994.559,
+          "result": "ok"
+        },
+        {
+          "seq": 49,
+          "entry": "notes.list",
+          "durationMs": 7596.349,
+          "result": "ok"
+        },
+        {
+          "seq": 51,
+          "entry": "notes.tags",
+          "durationMs": 3896.339,
+          "result": "ok"
+        },
+        {
+          "seq": 48,
+          "entry": "vault.info",
+          "durationMs": 8545.928,
+          "result": "ok"
+        }
+      ],
+      "engineIntervalsOver500Ms": [
+        8875.391,
+        13021.958,
+        14811.865,
+        8419.944,
+        11296.94,
+        15998.649,
+        7956.614,
+        9147.735,
+        38322.191,
+        8130.933,
+        20103.294
+      ],
+      "limits": [
+        {
+          "name": "read",
+          "limit": 90000
+        },
+        {
+          "name": "mount",
+          "limit": 60000
+        },
+        {
+          "name": "save",
+          "limit": 60000
+        },
+        {
+          "name": "readback",
+          "limit": 65000
+        }
+      ],
+      "decisions": [
+        {
+          "name": "read",
+          "ms": 35851.1689,
+          "status": "ok"
+        },
+        {
+          "name": "mount",
+          "ms": 608.5176999999967,
+          "status": "ok"
+        },
+        {
+          "name": "save",
+          "ms": 15681.154900000009,
+          "status": "ok"
+        },
+        {
+          "name": "readback",
+          "ms": 58000.06580000001,
+          "status": "ok"
+        }
+      ],
+      "peakRssBySampleProcess": {
+        "setup.seed": 581816320,
+        "editor.key": 207867904,
+        "editor.persist": 207867904,
+        "editor.terminal": 581816320
+      },
+      "inputSamplesMs": [
+        9.5,
+        4.5,
+        3.5,
+        3.100000023841858,
+        3.0999999046325684,
+        3,
+        3.8000000715255737,
+        2.8000000715255737,
+        3,
+        2.899999976158142,
+        2.700000047683716,
+        3.3000000715255737,
+        2.5,
+        2.5,
+        2.5,
+        3.3000000715255737,
+        3.100000023841858,
+        2.3000000715255737,
+        2.5999999046325684,
+        3.100000023841858
+      ]
+    },
+    {
+      "id": "n196-20261227T083842453Z-a9513126",
+      "host": "eaf77a8f0721458a7ca35e93f997f8292010f5ab",
+      "eventsSha256": "66c7e7f63b1f1aff8b1b18e87759796158804d299f3e4813a660f4a1374323a2",
+      "input": {
+        "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+        "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+        "diskBytes": 1011733,
+        "diskFiles": 12000
+      },
+      "driver": "90f344e47e1fa9aaeaed89058f9639559a125b90f608db6833f5a1a936c6398e",
+      "state": "complete",
+      "keys": {
+        "attempts": 20,
+        "success": 20,
+        "ms": {
+          "n": 20,
+          "min": 2.8000000715255737,
+          "p50": 3.600000023841858,
+          "p95": 7.100000023841858,
+          "max": 14.5
+        },
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "readbackWallMs": 44327.0,
+      "requestsOver500Ms": [
+        {
+          "seq": 14,
+          "entry": "notes.list",
+          "durationMs": 8656.794,
+          "result": "ok"
+        },
+        {
+          "seq": 17,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 16649.605,
+          "result": "ok"
+        },
+        {
+          "seq": 25,
+          "entry": "notes.save",
+          "durationMs": 1153.047,
+          "result": "ok"
+        },
+        {
+          "seq": 27,
+          "entry": "notes.list",
+          "durationMs": 7988.363,
+          "result": "ok"
+        },
+        {
+          "seq": 30,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 14507.873,
+          "result": "ok"
+        },
+        {
+          "seq": 36,
+          "entry": "notes.list",
+          "durationMs": 7508.568,
+          "result": "ok"
+        },
+        {
+          "seq": 39,
+          "entry": "vault.indexSnapshot",
+          "durationMs": 13915.368,
+          "result": "ok"
+        }
+      ],
+      "engineIntervalsOver500Ms": [
+        8762.12,
+        16666.704,
+        713.106,
+        22568.279,
+        21553.975
+      ],
+      "limits": [
+        {
+          "name": "read",
+          "limit": 90000
+        },
+        {
+          "name": "mount",
+          "limit": 60000
+        },
+        {
+          "name": "save",
+          "limit": 60000
+        },
+        {
+          "name": "readback",
+          "limit": 65000
+        }
+      ],
+      "decisions": [
+        {
+          "name": "read",
+          "ms": 479.35869999999704,
+          "status": "ok"
+        },
+        {
+          "name": "mount",
+          "ms": 769.9300000000003,
+          "status": "ok"
+        },
+        {
+          "name": "save",
+          "ms": 1196.7612000000008,
+          "status": "ok"
+        },
+        {
+          "name": "readback",
+          "ms": 44334.4292,
+          "status": "ok"
+        }
+      ],
+      "peakRssBySampleProcess": {
+        "setup.seed": 623407104,
+        "editor.key": 216084480,
+        "editor.persist": 216084480,
+        "editor.terminal": 623407104
+      },
+      "inputSamplesMs": [
+        14.5,
+        7.100000023841858,
+        5.300000071525574,
+        5.899999976158142,
+        4.5,
+        3.4000000953674316,
+        3.5,
+        3.1999999284744263,
+        3.6999999284744263,
+        3.200000047683716,
+        3.700000047683716,
+        3.799999952316284,
+        2.899999976158142,
+        2.8000000715255737,
+        3.600000023841858,
+        3.799999952316284,
+        3.3000000715255737,
+        3.6999999284744263,
+        3.5,
+        2.899999976158142
+      ]
+    }
+  ]
+}

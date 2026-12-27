@@ -1,5 +1,17 @@
 # 工作台开发交接
 
+## 2026-12-27 16:41 · A01 长文同条件回读与 A23 四分片清点
+
+整合线 `eaf77a8f0`。Windows [基线](source/windows-e2-hot-ops-81ed9dc1d.json)补齐旧端长文，[三次对照](source/windows-l3-typing-eaf77a8f0.json)仅两级目录同时按时通过。输入 p95 旧 4.5、新 7.1 ms，保留深目录回读超时。A01 只确认采样。[分片清点](source/windows-discovery-eaf77a8f0.json)覆盖 263 文件 1606 项，未执行全套。16:33 远端 101 分支、23 标签，main 两端仍为 e39ebed98，未触发 Actions。
+
+继续验证受邀 Web 的万条索引快照首筛，检查保存回读、动态授权、外部移除和连接失效。B 图谱八组外观待合入实测。A12 检索与监听超限、A14 入口、E3、跨 Change 和同版终验仍开放。
+
+## 2026-12-27 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+整合线 `eaf77a8f0`。[398 个已合入来源](source/delivery-branches-20261226.tsv)中 371 个直接为第二父提交，27 个由第二父提交包含。`fd8b96cb9` 合并时写树命令遇到 Git 临时索引锁。已核对父提交 `d81efa55e`、`132486fac`，相对第一父提交只改一份用例，文件对象与第二父提交一致，索引干净，未删锁。
+
+[Windows 工作台 10 项](source/windows-journeys-42f069a1e.json)和[目录包看板](source/windows-journeys-packaged-42f069a1e.json)通过。另核[实际宽高](source/windows-journeys-eaf77a8f0.json)。[旧清单首败 4 项与修正后 63 项检查](source/windows-unit-42f069a1e.json)分开登记。整合线尚未推送，本轮未触发 Actions。旧版长文与同驱动整合线复测在进行，随后继续 A23 根类型检查和四分片核对。性能缺口、全量同版、主线合并及正式发行仍开放。
+
 ## 2026-12-27 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
 
 整合线 `4387bc1c4`。15:44 远端只读复核 101 头、23 标签，主线两端仍在 `e39ebed98`。当前[分支表](source/delivery-branches-20261226.tsv) 390 个来源，363 个直接第二父提交，27 个由第二父提交包含。整合分支另有远端检查点 `51ccc1169`，不覆盖其设计文档。未推送或启动 Actions。

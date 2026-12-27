@@ -73,3 +73,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
 [同库提交、纯推送和同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7f80b880d.json)通过。纯推送只发送已提交历史，随后仅同步一份独立文稿，核对两端 HEAD、文件和暂存。恢复临时排除规则后各项范围默认仍关闭，全部勾选后取消无回执。第二客户端制造分叉，冲突取消后确认工作区、暂存和两端历史。初次预览的索引观察副作用见 [Git 对照](../../2026-12-22-workbench-delivery-program/source/windows-index-observer-8923493b8.json)。
+
+## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+[工作台 3 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)和[引擎 3 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-42f069a1e.json)通过。合成 bare 拒收后解除限制，再回查仍没有新分支。另一组真实写入后丢弃响应，将合成远端引用退到原提交的父提交。回查给出原回执，新位置保持不变。两次业务批准完全一致，未重新发送。HTTP 回环端返回 401，预览返回 GIT_AUTH_FAILED，未请求推送，HEAD、暂存与原稿未变。

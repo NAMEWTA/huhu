@@ -1,0 +1,59 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v191-push",
+      "sha256": "ce5606681bab3756dd8cdb2f3244c56d4444a25b0e35ffd8eb8715674b2d1f7a",
+      "file": "plugins/versioning/test/push-head-authority.engine.test.ts",
+      "commit": "42f069a1e0f03498a99b886051cbdbdf4b484e50",
+      "blob": "b9521adf8d76bb7c169e1b63431e89a5de49e8ae",
+      "counts": {
+        "passed": 3
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c192-pre",
+      "sha256": "b512c083f12ad5747e20ccb6c03b2fa487512d3ff080a73745bddd398380e4d6",
+      "commit": "54900ded7fa6a39b6525020a091f62e93714e608",
+      "command": "node --test --test-concurrency=1 scripts/check-candidate-report.test.mjs",
+      "status": "failed",
+      "summary": "24 passed, 4 failed. The original reporter now lists eight package cases, seven stock."
+    },
+    {
+      "label": "c192-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "42f069a1e0f03498a99b886051cbdbdf4b484e50",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/knowledge/explorer-keyboard.spec.ts tests/e2e/workflows/task-reference-revoke.spec.ts tests/e2e/workflows/versioning-write-receipt.spec.ts tests/e2e/helpers/dashboard-card-settings.ts tests/e2e/workflows/versioning-ux11.spec.ts scripts/check-candidate-report.mjs scripts/check-candidate-report.test.mjs scripts/run-release-credentials.mjs tests/e2e/packaged/packaged.spec.ts tests/e2e/workflows/b15-dashboard-card-settings.spec.ts tests/e2e/workflows/dashboard-appearance-package.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c192-format",
+      "sha256": "d73bfd5a5accf3f36cf2f37ca4248bb6a09957bfb142bbf69f2805cb41d74863",
+      "commit": "42f069a1e0f03498a99b886051cbdbdf4b484e50",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/knowledge/explorer-keyboard.spec.ts tests/e2e/workflows/task-reference-revoke.spec.ts tests/e2e/workflows/versioning-write-receipt.spec.ts tests/e2e/helpers/dashboard-card-settings.ts tests/e2e/workflows/versioning-ux11.spec.ts scripts/check-candidate-report.mjs scripts/check-candidate-report.test.mjs scripts/run-release-credentials.mjs tests/e2e/packaged/packaged.spec.ts tests/e2e/workflows/b15-dashboard-card-settings.spec.ts tests/e2e/workflows/dashboard-appearance-package.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c192-size",
+      "sha256": "2c49f5a1d3942ef20834dd6535151a4a559cdaefd16192807bfa3bca16ab278f",
+      "commit": "42f069a1e0f03498a99b886051cbdbdf4b484e50",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c192-report",
+      "sha256": "002bb77d721c3aa369040fe3f63c625ac6c315538847c58105bf480ce7962765",
+      "commit": "42f069a1e0f03498a99b886051cbdbdf4b484e50",
+      "command": "node --test --test-concurrency=1 scripts/check-candidate-report.test.mjs scripts/check-candidate-report-dashboard.test.mjs scripts/check-release-workflow.test.mjs",
+      "status": "passed",
+      "summary": "63 passed, 0 failed, 0 skipped"
+    }
+  ]
+}

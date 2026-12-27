@@ -1,0 +1,168 @@
+{
+  "commit": "42f069a1e0f03498a99b886051cbdbdf4b484e50",
+  "build": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w186-selection",
+      "stats": {
+        "startTime": "2026-12-27T08:16:33.624Z",
+        "duration": 28369.459999999992,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "81bbda7fb5f44a5aa938cfc6375d58e7411a9efaddc78dda8b7ae78aaa2af607",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "ba3e6a7513da2e137dc1349ceb1c9ec386838d5b",
+          "line": 430,
+          "name": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+          "result": "passed",
+          "ms": 10124,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "ba3e6a7513da2e137dc1349ceb1c9ec386838d5b",
+          "line": 986,
+          "name": "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位，选区回查中撤权拒绝整批",
+          "result": "passed",
+          "ms": 16607,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w187-links",
+      "stats": {
+        "startTime": "2026-12-27T08:17:03.719Z",
+        "duration": 10568.742,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "e7f71e6b34efcf10cf060ded2e0ac7f820e72760c3d9a125552d4833b26ca4d9",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/task-reference-revoke.spec.ts",
+          "specBlob": "395bcf9bcf57a84b04346f547e5573f7c425d1ca",
+          "line": 14,
+          "name": "B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正文和相关资源只保留获准候选",
+          "result": "passed",
+          "ms": 9430,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w188-push",
+      "stats": {
+        "startTime": "2026-12-27T08:17:34.597Z",
+        "duration": 21633.079999999998,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "a58557dc737f792c4fd22385f31883e5c19af362f6a0994a282ddcb2cdbe9a91",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "f0ece9bf34c97cfd0fc4e590e886a161012d0278",
+          "line": 390,
+          "name": "B04 纯推送远端拒收后只查原意图",
+          "result": "passed",
+          "ms": 8703,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "f0ece9bf34c97cfd0fc4e590e886a161012d0278",
+          "line": 390,
+          "name": "B04 纯推送远端已写入后丢失回执只查原意图",
+          "result": "passed",
+          "ms": 7863,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "f0ece9bf34c97cfd0fc4e590e886a161012d0278",
+          "line": 478,
+          "name": "B04 纯推送预览遇到远端认证失败，保留本地内容且不进入发送",
+          "result": "passed",
+          "ms": 4021,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w189-commit",
+      "stats": {
+        "startTime": "2026-12-27T08:17:15.949Z",
+        "duration": 17049.897999999997,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "042c7bfd3b366082e8d22f5ca7dcbf038358fe222cd432a5bb6c52451e7473ee",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-write-receipt.spec.ts",
+          "specBlob": "0c36f5380ca8ea198285131c72f231601221047e",
+          "line": 107,
+          "name": "B03 真实提交后断线，自动回查也中断时保留说明，手动只查原提交一次",
+          "result": "passed",
+          "ms": 9710,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-write-receipt.spec.ts",
+          "specBlob": "0c36f5380ca8ea198285131c72f231601221047e",
+          "line": 182,
+          "name": "B03 受邀 Web 确认提交后、请求到达前撤权，旧请求被拒且 HEAD、暂存与工作区不变",
+          "result": "passed",
+          "ms": 6434,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w190-cards",
+      "stats": {
+        "startTime": "2026-12-27T08:17:57.830Z",
+        "duration": 23413.266,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "baff0d92b8822cf653d657d64ba5a11081892627cbed9e5bd94b947d32ef08b9",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "8c39d87fcdc03970bdd1a228a96fdc85731fc2bb",
+          "line": 692,
+          "name": "B15 关窗确认期间另一端保存整板，保留草稿和未结算笔记，采用最新后再关闭",
+          "result": "passed",
+          "ms": 5066,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/b15-dashboard-card-settings.spec.ts",
+          "specBlob": "29562c5f3a4a24a65d880c71ba2e0964fa128d14",
+          "line": 6,
+          "name": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+          "result": "passed",
+          "ms": 17118,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

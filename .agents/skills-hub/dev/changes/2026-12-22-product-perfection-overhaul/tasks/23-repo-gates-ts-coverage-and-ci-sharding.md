@@ -19,7 +19,7 @@
 ## 验收
 - [ ] Lead 串行执行 `pnpm typecheck`（覆盖 `tests/**`、`apps/desktop/test/**`、`scripts/*.ts`、`apps/server` 及插件 `engine/ui`）全绿。
 - [ ] 行数 ratchet 门禁与全部合并校验脚本（含 `check-plugin-manifests`、`check-css-classes`、`check-asar-contents`、`check:ok-css`）正态全绿、负向违规夹具 100% 拦截；确认口径 S 下原 28 个 >950 LF 文件全部拆解达标。
-- [ ] `.github/workflows/ci.yml` 与 `release.yml` 语法及分片配置通过核查（`macos-26` 对齐、E2E 4 分片完整覆盖无漏 spec、`check-asar-contents` 接入发版），保留 Windows/macOS/Linux 三平台安装包与 Linux 服务端全部交付物。
+- [x] `.github/workflows/ci.yml` 与 `release.yml` 语法及分片配置通过核查（`macos-26` 对齐、E2E 4 分片完整覆盖无漏 spec、`check-asar-contents` 接入发版），保留 Windows/macOS/Linux 三平台安装包与 Linux 服务端全部交付物。
 
 ## 验证入口
 - 实施者运行新增门禁脚本与负向违规夹具单测。

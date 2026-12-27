@@ -1,0 +1,52 @@
+{
+  "sha": "eaf77a8f0721458a7ca35e93f997f8292010f5ab",
+  "platform": "Windows x64",
+  "workflows": [
+    {
+      "name": "ci",
+      "digest": "2af1667930792f8c3bbd892f9552a069f7370137a0b39e3dddc46fcb75710cc0",
+      "jobs": [
+        "verify",
+        "e2e-coverage",
+        "test-vendor"
+      ]
+    },
+    {
+      "name": "release",
+      "digest": "91f1b566ac23efe0dca155365633de30db69980854f7818936f512257653ebd0",
+      "jobs": [
+        "package",
+        "linux-server",
+        "release"
+      ]
+    }
+  ],
+  "scope": "Playwright --list only, workers=1, no tests executed. Disjoint file assignment and full case identity equality by e2e-shards.mjs.",
+  "all": {
+    "specs": 263,
+    "tests": 1606,
+    "sha256": "8c2412caed1e18bfa4254a77ccea0ca1ca9c91e402e65a3e8ff4d61a68256e61"
+  },
+  "shards": [
+    {
+      "specs": 66,
+      "tests": 284,
+      "sha256": "2558c52dc32a7ed3cc55a096b676957971805279bb62b20c79bc4efb06ddaab0"
+    },
+    {
+      "specs": 66,
+      "tests": 434,
+      "sha256": "efb536a9c7e6009ad9b691e00483a5a48fdeefc00a1e1312061be729371372fc"
+    },
+    {
+      "specs": 65,
+      "tests": 511,
+      "sha256": "9efd1cd1941e707fd798db4d3ce02b655e86cfd126add7c244584f15e7939ddb"
+    },
+    {
+      "specs": 66,
+      "tests": 377,
+      "sha256": "cca3228a5892e5b169182361025e9c590d66b8b826f4b1c89e884307d0a2560a"
+    }
+  ]
+}

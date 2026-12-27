@@ -49,3 +49,7 @@
 ## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
 
 [受邀 Web 验证](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)通过。编辑中撤销、送达前撤销返回 401、落盘后延迟返回 200，核对同库不同主体、新标题和筛选草稿、修订、布局及磁盘字节。新主体凭证独立签发，原密钥不复活。
+
+## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+[桌面、Web 与关窗冲突](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)和[Windows 非发布包](../../2026-12-22-workbench-delivery-program/source/windows-journeys-packaged-42f069a1e.json)通过。编辑两张原有卡片后移除概览，取消后整板未改。重做两项编辑，仅一次整板保存，刷新并重开两卡读回。独立关窗用例由另一端制造修订冲突，保留看板草稿和未结算笔记。 独立审查指出只核宽度可能漏掉窗口限高，8f5ba26df 同时核实宽高。1280×900、390×568 和 320×568 见[工作台复测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eaf77a8f0.json)、[实包复测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-packaged-eaf77a8f0.json)和[检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-eaf77a8f0.json)。

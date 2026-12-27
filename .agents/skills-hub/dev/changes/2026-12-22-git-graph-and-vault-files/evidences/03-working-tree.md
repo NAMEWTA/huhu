@@ -58,3 +58,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
 [新组合检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-00ae2c7c5.json)扩展单文件取消再暂存和成功同步独立文件。[首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-00ae2c7c5.json)在预览后发现 index 摘要变化。用隔离仓库复现相同字节写回但 mtime 改变，[Git 原生对照](../../2026-12-22-workbench-delivery-program/source/windows-index-observer-8923493b8.json)验证单独 `--no-optional-locks diff` 会刷新缓存而 `-c diff.autoRefreshIndex=false` 不会。7cdb8f433 与生产读取策略对齐，每次读取都比对索引原件，保留所有工作区、引用和暂存断言。[静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-8923493b8.json)。 [交叉操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7f80b880d.json)通过。切父核对改名，切 HomeCLI 后目标不变。取消暂存再暂存，只提交已确认版本，保留同路径新编辑。回读本地和 bare 引用、文件及暂存。
+
+## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
+
+[断线和撤权两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)通过。真实提交成功后丢弃响应，第一次自动回查也断开。未决期间保留说明，不能再提交。显式以原意图回查同一操作，核对只新增一个提交、原父提交、暂存版本、工作文件和未跟踪稿。受邀 Web 在确认后、送到宿主前撤销访问，原请求被拒，HEAD、暂存区及工作区不变。此项不代表已在引擎内部落盘瞬间撤权。
