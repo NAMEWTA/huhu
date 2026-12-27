@@ -64,6 +64,7 @@ const skill = {
 type Call = { capability: string; input: Record<string, unknown> };
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
+let socket: WebSocket;
 let calls: Call[];
 let handlers: Record<string, (input: Record<string, unknown>) => Response | Promise<Response>>;
 let paneWidth = 1000;
@@ -93,6 +94,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "WebSocket",
     class {
+      constructor() {
+        socket = this as unknown as WebSocket;
+      }
       close() {}
     },
   );
@@ -280,6 +284,25 @@ test("核心记忆保留证据与省略提示，去掉技术预算面板", async
   expect(container.querySelector("details, progress")).toBeNull();
 });
 
+async function mountWiki(writable: boolean) {
+  await act(async () =>
+    root.render(
+      wrap(
+        <KnowledgeWiki
+          writable={writable}
+          selectedFile={null}
+          pageId={null}
+          select={vi.fn()}
+          project=""
+          setProject={vi.fn()}
+          open={vi.fn()}
+        />,
+        writable,
+      ),
+    ),
+  );
+}
+
 test("Wiki 构建记录保留来源和更新时间，不展示内部编号", async () => {
   const build = {
     occurrenceId: "private-wiki-run",
@@ -290,27 +313,69 @@ test("Wiki 构建记录保留来源和更新时间，不展示内部编号", asy
   };
   handlers["wiki.status"] = () => ok({ lastSuccessful: build, latestAttempt: build });
   handlers["wiki.pages"] = () => ok({ pages: [] });
-  await act(async () =>
-    root.render(
-      wrap(
-        <KnowledgeWiki
-          writable={false}
-          selectedFile={null}
-          pageId={null}
-          select={vi.fn()}
-          project=""
-          setProject={vi.fn()}
-          open={vi.fn()}
-        />,
-      ),
-    ),
-  );
+  await mountWiki(false);
   await waitFor(() => expect(container.textContent).toContain("12月17日 00:09"));
   await click(named("构建状态")!);
   await waitFor(() => expect(container.textContent).toContain("期望来源"));
   expect(container.textContent).toContain("构建记录");
   expect(container.textContent).not.toMatch(/技术详情|private-wiki-run/);
   expect(container.querySelector("details")).toBeNull();
+});
+
+test("M09a Wiki 文件事件先于发布回执，构建完成后按自动化发生回读阶段和目录", async () => {
+  const occurrenceId = "00000000-0000-4000-8000-00000000009a";
+  const planId = "wiki-plan";
+  const build = {
+    occurrenceId,
+    freshness: { checkedAt: "2026-12-16T16:09:00Z" },
+    manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 },
+  };
+  const running = { ...build, state: "running", coverage: { state: "unknown", gaps: [] } };
+  const published = { ...build, state: "success", coverage: { state: "complete" } };
+  const page = {
+    id: "wiki-aaaa1",
+    title: "铜湾",
+    category: "entity",
+    freshness: { state: "current" },
+    gapCount: 0,
+    conflictCount: 0,
+  };
+  let attempt: typeof running | typeof published | null = null;
+  handlers["wiki.status"] = () =>
+    ok({ latestAttempt: attempt, lastSuccessful: attempt === published ? published : null });
+  handlers["wiki.pages"] = () => ok({ pages: attempt === published ? [page] : [] });
+  handlers["wiki.compile"] = () => ok({ runId: occurrenceId, occurrenceId, state: "pending" });
+  handlers["wiki.activity"] = () => ok(attempt && { occurrenceId, stage: "publish" });
+  handlers["knowledge.jobs.plan"] = () => ok({ plan: { planId } });
+  handlers["knowledge.jobs.list"] = () => ok({ jobs: [] });
+  handlers["knowledge.jobs.read"] = () =>
+    ok({ jobId: occurrenceId, state: attempt === published ? "committed" : "running" });
+  const send = (seq: number, type: string, payload: object) =>
+    act(async () => {
+      const data = JSON.stringify({ seq, type, vaultId: "knowledge-detail-" + serial, payload });
+      socket.onmessage?.(new MessageEvent("message", { data }));
+    });
+  const publish = () => container.querySelector('[aria-label="构建阶段"] li:last-child')?.textContent;
+  await mountWiki(true);
+  await waitFor(() => expect(container.textContent).toContain("尚未发布 Wiki"));
+  await click(named("立即更新")!);
+  await waitFor(() => expect(container.textContent).toContain("已安排 Wiki 构建。"));
+  attempt = running;
+  await send(1, "vault.fileChanged", { path: "铜湾.md", change: "created" });
+  await waitFor(() => expect(publish()).toContain("Validate / Publish构建中"));
+  expect(named("立即更新")?.disabled).toBe(true);
+
+  const event = { kind: "automation-occurrence", sourcePlugin: "notes", op: "updated" };
+  const statusReads = () => calls.filter(({ capability }) => capability === "wiki.status").length;
+  const before = statusReads();
+  await send(2, "entity.changed", { ...event, id: "other", planId: "extract-plan" });
+  expect(statusReads()).toBe(before);
+  attempt = published;
+  await send(3, "entity.changed", { ...event, id: occurrenceId, planId });
+  await waitFor(() => expect(publish()).toContain("Validate / Publish完成"));
+  expect(named("立即更新")?.disabled).toBe(false);
+  expect(named("铜湾")).toBeDefined();
+  expect(calls.filter(({ capability }) => capability === "wiki.compile")).toHaveLength(1);
 });
 
 test("U04 受邀 Web 不出现候选与审核入口，也不读取审核来源", async () => {

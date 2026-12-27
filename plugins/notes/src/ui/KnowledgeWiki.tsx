@@ -146,7 +146,7 @@ export function KnowledgeWiki({
     !queuedJob.error &&
     (!queuedJob.data || queuedJob.data.state === "pending" || queuedJob.data.state === "running");
   const running = inQueue || latest?.state === "running" || latest?.state === "pending";
-  const cancelId = inQueue ? queued : running ? latest?.occurrenceId.replace(/^periodic-/, "job-") : undefined;
+  const cancelId = inQueue ? queued : running ? latest?.occurrenceId : undefined;
   const model = useCapability<{ configured: boolean }>("knowledge.model.read", {}, { enabled: writable });
   const blocked = model.data?.configured === false;
   const lastCoverage = latest?.coverage.state === "partial" ? latest : successful;
@@ -194,18 +194,20 @@ export function KnowledgeWiki({
     });
   useEngineEvents((event) => {
     if (event.type === "entity.changed") {
-      const { kind } = event.payload as EventPayload<"entity.changed">;
+      const { kind, id, sourcePlugin, planId } = event.payload as EventPayload<"entity.changed">;
       if (kind === "wiki-activity") void cache.invalidateQueries({ queryKey: [engine.vaultId, "wiki.activity"] });
-      if (kind === "periodic-occurrence") {
-        void cache.invalidateQueries({ queryKey: [engine.vaultId, "knowledge.jobs.list"] });
-        void cache.invalidateQueries({ queryKey: [engine.vaultId, "knowledge.jobs.read"] });
-      }
-    }
-    if (
+      // 文件通知早于最终构建记录，集合事件又可能被权限过滤。调度回执到达后重新读取发布结果。
+      if (
+        kind === "wiki-build" ||
+        (kind === "automation-occurrence" &&
+          sourcePlugin === "notes" &&
+          (id === queued || (planId && planId === plan.data?.plan?.planId)))
+      )
+        void refresh();
+    } else if (
       event.type === "knowledge.policyChanged" ||
       event.type === "vault.fileChanged" ||
-      event.type === "vault.dirChanged" ||
-      (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")
+      event.type === "vault.dirChanged"
     )
       void refresh();
   });
@@ -235,7 +237,7 @@ export function KnowledgeWiki({
         { ...selector, ...(selected.length && { sourceIds: selected }), mode },
         { write: true, intentKey: createPlanIntentId() },
       );
-      setQueued(receipt.runId);
+      setQueued(receipt.occurrenceId);
     }, "已安排 Wiki 构建。");
   };
 
