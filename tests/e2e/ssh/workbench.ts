@@ -131,15 +131,18 @@ export async function fileGoto(files: Locator, target: string) {
   await files.getByRole("textbox", { name: "远端目录路径" }).press("Enter");
 }
 
-/** 传输行末「操作 <文件名>」菜单。 */
-export async function transferAction(row: Locator, name: string) {
-  const trigger = row.getByRole("button", { name: /^操作 / });
+/** 命令可在菜单退场前完成。再次使用同一触发器前等待该菜单卸载。 */
+export async function menuCommand(trigger: Locator, name: string, role: "menuitem" | "menuitemcheckbox" = "menuitem") {
   await trigger.click();
   const menu = await controlledMenu(trigger);
   const id = await menu.getAttribute("id");
-  await menu.getByRole("menuitem", { name, exact: true }).click();
-  // The transfer may finish before its action menu exits. A second command needs the invoker back.
-  await expect(row.page().locator(`[id=${JSON.stringify(id)}]`)).toHaveCount(0);
+  await menu.getByRole(role, { name, exact: true }).click();
+  await expect(trigger.page().locator(`[id=${JSON.stringify(id)}]`)).toHaveCount(0);
+}
+
+/** 传输行末「操作 <文件名>」菜单。 */
+export async function transferAction(row: Locator, name: string) {
+  await menuCommand(row.getByRole("button", { name: /^操作 / }), name);
 }
 
 export async function shortcutPanel(run: Locator) {
