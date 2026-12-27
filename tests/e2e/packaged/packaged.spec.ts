@@ -655,6 +655,17 @@ test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.
   }
 });
 
+test("打包后：看板两张卡片移除取消与整板保存回读", async () => {
+  test.setTimeout(180_000);
+  const { cardSettingsJourney, dashboardResizer } = await import("../helpers/dashboard-card-settings.js");
+  const { app, page, stop } = await start(undefined, { plugins: { tasks: true, notes: true } });
+  try {
+    await cardSettingsJourney(page, dashboardResizer(app, page), "打包版");
+  } finally {
+    await stop();
+  }
+});
+
 test("打包后：原生监听发现外部笔记，工作台改名后按新路径回读", async () => {
   const s = await start();
   try {

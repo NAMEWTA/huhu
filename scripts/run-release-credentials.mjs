@@ -236,7 +236,7 @@ try {
           exactOriginalReporter: true,
           actualRunningIdentityVerified: true,
         }),
-        passed: strictSelection === "stock" ? 6 : 1,
+        passed: originalReport.stats.expected,
         skipped: 0,
       },
       null,

@@ -1,6 +1,20 @@
 import type { DashboardUpdate, DashboardView } from "@huhu/contracts";
-import { expect, type Locator, type Page, type Request } from "@playwright/test";
+import { expect, type ElectronApplication, type Locator, type Page, type Request } from "@playwright/test";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+export function dashboardResizer(app: ElectronApplication, page: Page) {
+  return async (width: number, height: number) => {
+    await app.evaluate(
+      ({ BrowserWindow }, [width, height]) => {
+        const win = BrowserWindow.getAllWindows()[0]!;
+        win.setMinimumSize(320, 500);
+        win.setContentSize(width, height);
+      },
+      [width, height] as const,
+    );
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+  };
+}
 
 export async function cardSettingsJourney(
   page: Page,
