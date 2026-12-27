@@ -258,15 +258,24 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await page.getByRole("menuitemradio", { name: /^多行/ }).click();
     await expect(strip).toHaveAttribute("data-layout", "multi");
     await expect(more).toHaveCount(0);
+    // 窄窗会滚动多行标签以露出当前项。比较滚动内容中的行位置，另验可见区域。
     const rowPositions = () =>
-      tabs.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top));
+      tabs.evaluateAll((elements) => {
+        const list = elements[0]!.closest(".hu-tabstrip-list")!;
+        return {
+          top: list.getBoundingClientRect().top,
+          height: list.scrollHeight,
+          rows: elements.map((element) => element.getBoundingClientRect().top + list.scrollTop),
+        };
+      });
     const before = await rowPositions();
-    expect(new Set(before).size).toBeGreaterThan(1);
+    expect(new Set(before.rows).size).toBeGreaterThan(1);
     const settings = strip.getByRole("tab", { name: "设置", exact: true });
     await settings.click();
     await expect(settings).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("complementary", { name: "模块侧栏" })).toBeVisible();
     expect(await rowPositions()).toEqual(before);
+    await expect(settings).toBeInViewport({ ratio: 0.99 });
     await settings.press("Shift+F10");
     await page.getByRole("menuitem", { name: "全部关闭" }).click();
     await expect(tabs).toHaveCount(0);

@@ -45,7 +45,7 @@ async function createEvidence(page: Page, vault: string) {
       .filter((plugin) => plugin.runtimeState === "active")
       .map(({ id }) => id)
       .sort(),
-  ).toEqual(["automations", "notes", "tasks"]);
+  ).toEqual(["automations", "mcp", "notes", "tasks"]);
   const quick = page.getByTestId("global-create");
   const form = page.getByTestId("quick-new-note");
   const open = async () => {
