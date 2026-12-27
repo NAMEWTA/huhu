@@ -1,0 +1,28 @@
+# 04 Orca 式 CLI Skills 与删除 `.agents/skills` 自动同步
+
+规格：[spec.md](../spec.md#场景-4orca-式-cli-skills-按需获取彻底停止写入-agentsskills) · [design.md](../design.md#orca-式-cli-skills-交付与-host-gate-机制)
+共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\huhu\temp\sources\orca` (`f4cacbba`) `src/cli/skills/{skills,skill-guide-get,skill-guide-host-gate,bundled-skill-guide-table}.ts` 与 `src/cli/specs/skills.ts`
+交付：彻底删除 Engine 打开可写 Vault 自动向 `.agents/skills/` 同步随包技能的机制与旧 `huhu --skill`；在 `apps/cli` 实现版本匹配、离线可读、支持主机能力门控的 `huhu skills list` 与 `huhu skills get` 命令并重组 `skills/` 主题目录。
+直接依赖：无（可与 T01–T02 并行）
+边界：写入 `skills/*`、`apps/cli/scripts/bundle-skills.ts`、`apps/cli/src/skills/*`、`packages/vault/src/bundled-skills.ts`（精简为纯源码校验器）；删除 `apps/engine/src/bundled-skills.ts` 及 `apps/engine/src/boot-vault.ts` / `boot-health.ts` 中的自动安装调用；核对并精简 `packages/kernel/src/capabilities/agents-owned-files.ts`。
+当前代码指针：
+- 已有：`apps/engine/src/bundled-skills.ts`（`syncBundledSkills`）、`packages/vault/src/bundled-skills.ts`（`SKILLS_ROOT = ".agents/skills"`、`guideManual`）、`apps/cli/src/main.ts`（L41 `--skill`）、`apps/cli/scripts/bundle-skills.ts`、`skills/{README.md,huhu-guide,huhu-dev}`（观察于 `ea1aabcba`，2026-12-27）
+- 拟新增：`apps/cli/src/skills/{catalog,host-gate,command}.ts`、`skills/{huhu-cli,huhu-notes,huhu-memory,huhu-tasks,huhu-homecli,huhu-dev}/SKILL.md`
+
+## 实施要点
+- **彻底停止 Vault `.agents/skills` 写入**：删除 `apps/engine/src/bundled-skills.ts`、删除 `apps/engine/src/boot-vault.ts` 的启动同步及 `boot-health.ts` 的技能同步故障检查项；同步清理 `tests/e2e/shell.spec.ts`、`tests/e2e/packaged/packaged.spec.ts` 与 `apps/engine/test/bundled-skills.test.ts` 中的旧自动写入断言，改为断言“打开可写 Vault 不创建 `.agents/skills/huhu-*`”。
+- **复刻 Orca CLI Skills 机制（严格纯读、不提供 `export`/`install` 落盘命令，确保文档永远跟随当前 CLI 版本）**：
+  - `apps/cli/scripts/bundle-skills.ts` 在构建期扫描 `skills/` 目录、校验 frontmatter 与包内相对链接（复用 `discoverSkillIndex` 校验规则），生成版本匹配的内嵌指南表随 `apps/cli` 打包（不依赖运行期额外寻找散落文件）；
+  - `huhu skills list [--json]`：按规范字母序输出 `{ topics: [{ name, description }] }`，无需启动 Engine；
+  - `huhu skills get <topic> [--references | --reference <name> | --full] [--json]`：默认输出紧凑 `SKILL.md`；`--references` 列出参考文档名；`--reference <name>` 兼容 `foo` 与 `references/foo.md`；`--full` 拼接核心与全部未门控参考；互斥参数返回退出码 2；
+  - `host-gate.ts`：当指南包含 `<!-- huhu-host-gate: plugin:<id> -->` 区块且用户传了 `--vault` / `--engine` 时，最多查询 1 次 Engine 已启用插件列表，自动裁剪已停用插件的段落；若某篇 reference 被全部裁剪则拒绝返回并说明所属插件已停用。
+- 重组 `skills/` 主题目录，更新 `skills/README.md` 与 `docs/`，移除所有旧 `huhu --skill` 与 `.agents/skills` 自动同步说明。
+
+## 验收
+- [ ] 新建并打开可写 Vault 后，磁盘上不存在 `.agents/skills/huhu-guide` 或 `.agents/skills/huhu-dev`；`git grep syncBundledSkills` 结果为 0。
+- [ ] 无 Engine 运行时离线执行 `huhu skills list --json` 返回全部 6 个主题；`huhu skills get huhu-cli` 返回紧凑 Markdown；`--references`、`--reference`（裸名与路径形式）与 `--full` 行为精确；同时传 `--full --reference` 返回退出码 2。
+- [ ] 连接到停用了 `external-mcp` 或 `homecli` 的测试 Engine 时，`huhu skills get` 自动过滤对应门控段落，已全部被过滤的参考文档返回明确不可用提示。
+- [ ] 构建独立 `cli.mjs` 后无外部 `skills/` 目录依赖仍可完整运行 `huhu skills list` 与 `huhu skills get`。
+
+## 验证入口
+- 拟新增与运行单测：`pnpm exec vitest run apps/cli/test/cli-skills.test.ts`、`pnpm exec vitest run packages/vault/test/bundled-skills.test.ts`。

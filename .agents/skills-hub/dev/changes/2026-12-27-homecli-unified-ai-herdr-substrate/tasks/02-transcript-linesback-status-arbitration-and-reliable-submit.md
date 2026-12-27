@@ -1,0 +1,25 @@
+# 02 倒序日志扫描、三层仲裁与可靠投递
+
+规格：[spec.md](../spec.md#场景-2可靠投递与屏幕弹窗应答submit--ensuresubmitted) · [spec.md](../spec.md#场景-360-mb-大日志倒序扫描与三层状态仲裁) · [spec.md](../spec.md#场景-5终端列宽泊车parkedholds与多机多仓-worktree)
+共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `server-go/internal/herdrtranscript/linesback.go`、`electron/herdr/{core-status,submit,hold-park}.ts`、`shared/lib/herdr/prompt.ts`
+交付：实现 2MB 尾向分块倒序 JSONL 扫描器（8192 缓存 + 防重写增量读）、三层状态真相仲裁器、`submit` + `ensureSubmitted` 可靠投递协议及 `ParkedHolds` 列宽泊车。
+直接依赖：[01](01-herdr-client-protocol-and-snapshot-projection.md) 的 `observeScreen`、`keys.ts` 与 `CoreSnapshot`。
+边界：独占写入 `plugins/homecli/src/engine/transcript/*`、`plugins/homecli/src/engine/delivery/*` 与对应单测；改造 `plugins/homecli/src/engine/history/scanner.ts` 复用 `LinesBack`。
+当前代码指针：
+- 已有：`plugins/homecli/src/engine/history/scanner.ts`、`plugins/homecli/src/engine/history/transcript.ts`、`plugins/homecli/src/engine/waiting.ts`、`plugins/homecli/src/engine/terminal-bridge.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 拟新增：`plugins/homecli/src/engine/transcript/{lines-back,status-arbiter,prompt-parser}.ts`、`plugins/homecli/src/engine/delivery/{submit,hold-park}.ts`
+
+## 实施要点
+- `lines-back.ts`：用 `fs.promises.open` + `fileHandle.read` 从文件尾按 2 MiB 分块倒序切行，单行超 32 MiB 跳过不分配；增量读取 `linesSince(offset, fingerprint256)` 校验偏移前 256 字节防文件截断重写；结果缓存采用 8192 上限 LRU，半写文件缓存 `size` 而非永久 `null`（防 PM-325/PM-407）。
+- `prompt-parser.ts` + `status-arbiter.ts`：识别 Claude/Codex/Pi/AGY 编号审批/提问/选择器/配额菜单，先屏蔽引用的他机屏幕文本（`blankHcNotes`）；严格按「屏幕阻塞弹窗 > Transcript 步态 > Core 状态」仲裁并汇总回 Tab/Agent 列表。
+- `submit.ts`：发前避开选择器与恢复弹窗、对残留草稿发 `\x15\x0b`、单行 `/slash` 逐字敲入+200ms 间隔、发后执行 `ensureSubmitted`（`1500ms` 观察 + 最多 3 次补敲 Enter），持续滞留明确抛 `not_submitted`。
+- `hold-park.ts`：桌面视图关闭时泊车尺寸 hold（LRU 上限 32）；移动端软键盘 `typing=true` 临时借用并在收起时精准归还。
+
+## 验收
+- [ ] 对 60 MB 模拟 JSONL（含 1 条 36 MB 巨型 Base64 行与文件末尾追加）执行 `LinesBack` 解析耗时 `< 50ms`，纯追加增量解析 `< 5ms`；文件被 truncate 重写后自动回退全尾扫。
+- [ ] 当 Transcript 报 `done` 但屏幕出现编号审批菜单时，三层仲裁输出 `blocked` 且 `parsePrompt` 精确解析选项与按键步数；当屏幕仅包含引用的其他代理文本时不误判 `blocked`。
+- [ ] `submit` 测试验证：草稿被 `\x15\x0b` 清空且不发 `Ctrl+C`；`/model` 走逐字敲入不走 Bracketed Paste；长粘贴首回车被吞时第 2 次补敲成功；一直滞留返回 `not_submitted` 保留原文。
+- [ ] `ParkedHolds` 在桌面关闭 90 列视图后维持 90 列不回弹 200 列，第 33 个泊车按 LRU 淘汰最老项，移动键盘借用结束精准复原原列宽。
+
+## 验证入口
+- 拟新增与运行单测：`pnpm exec vitest run plugins/homecli/test/lines-back.test.ts`、`plugins/homecli/test/status-arbiter.test.ts`、`plugins/homecli/test/reliable-submit.test.ts`、`plugins/homecli/test/hold-park.test.ts`。
