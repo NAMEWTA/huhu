@@ -243,6 +243,55 @@ test("只复用实际FTS连接的两种排序语句，所有查询重新检查�
   }
 });
 
+test("复用分区时仍逐项核对非命中行，缩短、延长和同数替换均按本次语料重新评分", () => {
+  const index = new SearchIndex();
+  const sample = docs.slice(0, 6).map((doc, i) => ({
+    ...doc,
+    body: doc.body + " " + Array.from({ length: i * 4 }, (_, j) => "padding" + j).join(" "),
+  }));
+  const all = sample.map((doc) => doc.path);
+  const query = (rows: number[], reenter?: () => void) => {
+    const reference = new SearchIndex();
+    const allowed = new Set(rows.map((i) => sample[i]!.path));
+    const visits: string[] = [];
+    try {
+      for (const i of rows) reference.upsert(sample[i]!);
+      const result = index.query("marker000", {
+        scopeKey: "reader",
+        policyStamp: "same",
+        limit: 1,
+        allow(path) {
+          visits.push(path);
+          if (visits.length === all.length) reenter?.();
+          return allowed.has(path);
+        },
+      });
+      expect(visits).toEqual(all);
+      expect(result).toStrictEqual(reference.query("marker000", { limit: 1 }));
+      return result;
+    } finally {
+      reference.close();
+    }
+  };
+  try {
+    for (const doc of sample) index.upsert(doc);
+    query([0, 1, 2, 3, 4, 5]);
+    query([0, 1, 2, 4]);
+    const first = query([0, 1, 2, 4]);
+    expect(query([0, 1, 2, 5])).not.toEqual(first);
+    query([0, 1, 2]);
+    query([0, 1, 2, 5]);
+    // The last callback closes the original connection while the outer
+    // selection still has exactly the original sequence of visible rowids.
+    query([0, 1, 2, 5], () => query([1, 2, 3, 4]));
+    query([0, 1, 2, 3, 4, 5]);
+    query([0, 1, 2]);
+    query([]);
+  } finally {
+    index.close();
+  }
+});
+
 test("只裁剪明确拒绝的规范父组，维护插入删除恢复及原全局行顺序，其余路径仍逐项检查", () => {
   const index = new SearchIndex();
   const sample = [

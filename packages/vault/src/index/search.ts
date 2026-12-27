@@ -26,6 +26,8 @@ export interface SearchHit {
   score: number;
 }
 
+type RankedRow = Omit<SearchHit, "id"> & { entity_id: string | null };
+
 export interface SearchOptions {
   kind?: string;
   limit?: number;
@@ -72,7 +74,7 @@ type FreshInsertBatch = {
 /**
  * 全文索引：Node 内置的 SQLite（`node:sqlite`）+ FTS5，内存库。倒排表由 SQLite 紧凑存放，不占 Engine 的 JS 堆
  * （原先的 JS 对象索引在 10,000 篇笔记时常驻内存超过 600 MiB 目标）。
- * 分词仍是本文件的 `tokenize`（中文二元切分、英文小写）：写入时把每个字段变成去重后的词表（空格分隔），
+ * 分词使用 `tokenize`（中文二元切分、英文小写）：写入时把每个字段变成去重后的词表（空格分隔），
  * FTS5 只负责按空格切分与前缀匹配；查询用同一分词器，每个词都要命中（任意字段）。
  * 打分用 bm25，标题权重 3、标签 2、正文与路径 1。 */
 export class SearchIndex {
@@ -401,26 +403,36 @@ export class SearchIndex {
     key: string,
     denyParent?: SearchOptions["denyParent"],
   ): DatabaseSync | undefined {
-    const ids: number[] = [];
+    const prior = this.partition?.key === key ? this.partition : undefined;
+    // 只计数本次已逐项通过授权、行号与原分区（无分区时为 1..n）相同的前缀。
+    // 稳定分区和连续的全可见语料无需另存整份行号，首次分歧才复制已确认部分。
+    let prefix = 0;
+    let ids: number[] | undefined;
+    const copyPrefix = () => (prior ? prior.ids.slice(0, prefix) : Array.from({ length: prefix }, (_, i) => i + 1));
     try {
       const excluded = this.excludedParents(denyParent);
       if (excluded !== null) {
-        // Keep the exact original global iteration order for every remaining
-        // row, irrespective of group insertion/rebuild history.
         for (const [path, { id, parent }] of this.ids) {
-          if ((!parent || !excluded?.has(parent)) && allow(path)) ids.push(id);
+          if ((parent && excluded?.has(parent)) || !allow(path)) continue;
+          if (!ids && id === (prior ? prior.ids[prefix] : prefix + 1)) prefix++;
+          else (ids ??= copyPrefix()).push(id);
         }
       }
     } catch (error) {
       this.invalidateVisibility();
       throw error;
     }
-    const prior = this.partition;
-    if (prior?.key === key && ids.length === prior.ids.length && ids.every((id, i) => id === prior.ids[i]))
-      return prior.db;
+    const count = ids?.length ?? prefix;
+    const current = this.partition;
+    if (current?.key === key && count === current.ids.length) {
+      // 授权回调可能重入并关闭原分区。若已替换，必须与当前分区重新逐项比较。
+      const same = current === prior ? !ids : (ids ??= copyPrefix()).every((id, i) => id === current.ids[i]);
+      if (same) return current.db;
+    }
     this.invalidateVisibility();
-    if (!ids.length) return;
-    if (ids.length === this.ids.size) return this.db;
+    if (!count) return;
+    if (count === this.ids.size) return this.db;
+    ids ??= copyPrefix();
     const db = SearchIndex.open();
     try {
       db.exec("BEGIN");
@@ -480,13 +492,7 @@ export class SearchIndex {
       match,
       ...(opts.kind ? [opts.kind] : []),
       opts.limit ?? 50,
-    ) as {
-      path: string;
-      kind: string;
-      title: string;
-      score: number;
-      entity_id: string | null;
-    }[];
+    ) as RankedRow[];
     return rows.map(({ entity_id, ...row }) => (entity_id === null ? row : { ...row, id: entity_id }));
   }
 }
