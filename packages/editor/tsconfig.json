@@ -15,6 +15,7 @@
     "build",
     "test/e2e",
     "test/probes",
+    "test/local-awareness-resume.test.ts",
     "test/compact-agent-highlight.test.tsx",
     "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",

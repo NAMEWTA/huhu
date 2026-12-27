@@ -15,16 +15,18 @@ function project(name) {
   return parsed;
 }
 
-test("compact editor integration tests are typechecked by the actual strict aliased host project", () => {
+test("editor integration tests are typechecked by the strict host project with Vite and vendor aliases", () => {
   const ordinary = project("tsconfig.json");
   const host = project("tsconfig.host.json");
   assert.equal(ordinary.options.strict, true);
   assert.equal(host.options.strict, true);
   assert.equal(host.options.allowImportingTsExtensions, true);
+  assert.ok(host.options.types.includes("vite/client"), "local awareness uses Vite's import.meta.hot");
   const ordinaryFiles = new Set(ordinary.fileNames.map(normalized));
   const hostFiles = new Set(host.fileNames.map(normalized));
 
   for (const name of [
+    "test/local-awareness-resume.test.ts",
     "test/compact-agent-highlight.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/compact-link-navigation.test.tsx",
