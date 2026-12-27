@@ -38,6 +38,7 @@ export function ImageView({
   mtimeMs,
   onOpenFile,
   openIntent,
+  freshRead = false,
   overlay,
   active = true,
 }: {
@@ -47,6 +48,7 @@ export function ImageView({
   mtimeMs: number;
   onOpenFile?: (path: string) => void;
   openIntent?: ImageOpenIntent | null | undefined;
+  freshRead?: boolean;
   overlay?: {
     origin: HTMLElement | null;
     restoreFocus?: (() => boolean) | undefined;
@@ -62,7 +64,8 @@ export function ImageView({
   const name = path.split("/").at(-1) ?? path;
   const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   const [mode, setMode] = useState<"idle" | "detail" | "catalog">(openIntent === undefined ? "detail" : "idle");
-  const [attempt, setAttempt] = useState(0);
+  // A file can shrink back to the exact size and timestamp of an older thumbnail.
+  const [attempt, setAttempt] = useState(freshRead ? 1 : 0);
   const [catalogMounted, setCatalogMounted] = useState(false);
   const [focusTile, setFocusTile] = useState<string | undefined>();
   const [original, setOriginal] = useState(false);
@@ -236,6 +239,7 @@ export function ImageView({
     }
   };
   const retry = () => {
+    surface.current?.focus({ preventScroll: true });
     setAttempt((n) => n + 1);
     setDimensions(undefined);
     setOriginal(false);
@@ -411,12 +415,14 @@ export function UnknownView({
   mtimeMs,
   reason,
   ext,
+  onRetryImage,
 }: {
   path: string;
   size: number;
   mtimeMs: number;
   reason: UnknownReason;
   ext: string;
+  onRetryImage?: (() => void) | undefined;
 }) {
   const { zone } = useWorkbenchTimeZone();
   const inspector = useContext(FileInspector);
@@ -437,6 +443,7 @@ export function UnknownView({
       </dl>
       <p className="hu-hint-text">{reason === "too-large" ? v.metadataOnlyLarge(limitLabel(ext)) : v.metadataOnly}</p>
       <div className="notes-unknown-file-actions">
+        {onRetryImage && <Button onClick={onRetryImage}>{v.retryImage}</Button>}
         <ViewerPrimaryFileAction key={path} path={path} />
         {inspector}
       </div>

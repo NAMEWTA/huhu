@@ -5,10 +5,11 @@ import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import "./viewers.css";
-import { chooseViewer, humanSize } from "./dispatch.js";
+import { chooseViewer, humanSize, IMAGE_LIMIT } from "./dispatch.js";
 import { FileInspector, FileRevealVault, FileToolbar } from "./FileChrome.js";
 import { HtmlView } from "./HtmlPreview.js";
 import { ImageView, UnknownView } from "./ImageAndUnknown.js";
+import { useImageRevision } from "./image-handoff.js";
 import type { ImageOpenIntent } from "./image-origin.js";
 import { TextFileView } from "./TextFileView.js";
 import { v } from "./strings.js";
@@ -24,8 +25,34 @@ interface ViewerProps {
   openIntent?: ImageOpenIntent | null | undefined;
 }
 
+type KnownFile = ViewerProps & { size: number; mtimeMs: number };
+
 /** 非 Markdown 文件的查看器入口。 */
-export function FileViewer({
+export function FileViewer(props: KnownFile) {
+  const engine = useEngine();
+  if (props.ownsCommands && props.size > IMAGE_LIMIT && chooseViewer(props.path, 0).kind === "image") {
+    return (
+      <OversizedImage
+        key={JSON.stringify([engine.connectionGeneration, props.path, props.size, props.mtimeMs])}
+        {...props}
+      />
+    );
+  }
+  return <ResolvedFileViewer {...props} />;
+}
+
+function OversizedImage(props: KnownFile) {
+  const engine = useEngine();
+  const { signal } = useImageRevision(engine, props.path);
+  const [request, setRequest] = useState<AbortSignal>();
+  // A retry is a new request for this path, not permission to reuse an earlier directory result.
+  if (request === signal && !signal.aborted) {
+    return <UnindexedFileLookup {...props} engine={engine} imageRetry={signal} />;
+  }
+  return <ResolvedFileViewer {...props} onRetryImage={signal.aborted ? undefined : () => setRequest(signal)} />;
+}
+
+function ResolvedFileViewer({
   path,
   size,
   mtimeMs,
@@ -33,7 +60,8 @@ export function FileViewer({
   onOpenFile,
   inspector,
   openIntent,
-}: ViewerProps & { size: number; mtimeMs: number }) {
+  onRetryImage,
+}: KnownFile & { onRetryImage?: (() => void) | undefined }) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const choice = chooseViewer(path, size);
@@ -85,6 +113,7 @@ export function FileViewer({
           <ImageView
             key={`${engine.vaultId}\u0000${path}`}
             openIntent={openIntent}
+            freshRead={!!onRetryImage}
             path={path}
             ext={choice.ext}
             size={size}
@@ -99,6 +128,7 @@ export function FileViewer({
             mtimeMs={mtimeMs}
             reason={choice.reason ?? "unsupported"}
             ext={choice.ext}
+            onRetryImage={onRetryImage}
           />
         )}
         {choice.kind === "text" || choice.kind === "json" || choice.kind === "html" ? footer : null}
@@ -130,7 +160,8 @@ function UnindexedFileLookup({
   inspector,
   openIntent,
   engine,
-}: ViewerProps & { engine: ReturnType<typeof useEngine> }) {
+  imageRetry,
+}: ViewerProps & { engine: ReturnType<typeof useEngine>; imageRetry?: AbortSignal }) {
   const { zone } = useWorkbenchTimeZone();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<UnindexedLookup>();
@@ -138,6 +169,7 @@ function UnindexedFileLookup({
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
+    const signal = imageRetry ? AbortSignal.any([controller.signal, imageRetry]) : controller.signal;
     const dir = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
     const agents = path.split("/")[0] === ".agents";
     const read = async () => {
@@ -153,11 +185,19 @@ function UnindexedFileLookup({
             cursor,
             ...(agents ? { purpose: "workbench-files" } : { includeProtected: true }),
           },
-          { signal: controller.signal },
+          { signal },
         );
         const entry = listing.entries.find((file) => file.path === path && file.kind !== "dir");
-        if (!live) return;
+        if (!live || signal.aborted) return;
         if (entry) {
+          if (
+            imageRetry &&
+            !entry.protected &&
+            (entry.size === undefined || !Number.isSafeInteger(entry.size) || entry.size < 0)
+          ) {
+            setResult({ attempt, kind: "failed" });
+            return;
+          }
           if (
             agents &&
             (entry.protected !== "agents" ||
@@ -193,13 +233,13 @@ function UnindexedFileLookup({
       if (live) setResult({ attempt, kind: "missing" });
     };
     void read().catch(() => {
-      if (live) setResult({ attempt, kind: "failed" });
+      if (live && !signal.aborted) setResult({ attempt, kind: "failed" });
     });
     return () => {
       live = false;
       controller.abort();
     };
-  }, [engine, path, attempt]);
+  }, [engine, path, attempt, imageRetry]);
 
   if (!current) return <p role="status">{v.reading}</p>;
   if (current.kind !== "found")
@@ -227,15 +267,21 @@ function UnindexedFileLookup({
       </section>
     );
   }
+  const file = {
+    path,
+    inspector,
+    openIntent,
+    size: metadata.size,
+    mtimeMs: metadata.mtimeMs,
+    ownsCommands,
+    ...(onOpenFile && { onOpenFile }),
+  };
+  if (!imageRetry) return <FileViewer {...file} />;
   return (
-    <FileViewer
-      path={path}
-      inspector={inspector}
-      openIntent={openIntent}
-      size={metadata.size}
-      mtimeMs={metadata.mtimeMs}
-      ownsCommands={ownsCommands}
-      {...(onOpenFile && { onOpenFile })}
+    <ResolvedFileViewer
+      {...file}
+      openIntent={openIntent ?? undefined}
+      onRetryImage={() => setAttempt((value) => value + 1)}
     />
   );
 }
