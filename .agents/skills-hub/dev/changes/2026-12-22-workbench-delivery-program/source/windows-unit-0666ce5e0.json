@@ -1,0 +1,127 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v218-tree",
+      "sha256": "f3a1a52c30c5610391886569876423f73839badc489c7229817199d4e8f9741c",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "blob": "543a94c929d54168ad9724aeabd8a87de53a9089",
+      "counts": {
+        "passed": 15
+      }
+    },
+    {
+      "label": "v218-chain",
+      "sha256": "2d1d08aa10375121b8e5cad4399b56faeeafae88fea021d6f95f9832b69ec684",
+      "file": "packages/editor/test/comments-panel-ownership.test.ts",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "blob": "a3c1c2bc7eb9ac6fc3e6d174b5a3b82d902ea056",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v218-css",
+      "sha256": "367726017998e3d30f1e09107a1615c3ad2ed309bb607c2bee55145ad1a20f10",
+      "file": "packages/editor/test/deferred-editor-owner-css.test.ts",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "blob": "9608597ae04b48647c508bdcf5e7e7e461d9cc84",
+      "counts": {
+        "passed": 3
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c218-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/editor/build/check-host-endpoints.mjs packages/editor/src/host/explorer.tsx packages/editor/test/comments-panel-ownership.test.ts packages/editor/test/file-tree-feedback.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-format",
+      "sha256": "d0ae92aead781d15210547a1a7f6cf023c5d4a8482f956a120db5b5e8c512137",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/editor/build/check-host-endpoints.mjs packages/editor/src/host/explorer.tsx packages/editor/test/comments-panel-ownership.test.ts packages/editor/test/file-tree-feedback.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-size",
+      "sha256": "661416cb79f727d5c9f32bae7eb9dee3d0ecc88604d1dc9a02a97e187374107c",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-vendor",
+      "sha256": "0ed412c2c5b38a779a5ff54a6b859ba09259002431cee13985545a76398e3a60",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node scripts/ok-patches.mjs --check-vendor-directories",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-replay",
+      "sha256": "f779f37d8216be6054985ab6e39a8d33f6f40b492412d49104aa4c59bc2050e3",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node scripts/ok-patches.mjs --replay",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-catalog",
+      "sha256": "d4b3c94394be69a163ca3832ce9ab4db83fd03253b73df23231520080f3cef6e",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node scripts/ok-patches.mjs --check-catalog",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-tree-reload",
+      "sha256": "09ccb8ae186cfef83f34ff6ad7bf0dde5137c62ba70f6f3d1f6c6d15c5bfbab9",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/file-tree-refresh.dom.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-editor",
+      "sha256": "1479f72f6fe5ad17d196103885dc58c8744ae886f571876c5f89be837fee0159",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-218",
+      "sha256": "273bce8487fc9f53647a3d50d5ca09bb0945ed558f11a0df62946bdd6a43f0bc",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-218",
+      "sha256": "a9033a0a8403cd4c11da9f966b2f2a14a12340545c1ef7220a01641190f20ce0",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c218-host",
+      "sha256": "ebc8e75fb640a0b9ebeaf4b0e7748cfeba17e50d86f4660aab409e9f174e14fd",
+      "commit": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+      "command": "node packages/editor/build/check-host-endpoints.mjs --assert",
+      "status": "failed",
+      "summary": "38 个签名中 12 个无法判定。11 个静态反引号 POST 方法和 1 个浏览器传输 PUT。"
+    }
+  ]
+}

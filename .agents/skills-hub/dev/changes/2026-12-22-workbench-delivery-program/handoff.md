@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-27 18:38 · 文件树启动探测与目录删除缺口
+
+整合线 c8e9198d3。[421 个已整合分支头](source/delivery-branches-20261226.tsv)与[两端引用](source/windows-ref-inventory-c8e9198d3.tsv)已分别登记。[入口实取](source/windows-a14-0666ce5e0.json)仍超预算。接续 [38 个宿主签名中余 2 个未接入](source/windows-unit-c8e9198d3.json)，已在 Windows 重现新建文件夹未确认就写入。tree-confirm-and-create 与 tree-creation-contract 仍在处理。A12、A14、E3 和同候选门禁尚未通过，无新推送或发行。
+
 ## 2026-12-27 18:09 · 末行提醒、编辑器回焦和批注路由
 
 整合线 ccebc2cfd。[末行触控](source/windows-reminder-touch-13602d6f4.json)、[编辑器 10 项](source/windows-journeys-ccebc2cfd.json)与[焦点三次复测](source/windows-editor-focus-ccebc2cfd.json)通过。18:07 回读 101 个远端分支、23 个标签，整合线远端 51ccc1169，main 两端 e39ebed98。[418 行开发与修复分支](source/delivery-branches-20261226.tsv)均能追至整合线，尚未合入两端主线。继续核对 A14、A12 和 [E3 超限](source/windows-e13-5c00656c8.json)，接 A23 工程门禁与 A24 同版终验。无新推送或 Actions。

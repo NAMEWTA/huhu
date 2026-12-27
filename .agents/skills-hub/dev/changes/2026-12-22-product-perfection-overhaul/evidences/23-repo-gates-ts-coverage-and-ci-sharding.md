@@ -69,3 +69,7 @@
 ## 2026-12-27 · 16:41 · A01 长文同条件回读与 A23 四分片清点
 
 [Windows 本地门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-gates-eaf77a8f0.json)和[四分片发现](../../2026-12-22-workbench-delivery-program/source/windows-discovery-eaf77a8f0.json)。eaf77a8f0 根 tsconfig 单项目通过。分片、工作流与类型覆盖契约 43/43，行数负例等 5/5，类型归属及 10 插件 684 能力通过。真实 Playwright --list 共 263 文件、1606 项。四组文件 66、66、65、66，分别 284、434、511、377 项，文件互斥、用例身份并集等于全集。两份 YAML 均解析，macos-26 一致。release.yml 的 package、linux-server 分别调用 scripts/verify-release-packaging.mjs，接入 check-asar-contents.mjs 的 verifyDesktopAsar 和 verifyServerArchive，保留三端安装包与 Linux 服务端。仅核查配置和发现，未跑全套或发布。
+
+## 2026-12-27 · 18:38 · 文件树启动探测与目录删除缺口
+
+对 0666ce5e0 产物执行 check-host-endpoints --assert，38 个签名初检 12 个未识别。压缩后静态 POST 使用反引号，浏览器上传是 EngineClient.uploadBrowserTransfer 的 PUT。[检查器反例](../../2026-12-22-workbench-delivery-program/source/windows-host-boundary-c8e9198d3.json)复现。d42694072 经 c8e9198d3 合入，识别无插值方法和特定的引擎上传形态，拒绝无法判断的动态方法、展开、错误接收者、错误方法和缺失路由。[投影 21 项及传输 4 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-c8e9198d3.json)通过。同一产物复核剩余 /api/delete-path 与 /api/trash/cleanup 两项未接入。文件树有一条新建目录预写后尝试删除的真实路径，另有未使用的上游删除逻辑，不能通过放宽检查移除这两项。

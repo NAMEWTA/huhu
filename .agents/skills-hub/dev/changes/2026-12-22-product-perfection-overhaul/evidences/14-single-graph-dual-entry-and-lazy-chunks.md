@@ -129,3 +129,11 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 f2c51803f 经 66d7925e9 合入。生成器按三段源码摘要排除未挂载的工作头像、窗口外壳与整页横幅，保留属性行图标和封面、协作光标、文件树与弹层。[生成、来源与单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-66d7925e9.json)分别 7/7 和 3/3。双端构建通过。[真实入口与编辑器 5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-66d7925e9.json)。[同一入口口径](../../2026-12-22-workbench-delivery-program/source/windows-a14-66d7925e9.json)中，受邀 Web 直达 Notes 外链 CSS 445702 字节，注入 16245，合计 461947。对照 [dde45812b](../../2026-12-22-workbench-delivery-program/source/windows-a14-dde45812b.json) 合计 467421，净减 5474 字节，包含期间其他功能变动。JS gzip 1425285 字节。桌面恢复 Home 仍为 152574 + 14916，JS gzip 424176。均按单次请求计，不能代作 E1 时延分位数，CSS 与笔记 JS 仍超标。
 
 [全仓界面职责检查 15 处失败](../../2026-12-22-workbench-delivery-program/source/windows-control-style-boundary-66d7925e9.json)，分别涉及专注计时、插件开关、账本、MCP、保险箱与 SFTP。修复在独立分支进行。
+
+## 2026-12-27 · 18:38 · 文件树启动探测与目录删除缺口
+
+[旧入口三项反例](../../2026-12-22-workbench-delivery-program/source/windows-tree-probe-4bfaa66ee.json)均失败。文件树恢复时仍请求 /api/installed-agents 或调用桌面协议探测，实际依赖图带入了已无菜单消费的外发模块。688f5b99c 经 0666ce5e0 合入。去掉树上的请求和外层提供者，保留分享、系统定位、复制与批注独立发送入口，取消无主的安装探测豁免。同步窄屏抽屉菜单 2063c530e 的重放差异。独立审查未发现已删模块的运行时引用。[文件树 15 项、批注 1 项、样式 3 项和上游刷新 2 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-0666ce5e0.json)通过。1,592 个上游文件重放字节一致，OK 与 ORCA 来源目录、清单、双构建和编辑器类型检查通过。
+
+[Windows 独立桌面 6 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0666ce5e0.json)含文件树八组触控和三项批注。[路由实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-0666ce5e0.json)直达笔记没有 useHandoffDispatch 独立请求。对照[此前构建](../../2026-12-22-workbench-delivery-program/source/windows-a14-66d7925e9.json)，JS gzip9 从 1,425,285 到 1,402,493 字节，CSS 含注入从 461,947 到 462,327 字节。恢复 Home 的桌面 CSS 含注入 167,802 字节。两次间还有其他更改，不能归因于单一改动。预算仍未通过。
+
+对 0666ce5e0 产物执行 check-host-endpoints --assert，38 个签名初检 12 个未识别。压缩后静态 POST 使用反引号，浏览器上传是 EngineClient.uploadBrowserTransfer 的 PUT。[检查器反例](../../2026-12-22-workbench-delivery-program/source/windows-host-boundary-c8e9198d3.json)复现。d42694072 经 c8e9198d3 合入，识别无插值方法和特定的引擎上传形态，拒绝无法判断的动态方法、展开、错误接收者、错误方法和缺失路由。[投影 21 项及传输 4 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-c8e9198d3.json)通过。同一产物复核剩余 /api/delete-path 与 /api/trash/cleanup 两项未接入。文件树有一条新建目录预写后尝试删除的真实路径，另有未使用的上游删除逻辑，不能通过放宽检查移除这两项。
