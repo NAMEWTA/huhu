@@ -42,9 +42,9 @@ export interface CredentialSummary {
 export interface CredentialOwner<T> {
   vault: Vault;
   /** App-private directory for device state such as SSH proxies. Never stores credential versions. */
-  localRoot: string;
+  localRoot?: string;
   /** Assigned by the host to this local Vault instance, independently of its portable Vault ID. */
-  localVaultInstanceId: string;
+  localVaultInstanceId?: string;
   pluginId: string;
   protection: LocalCredentialProtection;
   /** Schema for portable, non-secret data. The owner admits only fields safe to persist and export. */

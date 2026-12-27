@@ -25,7 +25,7 @@ export class DeviceProxies {
   private readonly directory: string;
   private readonly active = new Map<string, Set<AbortController>>();
 
-  constructor(host: Pick<SshCredentialHost, "localRoot" | "localVaultInstanceId">) {
+  constructor(host: Required<Pick<SshCredentialHost, "localRoot" | "localVaultInstanceId">>) {
     const scope = createHash("sha256").update(host.localVaultInstanceId).digest("hex");
     this.directory = path.join(host.localRoot, `ssh-proxy-${scope}`);
   }

@@ -21,7 +21,7 @@ export const builtinSsh = {
       ssh.apply(
         ctx,
         api,
-        d.moduleCredentialHost ? { ...d.moduleCredentialHost, vault: d.vault } : undefined,
+        { ...d.moduleCredentialHost, vault: d.vault },
         !d.vault.files.readOnly && d.hasRootIdentity
           ? {
               runtimeDir: d.vault.runtimeDir,
@@ -32,7 +32,7 @@ export const builtinSsh = {
         {
           webPrincipal: d.publicAccess.principal,
           browserDownload: d.publicAccess.handles,
-          ...(d.moduleCredentialHost && {
+          ...(d.moduleCredentialHost.localRoot && {
             knownHosts: {
               files: new VaultFiles(d.moduleCredentialHost.localRoot, undefined, d.vault.files.readOnly),
               file: path.join(

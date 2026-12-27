@@ -121,7 +121,7 @@ export const builtinVersioning = {
               id,
             );
           },
-          ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
+          credentialHost: { ...moduleCredentialHost, vault },
         }),
     };
   },

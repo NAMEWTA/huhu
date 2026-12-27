@@ -120,6 +120,54 @@ test("模块凭据独立于 Safe 锁，跨设备 ZIP 恢复并重新分配资料
   }
 });
 
+test("设备目录不可用时凭据仍跟随 Vault，邮件可用且本机授权保持缺席", { timeout: 30_000 }, async () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), "huhu-mobile-credentials-"));
+  const vaultPath = path.join(fixture, "source");
+  const copy = path.join(fixture, "copy");
+  const archive = path.join(fixture, "portable.zip");
+  const marker = randomUUID();
+  mkdirSync(vaultPath);
+  seedPluginPreferences(vaultPath, { mail: true });
+  let engine: RunningEngine | undefined;
+  async function checkHost(host: RunningEngine) {
+    assert(host.moduleCredentialHost);
+    expect(host.moduleCredentialHost.localRoot).toBeUndefined();
+    expect(host.moduleCredentialHost.localVaultInstanceId).toBeUndefined();
+    const response = await host.dispatcher.call("desktop", {
+      capability: "mail.accounts.list",
+      input: {},
+      requestId: randomUUID(),
+    });
+    expect(response).toMatchObject({ ok: true, data: { available: true, accounts: [] } });
+  }
+  try {
+    // A device store inside a Vault is never acceptable, even when the Vault is writable.
+    engine = await boot({ vaultPath, create: true, moduleCredentialRoot: vaultPath });
+    await checkHost(engine);
+    const saved = await moduleOwner(engine).save({
+      entityId: "fixture",
+      expectedRevision: null,
+      definition,
+      actions: [{ purpose: "password", action: "replace", value: marker }],
+    });
+    expect(saved.authState.password).toBe("configured");
+    expect(readdirSync(vaultPath)).not.toContain("module-credentials");
+    const vaultId = engine.vault.id;
+    await exportPackage(vaultPath, archive);
+    await engine.shutdown();
+    engine = undefined;
+    expect(importPackage(archive, copy, { existingVaultIds: [vaultId] }).vaultId).not.toBe(vaultId);
+    engine = await boot({ vaultPath: copy });
+    await checkHost(engine);
+    expect(
+      await moduleOwner(engine).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker),
+    ).toBe(true);
+  } finally {
+    await engine?.shutdown();
+    rmSync(fixture, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+  }
+});
+
 test("资料库密钥暂不可用时，取用和重新配置均失败并保留原密文", async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-module-unavailable-"));
   const desktopUserData = path.join(fixture, "user-data");

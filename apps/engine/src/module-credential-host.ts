@@ -46,16 +46,22 @@ class VaultCredentialProtection implements LocalCredentialProtection {
   }
 }
 
-export type ModuleCredentialHost = Pick<CredentialOwner<unknown>, "localRoot" | "localVaultInstanceId" | "protection">;
+type DeviceState = Required<Pick<CredentialOwner<unknown>, "localRoot" | "localVaultInstanceId">>;
+export type ModuleCredentialHost = Pick<CredentialOwner<unknown>, "protection"> &
+  (DeviceState | { localRoot?: never; localVaultInstanceId?: never });
 
 /** Keep device state (approvals, proxies and job receipts) separate from portable keys. */
 export function createModuleCredentialHost(
   vault: Vault,
-  userData: string,
+  userData: string | undefined,
   protection: LocalCredentialProtection = new VaultCredentialProtection(vault),
-): ModuleCredentialHost | undefined {
+): ModuleCredentialHost {
+  const device = userData && path.isAbsolute(userData) ? deviceState(vault, userData) : undefined;
+  return device ? { protection, ...device } : { protection };
+}
+
+function deviceState(vault: Vault, userData: string): DeviceState | undefined {
   try {
-    if (!path.isAbsolute(userData)) return undefined;
     const localRoot = path.join(realpathSync.native(userData), "module-credentials");
     const root = realpathSync.native(vault.root);
     const relative = path.relative(root, localRoot);
@@ -66,7 +72,7 @@ export function createModuleCredentialHost(
     const localVaultInstanceId = deviceVaultInstance(root, vault.id);
     if (!localVaultInstanceId) return undefined;
     if (!current) mkdirSync(localRoot, { mode: 0o700, recursive: true });
-    return { localRoot, localVaultInstanceId, protection };
+    return { localRoot, localVaultInstanceId };
   } catch {
     return undefined;
   }

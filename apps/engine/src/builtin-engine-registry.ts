@@ -61,7 +61,7 @@ export interface BuiltinEngineContext {
   registry: CapabilityRegistry;
   dispatcherRef: { current?: Dispatcher };
   getService<T>(name: string): T | undefined;
-  moduleCredentialHost: ModuleCredentialHost | undefined;
+  moduleCredentialHost: ModuleCredentialHost;
   dispatchBudget: DeviceDispatchBudget | undefined;
   taskDispatchExecutor: tasks.TaskDispatchExecutor | null | undefined;
   mailOAuth: mail.MailOAuthRuntime | undefined;
@@ -124,7 +124,7 @@ export const builtinEngineRegistry = {
       return createMcpSourcePlugin({
         vaultInstance: mcpVaultInstance,
         hostId: machineId(),
-        ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
+        credentialHost: { ...moduleCredentialHost, vault },
         ...(!vault.readOnly &&
           hasRootIdentity && {
             approvalPath: path
@@ -178,7 +178,7 @@ export const builtinEngineRegistry = {
         void notes.apply(ctx, api, {
           zone: d.settingsZone,
           preview: d.publicAccess.previews,
-          ...(d.moduleCredentialHost && { credentialHost: { ...d.moduleCredentialHost, vault: d.vault } }),
+          credentialHost: { ...d.moduleCredentialHost, vault: d.vault },
         }),
     }),
   },
@@ -226,7 +226,7 @@ export const builtinEngineRegistry = {
         mail.apply(
           ctx,
           api,
-          d.moduleCredentialHost ? { ...d.moduleCredentialHost, vault: d.vault } : undefined,
+          { ...d.moduleCredentialHost, vault: d.vault },
           mail.createMailSmtpTransport({ SMTPConnection, MailComposer }),
           { notify: ({ id, ...notice }) => void d.notifications.create(notice, id) },
           d.mailOAuth,
@@ -335,7 +335,7 @@ export const builtinEngineRegistry = {
                 ...(borrowedCoreSession && { session: borrowedCoreSession }),
               },
             }),
-            ...(moduleCredentialHost && {
+            ...(moduleCredentialHost.localRoot && {
               ...(process.platform === "darwin" && {
                 agyDispatch: {
                   root: path.join(
@@ -435,7 +435,7 @@ export const builtinEngineRegistry = {
             externalPlanActions: () => d.external.automationActionIds(),
             planExternalRetry: (request) => d.external.authorizeAutomationRetry(request),
             isClosing: d.isClosing,
-            ...(moduleCredentialHost && {
+            ...(moduleCredentialHost.localRoot && {
               localApprovals: {
                 root: moduleCredentialHost.localRoot,
                 vaultInstanceId: moduleCredentialHost.localVaultInstanceId,
