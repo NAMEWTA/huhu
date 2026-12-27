@@ -1,12 +1,17 @@
 # 03 渐进发现 MCP 与 `plugins/external-mcp` 正名
 
+直接依赖为 [C2.02](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/02-agent-surface-package-and-core-tools.md)。
+
+mcp.ts、server/mcp-http.ts、server/task-mcp.ts 和两个 builtin 注册表同批切换。清除旧公共目录视图。外部来源默认关，任务令牌不得扩大能力。
+
+扩展已有定向入口 `pnpm exec vitest run packages/kernel/test/task-mcp.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-2渐进发现-mcpauto--direct--progressive) · [spec.md](../spec.md#场景-3外部-mcp-插件正名与默认关闭隔离)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `electron/tools/{activeToolSet,toolSearch}.ts`、`electron/turn-tool-gate.ts`
 交付：在 `packages/kernel/src/agent-gateway/` 实现 `node:sqlite` 内存 FTS5 工具检索引擎与 2-Tool 渐进发现 `/mcp` 服务端（彻底删除旧 5 步 `KNOWLEDGE_GUIDE`）；一次性将 `plugins/mcp` 重命名为 `plugins/external-mcp`（默认关闭）并通过 `ExternalMcpBridge` 接入 AI 网关。
-直接依赖：[01](01-dual-registry-separation-and-agent-access-policy.md) 的 `AgentAccessPolicyStore`；[02](02-agent-surface-package-and-core-tools.md) 的 `@huhu/agent-surface`。
 边界：写入 `packages/kernel/src/agent-gateway/{tool-index,progressive-mcp,mcp-server,external-bridge}.ts`（删除旧 `packages/kernel/src/mcp.ts` 冗余逻辑）、将 `plugins/mcp/` 整体迁改名为 `plugins/external-mcp/`、更新 `packages/contracts/src/{builtin-plugin-meta,public-host}.ts` 与 `apps/engine/src/builtin-engine-registry.ts`。
 当前代码指针：
-- 已有：`packages/kernel/src/mcp.ts`、`packages/kernel/src/server/mcp-http.ts`、`plugins/mcp/*`、`packages/contracts/src/builtin-plugin-meta.ts`（L41 `mcp`）、`apps/engine/src/builtin-engine-registry.ts`（L110 `mcp`）（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`packages/kernel/src/mcp.ts`、`packages/kernel/src/server/mcp-http.ts`、`plugins/mcp/*`、`packages/contracts/src/builtin-plugin-meta.ts`（L41 `mcp`）、`apps/engine/src/builtin-engine-registry.ts`（L110 `mcp`）（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`packages/kernel/src/agent-gateway/{tool-index,progressive-mcp,mcp-server,external-bridge}.ts`、`plugins/external-mcp/*`
 
 ## 实施要点

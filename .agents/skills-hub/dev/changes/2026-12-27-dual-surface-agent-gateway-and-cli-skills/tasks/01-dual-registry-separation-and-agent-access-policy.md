@@ -1,12 +1,17 @@
 # 01 双注册表物理分离与新策略引擎
 
+无前置任务。
+
+替换 exposure.ts 与调用点。工作台 RPC、Agent 目录、主体资源权限与插件启停分离。保留任务专用 MCP 授权及 Web 单键撤销，设备主体归 C5.03。
+
+扩展已有定向入口 `pnpm exec vitest run packages/kernel/test/kernel-exposure.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-1双注册表隔离与预设包授权) · [design.md](../design.md#形态)
 共享上下文：[plan.md](../plan.md) · 严格执行根 `AGENTS.md` 零历史兼容直接替换。
-交付：将 `packages/kernel` 单一 `CapabilityRegistry` 拆分为物理分离的左轨 `WorkbenchRegistry` 与右轨 `AgentToolRegistry`，删除全仓 ~758 个能力描述符中的 `exposable`/`defaultExposed`/`individualExposure` 字段，以 `.huhu/gateway/agent-access.json` 替换旧 `tool-access.json`。
-直接依赖：无
+交付：将 `packages/kernel` 单一 `CapabilityRegistry` 拆分为物理分离的左轨 `WorkbenchRegistry` 与右轨 `AgentToolRegistry`，删除当前数百个能力描述符中的 `exposable`/`defaultExposed`/`individualExposure` 字段，以 `.huhu/gateway/agent-access.json` 替换旧 `tool-access.json`。
 边界：写入 `packages/contracts/src/{workbench-rpc,agent-tool,agent-access,capability}.ts`、`packages/kernel/src/{workbench,agent-gateway}/*`、`packages/kernel/src/exposure.ts`（删除并替换）以及全仓各插件描述符清理旧暴露字段。
 当前代码指针：
-- 已有：`packages/kernel/src/capabilities/define.ts`、`packages/kernel/src/dispatcher.ts`、`packages/kernel/src/exposure.ts`（`TOOL_ACCESS_FILE`）、`packages/contracts/src/capability.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`packages/kernel/src/capabilities/define.ts`、`packages/kernel/src/dispatcher.ts`、`packages/kernel/src/exposure.ts`（`TOOL_ACCESS_FILE`）、`packages/contracts/src/capability.ts`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`packages/contracts/src/{workbench-rpc,agent-tool,agent-access}.ts`、`packages/kernel/src/workbench/{registry,dispatcher}.ts`、`packages/kernel/src/agent-gateway/{registry,access-policy}.ts`
 
 ## 实施要点

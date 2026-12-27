@@ -1,10 +1,15 @@
 # 07 知识库附件命名、反向引用追踪与复制给外部 AI 工具
 
+无前置任务。界面对应[走查记录](../prototype-review.md)中的 S7，确认后再实现可见变化。
+
+attach 当前以同名同内容去重。保留 dir 指定目录导入、大小写与受保护路径检查。C3.01 移除 Wiki 不得删通用反链。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/notes/test/service.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 - **优先级**：P1
 - **所属规格**：[spec.md §S7](../spec.md#s7-知识库附件命名反向引用追踪与复制给外部-ai-工具) · [design.md §2.6](../design.md#26-s7--知识库附件反链与-ai-复制交互) · [decisions.md D2, D3](../decisions.md)
 - **来源**：[image-20.jpg](../source/image-20.jpg)
-- **交互原型依据**：[prototype/index.html](../prototype/index.html) (`#view-s7`)，UI 部分须经 [prototype-review.md](../prototype-review.md) 确认；引擎命名与反链查询可先行准备
-- **直接依赖**：UI 部分依赖原型确认（`#view-s7`）；注意与 05 协调 `plugins/notes/src/engine/service.ts` 写入边界
+- **交互原型依据**：[prototype/index.html](../prototype/index.html) (`#s7`)，UI 部分须经 [prototype-review.md](../prototype-review.md) 确认；引擎命名与反链查询可先行准备
 - **写入边界**：
   - `plugins/notes/src/shared/attachments.ts`
   - `plugins/notes/src/engine/service.ts`、`plugins/notes/src/engine/index.ts`

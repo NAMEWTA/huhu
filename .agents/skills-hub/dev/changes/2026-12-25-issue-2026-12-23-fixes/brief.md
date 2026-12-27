@@ -28,24 +28,23 @@
 - UI/UX 与微动效设计文档：[design.md](design.md)
 - 产品与架构决策记录：[decisions.md](decisions.md)
 - 实施计划与 11 张票据：[plan.md](plan.md)
-- 可交互确认原型：[prototype/index.html](prototype/index.html)（v4 1:1 真实工作台全场景复刻，确认状态见 [prototype-review.md](prototype-review.md)）
+- 可交互确认原型：[prototype/index.html](prototype/index.html)（v5 离线交互候选，确认状态见 [prototype-review.md](prototype-review.md)）
 
 ## 当前事实（源码与实机逐项核实）
 
 11 项议题全部已完成代码级/运行级根因定位：
 
-1. **S1 多行标签页顶栏空白行**（`packages/workbench/src/shell/AppShell.tsx:474-478`、`packages/workbench/src/shell/shell.css:876-935`）：
-   - `compactHeader` 判断条件包含 `s.tabLayout === "single"`；当 `tabLayout === "multi"` 时 `data-inline-status` 属性被移除，`.hu-breadcrumb-bar` 脱离顶栏第 1 行第 2 列（`grid-area: 1 / 2`）回落到独立第 2 行（`grid-area: 2 / 1 / 3 / -1`），在主工作台标签栏下方挤出一整条空白栏。
+1. **S1 多行标签页顶栏空白行**（`packages/workbench/src/shell/{AppShell,WindowTitleBar,ShellTabs}.tsx`、`window-title-bar.css`、`module-navigation.css` 与 `plugins/notes/src/ui/{NotesModuleHeader.tsx,tabs/TabStrip.tsx}`）
+   - 主栏用 `WindowTitleBar` 装配 `ShellTabs`、通知、资料库与全局动作。知识库另有文档标签。旧截图空行需在当前分支复现。 对照两条标签之间的间距、操作可达及键盘焦点。
 2. **S2 网页与远程访问监听地址与布局**（`packages/workbench/src/settings/HostAccessPage.tsx:164-246`、`packages/workbench/src/settings/host-access.css`、`packages/kernel/src/server/web-listener.ts:81-118`）：
    - 监听地址使用原生 `<input list="host-listeners" value={bind} />`，浏览器在输入框非空（默认 `"127.0.0.1"`）时自动按当前值过滤 `<datalist>`，导致下拉菜单仅显示 `127.0.0.1`，隐藏了 `0.0.0.0`、`::1`、`::`；同时后端 `host.status` 未暴露本机可选局域网网卡 IP 供下拉直选（`WebListener` 已有 `networkInterfaces` 仅在运行后构造访问地址）。
    - `外部访问域名（HTTPS，可选）` 折叠在 `<Disclosure label="高级选项">`，且表单网格受限于内容排布导致右侧大面积空白。
 3. **S3 MCP 管理页面 UI/UX**（`packages/workbench/src/gateway/SshHostGrants.tsx:329-410`、`plugins/mcp/src/ui/McpSourcesPanel.tsx:517-575`、`packages/workbench/src/gateway/GatewayModule.tsx`）：
    - `SshHostGrants` 卡片将标题、描述、`授予管理权` 按钮、空态文字、`<h4>各主体的实际权限</h4>` 与 `DataTable` 直接平铺堆叠，缺少规范头部对齐（`.hu-card-head`）、语义 `Badge`、分区间距与紧凑空态；`McpSourcesPanel` 按钮主次层级与底部安全说明条视觉割裂。
-4. **S4 邮件模块添加邮箱凭据保存失败（已在本机 Windows 实测复现！）**（`apps/engine/src/module-credential-host.ts:12-55`、`packages/kernel/src/credentials/versions.ts:154-195`、`plugins/mail/src/engine/account-setup.ts:291`）：
-   - `LocalVersions.createKey()` 每次写入/轮换都会为 `huhu/credentials/v1/<64位scope>/<36位uuid>` 调用 `SystemCredentialProtection.create()`，通过 `@napi-rs/keyring` 直接在 Windows Credential Manager 创建一条**独立 Generic Credential**。
-   - **实机诊断证据**：本机 `cmdkey /list` 显示共有 **470 条**通用凭据，其中 **436 条（92.8%）由 Huhu 写入**，已触达 Windows Credential Locker 配额硬上限；现场调用 `@napi-rs/keyring` 的 `setSecret`/`setPassword` 100% 抛出 **`Platform failure: Windows error code 8` (`ERROR_NOT_ENOUGH_MEMORY`)**。
-   - `module-credential-host.ts:44` 将所有异常静默吞为 `LocalProtectionError("unavailable")`，`account-setup.ts:291` 进一步包装为模糊提示“保存邮箱失败，请检查本机凭据存储后重试。”。
-   - 项目服务端 `apps/engine/src/server-credential-protection.ts` 已有成熟的 **主密钥（KEK）+ AES-256-GCM 封装本地数据密钥文件（DEK）** 架构可供复刻。
+4. **S4 邮箱验证后保存失败**
+   - 2026-12-25 的旧版反馈包含系统凭据报错。该记录只作为现象来源，现版的 `apps/engine/src/module-credential-host.ts` 已使用 `VaultCredentialProtection`。本轮没有复测真实凭据。
+   - 以 [D4](decisions.md) 和 [T04](tasks/04-mail-credential-save-fix.md) 为准。从 `plugins/mail/src/engine/account-setup.ts` 定位验证、落库、重开、回读与失败恢复。不得清理本机全局凭据。
+
 5. **S5 笔记属性新建行错位 & 默认「状态: 未完成」**（`packages/ui/src/styles/components/core.css:37-47`、`packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx:498-580`、`AddPropertyNameField.tsx:130`、`plugins/notes/src/engine/service.ts:355-378`）：
    - **样式层越权污染根因**：全局样式层序为 `@layer theme, tokens, base, vendor, components, shell, modules;`。`core.css:37` 处于 `@layer components`（优先级高于 `@layer vendor.ok-utilities`），对裸选择器 `input:where(:not(...))` 设置了 `width: 100%; border: 1px solid var(--line-strong); min-height: var(--field-h); padding: 4px 9px;`，**直接碾压**了 `.ok-root` 内 `AddPropertyNameField` 的 `w-32 h-7 border-transparent` 工具类，导致属性名输入框撑满整行、把右侧 `flex-1` 值控件挤出滚动条并与 `添加` 按钮重叠。
    - `notes.create` 走 `renderTemplate(template, base)`，当前空白模板不含 `状态: 未完成` frontmatter。
@@ -69,8 +68,8 @@
     - **同一主机双处重复高亮**：`172.16.105.8` 同时出现在 `最近` 与 `未分组` 且均带 `aria-current="true"`，造成 3 条暖红块上下黏连；
     - **右边缘锯齿缺口**：`.ssh-host-row` 内 `<Button>` 与右侧 `IconButton (Play)` 水平并排，隐藏态 `Play` 仍占 28px 宽，导致选中背景右侧缺口 28px、与上方 `未分组` 满宽形成锯齿错位；
     - **信息重复与缺图标/微动效**：当 `host.name === host.host` 时两行重复打印相同 IP（未展示 `user@host:port`）；缺少服务器/文件夹/状态角标语义图标与平滑分组展开过渡；底栏 4 项状态零散折成两行。
-11. **S11 全工作台左侧二级导航栏收起/展开位置错位与碎片化**（`packages/workbench/src/shell/AppShell.tsx:769-862`、`packages/workbench/src/shell/shell.css:876-935`、`plugins/notes/src/ui/NoteExplorer.tsx`、`plugins/ssh/src/ui/SshModule.tsx`、`plugins/homecli/src/ui/HomecliModule.tsx`、`plugins/tasks/src/ui/TasksModule.tsx`、`plugins/automations/src/ui/AutomationsModule.tsx`、`plugins/mail/src/ui/MailModule.tsx`、`plugins/versioning/src/ui/VersioningModule.tsx`、`packages/workbench/src/plugins/PluginCenterModule.tsx`）：
-    - `AppShell.tsx:769-785` 将 `nav: "shell"` 模块（`账本`、`设置`、`健康中心`）的 `section-nav-button`（`收起导航`）放在 `.hu-breadcrumb-bar`——在宽屏 `data-inline-status` 模式下它位于**顶栏最右侧**，与被控制的**最左侧红色二级导航栏**空间彻底割裂，而 `.hu-nav-heading` 右侧（用户标注黄框）却空置；
+11. **S11 全工作台左侧二级导航栏收起与展开**（`packages/workbench/src/shell/{AppShell,ModuleSidebar}.tsx`、`module-navigation.css`、`section-navigation.css` 与 `packages/ui/src/components/PageLayout.tsx`，模块清单见 [T11](tasks/11-unified-secondary-nav-collapse.md)）
+    - 现版 `section-nav-button` 在 `.shell-module-row` 内，与 `ModuleSidebar` 同级。`.hu-nav-heading` 由侧栏组件渲染。旧截图标注的是左侧栏标题行末端的目标位置。
     - 自管左侧栏的 8 个模块各自为战：`notes` / `automations` / `mail` / `versioning` / `plugins` 宽屏根本没有收起按钮，`ssh` 仅在活跃终端会话栏可收起，`homecli` / `tasks` 放在中间主区而非左侧栏标题行右上角；唯有右侧辅助面板（知识库检视器、HomeCLI 工具栏、SSH SFTP/监控）用 `PanelRight` 留在右侧。
 
 ## 范围与非目标
@@ -79,7 +78,7 @@
 - **工程红线**：
   - 严格执行根 `AGENTS.md` 零兼容原则：直接替换旧实现，不保留旧开关或双写逻辑；但**严禁破坏或批量改动用户已有资料库里的历史笔记、历史附件与既有账本流水**。
   - 前端均按 `Modern Web Guidance` 与 `design-system.md` 设计，通过 `node scripts/check-ui-authors.mjs` 与桌面构建 OK 样式碰撞检查。
-  - 复用优先：S4 借鉴 `ServerCredentialProtection` KEK/DEK 架构；S7 复用 `index.backlinksTo`；S8 直接复刻适配 `temp/sources/orca`（提交 `f4cacbba06cf64c1c922c9570756f008156562b0`）；S9 增强现有 `plugins/ledger/src/engine/import-parsers.ts` 并借鉴 `ezbookkeeping` / `double-entry-generator` 格式规则；S10 参照 `orca` `FileExplorerRow.tsx` 树行规范与 `dev-ui-motion`；S11 抽象 `@huhu/ui` 共享侧栏开关原语统一壳层与全部插件模块。
+  - 复用优先：S4 延用当前资料库凭据与临时库测试；S7 复用 `index.backlinksTo`；S8 直接复刻适配 `temp/sources/orca`（提交 `f4cacbba06cf64c1c922c9570756f008156562b0`）；S9 增强现有 `plugins/ledger/src/engine/import-parsers.ts` 并借鉴 `ezbookkeeping` / `double-entry-generator` 格式规则；S10 参照 `orca` `FileExplorerRow.tsx` 树行规范与 `dev-ui-motion`；S11 抽象 `@huhu/ui` 共享侧栏开关原语统一壳层与全部插件模块。
 - **非目标**：
   - 不对已有历史附件批量自动改名；原笔记重命名时不联动改名旧附件。
   - 不内置破解微信/支付宝加密 ZIP 压缩包密码（仅明确识别 `.zip` 并提示用户先使用官方 6 位密码解压）。
@@ -87,8 +86,8 @@
 
 ## 成功条件
 
-全部 11 项均定义于 [spec.md](spec.md) 的 AC1.1–AC11.4，须在对应单元、集成、E2E 与实机/视觉对照验收中逐项取得真实证据。
+全部 11 项均定义于 [spec.md](spec.md) 的 AC1.1–AC11.4，只对改动命中的行为定向验证，运行环境以本机为准。
 
 ## 待决问题
 
-- 无阻塞性产品歧义：产品决定（D1–D3）与架构/交互决定（D4–D9）已完整定稿；当前交互原型升级至 `v4`（1:1 真实工作台全场景复刻，覆盖 S1/S2/S3/S5/S6/S7/S9/S10/S11），待用户在浏览器走查确认 [prototype/index.html](prototype/index.html) 后按授权进入编码实施。
+- 当前按 [v5 原型](prototype-review.md) 分场景待确认，S3 与 C2 共用一份权限和来源界面。D4 以当前分支的资料库凭据实现为准。

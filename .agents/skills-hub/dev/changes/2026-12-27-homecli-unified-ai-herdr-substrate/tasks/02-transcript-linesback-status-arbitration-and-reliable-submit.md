@@ -1,12 +1,17 @@
 # 02 倒序日志扫描、三层仲裁与可靠投递
 
+直接依赖为 [C1.01](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/01-herdr-client-protocol-and-snapshot-projection.md)。界面对应[走查记录](../prototype-review.md)中的 C1，确认后再实现可见变化。
+
+输出经过授权的 history 读取接口，按 machineId、sessionId、provider 和游标返回来源、轮次、时间、时区、下一游标，供 C3.03 消费。只读已有可见记录，不扫其他项目。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/homecli/test/history-catalog.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-2可靠投递与屏幕弹窗应答submit--ensuresubmitted) · [spec.md](../spec.md#场景-360-mb-大日志倒序扫描与三层状态仲裁) · [spec.md](../spec.md#场景-5终端列宽泊车parkedholds与多机多仓-worktree)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `server-go/internal/herdrtranscript/linesback.go`、`electron/herdr/{core-status,submit,hold-park}.ts`、`shared/lib/herdr/prompt.ts`
 交付：实现 2MB 尾向分块倒序 JSONL 扫描器（8192 缓存 + 防重写增量读）、三层状态真相仲裁器、`submit` + `ensureSubmitted` 可靠投递协议及 `ParkedHolds` 列宽泊车。
-直接依赖：[01](01-herdr-client-protocol-and-snapshot-projection.md) 的 `observeScreen`、`keys.ts` 与 `CoreSnapshot`。
 边界：独占写入 `plugins/homecli/src/engine/transcript/*`、`plugins/homecli/src/engine/delivery/*` 与对应单测；改造 `plugins/homecli/src/engine/history/scanner.ts` 复用 `LinesBack`。
 当前代码指针：
-- 已有：`plugins/homecli/src/engine/history/scanner.ts`、`plugins/homecli/src/engine/history/transcript.ts`、`plugins/homecli/src/engine/waiting.ts`、`plugins/homecli/src/engine/terminal-bridge.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`plugins/homecli/src/engine/history/scanner.ts`、`plugins/homecli/src/engine/history/transcript.ts`、`plugins/homecli/src/engine/waiting.ts`、`plugins/homecli/src/engine/terminal-bridge.ts`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`plugins/homecli/src/engine/transcript/{lines-back,status-arbiter,prompt-parser}.ts`、`plugins/homecli/src/engine/delivery/{submit,hold-park}.ts`
 
 ## 实施要点

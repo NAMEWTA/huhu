@@ -1,5 +1,11 @@
 # 独立长期记忆插件（`plugins/memory`）与旧知识模块清除规格（C3）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+## 本批交接与行为边界
+
+记忆默认启用，HomeCLI 仍默认关闭。此时手工写入、全文与词检索、原文查看和导出可用，形成与需要 AI 的巩固明确受阻，不推进游标。可选嵌入服务只产生向量，远程模式必须明确配置并说明会传送的文本，生成任务只走 homecli.ai。C1.02 提供已授权历史，C1.04 提供结构化执行。数据库提交与文件发布以 run_id 记录进度，中断按版本恢复，不能用单一 SQLite 事务承诺跨文件原子性。
+
 ## 问题
 
 当前 Huhu 的 Wiki 与记忆功能耦合在 `plugins/notes`（「知识库」）内部，通过自建 HTTP 客户端和繁琐的 5 步 epoch 读取协议工作，既污染了笔记插件边界，又缺少工业级长期记忆自动形成、去重、时间锚点防漂移与生物睡眠巩固能力，更无法作为简洁、通用的外置长期记忆底座供各类 AI CLI Harness 在 Bash 中高效调用。
@@ -24,7 +30,7 @@
 ## 影响关系
 
 - **彻底删除的旧路径与模块**：
-  - `plugins/notes/src/engine/knowledge/`、`plugins/notes/src/engine/wiki/`、`plugins/notes/src/ui/Knowledge*.tsx` 及全部 45+ 旧 `knowledge.*`/`wiki.*`/`memory.*` 能力；
+  - `plugins/notes/src/engine/knowledge/`、`plugins/notes/src/engine/wiki/`、`plugins/notes/src/ui/Knowledge*.tsx` 及全部 46 项旧 `knowledge.*`/`wiki.*`/`memory.*` 能力；
   - `packages/contracts/src/{knowledge,knowledge-access,knowledge-capabilities,knowledge-job-model,knowledge-properties,knowledge-read,knowledge-skills}.ts`、`kinds/knowledge.ts`；
   - `packages/kernel/src/{knowledge-access,knowledge-binding,knowledge-path-aliases,knowledge-search-policy,model-transport}.ts`；
   - `packages/vault/src/paths.ts` 中的 `isKnowledgeWikiPath`；
@@ -35,12 +41,12 @@
 ## 场景与行为契约
 
 ### 场景 1：彻底清除旧 Knowledge / Wiki / Memory 模块并保持 `plugins/notes` 原名纯净
-- 条件：在整合分支移除全部后期形成型 Knowledge / Wiki / Memory 实现（47 个 `engine/knowledge/` + 8 个 `engine/wiki/` + 28 个 UI 文件与跨包引用）。
+- 条件：在整合分支移除全部后期形成型 Knowledge / Wiki / Memory 实现（47 个 `engine/knowledge/` + 18 个 `engine/wiki/`（含 10 个 prompts 文件） + 29 个界面候选文件与跨包引用）。
 - 行为：打开 Vault，使用「知识库」内的笔记列表、新建/编辑/保存笔记、档案与文件资源管理、批注、标签与双向链接。
 - 结果：
   1. `plugins/notes` **保持原名「知识库」**，仅贡献 `notes.*`、`archives.*`、`comments.*`、`folders.create`，顶栏不再出现旧 Wiki/记忆切换条；
   2. 全仓不再存在旧 `knowledge.*` 能力、`model-transport.ts`、`KnowledgeModel` 或 `.huhu/knowledge` 读写逻辑；
-  3. 笔记编辑器与档案/文件资源全套核心功能与测试零回归通过。
+  3. 仅验证删除路径触及的笔记编辑、档案和文件资源操作，读写及重开结果一致。
 
 ### 场景 2：长期记忆形成闭环（经 `homecli.ai` 提取、去重、时间锚点与零静默失忆）
 - 条件：HomeCLI 存在新的会话轮次记录，或用户/外部 Harness 执行 `huhu memory ingest` / `huhu memory add`。
@@ -77,7 +83,7 @@
 ### 场景 5：独立长期记忆工作台 UI
 - 条件：用户在左侧功能栏点击「长期记忆」模块。
 - 行为：浏览记忆流、查看/编辑 `USER.md` / `MEMORY.md` / 每日笔记 / 人物档案 / 主题 Wiki、查看提取健康告警、预览与运行睡眠巩固、恢复 30 天内归档项。
-- 结果：所有视图严格遵循 `design-system.md` 与已确认原型，且每次保存或恢复可立即在 `huhu memory search` 与重新打开页面中回读生效。
+- 结果：所有视图严格遵循 `design-system.md` 与待确认原型，且每次保存或恢复可立即在 `huhu memory search` 与重新打开页面中回读生效。
 
 ## 验收
 
@@ -87,7 +93,7 @@
 - [ ] 未配置 Embedding 时，写入 150 条中英混合记忆并验证：`rankByWords` + FTS5 准确召回、项目加权 `+0.05/-0.15` 生效、列表按 `created_at DESC` 排且全量导出返回精确 150 条（PM-505 回归）、Query Rewrite 连超时 3 次熔断 30 分钟。
 - [ ] 睡眠巩固单测验证：同文不同 `originAnchors` 不被 L1 误合并；80 条高底噪各向异性向量簇被 Hub Defense 拆分为 `<= 50` 子簇；L3 模拟第 2 条写入失败时整批回滚且原记忆零归档（PM-508 回归）；成功后可按 `run_id` 一键无损恢复并同步产出主题 Wiki 页。
 - [ ] 外部 CLI 实测 `huhu skills get huhu-memory`、`huhu memory search/grep/context/add/people/wiki/sleep/stats` 与右轨 MCP `memory_*` 工具结果一致且遵守输出预算。
-- [ ] 通过 `oxlint`（零私有业务定时器、`check-ui-authors`）、`check-plugin-manifests` 与四主题×三密度视觉验收。
+- [ ] 通过 `oxlint`（零私有业务定时器、`check-ui-authors`）、`check-plugin-manifests` 与本次变更涉及的主题、密度和宽窄布局验收。
 
 ## 实现决定
 
@@ -99,7 +105,7 @@
 ## 验证决定
 
 - 真实入口：`plugins/memory` 引擎单测、CLI 端到端单测、与 C1 `homecli.ai` 契约联调测试、以及工作台 UI 组件与 Playwright E2E 测试。
-- 重要回归风险：删除旧知识模块波及 `packages/contracts`、`packages/kernel`、`packages/vault`、`plugins/notes`、`plugins/automations`、`plugins/versioning` 与打包备份勾子，须在 T01 后即刻验证全仓 `pnpm typecheck` 与受影响插件测试。
+- 重要回归风险：删除旧知识模块波及 `packages/contracts`、`packages/kernel`、`packages/vault`、`plugins/notes`、`plugins/automations`、`plugins/versioning` 与打包备份勾子，须在 T01 后即刻验证受影响插件的类型与定向用例。
 
 ## UI（适用时）
 
@@ -114,6 +120,6 @@
 
 ## 现状证据
 
-- `plugins/notes/huhu-plugin.json`：含 45+ 旧 `knowledge.*`/`memory.*`/`wiki.*` 能力与 `fileKinds: ["memory","wiki"]`；观察于 `ea1aabcba`（2026-12-27）。
-- `plugins/notes/src/engine/knowledge/model.ts`、`packages/kernel/src/model-transport.ts`：旧自建 HTTP 模型客户端；观察于 `ea1aabcba`（2026-12-27）。
-- `packages/vault/src/paths.ts`：`isKnowledgeWikiPath`；`apps/engine/src/builtin-engine-registry.ts`：`knowledgeWriter`、`knowledgePackageSelection`、`prepareKnowledgeRestore`；观察于 `ea1aabcba`（2026-12-27）。
+- `plugins/notes/huhu-plugin.json`：含 46 项旧 `knowledge.*`/`memory.*`/`wiki.*` 能力与 `fileKinds: ["memory","wiki"]`；观察于 `8a90cb28b`（2026-12-27）。
+- `plugins/notes/src/engine/knowledge/model.ts`、`packages/kernel/src/model-transport.ts`：旧自建 HTTP 模型客户端；观察于 `8a90cb28b`（2026-12-27）。
+- `packages/vault/src/paths.ts`：`isKnowledgeWikiPath`；`apps/engine/src/builtin-engine-registry.ts`：`knowledgeWriter`、`knowledgePackageSelection`、`prepareKnowledgeRestore`；观察于 `8a90cb28b`（2026-12-27）。

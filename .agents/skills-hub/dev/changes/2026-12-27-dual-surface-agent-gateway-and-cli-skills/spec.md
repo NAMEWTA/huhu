@@ -1,16 +1,22 @@
 # 双接口面架构、AI 网关（渐进发现 MCP）、外部 MCP 正名与 Orca 式 CLI Skills 规格（C2）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+## 本批交接与行为边界
+
+内置 MCP 默认未开启。预设按实现、运行状态、工具开放与当前主体授权交集裁剪。只读 4 项，助理在其上加 4 项，开发在助理之上仅加 memory_grep、memory_context、tasks_dispatch、automations_list、sessions_list、sessions_interact 六项。automations_run、tasks_respond、memory_forget 仅在高级自定义显式授权后开放。外部已批准条目单独计入渐进阈值。已有本地管理命令仍检查原主体，不能借 huhu call 把左轨暴露给 Agent。C0.03 交付两组授权及来源控件，T05 组合。仅 T05 连接 C1 会话，T02 不占用其他成员的领域实现文件。
+
 ## 问题
 
 当前 Huhu 存在四类密切关联的对外接口问题：
-1. ~758 个内部 UI RPC 直接通过 `exposable` 暴露进 MCP 目录，造成极高 Token 税、用户授权配置过载、以及 SSH 256KiB 分块和 5 步知识仪式等不适合大模型的碎片接口。
+1. 工作台 RPC 通过 `exposable` 参与 MCP 目录筛选，造成极高 Token 税、用户授权配置过载、以及 SSH 256KiB 分块和 5 步知识仪式等不适合大模型的碎片接口。
 2. 内置对外 `/mcp` 服务与外部第三方 MCP 上游聚合插件 `plugins/mcp` 命名和界面混杂，且 27 个 `mcp.*` 管理接口反被标为可对外暴露。
 3. 挂接多个外部 MCP 上游后，全量注入 `tools/list` 会迅速突破数十上百个工具，严重劣化模型选工具准确率并撑爆上下文。
 4. `apps/cli` 快捷命令太少而依赖 `huhu call <内部名>`；同时 Engine 在打开可写 Vault 时自动向 `.agents/skills/` 写入随包技能，污染资料库且缺乏按主题与参考文档渐进读取的能力。
 
 ## 目标体验
 
-- **配置 MCP 一目了然**：在核心「AI 网关」页面一键开启 `/mcp` 并从 4 个场景预设（只读知识库 / 个人助理 / 开发工作台 / 高级自定义）中选择；想接入 Notion/GitHub 等外部 MCP 时，去插件中心按需开启「外部 MCP（`external-mcp`）」插件。
+- **配置 MCP 一目了然**：在核心「AI 网关」页面一键开启 `/mcp` 并从 4 种配置方式（只读知识库 / 个人助理 / 开发工作台 / 高级自定义）中选择；想接入 Notion/GitHub 等外部 MCP 时，去插件中心按需开启「外部 MCP（`external-mcp`）」插件。
 - **小集合直出、大集合渐进**：授权工具 `<= 16` 个时直接返回精简粗粒度工具定义；接入外部上游使授权工具 `> 16` 个时自动切换为 2-Tool 渐进发现模式（`huhu_tools_search` + `huhu_tools_invoke`，固定 `< 600 tokens`）。
 - **外部 AI CLI Harness 零污染使用**：Vault 磁盘上不再自动生成 `.agents/skills/huhu-*`；模型通过 `huhu skills list`、`huhu skills get <topic> [--reference <name>]` 按需拉取版本匹配指南，并用 `huhu notes` / `huhu memory` / `huhu tasks` / `huhu sessions` 高频动词命令零入场税完成任务。
 
@@ -57,7 +63,7 @@
 - 行为：检查内置插件状态与 AI 网关界面。
 - 结果：
   1. 原 `plugins/mcp` 已不复存在，替换为 `plugins/external-mcp`（ID `"external-mcp"`，包名 `@huhu/plugin-external-mcp`，`defaultEnabled: false`）；
-  2. 未启用 `external-mcp` 时，内核「AI 网关」照常提供本机 `/mcp` 开关、4 预设包、CLI 配置引导与审计日志，零外部上游负担；
+  2. 未启用 `external-mcp` 时，内核「AI 网关」照常提供本机 `/mcp` 开关、3 个预设和高级自定义、CLI 配置引导与审计日志，零外部上游负担；
   3. 启用 `external-mcp` 后，其通过 `ExternalMcpBridge` 挂载已批准发布的外部条目，自身管理界面仅处理外部上游配置、OAuth、本机执行许可与诊断。
 - 重要边界：停用 `external-mcp` 瞬间，所有外部上游路由立即失效，内置预设工具与本机 `/mcp` 监听不受影响。
 
@@ -67,7 +73,7 @@
 - 结果：
   1. 打开可写 Vault 后，Engine **绝不在 `<vault>/.agents/skills/` 创建或覆盖任何随包技能文件**；
   2. 无需启动 Engine，`huhu skills list` 离线列出版本匹配的全部主题（`huhu-cli`、`huhu-notes`、`huhu-memory`、`huhu-tasks`、`huhu-homecli`、`huhu-dev`）及单行说明；
-  3. `huhu skills get <topic>` 默认返回紧凑核心指南 Markdown；`--references` 列出可用参考文档名；`--reference <name>`（兼容裸名或 `references/<name>.md`）返回单篇参考文档；`--full` 组合完整文档；
+  3. `huhu skills get <topic>` 默认返回紧凑核心指南 Markdown；`--references` 列出可用参考文档名；`--reference <name>`（可输入裸名或 `references/<name>.md`）返回单篇参考文档；`--full` 组合完整文档；
   4. 当连接到运行中 Engine（指定 `--vault` 或 `--engine`）且指南含主机能力门控块时，自动剔除当前 Vault 已停用插件对应的段落或引用；整篇引用被门控剔除时拒绝返回并给出明确原因。
 - 重要边界：互斥参数组合（如同时传 `--full` 与 `--reference`）返回退出码 2 和清晰错误说明。
 
@@ -101,8 +107,8 @@
 
 ## UI（适用时）
 
-- 涉及「AI 网关」核心页面重构（整合 `/mcp` 开关、4 个一键预设包、渐进发现阈值设置、CLI 与技能获取引导、审计与测试台）以及「外部 MCP」插件页面净化。
-- 实施 UI（T05）前必须遵循 `design-system.md` 与 `zh-modern-web-guidance`，先通过 `dev-prototype` 生成交互原型并取得用户确认。
+- 涉及「AI 网关」核心页面重构（整合 `/mcp` 开关、3 个预设和高级自定义、渐进发现阈值设置、CLI 与技能获取引导、审计与测试台）以及「外部 MCP」插件页面净化。
+- [可操作原型](prototype/index.html)及[走查范围](prototype-review.md)已列出，涉及界面按用户确认的对应版本落地。
 
 ## 范围之外
 
@@ -112,8 +118,8 @@
 
 ## 现状证据
 
-- `packages/kernel/src/capabilities/define.ts`：`CapabilityContract`（L53–L80）、`CapabilityRegistry`；观察于 `ea1aabcba`（2026-12-27）。
-- `packages/kernel/src/mcp.ts`：`KNOWLEDGE_GUIDE`（L129–L137）、`builtinMcpDirectory`、`ExternalMcpTools`；观察于 `ea1aabcba`（2026-12-27）。
-- `packages/kernel/src/exposure.ts`：`TOOL_ACCESS_FILE = ".huhu/gateway/tool-access.json"`、`ExposureStore`；观察于 `ea1aabcba`（2026-12-27）。
-- `plugins/mcp/huhu-plugin.json`：当前 ID `"mcp"`、`defaultEnabled: true`、27 项能力；观察于 `ea1aabcba`（2026-12-27）。
-- `apps/engine/src/bundled-skills.ts`、`packages/vault/src/bundled-skills.ts`、`apps/cli/src/main.ts`（`--skill`）；观察于 `ea1aabcba`（2026-12-27）。
+- `packages/kernel/src/capabilities/define.ts`：`CapabilityContract`（L53–L80）、`CapabilityRegistry`；观察于 `8a90cb28b`（2026-12-27）。
+- `packages/kernel/src/mcp.ts`：`KNOWLEDGE_GUIDE`（L129–L137）、`builtinMcpDirectory`、`ExternalMcpTools`；观察于 `8a90cb28b`（2026-12-27）。
+- `packages/kernel/src/exposure.ts`：`TOOL_ACCESS_FILE = ".huhu/gateway/tool-access.json"`、`ExposureStore`；观察于 `8a90cb28b`（2026-12-27）。
+- `plugins/mcp/huhu-plugin.json`：当前 ID `"mcp"`、`defaultEnabled: true`、27 项能力；观察于 `8a90cb28b`（2026-12-27）。
+- `apps/engine/src/bundled-skills.ts`、`packages/vault/src/bundled-skills.ts`、`apps/cli/src/main.ts`（`--skill`）；观察于 `8a90cb28b`（2026-12-27）。

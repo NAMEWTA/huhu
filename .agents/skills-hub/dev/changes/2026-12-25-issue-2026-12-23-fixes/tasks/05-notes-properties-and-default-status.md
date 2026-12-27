@@ -1,10 +1,15 @@
 # 05 知识库笔记属性新建行修复与新建笔记默认「状态: 未完成」
 
+无前置任务。界面对应[走查记录](../prototype-review.md)中的 S5，确认后再实现可见变化。
+
+create 有 blank、body、本地模板三条输入。保留显式状态及正文，日记与导入不补字段。属性编辑测试沿用 FrontmatterRow.enum.dom.test.tsx。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/notes/test/service.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 - **优先级**：P1
 - **所属规格**：[spec.md §S5](../spec.md#s5-知识库笔记属性新建属性行修复--新建笔记默认状态-未完成) · [design.md §2.4](../design.md#24-s5--知识库笔记属性新建行) · [decisions.md D1, D5](../decisions.md)
 - **来源**：[image-18.png](../source/image-18.png)
-- **交互原型依据**：[prototype/index.html](../prototype/index.html) (`#view-s5`)，UI 部分须经 [prototype-review.md](../prototype-review.md) 确认；引擎默认属性部分无阻塞
-- **直接依赖**：UI 部分依赖原型确认（`#view-s5`）；引擎默认属性无阻塞
+- **交互原型依据**：[prototype/index.html](../prototype/index.html) (`#s5`)，UI 部分须经 [prototype-review.md](../prototype-review.md) 确认；引擎默认属性部分无阻塞
 - **写入边界**：
   - `packages/ui/src/styles/components/core.css`（隔离 `.ok-root` 表单元素跨层污染）
   - `packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx`、`AddPropertyNameField.tsx`（及对应 OK 单测）
@@ -27,6 +32,6 @@
 
 ## 验收标准
 
-- **AC5.1**：在 360px / 640px / 1080px 三种宽度下打开「添加笔记属性」，各控件分离清晰、无重叠无微型滚动条，与确认原型 `#view-s5` 一致；通过 `pnpm build` 的 OK 样式碰撞守护（`scripts/check-ok-class-collisions.mjs`）。
+- **AC5.1**：在 360px / 640px / 1080px 三种宽度下打开「添加笔记属性」，各控件分离清晰、无重叠无微型滚动条，与确认原型 `#s5` 一致；复核 .ok-root 的作用范围，发版前再做产物碰撞检查。
 - **AC5.2**：新建空白笔记与无 `状态` 字段的模板笔记后，属性面板立即显示 `状态: 未完成`，源码 frontmatter 准确，修改保存后可正确回读。
 - **AC5.3**：模板已有 `状态: 进行中` 时不被覆盖；日记与外部导入文档不自动追加 `状态` 字段。

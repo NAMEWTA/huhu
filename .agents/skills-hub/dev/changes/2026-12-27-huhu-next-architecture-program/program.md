@@ -1,81 +1,49 @@
-# Huhu 下一代架构整体升级编排
-
-将 Huhu 全面重构升级为「**HomeCLI 统一 AI/Herdr 执行底座（C1） + 双接口面 AI 网关与 Orca 式 CLI Skills（C2） + 独立外置长期记忆插件（C3） + Omni-Inbox×Issue×Todo×多机指挥台 Tasks（C4） + 零信任 E2E 加密远程访问与四端薄客户端底座（C5）**」的清晰模块化架构。严格遵守仓库零历史兼容原则，一次替换旧实现并清除冗余。
+# 六个 Change 的总编排
 
 ## 当前接续点
 
-- **状态**：整体规格、架构设计与基于当前最新代码的初始实施计划已完成，**待用户审核确认**。尚未修改任何产品代码，尚未生成 UI 确认原型。
-- **规划代码基线**：分支 `integrate/workbench-completion-20261226`，提交 `ea1aabcba`（2026-12-27）。
-- **参考开源基线**：
-  - Alma：`D:\Document\code\alma`（`main` @ `df7b74cbd`）
-  - Orca：`D:\Document\code\huhu\temp\sources\orca`（@ `f4cacbba`）
-  - Multica：`D:\Document\code\multica`（`main` @ `62f5ebd49`）
-- **下一步**：用户审核 [总体规格](spec.md) 与 5 个成员 Change 的 `spec.md` / `design.md`；决定启动开发时，先执行 [实施前基线校准协议](#实施前基线校准协议)，对含新界面的成员执行 `dev-prototype`，再按依赖 DAG 分 Wave 推进。
+2026-12-27。**本轮停在本地文档和原型，未授权实施、提交或推送。** 已将 C0 实机反馈纳入既有 C1–C5，完成 40 张票与当前产品基线的对应。工作区在核对过程中由其他工作切换分支，见[基线及复核方法](baseline.md)。无任何上游产品实现因文档完成而自动解除阻塞。
 
-## 成员
+- 先用[走查入口](prototype/index.html)按[版本记录](prototype-review.md)审阅各自页面，尤其是网关与权限分工、任务四级派发、手机控制范围。用户确认的界面仅对对应页面生效。
+- 后续取得实施授权时先核对当前 HEAD 和受影响调用方，再从[依赖表](plan.md)中选输入齐备的票。C0.04、08 优先。可独立准备 C1.01、C2.01、C2.04、C3.01、C4.01、C5.01。C0 的独立布局与表单在相应界面确认后推进。依赖就绪不代表获得执行或并发名额。
+- 成员票和计划是实施进度的唯一来源。票完成后在原处登记差异、证据与下一项，更新此处解除的阻塞。只在实际执行后创建对应报告；本轮不建占位 evidence。
 
-- **C1 · HomeCLI 统一 Herdr 底座与跨插件 AI 执行接口**：[brief](../2026-12-27-homecli-unified-ai-herdr-substrate/brief.md) · [design](../2026-12-27-homecli-unified-ai-herdr-substrate/design.md) · [spec](../2026-12-27-homecli-unified-ai-herdr-substrate/spec.md) · [plan](../2026-12-27-homecli-unified-ai-herdr-substrate/plan.md)（5 票）— 交付升级版 `@huhu/herdr-client`、六层虚拟化与三级资源治理、`homecli.ai` 跨插件统一 AI 执行契约及四维多机执行运行时。
-- **C2 · 双接口面架构、AI 网关（渐进发现 MCP）与 Orca 式 CLI Skills**：[brief](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/brief.md) · [design](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/design.md) · [spec](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/spec.md) · [plan](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/plan.md)（5 票）— 交付物理分离的双注册表、`packages/agent-surface`、渐进发现 `/mcp`、`plugins/external-mcp` 重命名（默认关闭）、Agent-first `huhu` CLI 与 `huhu skills list/get`（废除 `.agents/skills` 自动同步）。
-- **C3 · 独立长期记忆插件与旧知识模块彻底清除**：[brief](../2026-12-27-standalone-long-term-memory-plugin/brief.md) · [design](../2026-12-27-standalone-long-term-memory-plugin/design.md) · [spec](../2026-12-27-standalone-long-term-memory-plugin/spec.md) · [plan](../2026-12-27-standalone-long-term-memory-plugin/plan.md)（5 票）— 交付旧 Knowledge/Wiki/Memory 全仓彻底删除与 `plugins/notes`（保留「知识库」名）净化、全新独立 `plugins/memory`（Alma 级提取/三层 Embedding/两阶段去重/生物睡眠巩固/Wiki 蒸馏/CLI 外置搜索；持久化与 `homecli.ai` 工作目录统一落在 `<vault>/.huhu/memory/`，设置页支持与 HomeCLI 统一的默认 AI CLI 配置）。
-- **C4 · Tasks 彻底重构（双向事务中枢 Work Hub / Omni-Inbox × Issue × Todo × HomeCLI 多机指挥台）**：[brief](../2026-12-27-tasks-omni-inbox-issue-console-refactor/brief.md) · [design](../2026-12-27-tasks-omni-inbox-issue-console-refactor/design.md) · [spec](../2026-12-27-tasks-omni-inbox-issue-console-refactor/spec.md) · [plan](../2026-12-27-tasks-omni-inbox-issue-console-refactor/plan.md)（5 票）— 交付全新 `plugins/tasks`（`.huhu/tasks/items/<id>/{task.md, thread/*.md, inbox.json}` 纯 Markdown 真相源 + 可删重建 `.huhu/cache/tasks/index.sqlite` + 本机 `runtime.sqlite`、双向插件事务总线 `TaskHubBridge`、Multica 级 Turn Settlement/零 Cron Snooze/结清机制、HomeCLI 四维多机路由、统一 `tasks.respond`、Outcome-First 指挥台 UI 与工作台深链）。
-- **C5 · 独立 `plugins/remote-access`（1对1 零信任 E2E 加密中继）与四端薄客户端底座**：[brief](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/brief.md) · [design](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/design.md) · [spec](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/spec.md) · [plan](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/plan.md)（5 票）— 交付 `packages/relay-e2e`、`apps/relay`（CF DO + 自托管 Node）、内核最小 `RemoteIngressPort`、独立内置插件 `plugins/remote-access`（默认关闭，承载 Tunnel Agent/Responder、LAN/WebRTC 直连与扫码配对诊断 UI）、Engine 常驻守护、`ClientHostAdapter` 分层、弱网状态合并账本及多机控制基础。
+## 验证与交付约定
 
-## 顺序与依据
+**改了哪里就测哪里。开发和本批最终验收均不要求全量测试。** 先写明改变的入口、输入、输出、主体权限、副作用与直接消费者，再选择命中的行为。
 
-```mermaid
-flowchart LR
-    C1["C1: HomeCLI 统一 AI/Herdr 底座"]
-    C2["C2: 双接口面 + AI 网关 + CLI Skills"]
-    C3["C3: 独立长期记忆插件 & 清旧知识"]
-    C4["C4: Tasks 彻底重构"]
-    C5A["C5 (T01-T02): packages/relay-e2e + apps/relay"]
-    C5B["C5 (T03-T05): plugins/remote-access + Engine Daemon + 多端底座"]
+| 改变 | 选择验证的办法 | 不扩大到 |
+| --- | --- | --- |
+| 规格、计划、HTML 原型 | 检查本地链接、票据依赖、脚本和模拟交互 | 产品单测、产品 E2E、构建 |
+| 一个行为或接口 | 实施者逐个文件执行 `pnpm exec vitest run <文件>`，必要时用 `-t` 限定。变更描述符同时核对实际注册、处理函数、调用方和拒绝路径 | 全套 Vitest、全仓类型检查、全仓 lint、knip |
+| 跨入口、宿主或可见变化 | 仅在需要时由 Lead 运行 `pnpm e2e <spec 路径> -g '<实际用例名>'`，1 worker，走确认原型对应状态并核对保存后回读、键盘、窄屏与恢复 | 全量 E2E、无关主题页面、额外平台和 CI 补跑 |
+| Android 客户端 | 交付工程及应用代码，使用[对应 JVM 类](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/plan.md)和跨语言样本。宿主可独立使用模拟端 | 真机、模拟器、设备 E2E、安装包、签名和上架 |
 
-    C1 -->|"homecli.ai 契约 + 四维多机执行 + 原生历史扫描"| C3
-    C1 -->|"homecli.herdr 四维派发 + 受控问答/Steer"| C4
-    C1 -.->|"sessions_* 门面底层服务"| C2
-    C2 -->|"AgentToolRegistry + huhu memory CLI + huhu skills"| C3
-    C2 -->|"AgentToolRegistry + huhu tasks CLI + huhu skills"| C4
-    C5A --> C5B
-    C2 -->|"最终稳定 HTTP/WS/MCP 传输契约"| C5B
-    C3 & C4 & C5B --> GA["跨 Change 组合终验"]
-```
+**环境随实际执行机。** 当前为 Windows。若后续在其他系统工作，只在当时所在环境验证。其余平台默认放行，记录“按约免测，未实跑”，不计入通过数。已运行的失败不能据此免除。Windows 优先无头，Electron 或原生窗口须隔离整个进程树，无法隔离时如实记录本机缺口，不自动转 CI。共享样式或编辑器变更的构建守护留待另行授权发版前。
 
-### 真实跨 Change 契约交接表
+**只在本地交接。** 不逐票 push、不建远程 PR、不修改远程 Issue、分支、标签或工作流，不 dispatch、重跑或等候 Actions。独立的后续发布需另获授权。本次验收范围不修改项目长期发行规则。
 
-| 上游提供方 | 下游消费方 | 必须冻结的真实契约产物 | 解除阻塞核验入口 |
-| --- | --- | --- | --- |
-| **C1 · T04** | **C3 · T03/T04** | `HomecliAiService`（`completeText` / `completeStructured` / `inspect` / `cancel`）及 `homecli` 历史扫描接口 | `packages/contracts/src/homecli-ai.ts` + C1 T04 单测报告 |
-| **C1 · T02/T05** | **C4 · T02** | `HomecliExecutionService` 四维多机目标查询、派发、统一问答/Steer/停止与对账接口 | `plugins/homecli/src/engine/execution-service.ts` + C1 T02/T05 单测报告 |
-| **C2 · T01/T02** | **C3 · T05**, **C4 · T05** | `AgentToolRegistry`、`packages/agent-surface` 注册规范、输出预算守卫 `budget.ts` | `packages/kernel/src/agent-gateway/registry.ts` + C2 T01/T02 单测报告 |
-| **C2 · T04** | **C3 · T05**, **C4 · T05** | `huhu skills list/get` 主题注册与主机能力门控（Host Gate）机制 | `apps/cli/src/skills/` + C2 T04 单测报告 |
-| **C2 · T01/T03** | **C5 · T03** | 稳定后的 `GatewayTokens` 单设备 `keyId` + `AbortSignal` 撤销契约与 AI 网关路由 | `packages/kernel/src/gateway-tokens.ts` + C2 T01/T03 单测报告 |
-| **C3 · T01** | **C2 · T02/T03** | C3 删除旧 `knowledge.*`/`wiki.*` 与 `model-transport.ts` 后，确保右轨门面完全切换到新 `memory_*` 工具（C2 先不继承旧 5 步 `KNOWLEDGE_GUIDE`，预留 `memory_*` 槽位） | `packages/agent-surface/src/tools/` + `pnpm typecheck` |
+## 交接关系
 
-### 推荐分波推进计划（Wave）
+| 实际产物 | 消费方 | 何时可接，如何判断 |
+| --- | --- | --- |
+| [C0.01](../2026-12-25-issue-2026-12-23-fixes/tasks/01-multiline-tabs-header.md)、[C0.10](../2026-12-25-issue-2026-12-23-fixes/tasks/10-ssh-sidebar-ui-redesign.md) 顶栏与树头 | C0.11 → C4.04 | 收起按钮移至侧栏，回焦与抽屉契约可用。新记忆和远控接同一插槽 |
+| [C2.03](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/03-progressive-discovery-mcp-and-external-mcp-rename.md) 已更名的外部来源和授权策略 | C0.03 → C2.05 | 核心授权组件和外部来源组件分开交付；只重做一次页面 |
+| [C1.02](../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/02-transcript-linesback-status-arbitration-and-reliable-submit.md) 的授权历史与停靠尺寸 | C3.03、C1.03/05 | 来源、轮次、时间、游标可读。C0.08 只控制渲染，不拥有租约 |
+| [C1.04](../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/04-unified-ai-execution-service-contract.md) 的 `HomecliAiService` | C3.03/04、自动化单轮 | `packages/contracts/src/homecli-ai.ts` 的结构化输出、取消、失败与原键回查样本可用 |
+| [C1.05](../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md) 的 `homecli.herdr` | C4.02、C2.05、C5.07 | `plugins/homecli/src/engine/execution/execution-service.ts` 的目标、派发、答复、停止、原标识对账均可调用 |
+| [C2.01](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/01-dual-registry-separation-and-agent-access-policy.md) 注册和授权边界 | C2.02、C5.03 | 设备入口仅复用主体和权限，C5 不等整个 MCP 服务改造 |
+| [C2.05](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/05-agent-first-cli-verbs-and-gateway-ui-refactor.md) 汇合命令路由、工具注册和技能索引 | C3.05、C4.05 | C2 先以自身工具验证，不等待记忆或任务产品；领域票负责接入后回读 |
+| [C3.04](../2026-12-27-standalone-long-term-memory-plugin/tasks/04-biological-sleep-consolidation-and-wiki-synthesis.md) 归档与恢复服务 | C4.05 | 可登记记忆处理器和完成订阅，C3 形成不等待 Tasks 上线 |
+| [C4.03](../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/03-omni-ingress-and-multica-inbox-engine.md) 动作与收件，[C5.07](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/tasks/07-android-sessions.md) 手机会话及回执 | C5.08 | 当前事件、意图与已处理状态可核对，再联验手机答复和撤销 |
+| [C5.01](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/tasks/01-relay-e2e-crypto-frames-multiplex-and-bbr-window.md) 双向样本 | C5.02、05 → 06 | 协议样本可独立消费；真实宿主联调另等 03，既有桌面和 Web 不新增远端启动器 |
 
-- **Wave 0（原型与基线校准）**：按最新 `HEAD` 重校全部 5 个 Change 的 `plan.md`/`tasks/`；对 C2（AI 网关页 + 外部 MCP 页）、C3（长期记忆模块）、C4（Tasks 收件与指挥台）、C5（远程访问配对与连接诊断页）通过 `dev-prototype` 完成确认原型。
-- **Wave 1（底座并行）**：同步推进 **C1（T01–T05）**、**C2（T01–T05，写入范围不与 C1 重叠）** 与 **C5（T01–T02，纯独立新包 `packages/relay-e2e` 与 `apps/relay`）**。注意共享文件 `packages/contracts/src/index.ts`、`packages/contracts/src/builtin-plugin-meta.ts`、`apps/engine/src/boot.ts` 按整合顺序串行合并，不并行覆写。
-- **Wave 2（核心领域重构并行）**：待 C1 + C2 底座合入整合线后，并行推进 **C3（独立长期记忆插件 + 清旧知识）** 与 **C4（Tasks 彻底重构）**，两者的核心目录（`plugins/memory` + `plugins/notes` 清理 vs `plugins/tasks`）高度正交。
-- **Wave 3（跨端远程与守护）**：在 C1–C4 稳定整合线上完成 **C5（T03–T05）**（内核 `RemoteIngressPort`、独立内置插件 `plugins/remote-access`、Engine 常驻守护、四级直连、`ClientHostAdapter` 与客户端状态合并账本）。
-- **Wave 4（跨 Change 组合终验与收尾）**：回收全部临时 worker，在单一验收 worktree 内按根 `AGENTS.md` 串行执行全仓门禁、组合 E2E、视觉对照与文档/技能同步。
+## 谁来整合
 
-## 实施前基线校准协议
+Lead 维护同一候选差异和共享文件队列，按[计划](plan.md)逐项接入。全机限额按[根指令](../../../../../AGENTS.md)和[现场方法](../../context/environment.md)复测，最多 4 个检出、7 个存活会话、1 项验证或重任务。开始时已有 4 个检出，本轮未增派会话或检出。资源排队不算业务依赖。运行原件放 `temp/skills-hub/dev/<change-id>/`。
 
-因用户明确指出当前仓库（`integrate/workbench-completion-20261226`）仍在并行推进其他工作，**在启动任一 Change 编码前必须执行以下步骤**：
+组合验收只选[规格](spec.md)中被改动影响的场景；记录候选 SHA 或工作区差异、平台、命令、实跑用例、成功失败数、首次失败与修正、跳过、未运行和仍在执行的项目。复用已核实的同版本证据。各成员报告留在原处。
 
-1. 检查当前 `git status --short --branch` 与 `HEAD` 提交，对比与 `ea1aabcba` 之间的文件变更（`git diff --stat ea1aabcba..HEAD`）。
-2. 逐项复核本 Change `spec.md` 末尾「现状证据」与各 `tasks/*.md` 中的「当前代码指针」，更新已移动、重命名或新增的模块路径与符号。
-3. 核查在此期间新增的插件能力、UI 组件、CSS 规范或门禁脚本，将新增消费者补充到对应票据的写入边界与验收清单中。
-4. 仅在完成校准并确认无未决冲突后，才向实施者派发票据。
+## 后续实施时可用的目标文本
 
-## 资源与当前派发
-
-本批次实施阶段统一遵守仓库根 [AGENTS.md](../../../../../AGENTS.md) 的本机硬限制与 [环境记录](../../context/environment.md)：
-- 全机最多 4 个 Git worktree（主检出 + 3 个额外检出）、最多 7 个存活 Agent CLI 会话（1 Lead + 6 worker），跨全部 5 个 Change 共享同一额度。
-- 同机一次只运行 1 项验证或重负载任务；实施者只跑受影响单测（每次 1 文件）；全仓 `pnpm typecheck`、`pnpm lint`、`pnpm build`、`pnpm knip`、Playwright E2E 与视觉验收由 Lead 串行独占执行。
-- 当前状态：规划与审核阶段，0 个活跃 worker，0 个额外 worktree。
-
-## 整体验收
-
-全部 5 个 Change 合入同一整合分支后，按 [批次总体规格](spec.md#跨-change-组合验收场景) 在统一候选版本上验证 6 条跨 Change 端到端旅程，并由 Lead 串行通过 `pnpm typecheck`、`pnpm lint`（含 `check-ui-authors`、`lint-scheduling`、`check-plugin-manifests`）、`pnpm knip`、`pnpm build`（含桌面样式冲突检查）、定向与全量单测、Playwright E2E 及四主题×三密度视觉对照。终验通过后才编写本批次 `evidence.md`。
+> 获得实施授权后，按本目录 plan.md 和六个成员原票，在当前工作区完成 40 张票的本地实施与定向验证。先核对分支差异和对应界面确认范围。从真实依赖已满足的票推进，整合时仅验证受影响的组合场景。改哪里测哪里，只验当前环境，其他环境默认放行并标注未实测。远控只新增 Android 客户端，提交物为源码与定向 JVM 单测结果。不要推送、开 PR、触发 Actions 或发布。

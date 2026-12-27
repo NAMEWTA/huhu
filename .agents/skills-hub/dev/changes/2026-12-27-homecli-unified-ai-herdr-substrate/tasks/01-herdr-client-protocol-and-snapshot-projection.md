@@ -1,12 +1,17 @@
 # 01 Herdr 协议强化与统一拓扑投影
 
+无前置任务。
+
+从 client.ts、frames.ts、herdr-core.ts 复用 attach。重绘哨兵和已存在的流控分开验证，关闭不重复归还 credit。
+
+扩展已有定向入口 `pnpm exec vitest run packages/herdr-client/test/frames.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-360-mb-大日志倒序扫描与三层状态仲裁) · [design.md](../design.md#形态)（覆盖协议层、重绘哨兵、原始按键、`Aqua` 检测、统一拓扑投影与 15s 离线宽限）
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `electron/herdr/{core-client,core-snapshot}.ts`
 交付：升级 `@huhu/herdr-client` 的二进制帧读屏、流控与原始按键直写能力，在 `plugins/homecli` 建立单一事实源 `CoreSnapshot` 投影、`15s` 离线宽限保护与 `spinnerless` 旋转标题节流器。
-直接依赖：无
 边界：独占写入 `packages/herdr-client/src/*`、`plugins/homecli/src/engine/snapshot/*` 及对应测试；不修改 `plugins/tasks` 或其他插件。
 当前代码指针：
-- 已有：`packages/herdr-client/src/client.ts`（`HerdrClient`、`attachTerminal`、`subscribeEvents`）、`packages/herdr-client/src/frames.ts`、`plugins/homecli/src/engine/hc-host-runtime.ts`、`plugins/homecli/src/engine/workspace-layout.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`packages/herdr-client/src/client.ts`（`HerdrClient`、`attachTerminal`、`subscribeEvents`）、`packages/herdr-client/src/frames.ts`、`plugins/homecli/src/engine/hc-host-runtime.ts`、`plugins/homecli/src/engine/workspace-layout.ts`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`packages/herdr-client/src/keys.ts`、`packages/herdr-client/src/aqua-health.ts`、`plugins/homecli/src/engine/snapshot/{core-snapshot,spinnerless}.ts`
 
 ## 实施要点

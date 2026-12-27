@@ -1,11 +1,17 @@
 # 行为规格：2026-12-23 实机反馈修复与体验优化（含 homecli 抖动、账单导入、SSH 侧栏与全局导航统一）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+## 本批交接与行为边界
+
+按 S1–S11 逐项回读。S3 由 C0.03 与 C2.05 合作，S4 改为随库凭据回读，S8 的绘制与 C1 的会话租约分别验收。S2 只影响网页监听，远控在 C5。优先核对 04 与 08。01、10 向 11 交接布局，05/07 共用 service.ts，06/09 共用 ledger.css，各组由同一人顺序写入。S11 核对 8 个自管模块与 3 个壳层入口。
+
 - **Change 目录**：`.agents/skills-hub/dev/changes/2026-12-25-issue-2026-12-23-fixes/`
 - **需求简报**：[brief.md](brief.md)
 - **决策记录**：[decisions.md](decisions.md)
 - **UI/UX 与微动效设计**：[design.md](design.md)
 - **实施计划**：[plan.md](plan.md)
-- **交互确认原型**：[prototype/index.html](prototype/index.html)（v4 真实工作台全场景复刻，SHA-256 `e2ada467...`，确认状态见 [prototype-review.md](prototype-review.md)）
+- **交互确认原型**：[prototype/index.html](prototype/index.html)（v5，确认状态见 [prototype-review.md](prototype-review.md)）
 
 ---
 
@@ -25,21 +31,21 @@
 ### S1. 知识库多行标签页顶栏布局修复
 
 - **来源**：[image-13.jpg](source/image-13.jpg)、[image-14.jpg](source/image-14.jpg)
-- **现状证据**：`packages/workbench/src/shell/AppShell.tsx`（`compactHeader` 限定了 `s.tabLayout === "single"`）、`packages/workbench/src/shell/shell.css`（`.shell-module-area[data-inline-status]`）。
+- **当前证据**。`packages/workbench/src/shell/{AppShell,WindowTitleBar,ShellTabs}.tsx`、`window-title-bar.css`、`module-navigation.css` 与 `plugins/notes/src/ui/{NotesModuleHeader.tsx,tabs/TabStrip.tsx}`。主栏用 `WindowTitleBar` 装配 `ShellTabs`、通知、资料库与全局动作。知识库另有文档标签。旧截图空行需在当前分支复现。
 - **目标行为**：
-  1. 当桌面宽屏（`width > 820px` 且非粗指针、非触摸密度）、功能栏可见、引擎就绪且当前激活模块在主工作台标签栏中时，无论 `s.tabLayout` 是 `"single"` 还是 `"multi"`，`compactHeader` 均保持 `true`（`data-inline-status` 保持设置）。
-  2. `.hu-breadcrumb-bar`（专注模式、`+` 快捷新建、主题切换等 `statusSlot`）始终内联固定在主工作台顶栏第 1 行右侧（`grid-area: 1 / 2; align-self: start;`），绝不在主标签栏下方渲染独立空白行。
-  3. 开启多行标签页仅使知识库文档标签条（`DocumentTabs`）向下多行折行，顶部主工作台区域结构与单行模式保持一致。
+  1. 固定宽度、密度、模块标签数量与通知状态，切换知识库文档单行和多行。内容区仅随实际新增的文档标签行增高。
+  2. `WindowTitleBar` 内的全局工具仍在首行。专注模式、快捷新建、搜索、现有状态工具和窗口控制均可用，无重叠或多余占位。
+  3. 单独增加主模块标签时保留 `ShellTabs` 本身的换行、滚动与激活定位。文档标签使用 `NotesModuleHeader` 内的 `TabStrip`。
   4. 窄屏（`<= 820px`）和触摸模式下的响应式下拉与导航抽屉行为保持不变。
 - **验收标准**：
-  - **AC1.1**：宽屏开启多行标签页并打开 6+ 篇知识库文档，主工作台标签栏与文档标签栏之间无额外空白行；专注模式、`+` 与主题按钮位于顶栏右侧（与单行模式纵坐标一致）。
-  - **AC1.2**：在单行与多行模式间切换时，顶栏高度不变、右侧控件不位移；窄屏（`<= 820px`）仍可正常通过下拉切换标签。
+  - **AC1.1**。宽屏开启多行并打开 6 篇以上文档，主栏与文档标签之间无额外空白行。固定主模块标签后，右侧工具与单行模式纵坐标一致。
+  - **AC1.2**。往返切换时无空行闪烁。保留 12 个模块标签的横向溢出、多行和重开恢复。窄屏仍可通过「展开功能标签」切换。
 
 ---
 
 ### S2. 设置 · 网页与远程访问：局域网监听地址与紧凑表单布局
 
-- **来源**：[image-15.png](source/image-15.png) · **原型定位**：`prototype/index.html#view-s2`
+- **来源**：[image-15.png](source/image-15.png) · **原型定位**：`prototype/index.html#s2`
 - **现状证据**：`packages/workbench/src/settings/HostAccessPage.tsx`、`packages/workbench/src/settings/host-access.css`、`packages/kernel/src/server/web-listener.ts`、`packages/contracts/src/public-host.ts`。
 - **接口与契约补充**：
   - 扩展 `HostAccessStatus`（`packages/contracts/src/public-host.ts`）与引擎 `host.status` 返回可选字段 `availableInterfaces?: { address: string; interfaceName: string; family: "IPv4" | "IPv6" }[]`（复用 `node:os` `networkInterfaces()` 过滤掉回环与 link-local IPv6，按稳定顺序去重返回当前主机可用非回环局域网地址）。
@@ -54,14 +60,16 @@
   4. **行为完整保留**：开关关闭确认弹窗、端口 `0–65535` 与禁用 HTTP 端口校验、`publicOrigin` 校验、取消更改、应用设置及刷新回读全部保持一致。
 - **验收标准**：
   - **AC2.1**：默认 `127.0.0.1` 状态下点击监听地址选择器无需清空即可直接看到并选择「局域网 (`0.0.0.0`)」及本机局域网 IP 或切换为自定义 IP。
-  - **AC2.2**：页面无“高级选项”折叠控件；宽屏下三字段同行紧凑对齐、右侧无大片留白；窄屏不溢出不挤压；与确认原型 `view-s2` 一致。
+  - **AC2.2**：页面无“高级选项”折叠控件；宽屏下三字段同行紧凑对齐、右侧无大片留白；窄屏不溢出不挤压；与确认原型 `#s2` 一致。
   - **AC2.3**：选择 `0.0.0.0` 应用设置后，服务重新监听并在下方列出实际局域网可访问 URL；刷新页面配置回读一致；非法域名或禁用端口提交时给出明确错误并聚焦出错字段。
 
 ---
 
-### S3. MCP 管理页面 UI/UX 与微动效全面精修
+### S3. AI 网关资源授权与外部 MCP 服务
 
-- **来源**：[image-16.png](source/image-16.png) · **原型定位**：`prototype/index.html#view-s3` · **设计规范**：[design.md §2.3](design.md#23-s3--mcp-管理页面-uiux-与微动效)
+从当前 MCP 管理拆出两处入口。SSH 授权保留在核心 AI 网关，外部 MCP 页只在插件启用时可用。C2.03 切换目录，C0.03 实现这两组控件，C2.05 集成。
+
+- **来源**：[image-16.png](source/image-16.png) · **原型定位**：`prototype/index.html#s3` · **设计规范**：[design.md §2.3](design.md)
 - **现状证据**：`packages/workbench/src/gateway/SshHostGrants.tsx`、`plugins/mcp/src/ui/McpSourcesPanel.tsx`、`packages/workbench/src/gateway/GatewayModule.tsx`。
 - **目标行为**：
   1. 重构 `Vault SSH 配置管理权` 卡片：规范 `.hu-card-head`（标题 + 说明在左，`授予管理权` 主按钮在右）；已授权项同行展示主体、语义状态 `Badge`、有效期与撤销按钮；无授权时使用紧凑虚线空态框；`各主体的实际权限` 分区加分隔线与规范字阶，表格状态列使用语义 `Badge`；撤销后内联恢复条平滑过渡。
@@ -69,37 +77,24 @@
   3. 底部权限说明条升级为柔和语义提示条（图标 + 标签 + 说明），与上方卡片齐平。
   4. 按 `dev-ui-motion` 与 `@huhu/ui` 共享 `MOTION_TOKENS` 接入克制微动效，降动效模式自动退化。
 - **验收标准**：
-  - **AC3.1**：视觉排版、间距、组件层次与确认原型 `view-s3` 一致；四套主题浅/深模式通过对比度与 `node scripts/check-ui-authors.mjs` 检查。
+  - **AC3.1**：视觉排版、间距、组件层次与确认原型 `#s3` 一致；四套主题浅/深模式通过对比度与 `node scripts/check-ui-authors.mjs` 检查。
   - **AC3.2**：授予管理权、撤销、恢复管理权、SSH 主机授权保存、外部 MCP 添加/导入/脱敏导出/详情查看全部原有功能可用且键盘完整可达。
 
 ---
 
-### S4. 邮件模块：添加邮箱本机凭据保存失败修复（P0 严重缺陷）
+### S4. 添加邮箱后凭据能保存和回读
 
-- **来源**：[image-17.png](source/image-17.png) · **决策**：[decisions.md D4](decisions.md#d4-桌面端模块凭据存储升级为单主包装密钥-kek--本地加密数据密钥文件-deks4)
-- **现状与实机铁证**：
-  - `apps/engine/src/module-credential-host.ts` 中 `SystemCredentialProtection` 每创建一个模块密钥就在 Windows Credential Manager 新建一条独立 Generic Credential。
-  - 实机检测 Windows CredManager 共 470 条通用凭据中 436 条为 `HUHU.Workbench.ModuleCredentials.v1`，触发配额上限导致 `@napi-rs/keyring` 100% 抛出 `Platform failure: Windows error code 8 (ERROR_NOT_ENOUGH_MEMORY)`。
-  - `module-credential-host.ts:44` 吞掉原始错误，`plugins/mail/src/engine/account-setup.ts:291` 统一提示模糊文案。
-- **目标行为**：
-  1. **主密钥封装架构（KEK/DEK）**：重写桌面端 `SystemCredentialProtection`（参考同仓 `apps/engine/src/server-credential-protection.ts`）：
-     - 整个设备仅在系统凭据库（`@napi-rs/keyring`）保存 **1 条固定设备主包装密钥**（`service = "HUHU.Workbench.MasterKey.v2"`, `account = "default"`，32 字节随机密钥，仅首次初始化时创建一次并持久化复用）。
-     - 每个模块数据密钥（`keyId`）经 `HKDF-SHA256(masterKey, salt=keyIdHash, info="HUHU.Workbench.ModuleCredentials.v2")` 派生独立子包装密钥，使用 `AES-256-GCM`（12B 随机 nonce + 16B tag + AAD 绑定 `namespace + keyId`）封装后原子写入 `localRoot/wrapped-keys/<sha256(keyId)>.json`（权限 `0o600`，`wx` 原子重命名防并发损坏，创建时防覆盖）。
-     - `read` / `create` / `remove` 完整遵守 `LocalCredentialProtection` 接口契约（与 `ModuleCredentials` 现有调用链和并发锁零摩擦）。
-  2. **Windows 配额自愈与精确错误诊断**：
-     - 首次初始化主包装密钥时，若 Windows `CredWriteW` 因历史上旧版 Huhu 遗留的大量 `HUHU.Workbench.ModuleCredentials.v1` 条目占满配额而报 `Windows error code 8`，自动扫描并仅回收已无对应本地活跃文件的孤立旧 `HUHU.Workbench.ModuleCredentials.v1` 遗留条目（绝不触碰任何非 Huhu 凭据），再重试创建单条主包装密钥。
-     - 保留底层错误诊断信息到日志；`LocalProtectionError` 区分 `unavailable` / `quota-exceeded` / `permission-denied`，前端在确实无法访问系统凭据库时展示可操作的明确原因。
-  3. **测试隔离**：确认所有引擎/邮件单测与 E2E 均注入临时内存/文件 `TestProtection`，绝不污染宿主真实 OS Credential Manager。
-- **验收标准**：
-  - **AC4.1**：编写回归单测覆盖：创建/读取/删除多个不同 Vault 与模块的 50+ 个数据密钥，仅向 OS keyring 写入 **1 条** 主密钥，全部加解密回读准确且 AAD 篡改校验拒绝。
-  - **AC4.2**：编写回归单测模拟 Windows CredManager 满溢（`error code 8`）含孤立旧 `HUHU.Workbench.ModuleCredentials.v1` 条目场景，验证自愈清理后成功初始化并保存邮箱账号。
-  - **AC4.3**：在当前 Windows 实机上验证 IMAP 测试成功后点击“保存邮箱”成功落盘、账号出现在列表且重启/重开后凭据状态正常。
+[来源](source/image-17.png) · [决定 D4](decisions.md) · [验证票](tasks/04-mail-credential-save-fix.md)
 
----
+原报错发生在旧系统凭据库路径。当前 `apps/engine/src/module-credential-host.ts` 的默认实现已切换。保留完整复制资料库时模块登录可用的产品行为，应用本机状态独立。禁止按历史故障重新引入系统凭据依赖或删除系统条目。
+
+- **AC4.1** 在临时可写库以模拟 IMAP/SMTP 成功结果保存账户。列表只出现一次，刷新、重开与完整副本可用，UI、日志与错误输出不含凭据。
+- **AC4.2** 只读库、拒绝写入、无效密钥文件均不给成功反馈，不破坏旧账户，不留下能被当成已配置的半条记录。明确提示可恢复原因。结果未知先按原键查回执。
+- **AC4.3** 恢复写入后重试并回读，旧账户仍可使用。若现行路径已满足，交付定向回归证据，记录历史根因已不适用。无需真实账号、系统凭据变更或设备主密钥。
 
 ### S5. 知识库笔记属性：新建属性行修复 + 新建笔记默认「状态: 未完成」
 
-- **来源**：[image-18.png](source/image-18.png) · **决策**：[decisions.md D1, D5](decisions.md) · **原型定位**：`prototype/index.html#view-s5`
+- **来源**：[image-18.png](source/image-18.png) · **决策**：[decisions.md D1, D5](decisions.md) · **原型定位**：`prototype/index.html#s5`
 - **现状证据**：`packages/ui/src/styles/components/core.css:21-47`、`packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx:498-585`、`AddPropertyNameField.tsx:130`、`plugins/notes/src/engine/service.ts:355-378`。
 - **目标行为**：
   1. **解除跨层 CSS 污染与精修新建属性行**：
@@ -112,7 +107,7 @@
        - 若调用方传入 `templatePath`（本地模板）或自定义 `body`：解析 frontmatter，若已显式包含 `状态` 键则原样保留；若无 frontmatter 或 frontmatter 未含 `状态` 键，则自动注入 `状态: 未完成` 并保留原有其他属性与正文。
        - 日记创建路径（`daily`）与外部文件导入路径**不自动追加** `状态` 属性。
 - **验收标准**：
-  - **AC5.1**：在 360px / 640px / 1080px 三种编辑器宽度下点击「添加笔记属性」，类型图标、属性名输入框、值控件、`添加`、`×` 按钮均分离清晰无任何重叠或微型滚动条；通过 `pnpm build` 的 OK 样式碰撞守护。
+  - **AC5.1**：在 360px / 640px / 1080px 三种编辑器宽度下点击「添加笔记属性」，类型图标、属性名输入框、值控件、`添加`、`×` 按钮均分离清晰无任何重叠或微型滚动条。本批只复核受影响的编辑器和相邻外部控件。
   - **AC5.2**：通过工作台新建空白笔记及无 `状态` 字段的模板笔记后，属性面板立即显示 `状态: 未完成`，源码 frontmatter 含 `状态: 未完成`，修改并保存后可正确回读。
   - **AC5.3**：模板已有 `状态: 进行中` 时不被覆盖；新建日记与导入外部 Markdown 文件不自动增加 `状态` 字段。
 
@@ -120,7 +115,7 @@
 
 ### S6. 账本总览 · 近六个月收支趋势 BI 可视化优化
 
-- **来源**：[image-19.png](source/image-19.png) · **原型定位**：`prototype/index.html#view-s6` · **设计规范**：[design.md §2.5](design.md#25-s6--账本总览--近六个月收支趋势-bi-可视化)
+- **来源**：[image-19.png](source/image-19.png) · **原型定位**：`prototype/index.html#s6` · **设计规范**：[design.md §2.5](design.md#25-s6--账本总览--近六个月收支趋势-bi-可视化)
 - **现状证据**：`plugins/ledger/src/ui/ReportCharts.tsx:300-400`、`plugins/ledger/src/ui/report-chart-options.ts`、`plugins/ledger/src/ui/ledger.css:484-525`。
 - **目标行为**：
   1. **单月有数据也始终展示 BI 趋势图**：修改 `MonthlyTrend`（`ReportCharts.tsx:346`），只要近六个月中 `active.length >= 1`（存在至少 1 条收入或支出），即展示「3 格紧凑 KPI 摘要（期间总收入 / 总支出 / 净结余）+ ECharts 分组圆角柱状趋势图（带柔和网格、清晰坐标轴与悬浮 Tooltip）」。仅当 6 个月全为 0 且无转账/仅转账时展示紧凑空态提示。
@@ -129,13 +124,13 @@
      - 去除 `tbody th[scope="row"]` 的厚重表头灰底，改为统一干净数据行底色 + 温和 hover 高亮，点击任意月份柱条或明细数值按钮仍可下钻查看对应月份收支流水明细。
 - **验收标准**：
   - **AC6.1**：仅 `2026-12` 单月有 1 笔支出（复现截图数据）与多月均有收支两种数据状态下，总览卡片均优雅展示 KPI 摘要 + ECharts 图表，点击柱条可下钻流水。
-  - **AC6.2**：展开 `月度趋势数据` 表格后，所有列头与对应列数值沿对齐基线严格齐平、无灰底块、无 AI 味，与确认原型 `view-s6` 一致，点击金额可下钻。
+  - **AC6.2**：展开 `月度趋势数据` 表格后，所有列头与对应列数值沿对齐基线严格齐平、无灰底块、无 AI 味，与确认原型 `#s6` 一致，点击金额可下钻。
 
 ---
 
 ### S7. 知识库附件命名、反向引用追踪与复制给外部 AI 工具
 
-- **来源**：[image-20.jpg](source/image-20.jpg) · **决策**：[decisions.md D2, D3](decisions.md) · **原型定位**：`prototype/index.html#view-s7`
+- **来源**：[image-20.jpg](source/image-20.jpg) · **决策**：[decisions.md D2, D3](decisions.md) · **原型定位**：`prototype/index.html#s7`
 - **现状证据**：`plugins/notes/src/shared/attachments.ts`、`plugins/notes/src/engine/service.ts:381-415`、`plugins/notes/src/engine/archives/service.ts:211`、`plugins/notes/src/ui/NoteInspector.tsx`、`apps/desktop/src/preload/index.ts`。
 - **目标行为**：
   1. **新附件自动命名（决策 D2）**：
@@ -276,21 +271,21 @@
 ### S11. 全工作台统一左侧二级导航栏收起/展开位置与规范
 
 - **来源**：[image-23-global-nav-collapse.png](source/image-23-global-nav-collapse.png) · **决策**：[decisions.md D9](decisions.md#d9-全工作台统一左侧二级导航收起展开按钮空间对应规范s11) · **设计规范**：[design.md §2.10](design.md#210-s11--全工作台统一左侧二级导航收起展开位置与规范) · **原型定位**：`prototype/index.html`（全模块顶部与左侧栏交互）
-- **现状证据**：`packages/workbench/src/shell/AppShell.tsx:769-862`、`packages/workbench/src/shell/shell.css:768-935`、`packages/ui/src/components/PageLayout.tsx`（及 8 个自管侧栏模块）。
+- **当前证据**。`packages/workbench/src/shell/{AppShell,ModuleSidebar}.tsx`、`module-navigation.css`、`section-navigation.css` 与 `packages/ui/src/components/PageLayout.tsx`。现版 `section-nav-button` 在 `.shell-module-row` 内，与 `ModuleSidebar` 同级。`.hu-nav-heading` 由侧栏组件渲染。旧截图标注的是左侧栏标题行末端的目标位置。
 - **覆盖全模块清单**：
   - **壳层托管（`nav: "shell"`，3 个）**：`账本 (ledger)`、`设置 (settings)`、`健康中心 (health)`；
   - **自管左侧二级栏（8 个）**：`知识库 (notes)`、`远程连接 (ssh)`、`HomeCLI (homecli)`、`任务 (tasks)`、`自动化 (automations)`、`邮件 (mail)`、`版本历史 (versioning)`、`插件中心 (plugins)`；
   - **右侧面板边界确认（保留右侧 `PanelRight`）**：知识库右侧检视器、HomeCLI 右侧工作区工具、SSH 右侧 SFTP/监控面板。
 - **目标行为**：
   1. **移除顶栏右上角的左侧导航收起按钮**：
-     - 宽屏（`!narrow`）下 `.hu-breadcrumb-bar`（位于顶栏最右侧）**彻底不再渲染** `section-nav-button`；顶栏最右侧仅保留全局右侧工具（专注模式、`+` 快捷新建、主题切换）。
-     - 窄屏（`narrow`）下 `.hu-breadcrumb-bar` 位于顶栏左侧，继续保留 `data-testid="section-nav-button"` 用于打开左侧二级导航抽屉（`PanelLeftOpen`，`label="打开<模块>导航"`）。
+     - 宽屏将当前 `.shell-module-row` 直系按钮移入左侧标题或展开槽。更新 `module-navigation.css` 对旧直系子项的选择器，右侧工具区保持独立。
+     - 窄屏保留唯一的 `section-nav-button`，由其打开 `section-nav-drawer`。抽屉关闭后回焦到原按钮。
   2. **共享侧栏开关原语与壳层统一落位**：
      - 在 `@huhu/ui` 新增共享组件 `<SidebarToggleButton>`（统一封装 `IconButton`，展开态显示 `PanelLeftClose`、收起态显示 `PanelLeftOpen`，统一 `controlSize="compact"` 与无障碍属性）。
      - 在 `AppShell.tsx` 中：
        - 宽屏 `shellNav && !s.sidebarCollapsed && !s.focusMode` 时，将 `data-testid="section-nav-button"`（`ref={sectionNavButtonRef}`，`icon={PanelLeftClose}`，`label="收起导航"`）直接置入 `.hu-primary-nav > .hu-nav-heading` 最右端（即截图红框内的黄色框位置！）；
        - 宽屏 `shellNav && s.sidebarCollapsed && !s.focusMode` 时，通过 `ShellSidebarContext` 将同一个 `data-testid="section-nav-button"`（`ref={sectionNavButtonRef}`，`icon={PanelLeftOpen}`，`label="展开导航"`）自动注入主内容区首行最左端（`PageLayout` 页头最左端，与账本选择器或页面标题同行对齐、零遮挡；未用 `PageLayout` 的页面由 `AppShell` 在 `.hu-main-shell` 左上角提供兜底停靠槽位）；
-       - 收起/展开自动移交键盘焦点至对应的 `sectionNavButtonRef`，保持 `restoreSectionFocus` 与既有 16 处 `[data-testid="section-nav-button"]` 单测/E2E 语义连续。
+       - 收起/展开自动移交键盘焦点至对应的 `sectionNavButtonRef`，保持 `restoreSectionFocus` 与既有 `[data-testid="section-nav-button"]` 单测/E2E 语义连续。
   3. **全部 8 个自管左侧二级栏模块全量统一**：
      - 每个模块的左侧二级导航栏在**展开态**统一在自身头部标题栏最右端渲染 `<SidebarToggleButton direction="collapse" />`（紧贴侧栏右边界）；
      - 宽屏下**任意时刻**均可收起左侧二级栏（如 SSH 在主机概览态与连接态均可收起，不再仅限会话态；知识库、自动化、邮件、版本历史、插件中心补齐宽屏收起与展开状态）；
@@ -299,7 +294,7 @@
   - **AC11.1（壳层全模块空间核验）**：宽屏打开 `账本`、`设置`、`健康中心`，顶栏最右侧无 `收起导航` 按钮；左侧二级导航标题行最右端显示统一的 `PanelLeftClose` 按钮；点击收起后二级导航隐藏、主内容区左上角同行最左端出现 `PanelLeftOpen` 按钮，点击恢复展开且焦点正确归还。
   - **AC11.2（自管侧栏 8 模块一致性核验）**：宽屏逐一验证 `知识库`、`远程连接`、`HomeCLI`、`任务`、`自动化`、`邮件`、`版本历史`、`插件中心`，展开态均在左侧二级栏标题行最右端提供统一的 `PanelLeftClose` 收起按钮，收起态均在主内容区首行最左端提供 `PanelLeftOpen` 展开按钮；所有右侧辅助面板开关（知识库/HomeCLI/SSH）均保留在右侧且使用 `PanelRight`。
   - **AC11.3（窄屏与回归零破坏）**：窄屏（`<= 820px`）下 `section-nav-button` 与各模块抽屉触发器行为不变；`packages/workbench/test/app-shell-motion.test.tsx` 及受影响 E2E 全部通过。
-  - **AC11.4（视觉对照）**：与确认原型 `v4` 逐模块并排对照一致，通过 `node scripts/check-ui-authors.mjs`。
+  - **AC11.4（视觉对照）**：与确认原型 `v5` 逐模块并排对照一致，通过 `node scripts/check-ui-authors.mjs`。
 
 ---
 
@@ -308,8 +303,8 @@
 - **开发期定向单测（每票串行单文件运行）**：
   - S1：`packages/workbench` AppShell 顶栏单测
   - S2：`packages/workbench` `HostAccessPage` + `packages/kernel` `WebListener` / `PublicHostConfigService` 单测
-  - S3：`packages/workbench` `SshHostGrants` + `plugins/mcp` `McpSourcesPanel` 单测
-  - S4：`apps/engine` `module-credential-host`（KEK/DEK + Windows error code 8 自愈）+ `plugins/mail` `account-setup` 回归单测
+  - S3：`packages/workbench` `SshHostGrants` + 改名后 `plugins/external-mcp` 的 `McpSourcesPanel` 单测
+  - S4 见 T04，复用当前资料库凭据测试。
   - S5：`packages/editor` `AddPropertyRow` + `plugins/notes` `notes.create` 默认「状态: 未完成」单测
   - S6：`plugins/ledger` `ReportCharts` 单月/多月渲染与表格对齐单测
   - S7：`plugins/notes` `attachments` 命名 + 反向引用 + AI 复制解析单测
@@ -317,10 +312,5 @@
   - S9：`plugins/ledger` `import-engine.test.ts`（微信 CSV+XLSX、支付宝新旧版 GB18030 CSV、复合支付方式、加密 ZIP 引导）+ `ImportWizard` UI 单测
   - S10：`plugins/ssh` `host-sidebar.test.tsx`（分组头无选中态污染、通栏行、去重副标题、键盘与折叠）
   - S11：`packages/workbench` `app-shell-motion.test.tsx`（`section-nav-button` 归位与焦点迁移）+ 各模块侧栏收放单测
-- **静态与构建守护（由 Lead 串行执行）**：
-  - `node scripts/check-ui-authors.mjs`
-  - `pnpm build`（含桌面渲染与 OK 编辑器 CSS 碰撞检查 `scripts/check-ok-class-collisions.mjs`）
-- **E2E 与视觉对照验收（由 Lead 串行执行）**：
-  - 受影响 Playwright spec（按 spec 路径 + `-g` 精准运行，最终整合跑完整受影响集，含 `t3-ui-04-shell.spec.ts`、`ledger.spec.ts`、`ui09-contributions.spec.ts` 等 `section-nav-button` 相关回归）
-  - S2/S3/S5/S6/S7/S9/S10/S11 渲染截图与已确认原型 [prototype/index.html](prototype/index.html) 并排对照；S4 与 S8 在 Windows 实机验证闭环。
-  - 全部验证通过后汇总至本 Change 根 `evidence.md`。
+- [本批验证范围](../2026-12-27-huhu-next-architecture-program/program.md)限定当前环境和受影响入口。S4 使用隔离资料库，S8 只有当前运行于 Windows 且有独立桌面时才做原生目视复核。S5 共享样式的构建守护保留至另行授权发版前。
+- S3 在[网关原型](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/prototype/index.html#grants)核对权限与外部来源；其余可见操作按[走查记录](prototype-review.md)选择对应场景。

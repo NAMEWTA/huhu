@@ -3,7 +3,7 @@
 ## 用户目标
 
 将长期记忆与 Wiki 从旧的「知识库（`plugins/notes`）」插件中彻底剥离并清除全部历史实现，构建一个全新、独立、面向所有外部 AI CLI Harness 的 **「长期记忆（`plugins/memory`）」外置插件**：
-1. **彻底清净旧实现**：把当前混在 `plugins/notes`、`packages/contracts`、`packages/kernel`、`packages/vault`、`apps/engine`、`plugins/automations`、`plugins/versioning` 里的全部后期形成型 Knowledge / Wiki / Memory 代码（47 个 `engine/knowledge/` + 8 个 `engine/wiki/` + 28 个 `ui/Knowledge*|Wiki*|Memory*` 文件）、5 步读取协议、旧 `KnowledgeModel` 与 `model-transport.ts` 删干净；**`plugins/notes` 保留原名「知识库」**，纯粹作为知识笔记编辑器与文件/档案资源中心。
+1. **彻底清净旧实现**：把当前混在 `plugins/notes`、`packages/contracts`、`packages/kernel`、`packages/vault`、`apps/engine`、`plugins/automations`、`plugins/versioning` 里的全部后期形成型 Knowledge / Wiki / Memory 代码（47 个 `engine/knowledge/` + 18 个 `engine/wiki/`（含 10 个 prompts 文件） + 29 个界面候选文件）、5 步读取协议、旧 `KnowledgeModel` 与 `model-transport.ts` 删干净；**`plugins/notes` 保留原名「知识库」**，纯粹作为知识笔记编辑器与文件/档案资源中心。
 2. **深度吸收 Alma 长期记忆形成与巩固机制**：按 Alma 经实战打磨的七层正交思路、自动提取与两阶段去重、时间锚点防漂移、无向量优雅降级与生物睡眠式三层巩固，构建高可靠、零静默失忆的长期记忆系统，并在此之上自然产出人类可读的 Wiki 主题页、人物档案与每日笔记。
 3. **严格遵守模块边界**：长期记忆中所有需要 AI 的环节（提取、写入判重、删除审核、临时清理、Query Rewrite、睡眠集群综合与 Wiki 蒸馏）全部通过 **C1 `homecli.ai`** 调用，插件内零独立 LLM HTTP 客户端。
 4. **外置供全生态 AI CLI Harness 使用**：通过 **C2 `huhu memory` CLI**（主入口）、右轨 **Agent Surface MCP** 与 **`huhu skills get huhu-memory`**，让 Claude Code、Codex、Pi、AGY、OpenCode 等任意 AI CLI Harness 都能以极低上下文税完成语义/词法双层搜索、原文 grep、记忆写入与人物/Wiki 查询。
@@ -19,9 +19,9 @@
 
 正式行为规格：[spec.md](spec.md) · 架构设计：[design.md](design.md) · 实施计划：[plan.md](plan.md)
 
-## 当前事实（观察于 `integrate/workbench-completion-20261226` @ `ea1aabcba`，2026-12-27）
+## 当前事实（观察于 `integrate/workbench-completion-20261226` @ `8a90cb28b`，2026-12-27）
 
-- `plugins/notes/huhu-plugin.json`（标题「知识库」）同时承载普通笔记/档案（`notes.*`、`archives.*`、`comments.*`、`folders.create`）与 45+ 个旧知识/Wiki/记忆能力（`knowledge.*`、`memory.*`、`wiki.*`、`fileKinds: ["memory","wiki"]`），后端代码横跨 `plugins/notes/src/engine/knowledge/`（~40 文件）与 `src/engine/wiki/`，前端嵌入在 `NotesModule.tsx` 顶栏切换 `KnowledgeWiki.tsx`、`KnowledgeMemory.tsx`、`KnowledgeJobs.tsx`、`KnowledgeLifecycle.tsx`。
+- `plugins/notes/huhu-plugin.json`（标题「知识库」）同时承载普通笔记/档案（`notes.*`、`archives.*`、`comments.*`、`folders.create`）与 46 个旧知识/Wiki/记忆能力（`knowledge.*`、`memory.*`、`wiki.*`、`fileKinds: ["memory","wiki"]`），后端代码横跨 `plugins/notes/src/engine/knowledge/`（~40 文件）与 `src/engine/wiki/`，前端嵌入在 `NotesModule.tsx` 顶栏切换 `KnowledgeWiki.tsx`、`KnowledgeMemory.tsx`、`KnowledgeJobs.tsx`、`KnowledgeLifecycle.tsx`。
 - 跨包强耦合旧知识设施：
   - `packages/contracts/src/{knowledge,knowledge-access,knowledge-capabilities,knowledge-job-model,knowledge-properties,knowledge-read,knowledge-skills}.ts`、`kinds/knowledge.ts`；
   - `packages/kernel/src/{knowledge-access,knowledge-binding,knowledge-path-aliases,knowledge-search-policy,model-transport}.ts`；

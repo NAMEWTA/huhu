@@ -1,9 +1,14 @@
 # 08 homecli 新建 AI CLI 或终端严重抖动修复（P0 严重缺陷）
 
+无前置任务。
+
+TerminalView.tsx 已处理隐藏窗格和 shell grid。新增 DEC 2026 分帧与 fit 守卫。C1.02 管租约，单次尺寸变更只能发一条 resize。
+
+扩展已有定向入口 `pnpm exec vitest run packages/ui/test/terminal-view.test.tsx`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 - **优先级**：**P0（严重阻塞缺陷）**
 - **所属规格**：[spec.md §S8](../spec.md#s8-homecli-新建-ai-cli-或终端严重抖动修复p0-严重缺陷) · [design.md §2.7](../design.md#27-s8--homecli-终端稳态渲染与视觉覆盖) · [decisions.md D6](../decisions.md#d6-homecli-终端防抖动全面复刻适配-orca-conpty--dec-2026--stablecellfit--webgl-方案s8)
 - **来源**：[homecli-terminal-jitter.mp4](../source/homecli-terminal-jitter.mp4)（2026-12-25 10 FPS 逐帧分析实证）
-- **直接依赖**：无（纯 P0 终端渲染/协议缺陷修复，不依赖 UI 原型，可立即开工）
 - **复刻权威参考（固定提交 `f4cacbba06cf64c1c922c9570756f008156562b0`）**：
   - `temp/sources/orca/src/shared/terminal/protocol/escape/terminal-synchronized-output-scan.ts`
   - `temp/sources/orca/src/renderer/src/components/terminal-pane/pty-connection/output/write-pty-output-to-xterm.ts`

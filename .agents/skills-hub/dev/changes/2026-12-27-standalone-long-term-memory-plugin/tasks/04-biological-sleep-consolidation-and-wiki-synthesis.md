@@ -1,12 +1,17 @@
 # 04 生物睡眠三层巩固、Wiki 蒸馏与 30 天归档回滚
 
+直接依赖为 [C3.03](../../2026-12-27-standalone-long-term-memory-plugin/tasks/03-alma-formation-pipeline-via-homecli-ai.md)。
+
+经 automations 调度。数据库事务与 Markdown 落盘分阶段，持久记录 run_id、文件前后版本及发布进度。中断后核对同批文件再恢复，外部编辑冲突停止并提示，不静默覆盖。
+
+拟新增定向入口 `pnpm exec vitest run plugins/memory/test/sleep.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-4每日三层生物睡眠巩固主题-wiki-蒸馏与-30-天可回滚软归档) · [design.md](../design.md#memorydb-核心-schema)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `electron/memory-sleep-service.ts`、`server-go/internal/memories/sleep.go`（PM-508、Commit `733986e44`）
 交付：实现每日三层漏斗生物睡眠巩固引擎、主题 Wiki 自动蒸馏（`.huhu/memory/wiki/<slug>.md`）、PM-508 原子替换与 30 天软归档一键恢复，并通过 `plugins/automations` 注册统一排期（零私有业务定时器）。
-直接依赖：[03](03-alma-formation-pipeline-via-homecli-ai.md) 的时间锚点契约、`homecli.ai` 接入与 `memory_archive` 语义。
 边界：独占写入 `plugins/memory/src/engine/{sleep-engine,cauchy-cluster,wiki-distill,automations-plans}.ts` 及对应单测。
 当前代码指针：
-- 已有：`plugins/automations/src/engine/plan-service.ts`（统一计划注册入口）（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`plugins/automations/src/engine/plan-service.ts`（统一计划注册入口）（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`plugins/memory/src/engine/{sleep-engine,cauchy-cluster,wiki-distill,automations-plans}.ts`
 
 ## 实施要点

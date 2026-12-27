@@ -17,7 +17,7 @@
 
 正式行为规格：[spec.md](spec.md) · 架构设计：[design.md](design.md) · 实施计划：[plan.md](plan.md)
 
-## 当前事实（观察于 `integrate/workbench-completion-20261226` @ `ea1aabcba`，2026-12-27）
+## 当前事实（观察于 `integrate/workbench-completion-20261226` @ `8a90cb28b`，2026-12-27）
 
 - `packages/herdr-client/src/client.ts` 已实现基于 `node:net` 的 JSON-RPC 2.0 + `hello { framed: true }` 9 字节二进制帧复用与 Credit 流控，但缺少重绘哨兵 `\x1b[?9001`、DECCKM 光标模式探测、原始键直写绕开 3s 防抖及 macOS `Aqua` 会话健康校验。
 - `plugins/homecli/src/engine/index.ts` 已维护 `HerdrCore`、`HcMachines`、`SpaceStore`（`format: 3`）、`SessionsService`、4 个受控驱动（`CodexDispatch` / `ClaudeDispatch` / `PiDispatch` / `AgyDispatch`）、`WaitingWatcher`（OSC 7501）与 `NativeHistory`；但：

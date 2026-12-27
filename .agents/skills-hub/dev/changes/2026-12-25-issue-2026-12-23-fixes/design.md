@@ -1,15 +1,19 @@
 # UI/UX、可视化与微动效设计规范
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+本轮仅规划。页面与状态定位以走查记录为准，未确认的界面不进入实施。
+
 - **所属 Change**：[spec.md](spec.md)
 - **依据基准**：[design-system.md](../../notes/context/design-system.md)、`dev-ui-design`、`dev-ui-motion`、`Modern Web Guidance`（`branded-select-styling`、`responsive-table`、`copy-button`、`size-aware-styling`、`accordion`、`animate-to-intrinsic-sizes`、`natural-interactions`、`content-first-noise-reduction`）
-- **交互确认原型**：[prototype/index.html](prototype/index.html)（v4 真实工作台全场景复刻，状态见 [prototype-review.md](prototype-review.md)）
+- **交互确认原型**：[prototype/index.html](prototype/index.html)（v5 离线交互候选，状态见 [prototype-review.md](prototype-review.md)）
 
 ---
 
 ## 1. 全局视觉与工程约束
 
 1. **主题与 Token 严格一致**：所有颜色、圆角、字号、间距必须读取 Huhu 共享 CSS 变量（`--bg`、`--panel`、`--sidebar`、`--chrome`、`--muted-bg`、`--text`、`--muted`、`--faint`、`--line`、`--line-strong`、`--accent`、`--accent-soft`、`--success-text`、`--danger-text`、`--fs-*`、`--space-*`、`--radius-*`），严禁硬编码颜色字面量，四套主题（Claude / Apple / Notion / Vercel）浅深模式均须通过对比度校验（正文 ≥ 7:1，次要/控件文字 ≥ 4.5:1）。
-2. **层序与作者守护**：遵守 `@layer theme, tokens, base, vendor, components, shell, modules;`，共享控件从 `@huhu/ui` / `@huhu/ui/controls` 导入，通过 `node scripts/check-ui-authors.mjs`、`pnpm lint` 与桌面 `pnpm build`（含 OK 样式碰撞守护）。
+2. **层序与作者守护**。沿用 `@layer theme, tokens, base, vendor, components, shell, modules;` 和 `@huhu/ui` 的组件。仅对改动的样式和相应行为做定向检查。共享样式或编辑器改动另在授权发版前由 Lead 运行 `pnpm build` 验证冲突。
 3. **无 AI 味核心准则**：
    - 删掉复述操作的装饰文案、多余折叠层（如无必要的“高级选项”）、厚重灰底单元格和无意义的装饰圆点。
    - 按操作关系同行相邻排布（字段与操作相邻、表头与数值对齐统一、卡片标题与主操作分布在头部两侧）。
@@ -21,11 +25,11 @@
 
 ### 2.1 S1 · 知识库多行标签页顶栏布局
 
-- **核心设计**：多行标签页模式仅改变知识库文档标签条（`DocumentTabs`）的折行行为，**不得改变主工作台顶栏的网格分配**。
-- **CSS 布局契约**：
-  - `AppShell.tsx` 中 `compactHeader` 移除 `s.tabLayout === "single"` 限制，保持 `railVisible && engineState === "ready" && moduleTabs.some(({ id }) => id === s.activeModule)`。
-  - `shell.css` 中 `@media (width > 820px) and (not (pointer: coarse))` 下 `.shell-module-area[data-inline-status]` 始终将 `.hu-tabstrip` 置入 `grid-column: 1`、`.hu-breadcrumb-bar` 置入 `grid-area: 1 / 2`，使专注模式、`+` 快捷新建、主题切换按钮始终固定在顶栏最右侧，消除第 2 行多余空白条。
-  - 若主工作台模块标签本身开启了多行折行，`.hu-breadcrumb-bar` 采用 `align-self: start; min-block-size: 38px;` 贴顶对齐第一行，绝不掉到整行下方。
+- 主栏用 `WindowTitleBar` 装配 `ShellTabs`、通知、资料库与全局动作。知识库另有文档标签。旧截图空行需在当前分支复现。
+- 复核 `packages/workbench/src/shell/{AppShell,WindowTitleBar,ShellTabs}.tsx`、`window-title-bar.css`、`module-navigation.css` 与 `plugins/notes/src/ui/{NotesModuleHeader.tsx,tabs/TabStrip.tsx}`。
+  - 固定主模块标签数，切换知识库文档单行与多行。只允许新增实际文档行高，右侧全局工具保持首行可用。再单独增加模块标签，允许主栏自身正常换行、滚动和选中项定位。
+  - 对照 `.shell-title-tabs`、`.hu-tabstrip[data-layout="multi"]` 与标题栏的实际包围盒，检查窗口控制、拖动热区、通知和搜索。保留多行上限与手机标签展开。
+  - 当前实现已消除空行时，只补缺少的断言，记录同状态证据。不要在 `shell.css` 导入清单追加覆盖，也不恢复历史布局开关。
 
 ### 2.2 S2 · 设置 · 网页与远程访问
 
@@ -45,7 +49,9 @@
   - 表单底部操作条左侧放精炼的场景提示（如“局域网监听开启后，同网段设备可通过下方地址访问”），右侧紧靠「取消更改」「应用设置」。
   - 下方地址区（本机地址 / 局域网地址 / 外部域名 / 外部 MCP 地址 / 本机 MCP 地址）采用紧凑等高行：左侧固定宽度语义标签 + 中间单行截断 `<code>`（保留 `title` 完整提示）+ 右侧 `CopyFeedbackButton`（遵循 `copy-button` 指南：点击不禁用按钮，icon 切换为 Check 保留 1000ms，独立 `role="status"` 气泡播报）。
 
-### 2.3 S3 · MCP 管理页面 UI/UX 与微动效
+### 2.3 S3 · AI 网关授权与外部 MCP
+
+[S3 操作入口](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/prototype/index.html#grants)与[走查记录](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/prototype-review.md)覆盖授权、撤销、恢复和来源列表。两处控件独立挂载，禁止重建原混合目录。
 
 - **设计诊断与重构重点**：
   1. **`Vault SSH 配置管理权` 卡片（`SshHostGrants.tsx`）**：
@@ -144,7 +150,7 @@
 
 - **空间一致性视觉法则**：
   - **左管左、右管右**：
-    - 顶栏最右侧（`.hu-breadcrumb-bar` 宽屏内联区）**严禁出现**控制左侧二级导航的 `PanelLeftClose`/`PanelLeftOpen` 按钮，仅保留全局右对齐工具（专注模式、`+` 快捷新建、主题切换）。
+    - 顶栏最右侧**严禁出现**控制左侧二级导航的 `PanelLeftClose`/`PanelLeftOpen` 按钮，仅保留全局右对齐工具（专注模式、`+` 快捷新建、主题切换）。
     - 右侧面板按钮（知识库右侧属性/大纲/反链、HomeCLI 右侧工作区工具、SSH 右侧 SFTP/监控）继续使用 `PanelRight` / `PanelRightClose` 固定在右侧。
   - **展开态统一定位（红框内黄框位置）**：
     - 所有左侧二级导航栏（`shell` 托管的 `账本 / 设置 / 健康中心`，以及自管侧栏的 `知识库 / 远程连接 / HomeCLI / 任务 / 自动化 / 邮件 / 版本历史 / 插件中心`），在头部标题行最右端统一渲染 `<SidebarToggleButton direction="collapse" />`（`PanelLeftClose` 图标、`controlSize="compact"`、26×26 命中框、`--muted` 静默色、hover `--hover` + `--text`）。

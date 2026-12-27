@@ -1,5 +1,9 @@
 # 架构设计：HomeCLI 统一 Herdr 底座与跨插件 AI 执行接口（C1）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+本轮仅规划。页面与状态定位以走查记录为准，未确认的界面不进入实施。
+
 ## 问题
 
 当前 Huhu 中与外部 AI/CLI 交互的逻辑出现双重分裂：一方面，`plugins/homecli` 直接承载了工作台终端界面、多机 Space 管理、4 套受控任务驱动和仅限 `automations` 的 `promptSessions`；另一方面，旧知识库（`plugins/notes`）又绕开 HomeCLI 自己维护了 `KnowledgeModel` 与 `packages/kernel/src/model-transport.ts`。同时，`plugins/homecli` 对 `herdr-core` (`hc`) 的封装停留在基础终端桥接与 OSC 7501 监听，面对重度多窗格使用（数十至数百个会话、大体积 JSONL 日志、TUI 粘贴吞回车、关闭面板后重置 200 列、休眠壳内存与 PTY 耗尽、旋转标题 CPU 风暴）缺少工业级抽象。
@@ -168,6 +172,8 @@ plugins/homecli/src/engine/
 1. **轻量高频调用延迟治理（已确认严格走 AI CLI / `herdr-core`）**：用户 2026-12-27 明确要求 `homecli.ai` 严格只走 AI CLI / `herdr-core`，不引入 HTTP LLM 旁路。对于 C3 长期记忆 Query Rewrite 等 `1.5s` 硬预算场景，在 `ai-service.ts` 通过**温热只读 CLI 会话池**与快速 CLI 模型档位压低延迟，并配合调用侧超时即降级原话检索 + 连续 3 次超时休眠 30 分钟熔断，确保绝不拖慢用户检索体验。
 2. **Windows PTY 与休眠脚本差异**：Windows ConPTY 不存在 POSIX `exec /bin/sh`，因此 Windows 侧跳过 2MB `rest-shell.sh` 阶段，直接采用「休眠上限 40 个 → 超限触发 `reason: "room"` 归档」策略（与 Alma `ptyroom.go` 一致），需在 Windows 实机验证 ConPTY 回收无句柄泄漏。
 
-## 下一步实现
+## 实施交接
 
-先落 `packages/contracts/src/homecli-ai.ts` 与 `homecli-execution.ts` 冻结跨插件契约，再沿 [plan.md](plan.md) 从 T01（协议与投影层）→ T02（倒序扫描/仲裁/可靠投递）→ T03（三级资源治理）→ T04（`HomecliAiService`）→ T05（多机网格与 Worktree）逐票推进。
+01 统一 Herdr 协议与快照，02 在此基础上提供历史和投递，03 用其状态处理休眠与恢复，05 接多机与会话。04 取得 01 的输入后即可独立交付单轮 AI，无须等待 03。`packages/contracts/src/homecli-ai.ts` 与 `homecli-execution.ts` 分别归 04、05，核对 C3、C4、C5 的实际消费者。
+
+[本模块计划](plan.md)与[总编排](../2026-12-27-huhu-next-architecture-program/plan.md)给出直接依赖和验证选项。[原型](prototype/index.html)对应的[走查记录](prototype-review.md)列出候选范围。本轮只准备这些材料。

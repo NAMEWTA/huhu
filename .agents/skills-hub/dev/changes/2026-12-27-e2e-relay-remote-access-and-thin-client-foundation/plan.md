@@ -1,28 +1,25 @@
-# 独立内置插件 `plugins/remote-access` 与四端薄客户端底座实施计划（C5）
+# C5 实施计划
 
-目标：交付 `@huhu/relay-e2e` 零明文加密多路复用协议、`apps/relay` 双形态无状态中继、内核最小 `RemoteIngressPort`、独立内置插件 `plugins/remote-access`（默认关闭）、Engine 托盘常驻 Daemon、规范化薄客户端适配层与状态合并账本，以及三端打包矩阵自检。
-共享上下文：[需求简报](brief.md) · [架构设计](design.md) · [行为规格](spec.md) · [总编排](../2026-12-27-huhu-next-architecture-program/program.md)
-接续点：待用户审核规格；**T01 与 T02 完全独立于 C1–C4，可在 Wave 1 率先并行开工**；T03/T04 待 C1–C4 稳定整合线后接入（T04 UI 编码前先经 `dev-prototype` 确认原型）。
-交付点：合入整合分支并通过 10 条 E2E 安全与弱网自动化验收、桌面 Daemon 与薄客户端验证以及打包 `--self-test`。
+[规格](spec.md) · [设计与固定来源](design.md) · [原型](prototype/index.html) · [走查与确认](prototype-review.md) · [总编排](../2026-12-27-huhu-next-architecture-program/program.md)
 
-| 票据 | 交付摘要 | 直接依赖与产物 |
+本轮只交规划。后续从 T01 开始，T02 需要外层帧，T05 需要邀请样本，两者不互等。T03 接现有宿主，T04 与 Android 分开推进。T05 用批准样本开发，T06 真正接入宿主时再核对 T03。C1、C4 只阻塞对应控制场景。
+
+| 票据 | 直接输入 | 对应规格与回归编号 |
 | --- | --- | --- |
-| [01 新建 `packages/relay-e2e` 密码学、帧复用与 BBR 流控](tasks/01-relay-e2e-crypto-frames-multiplex-and-bbr-window.md) | 实现纯 WebCrypto 三步 ECDH/HKDF/AES-GCM 握手、单设备 `keyId` 吊销证明、二进制帧 + deflate、HTTP/WS 复用器与 BBR 动态下载窗口 | 无（可于 Wave 1 并行开工） |
-| [02 新建 `apps/relay` 无状态 1对1 加密中继（CF DO + 自托管 Node）](tasks/02-stateless-relay-server-cf-and-node.md) | 实现共享 `room.ts` 状态机（`4000` 顶替、30s 停车续传、`/__huhu_presence__`、32MiB 防护），交付 Cloudflare Workers `TunnelDO` 与自托管 Node 双入口 | [01](tasks/01-relay-e2e-crypto-frames-multiplex-and-bbr-window.md) 的外层帧协议常量 |
-| [03 内核 `RemoteIngressPort`、独立插件 `plugins/remote-access` 与 Engine Daemon](tasks/03-engine-daemon-tunnel-agent-and-adaptive-direct.md) | 落地内核 `RemoteIngressPort` 与独立内置插件 `plugins/remote-access`（默认关闭，承载 Tunnel Agent/Responder、LAN `:23019` 虚拟网卡过滤与 `RouteChoice` 滞回测速）；升级桌面托盘常驻 Engine Daemon（`fa6FixPath` / Windows Job Object / 一键防火墙）与 `huhu pairing` CLI | [01](tasks/01-relay-e2e-crypto-frames-multiplex-and-bbr-window.md)、[02](tasks/02-stateless-relay-server-cf-and-node.md) 与 C2 [T01](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/01-dual-registry-separation-and-agent-access-policy.md) 稳定后的 `GatewayTokens` |
-| [04 薄客户端适配层、状态合并账本、多机管控与插件配对诊断 UI](tasks/04-thin-client-host-adapter-ledger-and-multi-host-console.md) | 落地 `ClientHostAdapter` 三层抽象、Recency Fence `StateMergeLedger`、`EventCoalescer`、多机 `HostPool`（`BackendShutDown` 隔离）、桌面直连远程 Vault 及 `plugins/remote-access` 扫码配对与健康诊断 UI | [03](tasks/03-engine-daemon-tunnel-agent-and-adaptive-direct.md) 及经用户确认的远程访问 UI 原型 |
-| [05 插件 WebRTC STUN 打洞、桌面三端打包矩阵与 `--self-test`](tasks/05-webrtc-direct-packaging-matrix-and-mobile-handoff.md) | 在 `plugins/remote-access` 与 `@huhu/relay-e2e` 实现无 TURN WebRTC DataChannel UDP 打洞（`/__huhu_rtc__`、`16 KiB` 分片）；补齐 `electron-builder.yml` 三端架构矩阵、打包自检 `--self-test` 与面向未来 Android 混合壳的接入文档 | [03](tasks/03-engine-daemon-tunnel-agent-and-adaptive-direct.md) 与 [04](tasks/04-thin-client-host-adapter-ledger-and-multi-host-console.md) |
+| [01 跨语言握手、帧、流控与样本](tasks/01-relay-e2e-crypto-frames-multiplex-and-bbr-window.md) | 无，先冻结协议与脱敏向量 | R1/R2，#1–3、7、8 |
+| [02 Node 与 Workers 中继](tasks/02-stateless-relay-server-cf-and-node.md) | 01 的外层帧和恢复约定 | R2，#4、5 |
+| [03 设备授权、受限入口与连接生命周期](tasks/03-device-authorization-and-remote-ingress.md) | 02、C2.01，沿用 01 样本 | R1/R3，#1–6 |
+| [04 桌面常驻、配对管理与健康诊断](tasks/04-desktop-pairing-and-diagnostics.md) | 03 的配对服务与设备状态 | R1/R3，宿主操作 |
+| [05 Android 工程、扫码与按库配对](tasks/05-android-pairing.md) | 01 的邀请与互通样本，批准可用固定样本 | R1/R4，手机建连 |
+| [06 Android 隧道、前后台恢复与状态合并](tasks/06-android-tunnel-state.md) | 05 的绑定、02 的恢复语义，共用 01 样本 | R2/R4，#1–5、7–9 |
+| [07 Android 主机与 HomeCLI 会话控制](tasks/07-android-sessions.md) | 06 的连接与账本、C1.05 的会话查询与受控投递 | R4，#6、9 |
+| [08 Android 待处理、答复与交付确认](tasks/08-android-needs-me.md) | 07 的待确认模型、C4.03 的任务与动作契约 | R4，#6、9 |
+| [09 局域网、Mesh 与 WebRTC 选路](tasks/09-direct-routing.md) | 03 的认证入口、06 的传输端口 | R2，#10 |
 
-## 规格覆盖
+## 定向验证
 
-| 规格要求或明确产物 | 实现归属 | 验证归属与入口 |
-| --- | --- | --- |
-| 场景 1 · 一设备一 Key 握手、零明文、防 MITM 与防伪造吊销证明 | T01 + T03 | 10 条硬性测试 #1–#3 |
-| 场景 2 · BBR 流控防饿死/防漏窗、30s 停车续传、背压心跳与 `4000` 仲裁 | T01 + T02 + T03 | 10 条硬性测试 #4–#8 |
-| 场景 3 · LAN 虚拟网卡过滤、Mesh/Tailscale 滞回测速、WebRTC 与探活 | T02 + T03 + T05 | 10 条硬性测试 #10 + T05 打洞单测 |
-| 场景 4 · 托盘常驻 Daemon、`ClientHostAdapter`、状态账本与多机防串台 | T03 + T04 | 10 条硬性测试 #9 + T04 UI/账本单测 |
-| 场景 5 · 三端架构打包矩阵与 `--self-test` 冒烟 | T05 | T05 打包校验与 `--self-test` 实跑 |
+沿用原风险编号。#1 中继无正文，#2 错误确认或损坏帧拒绝，#3 单设备撤销，#4 同机顶替，#5 停车恢复，#6 写入只生效一次，#7 慢下载不阻塞普通调用，#8 取消不漏窗口，#9 切机迟到隔离，#10 直连选择。按差异命中编号选票，不固定跑十条 E2E。
 
-## 完成边界
-
-- 最终验收：由 Lead 串行执行全套 10 条安全/弱网自动化验收、`pnpm typecheck`、`pnpm lint`、`pnpm build`、定向 Playwright E2E（扫码配对与诊断页）与打包 `--self-test` 冒烟；明确记录未配置公证/签名证书与真实公网双 NAT 的环境边界。
+- TS 在仓库根逐文件执行。Android 以 `apps/android` 为工作目录，包路径规划为 `app/src/main/java/app/huhu/remote/`，单测在 `app/src/test/java/app/huhu/remote/`。Windows 用 `.\gradlew.bat :app:testDebugUnitTest --tests "*.PairingStoreTest"`，其余按票替换类名。测试前核对 JDK、SDK、依赖缓存及 Gradle 临时卷。只跑本地 JVM 定向类，不做设备、安装、打包或跨平台测试。
+- UI 实施前核对各自页面和确认范围。宿主必要时由 Lead 仅在当前环境跑拟新增 `tests/e2e/workflows/remote-access.spec.ts` 中的“撤销指定设备后同库另一台仍可读”，使用脱敏模拟端。Android 不加入该 E2E。
+- 改了哪里就测哪里。进度和实际结果写回原票，未实测环境按约放行。终点是本地变更与定向证据，不推送，不触发 Actions。

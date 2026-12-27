@@ -1,12 +1,17 @@
 # 05 四维多机执行服务、远端镜像与多仓 Worktree
 
+直接依赖为 [C1.03](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/03-lifecycle-sleep-rest-pty-guard-and-aqua-recovery.md)。界面对应[走查记录](../prototype-review.md)中的 C1，确认后再实现可见变化。
+
+独占 execution/execution-service.ts。给 C4 提供四维目标、dispatch、respond、stop、inspect；C2 使用受权的 sessions 查询与交互。多仓部分失败列出结果，仅回滚本次新建且仍为空的资源。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/homecli/test/hc-machines.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-360-mb-大日志倒序扫描与三层状态仲裁) · [spec.md](../spec.md#场景-5终端列宽泊车parkedholds与多机多仓-worktree) · [design.md](../design.md#用法-2pluginstasks-执行四维多机受控任务提问作答与实时-steer)
 共享上下文：[plan.md](../plan.md) · 本票产出直接解除 C4（`plugins/tasks`）与 C2（`sessions_*` 门面）的上游阻塞。
 交付：冻结并实现 `HomecliExecutionService`（`homecli.herdr`）四维多机执行与统一 `respond` 服务、远端 `lookScript` 4MB 分片 Transcript 镜像、单仓/多仓联动 Worktree 以及 `/ws/events` 列表增量 Diff。
-直接依赖：[02](02-transcript-linesback-status-arbitration-and-reliable-submit.md) 的可靠投递与 `LinesBack`；[03](03-lifecycle-sleep-rest-pty-guard-and-aqua-recovery.md) 的唤醒恢复能力。
 边界：写入 `packages/contracts/src/homecli-execution.ts`、`plugins/homecli/src/engine/execution/*`、`plugins/homecli/src/engine/snapshot/snapshot-delta.ts` 与相关测试；同步更新 `.agents/skills-hub/dev/notes/context/agent-launch.md`。
 当前代码指针：
-- 已有：`plugins/homecli/src/engine/dispatch.ts`、`plugins/homecli/src/engine/remote-task-dispatch.ts`、`plugins/homecli/src/engine/hc-machines.ts`、`plugins/homecli/src/engine/project-worktrees.ts`、`plugins/homecli/src/engine/workspace-worktrees.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`plugins/homecli/src/engine/dispatch.ts`、`plugins/homecli/src/engine/remote-task-dispatch.ts`、`plugins/homecli/src/engine/hc-machines.ts`、`plugins/homecli/src/engine/project-worktrees.ts`、`plugins/homecli/src/engine/workspace-worktrees.ts`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`packages/contracts/src/homecli-execution.ts`、`plugins/homecli/src/engine/execution/{execution-service,remote-mesh,multi-worktree}.ts`、`plugins/homecli/src/engine/snapshot/snapshot-delta.ts`
 
 ## 实施要点

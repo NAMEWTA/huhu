@@ -1,5 +1,9 @@
 # 架构设计：`plugins/tasks` 双向事务中枢（Work Hub / Omni-Inbox）× Issue × Todo × HomeCLI 四维多机指挥台（C4）
 
+[总编排](../2026-12-27-huhu-next-architecture-program/program.md) · [分支核对](../2026-12-27-huhu-next-architecture-program/baseline.md) · [交互原型](prototype/index.html) · [走查记录](prototype-review.md)
+
+本轮仅规划。页面与状态定位以走查记录为准，未确认的界面不进入实施。
+
 ## 问题
 
 现有 `plugins/tasks` 将分布式 Agent 派发硬塞进 NextTodo 二值勾选壳，导致状态机爆炸（7 套重叠状态）、收件反馈全链路失明（列表恒显 `已派发`、提问 0 红点、灵动岛不深链）、详情页表单霸屏与假评论框陷阱、回答与续跑双表脑裂、内联 `<comments>` 触发 O(N) 磁盘扫描与 1,076 行删除状态机。
@@ -125,7 +129,7 @@ await tasks.respond({
 2. **为什么不能“把讨论/结果/Inbox 主存塞进二进制 SQLite”？** 二进制 SQLite 无法在 Git 同步中自动合并，跨 Mac/Windows 同步会丢讨论或冲突；拆成“每条消息一个不可变 `thread/<uuidv7>-<kind>.md`”后，两台电脑或两个 Agent 并发追加不同消息 **Git 合并 0 冲突**，且外部 AI CLI 直接用 `cat`/`grep` 就能读到每条任务的完整来龙去脉！
 3. **编辑冲突彻底归零**：`task.md`（规格）、`thread/*.md`（不可变追加消息）、`inbox.json`（轻量阅读/休眠态）三者物理分文件，你正在改 `task.md` 时 Agent 写回 `thread/019b...-result.md` 或你点「标为已读/延后」改 `inbox.json`，**三方互不覆盖、彻底消灭旧版 912 行三路合并编辑器！**
 
-### 精简目标目录结构（152 文件 / 63 能力 → ~42 文件 / ~22 能力）
+### 精简目标目录结构（151 文件 / 65 能力 → ~42 文件 / ~22 能力）
 
 ```text
 plugins/tasks/src/
@@ -159,7 +163,7 @@ plugins/tasks/src/
 ## 接受的权衡
 
 - **我们接受一次性废弃旧 schema 3 任务文件与 `<comments>` 内联 XML（零兼容）**，换取彻底删除 912 行冲突合并编辑器、1,076 行删除恢复状态机与 3 套 `fs.watch` 磁盘扫描。
-- **我们接受将 GitHub 专用同步代码（568 行）与 13 个渠道能力从 `plugins/tasks` 移除**，换取内核极简与通用 `TaskHubBridge` 双向扩展生态。
+- 现有 GitHub 11 项和邮件 2 项随 `TaskHubBridge` 切换，按[渠道与能力清单](capabilities.md)接续来源、回复、核实及回读。来源端负责业务权限。
 - **我们接受每条持久化消息/提问/交付单独落盘为不可变 `.md` 文件（`.huhu/tasks/items/<taskId>/thread/<uuidv7>-<kind>.md`），并用 `.huhu/cache/tasks/index.sqlite` 做纯派生加速缓存**，放弃把讨论主存塞进二进制 SQLite，换取 100% 本地开放文件夹真相源、Git 多机零冲突合并、外部 AI CLI 原生可读与零数据库损坏风险。
 - **我们接受在 `TaskHubBridge` 中由目标插件自行持有业务执行逻辑，Tasks 仅做路由、幂等键透传与回执沉淀**，换取彻底零硬编码且支持任意内置/外部插件双向接入总入口。
 
@@ -176,9 +180,11 @@ plugins/tasks/src/
 
 ## 开放问题与风险
 
-- **前端 UI 体量与原型对齐**：C4 包含重设计的收件台、Outcome-First 指挥台、四级 `TargetPicker` 与 5 列看板，进入 T04 前必须先经 `dev-prototype` 交付并确认完整可交互原型，避免直接编码走偏。
+- **前端 UI 体量与原型对齐**：C4 包含重设计的收件台、Outcome-First 指挥台、四级 `TargetPicker` 与 5 列看板，T04 依赖对应的界面确认，见[走查记录](prototype-review.md)。
 - **多机离线排队语义**：当选定的远端主机暂时离线且 `autoStart=true` 时，任务进入 `queued`（显示“等待主机 `<name>` 上线”）并在主机重连事件触发时经 `willStartRun` 自动领单，需在 T02 与 C1 `homecli.herdr` 联调验证防重复派发。
 
-## 下一步实现
+## 实施交接
 
-按 [plan.md](plan.md) 先落 T01（Schema v4 纯 Markdown 真相源 + 可重建 `.huhu/cache/tasks/index.sqlite` + `runtime.sqlite` + 彻底删净旧包袱），待 C1 `homecli.herdr` 就绪后落 T02（四维多机派发 + `tasks.respond`）与 T03（双向总线 `TaskHubBridge` + Multica 级融合 Inbox 引擎），原型确认后推进 T04（指挥台 UI、可交互动作卡与看板）与 T05（工作台深链/角标、`mail`/`notes`/`memory` 首批双向接入与 C2 CLI/Agent Surface 对接）。
+01 建立文件与索引，02 等 C1.05 的会话接口，03 接收件和派发回执，04 等 C0.11 侧栏位置。05 另取 C2.05 与 C3.04，在同一整合差异中接入深链、渠道和领域命令。[能力对照](capabilities.md)列出 65 项现有行为与调用方。
+
+[本模块计划](plan.md)与[总编排](../2026-12-27-huhu-next-architecture-program/plan.md)给出直接依赖和验证选项。[原型](prototype/index.html)对应的[走查记录](prototype-review.md)列出候选范围。本轮只准备这些材料。

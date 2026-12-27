@@ -1,12 +1,17 @@
 # 05 外置 CLI/MCP 接入、`huhu-memory` 技能与独立工作台 UI
 
+直接依赖为 [C3.04](../../2026-12-27-standalone-long-term-memory-plugin/tasks/04-biological-sleep-consolidation-and-wiki-synthesis.md)、[C2.05](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/05-agent-first-cli-verbs-and-gateway-ui-refactor.md)。界面对应[走查记录](../prototype-review.md)中的 C3，确认后再实现可见变化。
+
+接 C2.05 命令路由和 C2.02/04 两个注册接口。由本票写 memory.ts 与 huhu-memory 主题，工作台模块、设置、技能与搜索回读一致。
+
+拟新增定向入口 `pnpm exec vitest run plugins/memory/test/memory-module.test.tsx`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-3外置-cli-双层检索无向量优雅降级与项目隔离) · [spec.md](../spec.md#场景-5独立长期记忆工作台-ui)
-共享上下文：[plan.md](../plan.md) · **UI 实施前提**：编码 UI 前必须执行 `zh-modern-web-guidance` 并通过 `dev-prototype` 取得用户确认的长期记忆界面原型。
+共享上下文见[计划](../plan.md)和[走查记录](../prototype-review.md)。
 交付：将全新 `plugins/memory` 接入 `huhu memory` 完整外置 CLI 命令集、右轨 `packages/agent-surface` 精简工具、`skills/huhu-memory`（Orca 式 CLI 获取），并交付独立「长期记忆」工作台 UI 模块与最新上下文知识文档。
-直接依赖：[02](02-memory-plugin-layered-storage-and-vectorless-search.md)–[04](04-biological-sleep-consolidation-and-wiki-synthesis.md)；C2 [T02](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/02-agent-surface-package-and-core-tools.md) 与 [T04](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/04-orca-style-cli-skills-and-remove-vault-skill-sync.md)；以及经确认的长期记忆 UI 原型。
 边界：写入 `packages/agent-surface/src/tools/memory.ts`、`apps/cli/src/commands/agent/memory.ts`、`skills/huhu-memory/*`、`plugins/memory/src/ui/*`、`packages/workbench-app/` 模块登记与 `.agents/skills-hub/dev/notes/context/long-term-memory.md`（替代旧 `knowledge-memory.md`）。
 当前代码指针：
-- 已有：`packages/agent-surface/src/tools/memory.ts`（C2 T02 槽位）、`apps/cli/src/commands/agent/memory.ts`（C2 T05 槽位）、`packages/workbench-app/src/workbench.tsx`、`packages/contracts/src/public-host.ts`（新增 `/memory` 路由）（观察于 `ea1aabcba`，2026-12-27）
+- 已有 `packages/workbench-app/src/workbench.tsx` 和 `builtin-ui-registry.ts`。C2 提供注册接口，本票新增领域工具、命令文件和模块路由。
 - 拟新增：`plugins/memory/src/ui/{contributions,MemoryModule,MemoryWikiView,MemoryPeopleView,MemoryFilesView,MemorySleepView}.tsx`、`plugins/memory/src/ui/memory.css`、`skills/huhu-memory/{SKILL.md,references/*.md}`
 
 ## 实施要点
@@ -33,7 +38,7 @@
 ## 验收
 - [ ] 外部 CLI 完整走通 `huhu skills get huhu-memory` → `huhu memory add` → `search` → `grep` → `context` → `people append` → `wiki list` → `sleep preview/run/restore` → `stats`。
 - [ ] MCP 右轨 `memory_*` 工具与 CLI 同名查询语义完全一致并受 `budget.ts` 截断保护。
-- [ ] 独立「长期记忆」工作台模块通过组件单测、`check-ui-authors`、`check-css-classes`、四主题×三密度视觉对照与浏览器 `/memory` 路由刷新往返测试。
+- [ ] 独立「长期记忆」工作台模块通过组件单测、`check-ui-authors`、`check-css-classes`、本次变更涉及的主题、密度和宽窄布局对照与浏览器 `/memory` 路由刷新往返测试。
 - [ ] 更新项目知识文档 `.agents/skills-hub/dev/notes/context/` 与索引，移除对旧 `knowledge-memory.md` 过期实现的所有引用。
 
 ## 验证入口

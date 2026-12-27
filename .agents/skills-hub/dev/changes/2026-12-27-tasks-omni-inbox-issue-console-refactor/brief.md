@@ -18,10 +18,10 @@
 
 正式行为规格：[spec.md](spec.md) · 架构设计：[design.md](design.md) · 实施计划：[plan.md](plan.md)
 
-## 当前事实（观察于 `integrate/workbench-completion-20261226` @ `ea1aabcba`，2026-12-27）
+## 当前事实（观察于 `integrate/workbench-completion-20261226` @ `8a90cb28b`，2026-12-27）
 
-- `plugins/tasks` 现有 152 源文件、63 项能力，存在 7 大结构病灶：
-  1. 二值 `open | completed` 缺乏优先级与人机协作态，倒逼出 14 个 `dispatch*.ts`（~4,400 LOC）与 7 套互相翻译的重叠状态枚举；
+- `plugins/tasks` 现有 151 源文件、65 项能力，存在 7 大结构病灶：
+  1. 二值 `open | completed` 缺乏优先级与人机协作态，倒逼出 10 个 `dispatch*.ts`（~4,400 LOC）与 7 套互相翻译的重叠状态枚举；
   2. `receipt-inbox.ts` 只是内部传输缓冲而非用户收件箱，`tasks.attention` 为死代码，列表对所有运行态均显示灰色万金油 `已派发`，原生提问不写入 `task.comments` 导致列表红点为 0，顶部灵动岛 `openNotification` 对 `module === "tasks"` 无法深链；
   3. 详情页被 912 行 `TaskEditor.tsx` 霸屏、CLI 下拉画在工作目录上方却先被禁用、所有运行卡默认折叠、底部 `CommentComposer` 仅记本地笔记不触发 Agent；
   4. 回答与续跑脑裂为 `native-replies.ts` vs `dispatch-continuations.ts` 两套存储；
@@ -31,7 +31,7 @@
 ## 范围与非目标
 
 - **在范围内**：
-  1. 彻底删除旧 schema 3 读写、内联 `<comments>` XML、14 个 `dispatch*.ts`、`native-replies.ts`、`receipt-inbox.ts`、1,076 行 `task-deletion*.ts`、`journal-index.ts`、`github-sources.ts`、`result-delivery.ts`、死契约 `KINDS["task-run"]`、912 行 `TaskEditor.tsx` 与断联 `CommentComposer`。
+  1. 彻底删除旧 schema 3 读写、内联 `<comments>` XML、10 个 `dispatch*.ts`、`native-replies.ts`、`receipt-inbox.ts`、1,076 行 `task-deletion*.ts`、`journal-index.ts`、`github-sources.ts`、`result-delivery.ts`、死契约 `KINDS["task-run"]`、912 行 `TaskEditor.tsx` 与断联 `CommentComposer`。
   2. 落地 **纯文本 Markdown 单一真相源**（`.huhu/tasks/items/<taskId>/{task.md, thread/<uuidv7>-<kind>.md, inbox.json}`）+ **可随时删掉重建的 SQLite 派生缓存**（`.huhu/cache/tasks/index.sqlite`，Node 24 `node:sqlite STRICT`）+ 单机在途运行态（`.huhu/runtime/<machineId>/tasks/runtime.sqlite`）。
   3. 落地 **双向插件事务总线 `TaskHubBridge`**（`tasks.hub.ingest` 推入带交互动作按钮的卡片 + `tasks.hub.registerActionHandler` 卡片点按/回复反向回调目标插件执行并沉淀回执 `.md` + `tasks.hub.subscribe` 结案事件广播）、融合 Inbox 引擎（Turn Settlement、零 Cron 查询期 Snooze、`actedAt` 结清/归档）与精简 6 态 `RunCoordinator` + 唯一 `tasks.respond`（对接 C1 `homecli.herdr`）。
   4. 落地 Outcome-First 指挥台 UI（`OmniCaptureBar`、4 入口左栏、展开式时间线、`SmartComposer`、四级 `TargetPicker` + 常用预设胶囊、5 列 `TaskBoardView`、键盘分诊 `J/K/D/H/E/U/Z` + 8s 撤销），打通 `ModuleRail.badge`、顶部灵动岛深链、`HomeWidget` 以及 C2 `Agent Surface` 与 `huhu tasks` CLI。
@@ -41,10 +41,10 @@
 
 ## 成功条件
 
-- `plugins/tasks` 从 152 文件/63 能力收敛为 ~42 高内聚文件/~22 能力；单文件删任务/删分类/断依赖在单 SQLite 事务内微秒级完成零孤儿。
+- `plugins/tasks` 当前声明 65 项能力，预计重组为约 42 个核心文件和约 22 个入口。以保留行为和调用方逐项验收；删除与断依赖可从中断恢复，重建后无孤儿。
 - 删掉 `.huhu/cache/tasks/index.sqlite` 后重启 Engine，100% 从 `.huhu/tasks/` 纯文本 Markdown 确定性无损重建；两台机器通过 Git 同步各自追加的 `thread/*.md` 零冲突合并。
 - 从快捷键建 Todo、各插件经 `TaskHubBridge` 推送带动作卡片进总入口、在卡片上直接触发目标插件执行动作、四维选机派发多机 Agent、到按 `D` 确认完成触发下游 `memory` 订阅沉淀经验，全闭环在一屏零割裂完成。
 
 ## 待决问题
 
-- `TaskHubBridge` 首批随本 Change 直接接入 `plugins/mail`（邮件推入 + 卡片一键回邮/存草稿）、`plugins/notes`（笔记行动项转待办）与 `plugins/memory`（订阅 `task.completed` 沉淀长期记忆 + 推送提取故障/睡眠冲突卡片）；原独立 GitHub 同步能力留在后续可选渠道插件中按同一 `TaskHubBridge` 接入，不混入 `plugins/tasks` 内核。
+- `TaskHubBridge` 首批随本 Change 直接接入 `plugins/mail`（邮件推入 + 卡片一键回邮/存草稿）、`plugins/notes`（笔记行动项转待办）与 `plugins/memory`（订阅 `task.completed` 沉淀长期记忆 + 推送提取故障/睡眠冲突卡片）；原有 GitHub 同步和结果交付在本批由独立适配器按同一 `TaskHubBridge` 接入，不混入 `plugins/tasks` 内核。

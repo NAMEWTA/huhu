@@ -1,12 +1,17 @@
 # 03 三级生命周期资源治理与恢复
 
+直接依赖为 [C1.02](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/02-transcript-linesback-status-arbitration-and-reliable-submit.md)。界面对应[走查记录](../prototype-review.md)中的 C1，确认后再实现可见变化。
+
+复用 sessions.ts 和 session-store.ts。Windows 分支测数量阈值，Unix 行为用状态机夹具；恢复参数去重，活动子进程不能被回收。
+
+扩展已有定向入口 `pnpm exec vitest run plugins/homecli/test/workspace-lifecycle.test.ts`。按[本地验收约定](../../2026-12-27-huhu-next-architecture-program/program.md)按需选择，不触发 CI。
+
 规格：[spec.md](../spec.md#场景-4三级资源治理active--sleep--2mb-rest--pty-room-archive) · [design.md](../design.md#核心不变量与接口深度评价)
 共享上下文：[plan.md](../plan.md) · 参考源码 `D:\Document\code\alma` (`df7b74cbd`) `electron/herdr/{sleep,restart,archive}.ts`、`server-go/internal/herdr/{corerest,ptyroom,corelost}.go`（PM-356/368/369/387/395/510/511）
 交付：落地可逆三级资源治理（闲置休眠 → 2MB 原地驻留脚本 → PTY 配额独立 `"room"` 归档）、`keptFlags` 参数白名单、`60s carry()` 唤醒过渡与异常批退自愈。
-直接依赖：[01](01-herdr-client-protocol-and-snapshot-projection.md) 的 `CoreSnapshot` 与 `aqua-health.ts`；[02](02-transcript-linesback-status-arbitration-and-reliable-submit.md) 的三层状态仲裁。
 边界：独占写入 `plugins/homecli/src/engine/lifecycle/*` 与对应单测；持久化状态落在 `<stateDir>/homecli/{sleeping-panes,archived-tabs}.json`（原子写 + 文件戳并发保护）。
 当前代码指针：
-- 已有：`plugins/homecli/src/engine/sessions.ts`、`plugins/homecli/src/engine/launch.ts`（观察于 `ea1aabcba`，2026-12-27）
+- 已有：`plugins/homecli/src/engine/sessions.ts`、`plugins/homecli/src/engine/launch.ts`（观察于 `8a90cb28b`，2026-12-27）
 - 拟新增：`plugins/homecli/src/engine/lifecycle/{sleep-manager,kept-flags,rest-shell,pty-room-guard,crash-recovery}.ts`
 
 ## 实施要点

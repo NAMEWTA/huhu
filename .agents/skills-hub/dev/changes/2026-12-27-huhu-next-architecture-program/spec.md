@@ -1,94 +1,40 @@
-# Huhu 下一代架构整体规格（跨 Change 契约与组合验收）
+# 跨模块行为规格
 
-## 问题
+[总编排](program.md) · [原型与走查顺序](README.md) · [逐票计划](plan.md) · [代码与来源](baseline.md)
 
-当前 Huhu（`v0.0.23` @ `ea1aabcba`）虽已形成「本地 Vault + Node 24 Engine + 多插件工作台」的坚实基础，但在向**开放给外部 AI CLI Harness 的个人长期记忆与人机协作工作台**演进时，暴露出五大结构性失配：
+用户要在同一份资料库中编辑笔记、安排任务、使用 CLI 或 MCP，并在离开电脑后从 Android 处理正在运行的工作。重构同时解决上一轮实机问题。目标由六份成员规格共同定义。下面只规定跨模块的边界和联验结果。所有新增能力均为规划。
 
-1. **插件边界与 AI 执行通道割裂**：旧 Knowledge/Wiki/Memory 塞在 `plugins/notes` 内部，自建了直连 HTTP 的 `KnowledgeModel`（`model-transport.ts`）；`plugins/homecli` 又单独维护着 4 套受控 CLI 驱动与只限 `automations` 使用的 `homecli.promptSessions`，缺乏面向全仓插件的统一 AI/Herdr 执行抽象，且在长会话资源治理、倒序日志扫描与可靠输入投递上距离生产级仍有差距。
-2. **人机接口面与 AI 代理面混杂**：~758 个前端细粒度 RPC 靠布尔 `exposable` 直接 1:1 暴露进 MCP 目录，造成每轮上万 Token 税、用户面对上百复选框无所适从、5 步知识仪式与 256KiB Base64 分块等反人类工具；内置 `/mcp` 服务与外部上游聚合插件 `plugins/mcp` 命名和职责混在一起；`apps/cli` 快捷命令过少，而随包技能靠开机自动写入 `<vault>/.agents/skills/` 污染用户资料库。
-3. **Wiki 与长期记忆耦合在笔记插件中且难以被外部 Harness 通用消费**：旧 `.huhu/knowledge/` 协议仪式感过重、缺少 Alma 级别的自动记忆形成（对话提取、两阶段去重、时间锚点防漂移、生物睡眠巩固、无向量优雅降级与人物/日记分层），未能作为独立外置插件让 Claude Code / Codex / Pi / AGY 等任意 AI CLI Harness 通过统一 CLI 搜索调用。
-4. **Tasks 插件在 Todo、Issue 与 Agent Inbox 之间严重撕裂**：二值 `open|completed` 状态逼出 7 套重叠状态机，Agent 提问与交付结果在列表和灵动岛失明，底部评论框无法触发 Agent，1,076 行删除状态机与硬编码 GitHub/Mail 渠道拖累演进。
-5. **跨网远程访问与多端形态受限**：缺少零信任 1对1 E2E 加密中继与四级自适应直连，桌面关闭窗口即停 Engine，缺少为 Mac/Win/Linux/Android 四端服务的薄客户端适配层与弱网状态合并账本。
+## 入口与所有权
 
-## 目标总体架构
+| 入口 | 经过 | 保持的限制 |
+| --- | --- | --- |
+| [C0 工作台](../2026-12-25-issue-2026-12-23-fixes/spec.md) | 桌面或浏览器 → 工作台能力 → 对应插件 | 原有保存、回读、折叠、导入、复制、授权与恢复仍可达。共享控件按[设计规范](../../notes/context/design-system.md)实现。浏览器不依赖 preload |
+| [C1 自动化与内部 AI](../2026-12-27-homecli-unified-ai-herdr-substrate/spec.md) | `homecli.ai` 承接有界单轮与结构化输出，`homecli.herdr` 承接会话和多机控制，历史投影只读 | 仅经受控 CLI 和 hc，不注入 Hook，不修改外部程序全局设置。尊重现有会话输入所有权和原生问答。独立 SSH 主机配置不能成为派发凭据 |
+| [C2 外部 Harness](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/spec.md) | `huhu skills list/get` 读随包主题。CLI 业务动词与 `/mcp` 共享 Agent 工具策略。工作台操作另走 WorkbenchRegistry | 内置服务、外部上游、开放集合和主体授权分别检查。高级本机管理和文件操作保留原授权链，不能用自由 RPC 名绕过边界 |
+| [C3 记忆](../2026-12-27-standalone-long-term-memory-plugin/spec.md) | 采用授权历史、人工输入和可选来源，调用 C1 提取，C2 注册检索工具 | 笔记和档案留在知识库。记忆检索先按权限过滤再排序。生成只走 C1，远程嵌入须明确配置。HomeCLI 停用不阻塞普通笔记或词检索 |
+| [C4 任务](../2026-12-27-tasks-omni-inbox-issue-console-refactor/spec.md) | `TaskHubBridge` 收件、反向动作、结案事件。四级选择器 → C1 执行；动作返给声明插件 | 不可信推入强制待分诊且不自动运行。最终完成需人确认，触发端与来源端都检查身份。失败和未知分别处理 |
+| [C5 Android](../2026-12-27-e2e-relay-remote-access-and-thin-client-foundation/spec.md) | Kotlin 客户端 → 加密隧道 → 受限设备主体 → 既有宿主处理器 | 仅新增 Android。主机审批、分设备撤销，不使用远端主机管理凭据。中继不得读取业务明文。手机无桌面宿主权限 |
 
-```mermaid
-flowchart TB
-    subgraph External["外部世界与多端薄客户端"]
-        Harnesses["所有外部 AI CLI Harnesses<br/>Claude Code · Codex · Pi · AGY · OpenCode"]
-        RemoteClients["无 Shell MCP 客户端 / 远端桌面 / 未来 Android 壳"]
-        DesktopWeb["Desktop (Electron) · Web (apps/web)"]
-    end
+## 共同不变量
 
-    subgraph Entry["C2 & C5 · 顶层薄入口与安全传输层"]
-        CLI["apps/cli (huhu CLI)<br/>高频动词直调 AgentSurface + 本地文件/进程编排<br/>+ Orca 式 huhu skills list/get (零 .agents 污染)"]
-        Relay["C5: packages/relay-e2e + apps/relay + 内核 RemoteIngressPort<br/>一设备一 Key 零明文 E2E 隧道 · LAN/Tailscale/WebRTC/Relay"]
-        Gateway["C2: Kernel AI 网关 (/mcp)<br/>AgentToolRegistry (14-16 粗粒度工具) · 4 预设包<br/>自动 2-Tool 渐进发现 (FTS5 <5ms)"]
-    end
+1. **替换范围**。旧注册字段、旧知识流程、旧任务格式与被替换的调用方、测试、文档同批退出。不给旧格式读写、别名或迁移。不能删除用户资料、旧技能目录、系统凭据或别的工作树。旧知识业务与编辑器 `vendor/open-knowledge` 分开。原有 GitHub Issue / 评论输入及结果回传保留在来源适配边界，不在任务内核新增双向同步器。
+2. **启停和授权**。新库 tasks、notes、automations 保留默认开启，memory 按成员设计默认开启；homecli、external-mcp 和 remote-access 默认关闭。网关开启不启用任何插件或扩大主体权限。停用插件要撤销其可见性与正在使用的授权，保留其他插件及已有记录。远端用户不得自行批准设备、执行任意本地命令、获得其他库资源或改网关配置。
+3. **写入和对账**。C1 单轮用 `operationRef`，交互执行用 `dispatchId`，CLI、任务动作和手机用 `intentKey`。跨层必须有可回溯的映射，绑定主体、资料库、目标及输入指纹。原键同参查原结果，异参拒绝。未知先查回执，明确未提交且允许重试才重试。终端原始字节不因重连自动重放。接到旧答复、取消或撤权不得把新的操作标成已完成。
+4. **数据边界**。`.huhu/tasks/items/<id>/{task.md,thread/*.md,inbox.json}` 是任务事实，`.huhu/cache/tasks/index.sqlite` 可重建，运行心跳与在途协调留本机。`.huhu/memory/memory.db` 与该插件文本属于持久事实，不作缓存清理。SQLite 只保证自己的事务，跨文件变更需保留操作进度、检测并发版本并在中断后核对。模块登录沿用当前 Vault 存储。手机配对和会话运行权不能随资料库复制。
+5. **生命周期**。业务定时走 automations，不另起轮询服务。Snooze 由查询时刻判断，撤销窗口内结案订阅不得产生不可逆重复动作。收起导航、终端休眠、关闭窗口、设备离线和显式退出分别处理。托盘常驻须用户选择。不得在原型连接外网或执行真实操作。
 
-    subgraph Surfaces["C2 · 物理分离双接口面"]
-        Left["左轨 WorkbenchRegistry<br/>仅供 Desktop/Web/Android UI 与插件内部"]
-        Right["右轨 packages/agent-surface (AgentToolRegistry)<br/>MCP 与 CLI 共同复用 · 统一字符预算与幂等守卫"]
-    end
+## 组合验收场景
 
-    subgraph Plugins["清晰的领域插件边界（零兼容重写）"]
-        PNotes["plugins/notes (知识库 · 纯净版)<br/>Markdown 笔记 · 档案 · 编辑器 · 文件资源"]
-        PMem["C3: plugins/memory (全新独立)<br/>长期记忆 · Wiki 蒸馏 · 人物档案 · 每日笔记<br/>Alma 级提取/去重/生物睡眠巩固/无向量降级"]
-        PTasks["C4: plugins/tasks (彻底重构)<br/>双向事务总线 TaskHubBridge × Omni-Inbox × Issue × Todo<br/>.huhu/tasks/ 纯 MD 真相源 + 可重建 SQLite 派生缓存"]
-        PExtMcp["C2: plugins/external-mcp (重命名 · 默认关)<br/>专职连接外部第三方 MCP 上游 · ExternalMcpBridge"]
-        PRemote["C5: plugins/remote-access (全新独立 · 默认关)<br/>E2E Tunnel Agent/Responder · LAN/WebRTC · 配对与诊断"]
-        PAuto["plugins/automations · ledger · mail · safe · ssh · versioning"]
-    end
+在同一候选版本只选受本次改动影响的行。优先复用对应票的单测与回读证据。只有跨入口关系无法用这些证据说明时才在当前环境补定向 E2E。下面是预期行为，未勾选、未实跑。
 
-    subgraph Substrate["C1 · 统一 AI 与 Herdr 执行底座"]
-        HomeCLI["plugins/homecli + @huhu/herdr-client<br/>六层 Herdr 虚拟化 · 三级资源治理 · 多机 Mesh<br/>唯一内部 AI 接口 homecli.ai + 多机执行 homecli.herdr"]
-    end
+| 场景 | 触发改动与验证动作 | 通过条件 |
+| --- | --- | --- |
+| G0 实机反馈 | C0 对应 S1–S11。切换标签和侧栏、编辑属性与附件，切换月度趋势、导入后回读，验证账户保存、SSH 和终端 | 按被修改的 S 条款验收。笔记和档案在 C3 清旧后仍可用；Shell 折叠不吞按键或让终端连续 resize |
+| G1 外部 CLI | C2/C3。新库核对技能目录，离线读主题，再在已授权库新增、检索、grep 和 context | 用户自有技能不动，离线无需 Engine。连接后按权限裁剪，写入一条且能回读，超预算可继续读 |
+| G2 形成和巩固 | C1/C3。授权会话 → 模拟 403 → 恢复补提 → 预览 → 注入第二条写入失败 → 成功后按批恢复 | 失败不进游标，恢复不重复。临时项、人物、主题页和归档各归其位。跨文件中断后查原 run_id，不丢已有内容 |
+| G3 替换回归 | C0/C2/C3。核对实际注册、调用、测试与手册，重开普通笔记、档案、附件和反链 | 旧业务和工具策略没有可调用入口；用户文件保持原样。Markdown 编辑器及其供应商路径不受删除影响 |
+| G4 网关与授权 | C0.03/C2。自动模式取 16、17 个有效工具，再接入 50 个假上游工具。先搜后撤权再调 | 默认助理预设 ≤8 项且 Schema 估算 <3500 tokens。超 16 仅两项元工具，<600 tokens。搜索不泄露未授权项，调用重检。停用上游不关闭内置服务 |
+| G5 任务协作 | C1–C4。重复外来投递、动作回执、四级派发、回答、交付、深链到事件、人工完成与 8 秒内撤销，临时库重建索引 | 不自动执行外来请求，重复投递只建一单。草稿与提问保留，失败可核对。撤销不重跑，订阅无重复沉淀，索引重建后原文、收件与依赖一致 |
+| G6 手机与宿主 | C1/C4/C5。宿主模拟两台设备，授权一台、5 秒断链、恢复后查询答复、切换同名会话、撤销一台，另验超窗 | 宿主按设备取消，另一台正常；旧响应不覆盖新机。手机端分别用共享样本与 JVM 测试断言相同状态。无手机 E2E 或跨平台要求 |
 
-    Harnesses -->|"CLI 首选 + skills get"| CLI
-    RemoteClients -->|"MCP / 加密隧道"| Relay
-    Relay --> Gateway
-    Relay --> Left
-    DesktopWeb --> Left
-    CLI --> Right
-    Gateway --> Right
-    PExtMcp -.->|"按需挂载外部条目"| Gateway
-
-    Right --> PNotes & PMem & PTasks & PAuto & HomeCLI
-    Left --> PNotes & PMem & PTasks & PExtMcp & PRemote & PAuto & HomeCLI
-    PRemote -.->|"经内核 RemoteIngressPort 注入解密流量"| Relay
-    PMem -->|"所有 AI 提取/去重/睡眠/Wiki 综合"| HomeCLI
-    PTasks -->|"四维多机派发/问答/Steer"| HomeCLI
-    PNotes -.->|"按需 AI 能力"| HomeCLI
-    PAuto -->|"定时提示词 / 睡眠与提取排期"| HomeCLI
-    PAuto -->|"每日睡眠与提取计划调度"| PMem
-```
-
-## 全局架构红线（所有 5 个 Change 必须共同遵守）
-
-1. **零历史兼容，一次替换清除**：严格执行根 [AGENTS.md](../../../../../AGENTS.md)。不写旧格式读取器、迁移器、兼容别名、双写或过渡开关；被替换的代码、契约、配置、测试与文档在同一 Change 中彻底删除。
-2. **严守插件模块边界**：
-   - `plugins/notes`（保持「知识库」原名）只管 Markdown 笔记、档案、批注、模板、文件资源与编辑器，彻底剥离所有后期形成的 Knowledge / Wiki / Memory 代码与模型调用；
-   - `plugins/memory` 只管长期记忆、Wiki 蒸馏、人物档案、日记与检索巩固，不自建 LLM HTTP 客户端；
-   - `plugins/homecli` 是全仓**唯一**与 `herdr-core` 和 AI CLI（Claude Code / Codex / Pi / AGY）交互的执行层，所有插件的 AI 调用**严格只走 AI CLI / `herdr-core`**（零直连 LLM HTTP 端点），对外通过受控内部服务契约 `homecli.ai` / `homecli.herdr` 供所有业务插件调用；
-   - `plugins/tasks` 是整个工作台的**双向事务总入口（Bidirectional Work Hub）**，通过统一协议 `TaskHubBridge` 接受任意插件推入（带交互动作按钮）、将用户的点击/回复反向回调给原插件执行动作并回写时间线、以及向订阅插件广播任务结案事件；不硬编码具体渠道，通过 `homecli.herdr` 完成四维多机派发；
-   - `plugins/external-mcp`（默认关闭）只负责外连第三方 MCP 上游，经内核 `ExternalMcpBridge` 挂载；内核 AI 网关只负责对外暴露；
-   - `plugins/remote-access`（默认关闭）只负责本机/服务器侧的 E2E 加密远程访问（Tunnel Agent/Responder、LAN `:23019`、WebRTC STUN、扫码配对与连接诊断），经内核最小槽位 `RemoteIngressPort` + `GatewayTokens` 接入，停用即彻底关闭全部外连与端口监听；跨端共享协议与薄客户端基础分别留在 `packages/relay-e2e`、`apps/relay`、`apps/desktop` 与 `packages/workbench`。
-3. **接入保持纯净（不注入外部 Harness Hook）**：遵循 `dev-huhu-mode`，不为 Claude Code / Codex / Pi / AGY / `herdr-core` 写入全局配置或安装 `PreToolUse` Hook，也不再自动向用户 Vault 的 `.agents/skills/` 安装技能文件。
-4. **本地存储分层红线（Vault `.huhu/*` 清晰归属 + Node 24 `node:sqlite`）**：严禁引入绑定 Electron/Node 原生 ABI 的新 C++ 扩展（如 `better-sqlite3`、`sqlite-vec` 原生 `.dll/.so`）。全仓严格遵循四层路径约定：
-   - **每插件 Vault 持久化目录（`<vault>/.huhu/<plugin-id>/`）**：各插件独立持久化真相（如 `.huhu/memory/`、`.huhu/tasks/`、`.huhu/homecli/`、`.huhu/gateway/`、`.huhu/external-mcp/`、`.huhu/remote-access/`、`.huhu/automations/`），其中业务知识/任务/时间线坚持人类可读纯文本 Markdown/JSON、天然可 Git 同步；**当插件通过 `homecli.ai` 发起旁路 AI CLI 调用时，默认直接以本插件的 `.huhu/<plugin-id>/` 作为 AI CLI 的沙箱工作目录（`cwd`）**。
-   - **可重建派生索引缓存（`<vault>/.huhu/cache/<plugin-id>/`）**：使用 Node 24 原生 `node:sqlite STRICT` 存储可随时删掉并从真相文件 100% 确定性重建的 FTS5/查询投影索引缓存（如 `.huhu/cache/search.sqlite`、`.huhu/cache/tasks/index.sqlite`），不进 Git。（注：长期记忆的动态事实表与 30 天归档池属于真相存储，留在 `<vault>/.huhu/memory/memory.db`。）
-   - **单机临时运行态（`<vault>/.huhu/runtime/<machineId>/<plugin-id>/` 与 `.huhu/local/`）**：仅存本机在途执行回执、心跳、受控 CLI 私有 HOME 与锁文件，不进 Git。
-   - **全局主机数据（`<userData>/` 与 OS 密钥环）**：跨 Vault 复用的大体积资源与系统凭据（如本地 `q8` Embedding 权重缓存、OS 密钥环、多机 `PairingStore`）。
-5. **零私有业务周期定时器**：除传输层 ACK/心跳/面板租约外，所有业务定时（每日睡眠巩固、记忆提取排期、提醒计划）统一接入 `plugins/automations` 调度器，必须通过 `oxlint` 的 `huhu-scheduling/no-private-periodic-timer` 规则。
-6. **UI 规范与原型门禁**：所有新界面与重设计界面严格遵循 [design-system.md](../../notes/context/design-system.md)（`@layer` 分层、模块前缀、具名控件、零颜色字面量、四主题×三密度），先执行 `zh-modern-web-guidance`，并在编码前通过 `dev-prototype` 产出经用户确认的 HTML 原型。
-
-## 跨 Change 组合验收场景
-
-全部 5 个 Change 整合后，必须在同一整合版本上端到端验证以下 6 条组合场景：
-
-- [ ] **场景 G1 · 外部 Harness 纯 CLI 闭环（C1 + C2 + C3）**：在新 Vault 中不向 `.agents/skills/` 写入任何文件；外部 AI CLI Harness 运行 `huhu skills list` 与 `huhu skills get huhu-memory`，随后执行 `huhu memory add`、`huhu memory search`、`huhu memory grep`、`huhu memory context` 均成功返回且受输出预算保护。
-- [ ] **场景 G2 · HomeCLI 驱动长期记忆形成与睡眠巩固（C1 + C3 + Automations）**：在 HomeCLI 完成一段 AI CLI 会话后，由 `plugins/memory` 通过 `homecli.ai` 提取长期记忆并做两阶段去重（附时间锚点与项目作用域）；触发睡眠巩固 Dry-Run 与实跑后，经 `homecli.ai` 完成聚类综合与主题 Wiki 蒸馏，旧条目进入 30 天软归档且可按批次无损恢复。
-- [ ] **场景 G3 · 全仓旧知识模块零残留验证（C2 + C3）**：`plugins/notes` 仅保留笔记与档案功能；仓库中不再存在旧 `knowledge.*` 5 步仪式、`packages/kernel/src/model-transport.ts`、旧 `tool-access.json` 与 `plugins/mcp` 目录；`pnpm typecheck`、`pnpm knip`、`check-plugin-manifests` 全部 0 错误。
-- [ ] **场景 G4 · 渐进发现 MCP 与外部 MCP 隔离（C2）**：默认开启 `personal-assistant` 预设时 `/mcp` `tools/list` 精确返回精简内置工具且总 Schema 体积 `< 3,500 tokens`；启用 `plugins/external-mcp` 挂载模拟上游使授权工具总数超过 16 时，自动切换为 2-Tool（`huhu_tools_search` + `huhu_tools_invoke`）固定 `< 600 tokens`，未授权工具搜不到且调不动，`externalMcp.*` 管理能力绝不出现在外部 MCP 目录中。
-- [ ] **场景 G5 · 双向事务中枢 `TaskHubBridge` × 纯 Markdown 真相源 × HomeCLI 多机指挥台闭环（C1 + C2 + C3 + C4）**：外部来源与内部插件经 `tasks.hub.ingest` 投递新任务（外来落入 `triage` 不自动启 Agent）；全部任务规格、不可变时间线与收件态落盘为 `<vault>/.huhu/tasks/items/<id>/{task.md, thread/*.md, inbox.json}`，手动删掉 `.huhu/cache/tasks/index.sqlite` 重启可 100% 无损重建；用户在 Tasks 卡片上直接点击 `mail`/`memory` 声明式动作按钮反向驱动原插件执行并落盘 `thread/*-action_receipt.md`；通过四级目标选择器选定 `主机 × Space × CLI × 会话` 派发执行，运行噪音被 Turn Settlement 折叠，提问与交付点亮 `ModuleRail` 红点与灵动岛深链；经 `SmartComposer`（`tasks.respond`）答复/续跑并按 `D` 确认完成（向 `memory` 广播 `task.completed`），8 秒内按 `Z` 安全撤销且不误重启 Agent。
-- [ ] **场景 G6 · 零信任 E2E 加密远程访问闭环（C2 + C4 + C5）**：桌面 Engine 开启常驻守护并签发单设备配对二维码；模拟客户端经 `apps/relay` 完成 ECDH P-256 + HKDF + AES-GCM 握手后，通过同一加密隧道调用 `/api/v1/call`、订阅 `/ws/events`、操作 HomeCLI 终端与完成一条 `Needs me` 确认；抓包验证中继零明文、撤销单设备 `keyId` 瞬间断流且其他设备不受影响、模拟 5 秒中继闪断靠 `so:1` 30 秒停车续传无感恢复。
+视觉判断仅对确认范围内的产品渲染成立，HTML 演示不能替代真实运行。验证、失败与豁免的记录规则见[总编排](program.md)。
