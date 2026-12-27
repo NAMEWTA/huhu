@@ -137,6 +137,17 @@ function fixture(t) {
   return { ...options, root, write, options };
 }
 
+test("a lazy editor cannot pull a second TanStack query runtime into a host projection", (t) => {
+  const f = fixture(t);
+  const runtime = (pkg) => `node_modules/.pnpm/${pkg}/node_modules/@tanstack/query-core/build/modern/queryClient.js`;
+  f.graph["assets/shared.js"].modules.push(runtime("host"));
+  f.graph["assets/unused.js"].modules.push(runtime("unused"));
+  f.graph["assets/lazy.js"].modules.push(runtime("editor"));
+  assert.throws(() => projectRendererAssets(f.options), /web.*multiple TanStack query runtimes/);
+  f.graph["assets/lazy.js"].modules.pop();
+  projectRendererAssets(f.options);
+});
+
 function previouslyPublished(t) {
   const f = fixture(t);
   for (const dir of [f.web, f.desktop, f.packedDesktop]) f.write(dir, "original", path.basename(dir));

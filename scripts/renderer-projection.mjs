@@ -99,6 +99,7 @@ function projection({ graphRoot, graph, entries, runtimeAssets }, host) {
   const refs = rendererHtmlReferences(html);
   if (!refs.firstPaint || !refs.module) throw new Error(`Missing ${host} first paint or module entry`);
   const reached = new Map();
+  const queryRuntimes = new Set();
   const collect = (file, required) => {
     if (!validRendererAssetName(file, host) || file === entry) throw new Error(`Invalid ${host} graph file: ${file}`);
     if (reached.get(file) === true || (reached.has(file) && !required)) return;
@@ -106,6 +107,12 @@ function projection({ graphRoot, graph, entries, runtimeAssets }, host) {
     rendererAssetFile(graphRoot, file);
     const node = graph[file];
     if (node) {
+      for (const module of node.modules) {
+        if (/\bnode_modules\/@tanstack\/query-core\/build\/[^/]+\/queryClient\.js$/.test(module)) {
+          queryRuntimes.add(module);
+          if (queryRuntimes.size > 1) throw new Error(`${host} graph contains multiple TanStack query runtimes`);
+        }
+      }
       if (node.modules.some((module) => !runtimeVirtualSources.has(module) && !normalizedSource(module)))
         throw new Error(`${host} graph contains unverified source module: ${file}`);
       const opposite = host === "desktop" ? "web" : "desktop";

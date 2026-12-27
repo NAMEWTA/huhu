@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { FILE_TREE_TAG_NAME } from "@pierre/trees";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { Bot, Link2, Lock } from "lucide-react";
 import { createRef, type ReactNode } from "react";
@@ -46,20 +45,18 @@ const newEntry = (path: string): HostFsEntry => ({
   mtimeMs: 1_700_000_000_000,
 });
 
-function renderTree(query: QueryClient, children: ReactNode) {
+function renderTree(children: ReactNode) {
   return render(children, {
     wrapper: ({ children }) => (
-      <QueryClientProvider client={query}>
-        <TooltipProvider>
-          <HostConfigProvider>
-            <DocumentProvider>
-              <PageListProvider>
-                <SidebarProvider>{children}</SidebarProvider>
-              </PageListProvider>
-            </DocumentProvider>
-          </HostConfigProvider>
-        </TooltipProvider>
-      </QueryClientProvider>
+      <TooltipProvider>
+        <HostConfigProvider>
+          <DocumentProvider>
+            <PageListProvider>
+              <SidebarProvider>{children}</SidebarProvider>
+            </PageListProvider>
+          </DocumentProvider>
+        </HostConfigProvider>
+      </TooltipProvider>
     ),
   });
 }
@@ -87,7 +84,6 @@ function inlineFolderTree(entries: HostFsEntry[]) {
     if (init?.method === "POST") writes.push(String(url));
     return request(url, init);
   });
-  const query = new QueryClient();
   const tree = createRef<FileTreeHandle>();
   const onDelete = vi.fn();
   const root = () => document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot;
@@ -103,7 +99,7 @@ function inlineFolderTree(entries: HostFsEntry[]) {
       <Toaster />
     </>
   );
-  const view = renderTree(query, content(null));
+  const view = renderTree(content(null));
   return {
     showOnly: (...paths: string[]) => view.rerender(content(new Set(paths))),
     entries,
@@ -116,7 +112,6 @@ function inlineFolderTree(entries: HostFsEntry[]) {
     view,
     close() {
       cleanup();
-      query.clear();
       stop();
       window.location.hash = "";
     },
@@ -260,10 +255,9 @@ test.each(["web", "desktop"])("%s 文件树初次列举、窗口恢复和打开�
     requests.push(String(input));
     return request(input, init);
   });
-  const query = new QueryClient();
   vi.stubGlobal("okDesktop", host === "desktop" ? { platform: "win32", shell: { detectProtocol } } : undefined);
   try {
-    renderTree(query, <FileTree requestSystemDelete={vi.fn()} />);
+    renderTree(<FileTree requestSystemDelete={vi.fn()} />);
     const row = () =>
       document.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot?.querySelector(`[data-item-path="${path}"]`);
     await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
@@ -283,7 +277,6 @@ test.each(["web", "desktop"])("%s 文件树初次列举、窗口恢复和打开�
     expect(detectProtocol).not.toHaveBeenCalled();
   } finally {
     cleanup();
-    query.clear();
     stop();
     vi.unstubAllGlobals();
   }
@@ -411,10 +404,8 @@ test.each([
         } else if (String(input) === endpoint && !listing) responses.push(response.clone());
         return response;
       });
-      const query = new QueryClient();
       try {
         renderTree(
-          query,
           <>
             <FileTree ref={tree} requestSystemDelete={vi.fn()} />
             <Toaster />
@@ -484,7 +475,6 @@ test.each([
         if (createFolder) expect(folderWrites).toEqual(["/api/create-folder"]);
       } finally {
         cleanup();
-        query.clear();
         stop();
         dispose();
         window.location.hash = "";
@@ -516,28 +506,25 @@ test("B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长
     }),
   );
   const stop = attachOkFetch((input, init) => hostFetch(input, init));
-  const query = new QueryClient();
   try {
     render(
-      <QueryClientProvider client={query}>
-        <TooltipProvider>
-          <HostConfigProvider>
-            <DocumentProvider
-              host={{
-                activeTarget: { kind: "asset", target: photo, assetPath: photo, mediaKind: null },
-                activeDocName: null,
-                openTarget,
-              }}
-            >
-              <PageListProvider>
-                <SidebarProvider>
-                  <FileTree requestSystemDelete={vi.fn()} />
-                </SidebarProvider>
-              </PageListProvider>
-            </DocumentProvider>
-          </HostConfigProvider>
-        </TooltipProvider>
-      </QueryClientProvider>,
+      <TooltipProvider>
+        <HostConfigProvider>
+          <DocumentProvider
+            host={{
+              activeTarget: { kind: "asset", target: photo, assetPath: photo, mediaKind: null },
+              activeDocName: null,
+              openTarget,
+            }}
+          >
+            <PageListProvider>
+              <SidebarProvider>
+                <FileTree requestSystemDelete={vi.fn()} />
+              </SidebarProvider>
+            </PageListProvider>
+          </DocumentProvider>
+        </HostConfigProvider>
+      </TooltipProvider>,
     );
     const selected = () =>
       document
@@ -574,7 +561,6 @@ test("B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长
     expect(write).not.toHaveBeenCalled();
   } finally {
     cleanup();
-    query.clear();
     stop();
     dispose();
     window.location.hash = "";

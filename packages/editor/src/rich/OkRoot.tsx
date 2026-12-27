@@ -1,6 +1,5 @@
 // OK 渲染根：`.ok-root` 作用域容器 + vendor 编辑器需要的上下文提供者（design §12）。
 // 所有 OK 渲染的内容（含 portal）都必须在 `.ok-root` 之内；样式与变量只落在该容器上，不渗入 Huhu 其它界面。
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nProvider } from "@lingui/react";
 import { t } from "@lingui/core/macro";
 import { ThemeProvider } from "next-themes";
@@ -108,10 +107,6 @@ export function OkRoot({
     () => createHostFetch(routes ?? {}, requestLinkPreview ? linkPreviewRoutes(requestLinkPreview) : {}),
     [routes, requestLinkPreview],
   );
-  const queryClient = useMemo(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } }),
-    [poolKey],
-  );
   // OK 的内部链接用 URL hash 表示导航（window.location.assign(#…)）；Huhu 没有 OK 的路由，这里把 hash 翻译成宿主回调后清掉它
   useEffect(() => {
     if (!documentHost || !root.current) return;
@@ -175,23 +170,21 @@ export function OkRoot({
         <I18nProvider i18n={i18n}>
           {/* 'next-themes' 在 vendor 里是别名到 host/next-themes-shim 的替身：只给 useTheme() 提供值，不往 DOM 注入 <script> */}
           <ThemeProvider forcedTheme={dark ? "dark" : "light"}>
-            <QueryClientProvider client={queryClient}>
-              <TooltipProvider>
-                <HostConfigProvider config={config ?? {}}>
-                  <DocumentProvider {...(documentHost ? { host: documentHost } : {})}>
-                    <OkFetchContext value={request}>
-                      <PageListProvider>
-                        <PropertyProvider>
-                          <CommentScopeProvider scope={commentScope}>
-                            <LocalReferenceContext value={localReferences ?? null}>{children}</LocalReferenceContext>
-                          </CommentScopeProvider>
-                        </PropertyProvider>
-                      </PageListProvider>
-                    </OkFetchContext>
-                  </DocumentProvider>
-                </HostConfigProvider>
-              </TooltipProvider>
-            </QueryClientProvider>
+            <TooltipProvider>
+              <HostConfigProvider config={config ?? {}}>
+                <DocumentProvider {...(documentHost ? { host: documentHost } : {})}>
+                  <OkFetchContext value={request}>
+                    <PageListProvider>
+                      <PropertyProvider>
+                        <CommentScopeProvider scope={commentScope}>
+                          <LocalReferenceContext value={localReferences ?? null}>{children}</LocalReferenceContext>
+                        </CommentScopeProvider>
+                      </PropertyProvider>
+                    </PageListProvider>
+                  </OkFetchContext>
+                </DocumentProvider>
+              </HostConfigProvider>
+            </TooltipProvider>
           </ThemeProvider>
         </I18nProvider>
       </div>

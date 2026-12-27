@@ -4,7 +4,6 @@
 import "../rich/token-map.css";
 import "../ok/ok-globals.css";
 import { I18nProvider } from "@lingui/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { FileTree, type HostTreePathActions } from "@/components/FileTree";
@@ -91,7 +90,6 @@ export function OkExplorer({
   const { ready, active } = language;
   const known = useMemo(() => new Set<string>(), [deps]);
   const restricted = useMemo(() => new Set<string>(), [deps]);
-  const [queryClient] = useState(() => new QueryClient());
   const request = useMemo(() => {
     const tracked: FilesRouteDeps = {
       ...deps,
@@ -167,40 +165,38 @@ export function OkExplorer({
       {notice}
       <I18nProvider i18n={i18n}>
         <ThemeProvider attribute="class" forcedTheme={mode}>
-          <QueryClientProvider client={queryClient}>
-            <TooltipProvider>
-              <HostConfigProvider>
-                <DocumentProvider host={host as never}>
-                  <OkFetchContext value={request}>
-                    <PageListProvider>
-                      <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
-                        <div
-                          ref={attachExplorer}
-                          className="ok-root ok-explorer-root"
-                          lang={active ?? target}
-                          data-testid="ok-explorer"
-                          style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
-                        >
-                          <DropdownMenuContainer value={menuContainer}>
-                            <TreeRefresh value={watchDirectories}>
-                              <FileTree
-                                newNotePrefix={newNotePrefix}
-                                treeCommand={treeCommand}
-                                visibleFilePaths={visibleFilePaths}
-                                requestSystemDelete={onDelete}
-                                folderCount={folderCount}
-                                hostPathActions={hostPathActions}
-                              />
-                            </TreeRefresh>
-                          </DropdownMenuContainer>
-                        </div>
-                      </SidebarProvider>
-                    </PageListProvider>
-                  </OkFetchContext>
-                </DocumentProvider>
-              </HostConfigProvider>
-            </TooltipProvider>
-          </QueryClientProvider>
+          <TooltipProvider>
+            <HostConfigProvider>
+              <DocumentProvider host={host as never}>
+                <OkFetchContext value={request}>
+                  <PageListProvider>
+                    <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
+                      <div
+                        ref={attachExplorer}
+                        className="ok-root ok-explorer-root"
+                        lang={active ?? target}
+                        data-testid="ok-explorer"
+                        style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
+                      >
+                        <DropdownMenuContainer value={menuContainer}>
+                          <TreeRefresh value={watchDirectories}>
+                            <FileTree
+                              newNotePrefix={newNotePrefix}
+                              treeCommand={treeCommand}
+                              visibleFilePaths={visibleFilePaths}
+                              requestSystemDelete={onDelete}
+                              folderCount={folderCount}
+                              hostPathActions={hostPathActions}
+                            />
+                          </TreeRefresh>
+                        </DropdownMenuContainer>
+                      </div>
+                    </SidebarProvider>
+                  </PageListProvider>
+                </OkFetchContext>
+              </DocumentProvider>
+            </HostConfigProvider>
+          </TooltipProvider>
         </ThemeProvider>
       </I18nProvider>
     </>
