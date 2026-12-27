@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { errors } from "@huhu/contracts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { VaultGit } from "../src/engine/repo.js";
 import { VaultSync } from "../src/engine/sync.js";
@@ -73,6 +74,15 @@ async function conflicted(
 
 const lines = (n: number, edit: Record<number, string> = {}) =>
   Array.from({ length: n }, (_, i) => `${edit[i] ?? `行${i}`}\n`).join("");
+
+const conflictState = (root: string, remote: string) => ({
+  branch: git(root, "symbolic-ref", "HEAD"),
+  local: git(root, "for-each-ref", "refs/heads"),
+  index: git(root, "ls-files", "--stage"),
+  file: read(root, "n.md"),
+  session: read(root, ".huhu/sync/conflict.json"),
+  remote: git(remote, "for-each-ref", "refs/heads"),
+});
 
 describe("同步冲突解决", () => {
   test("冲突时工作区没有冲突标记、没有 MERGE_HEAD，会话只存 OID 不存内容，重启后状态仍为 conflict", async () => {
@@ -356,11 +366,151 @@ describe("同步冲突解决", () => {
     expect(existsSync(path.join(v.b.root, ".huhu/sync/conflict.json"))).toBe(true);
   });
 
+  test.each(["origin pushurl", "同步分支"])("B04 解决冲突前更换%s，拒绝应用和推送并保留会话", async (target) => {
+    const mine = lines(6, { 3: "L" });
+    const { a, b, remote, sessionId } = await conflicted({ "n.md": [lines(6), mine, lines(6, { 3: "R" })] });
+    try {
+      const head = git(b.root, "rev-parse", "HEAD");
+      const branches = git(remote, "for-each-ref", "refs/heads");
+      const session = read(b.root, ".huhu/sync/conflict.json");
+      const other = target === "origin pushurl" ? tmp() : undefined;
+      if (other) {
+        git(other, "init", "--bare", "-q", "--initial-branch=main");
+        git(b.root, "remote", "set-url", "--push", "origin", other);
+      } else {
+        b.sync.update({ branch: "other" });
+      }
+
+      await expect(b.sync.resolveConflicts(sessionId, [{ path: "n.md", blocks: ["theirs"] }])).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+      });
+      expect(git(b.root, "rev-parse", "HEAD")).toBe(head);
+      expect(read(b.root, "n.md")).toBe(mine);
+      expect(git(b.root, "show", ":n.md")).toBe(mine);
+      expect(read(b.root, ".huhu/sync/conflict.json")).toBe(session);
+      expect(b.sync.status().name).toBe("conflict");
+      expect(git(remote, "for-each-ref", "refs/heads")).toBe(branches);
+      if (other) expect(git(other, "for-each-ref", "refs/heads")).toBe("");
+    } finally {
+      b.sync.dispose();
+      a.sync.dispose();
+    }
+  });
+
+  test("B04 解决冲突后 full 只续推合并提交，保留手工暂存、后续编辑和未跟踪文件", async () => {
+    const { a, b, remote, sessionId } = await conflicted({
+      "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })],
+    });
+    try {
+      const local = git(b.root, "rev-parse", "HEAD").trim();
+      const upstream = git(remote, "rev-parse", "main").trim();
+      put(b.root, "staged.md", "手工暂存\n");
+      git(b.root, "add", "staged.md");
+      put(b.root, "staged.md", "暂存后又改了\n");
+      put(b.root, "draft.md", "未跟踪\n");
+
+      const result = await b.sync.resolveConflicts(sessionId, [{ path: "n.md", blocks: [{ custom: "已决\n" }] }]);
+      expect(result.pushed).toBe(true);
+      expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(result.commit);
+      expect(git(remote, "rev-parse", "main").trim()).toBe(result.commit);
+      expect(git(remote, "show", "-s", "--format=%P", "main").trim()).toBe(`${local} ${upstream}`);
+      expect(git(remote, "diff", "--name-only", local, "main").trim()).toBe("n.md");
+      expect(git(remote, "show", "main:n.md")).toBe(lines(6, { 3: "已决" }));
+      expect(read(b.root, "n.md")).toBe(lines(6, { 3: "已决" }));
+      expect(git(b.root, "diff", "--cached", "--name-only").trim()).toBe("staged.md");
+      expect(git(b.root, "show", ":staged.md")).toBe("手工暂存\n");
+      expect(read(b.root, "staged.md")).toBe("暂存后又改了\n");
+      expect(read(b.root, "draft.md")).toBe("未跟踪\n");
+    } finally {
+      b.sync.dispose();
+      a.sync.dispose();
+    }
+  });
+
+  test.each(["回退到共同基点", "删除"])("B04 解决冲突时远端 main 已%s，保留本地合并但拒绝续推", async (change) => {
+    const { a, b, remote, sessionId } = await conflicted({
+      "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })],
+    });
+    try {
+      const local = git(b.root, "rev-parse", "HEAD").trim();
+      const upstream = git(remote, "rev-parse", "main").trim();
+      if (change === "删除") {
+        git(remote, "update-ref", "-d", "refs/heads/main", upstream);
+      } else {
+        const base = git(b.root, "merge-base", local, upstream).trim();
+        git(remote, "update-ref", "refs/heads/main", base, upstream);
+      }
+      const branches = git(remote, "for-each-ref", "refs/heads");
+
+      const result = await b.sync.resolveConflicts(sessionId, [{ path: "n.md", blocks: [{ custom: "已决\n" }] }]);
+      expect(result).toMatchObject({ pushed: false, syncError: "VERSION_CONFLICT" });
+      expect(git(remote, "for-each-ref", "refs/heads")).toBe(branches);
+      expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(result.commit);
+      expect(git(b.root, "show", "-s", "--format=%P", "HEAD").trim()).toBe(`${local} ${upstream}`);
+      expect(git(b.root, "show", "HEAD:n.md")).toBe(lines(6, { 3: "已决" }));
+      expect(read(b.root, "n.md")).toBe(lines(6, { 3: "已决" }));
+      expect(await b.sync.conflicts()).toBeNull();
+    } finally {
+      b.sync.dispose();
+      a.sync.dispose();
+    }
+  });
+
+  test.each(["full", "follow"] as const)("B04 解决冲突时 %s 在覆盖前撤权，拒绝写入并保留会话", async (mode) => {
+    let revoked = false;
+    const denied = errors.permissionDenied("覆盖前已撤回授权");
+    const check = () => {
+      if (revoked) throw denied;
+    };
+    const { a, b, remote, sessionId } = await conflicted(
+      { "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })] },
+      {
+        beforeOverwrite: () => {
+          revoked = true;
+        },
+      },
+    );
+    try {
+      if (mode === "follow") b.sync.update({ mode });
+      const before = conflictState(b.root, remote);
+      expect(revoked).toBe(false);
+      await expect(
+        b.sync.resolveConflicts(sessionId, [{ path: "n.md", blocks: ["theirs"] }], undefined, undefined, check),
+      ).rejects.toBe(denied);
+      expect(revoked).toBe(true);
+      expect(conflictState(b.root, remote)).toEqual(before);
+      expect(b.sync.status().name).toBe("conflict");
+    } finally {
+      b.sync.dispose();
+      a.sync.dispose();
+    }
+  });
+
+  test("B04 解决冲突前 follow 切换到相同 HEAD 的本地新分支，拒绝应用并保留会话", async () => {
+    const { a, b, remote, sessionId } = await conflicted({
+      "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })],
+    });
+    try {
+      b.sync.update({ mode: "follow" });
+      git(b.root, "checkout", "-q", "-b", "other");
+      expect(git(b.root, "rev-parse", "HEAD")).toBe(git(b.root, "rev-parse", "main"));
+      const before = conflictState(b.root, remote);
+      await expect(b.sync.resolveConflicts(sessionId, [{ path: "n.md", blocks: ["theirs"] }])).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+      });
+      expect(conflictState(b.root, remote)).toEqual(before);
+      expect(b.sync.status().name).toBe("conflict");
+    } finally {
+      b.sync.dispose();
+      a.sync.dispose();
+    }
+  });
+
   test("用户自己暂存的无关文件不会被带进合并提交", async () => {
     const v = await conflicted({ "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })] });
     put(v.b.root, "私人.md", "不该进提交\n");
     git(v.b.root, "add", "私人.md");
-    v.b.sync.update({ mode: "follow" }); // full 模式的后续同步会按"纳入范围的改动"提交（含手动暂存的文件），这里只验证解决本身
+    v.b.sync.update({ mode: "follow" }); // 只验证解决本身，跳过后续推送
     const r = await v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }]);
     expect(git(v.b.root, "ls-tree", "-r", "--name-only", r.commit)).not.toContain("私人.md");
     expect(git(v.b.root, "diff", "--cached", "--name-only")).toContain("私人.md"); // 仍保持暂存
