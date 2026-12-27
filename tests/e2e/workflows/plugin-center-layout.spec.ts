@@ -94,9 +94,20 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
       }
     }
     const tabs = page.getByRole("tablist", { name: "插件中心页面" });
-    await expect(tabs).toHaveCSS("display", "grid");
-    await expect(tabs.getByRole("tab").first()).toHaveCSS("display", "inline-flex");
-    await expect(tabs.getByRole("tab")).toHaveCount(4);
+    const pages = tabs.getByRole("tab");
+    await expect(pages).toHaveCount(4);
+    // The navigation variant uses a flex row. Its inline-flex buttons are blockified as flex items.
+    await expect(tabs).toHaveCSS("display", "flex");
+    await expect(pages.first()).toHaveCSS("display", "flex");
+    expect(
+      await pages.evaluateAll((buttons) => {
+        const boxes = buttons.map((button) => button.getBoundingClientRect());
+        return boxes.every(
+          ({ top, left, width, height }, i) =>
+            top === boxes[0]!.top && width >= 44 && height >= 44 && (!i || left >= boxes[i - 1]!.right),
+        );
+      }),
+    ).toBe(true);
     for (const [name, title] of [
       ["运行时", "插件运行时"],
       ["权限与依赖", "权限与依赖"],
@@ -164,6 +175,7 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
       .getByRole("tabpanel", { name: "全部", exact: true })
       .locator('[data-testid="plugin-row"][aria-current="true"]');
     const selectedId = await selected.getAttribute("data-plugin");
+    await expect(rowSwitch).toBeEnabled();
     await rowSwitch.press("Space");
     await expect(rowSwitch).toBeChecked();
     await expect(selected).toHaveAttribute("data-plugin", selectedId!);
@@ -175,6 +187,8 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
       .getByTestId("plugin-detail")
       .getByRole("switch", { name: "在此资料库启用" });
     await expect(toggle).not.toBeChecked();
+    // The previous row write can update the list before its dependent queries finish refreshing.
+    await expect(toggle).toBeEnabled();
     await toggle.press("Space");
     await expect(toggle).toBeChecked();
     await expect.poll(railOrder).toEqual(initial);

@@ -156,5 +156,14 @@ export function SftpBookmarksMenu({
               ]
             : []),
         ];
-  return <ActionMenuButton label="书签" icon={Bookmark} align="start" disabled={!available} entries={entries} />;
+  return (
+    <ActionMenuButton
+      label="书签"
+      icon={Bookmark}
+      controlSize="standard"
+      align="start"
+      disabled={!available}
+      entries={entries}
+    />
+  );
 }

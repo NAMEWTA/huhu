@@ -181,7 +181,6 @@ export function FilePanelView({
       <Toolbar label="远端文件操作" controlsId={listId}>
         <IconButton
           type="button"
-          controlSize="compact"
           icon={Upload}
           label="上传"
           disabled={!ready || !cwd}
@@ -192,7 +191,6 @@ export function FilePanelView({
         />
         <IconButton
           type="button"
-          controlSize="compact"
           icon={FolderPlus}
           label={t.files.newFolder}
           disabled={!ready || !cwd}
@@ -205,7 +203,6 @@ export function FilePanelView({
         <IconButton
           ref={searchButton}
           type="button"
-          controlSize="compact"
           icon={Search}
           label="搜索"
           aria-pressed={searchOpen}
@@ -224,7 +221,7 @@ export function FilePanelView({
           onNotice={setBookmarkNotice}
         />
         <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
-        <ActionMenuButton label="更多" entries={moreEntries} />
+        <ActionMenuButton label="更多" controlSize="standard" entries={moreEntries} />
         <span className="ssh-file-backend" title="当前文件后端">
           {!connected ? "已断开" : sftpUnavailable ? "SFTP 不可用" : "SFTP"}
         </span>
