@@ -345,7 +345,12 @@
    has no effect on non-text (SVG/icon) elements. Registered as a real Tailwind
    utility (not a plain class) so state variants can also drive it. */
 @utility shimmer {
-  background: linear-gradient(90deg, var(--muted-foreground) 25%, var(--foreground) 50%, var(--muted-foreground) 75%);
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 25%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 75%
+  );
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -450,9 +455,7 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
 
 /* Base styles */
 @layer base {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     box-sizing: border-box;
   }
   :where(button, input, select, textarea) {
@@ -565,7 +568,9 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
   animation: agent-flash 2s var(--ease-out-strong) forwards;
   position: relative;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
+  .ProseMirror
+  > *:nth-child(-n + 3) {
   animation: agent-flash 2s var(--ease-out-strong) forwards;
   position: relative;
 }
@@ -581,13 +586,19 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
   > *:nth-last-child(1 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
   animation-delay: 0ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(1) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
+  .ProseMirror
+  > *:nth-child(1) {
   animation-delay: 0ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(2) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
+  .ProseMirror
+  > *:nth-child(2) {
   animation-delay: 30ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(3) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
+  .ProseMirror
+  > *:nth-child(3) {
   animation-delay: 60ms;
 }
 
@@ -611,129 +622,11 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
     animation: ok-agent-flash-bar 2s ease forwards;
     box-shadow: inset 3px 0 0 var(--color-agent);
   }
-  [data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
+  [data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
+    .ProseMirror
+    > *:nth-child(-n + 3) {
     animation: ok-agent-flash-bar 2s ease forwards;
     box-shadow: inset 3px 0 0 var(--color-agent);
-  }
-}
-
-/* Working avatar (agent-thread "working" row) — the personality layer on top of
-   the JS-driven shape morph in WorkingAvatar.tsx. The morph itself sets `d`
-   every frame; everything here is squash, blink and squint applied on top.
-   `transform-box: fill-box` is required — SVG children default to the
-   viewport's coordinate box, so a percentage transform-origin would otherwise
-   resolve against the wrong rect. */
-/* The row arrives when a turn opens. Short enough to stay under the
-   interactive-UI ceiling — this is a state change you see on every turn, not a
-   scroll reveal you see once. Compositor-only (opacity + transform). */
-.ok-working-enter {
-  animation: ok-working-enter 180ms var(--ease-out-strong) both;
-}
-
-@keyframes ok-working-enter {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-}
-
-/* The status line rewrites itself several times a turn as the agent moves
-   between tools, and a hard text swap reads as a glitch rather than a change.
-   A short fade with a touch of blur bridges the two states — the blur is what
-   makes an un-crossfadeable swap (the outgoing text is already gone) still
-   read as one transformation. Kept well under the 20px where blur gets
-   expensive. */
-.ok-working-status {
-  animation: ok-working-status-in 200ms var(--ease-out-strong) both;
-}
-
-@keyframes ok-working-status-in {
-  from {
-    opacity: 0;
-    filter: blur(2px);
-  }
-}
-
-.ok-working-group {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-
-/* Needed by the squint below — SVG children resolve a percentage
-   transform-origin against the viewport box, not their own. */
-.ok-working-eye {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-
-/* Four squash beats per cycle — the "still going" tell on long tasks. The
-   strong in-out curve is what makes each beat land as a squash; the built-in
-   `ease-in-out` is too weak and reads as a slow pulse instead. */
-.ok-working-pop .ok-working-group {
-  animation: ok-working-pop 4.8s var(--ease-in-out-strong) infinite;
-}
-
-@keyframes ok-working-pop {
-  0%,
-  25%,
-  50%,
-  75%,
-  100% {
-    transform: scale(1);
-  }
-  12%,
-  37%,
-  62%,
-  87% {
-    transform: scale(1.1, 0.9);
-  }
-}
-
-/* Effort tell. Replaces the ambient blink by specificity — the mascot is
-   squinting at the work, not idly blinking at you. */
-.ok-working-squint .ok-working-eye {
-  animation: ok-working-squint 1.8s ease-in-out infinite;
-}
-
-@keyframes ok-working-squint {
-  0%,
-  44%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.35);
-  }
-  56% {
-    transform: scaleY(1);
-  }
-}
-
-/* Reduced motion pins the avatar to its resting pose. The shape morph is
-   suppressed in JS (the rAF loop never subscribes), so only the CSS layer
-   needs stopping here. The entrance keeps its opacity fade and loses only the
-   spatial travel — the fade is what tells you a new row appeared, and dropping
-   it would make the working state blink into existence with no warning. */
-@media (prefers-reduced-motion: reduce) {
-  .ok-working-group,
-  .ok-working-eye,
-  .ok-working-pop .ok-working-group,
-  .ok-working-squint .ok-working-eye {
-    animation: none;
-  }
-  .ok-working-enter {
-    animation-name: ok-working-enter-fade;
-  }
-  /* The status swap keeps its fade but drops the blur — blur is a spatial
-     effect, and the fade alone still marks the line as having changed. */
-  .ok-working-status {
-    animation-name: ok-working-enter-fade;
-  }
-}
-
-@keyframes ok-working-enter-fade {
-  from {
-    opacity: 0;
   }
 }
 
@@ -1955,7 +1848,9 @@ section[data-editor-pane-id] {
    widgets split a single link into sibling fragments inside its `[data-link]`
    wrapper; only the final fragment gets the cue. Wiki-link chips are
    paragraph-level siblings of each other, so they stay out of this rule. */
-.ProseMirror [data-link] [data-resolution-state="external"]:has(~ [data-resolution-state="external"])::after {
+.ProseMirror
+  [data-link]
+  [data-resolution-state="external"]:has(~ [data-resolution-state="external"])::after {
   content: none;
 }
 
@@ -2762,8 +2657,20 @@ button:active:not(:disabled) {
 }
 
 .scroll-fade-mask {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 1rem,
+    black calc(100% - 1rem),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 1rem,
+    black calc(100% - 1rem),
+    transparent 100%
+  );
 }
 
 .scroll-fade-mask-bottom {
@@ -2772,8 +2679,20 @@ button:active:not(:disabled) {
 }
 
 .scroll-fade-mask-x {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black 1rem,
+    black calc(100% - 1rem),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black 1rem,
+    black calc(100% - 1rem),
+    transparent 100%
+  );
 }
 
 /* shadcn Attachment component utilities (src/components/ui/attachment.tsx).
@@ -2786,8 +2705,20 @@ button:active:not(:disabled) {
    content to scroll past it — without it the first card's left edge is always
    masked and appears clipped. */
 .scroll-fade-x {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black 1rem,
+    black calc(100% - 1rem),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black 1rem,
+    black calc(100% - 1rem),
+    transparent 100%
+  );
 }
 
 @supports (animation-timeline: scroll(self)) {
@@ -2829,7 +2760,12 @@ button:active:not(:disabled) {
    variant to resolve. Only the uploading/processing attachment states trigger
    it — the feedback picker's attachments are always `done`. */
 @utility shimmer {
-  background: linear-gradient(90deg, var(--muted-foreground) 25%, var(--foreground) 50%, var(--muted-foreground) 75%);
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 25%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 75%
+  );
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2879,7 +2815,11 @@ button:active:not(:disabled) {
       black calc(100% - 1.5rem),
       rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
     );
-    mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%);
+    mask-image: linear-gradient(
+      to bottom,
+      black calc(100% - 1.5rem),
+      rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
+    );
     animation-name: scroll-fade-bottom-out;
     animation-duration: auto;
     animation-timing-function: linear;
@@ -2921,8 +2861,20 @@ button:active:not(:disabled) {
    left/right inline mask would fade the first/last 1rem of the labels. */
 @media (width < 40rem) {
   .scroll-fade-mask-x-max-sm {
-    -webkit-mask-image: linear-gradient(to right, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      transparent 100%
+    );
   }
 }
 
@@ -3102,7 +3054,10 @@ button:active:not(:disabled) {
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.3773 0.1488 264.94 / 4%); /* based off of azure-900 with lower opacity */
+  --sidebar-accent: oklch(
+    0.3773 0.1488 264.94 /
+    4%
+  ); /* based off of azure-900 with lower opacity */
   --sidebar-accent-foreground: var(--color-azure-600);
   --sidebar-hover: oklch(0.97 0 0);
   --sidebar-hover-foreground: oklch(0.145 0 0);
@@ -3298,187 +3253,6 @@ html.dark:not([data-color-theme]) {
   --file-tree-foreground: color-mix(in oklab, var(--sidebar-foreground) 75%, var(--sidebar));
 }
 
-html.dark:not([data-color-theme]) [data-app-header-leading] [data-variant="secondary"] {
-  background-color: color-mix(in oklab, var(--desk) 96%, var(--sidebar-foreground));
-  color: var(--muted-foreground);
-}
-
-html.dark [data-app-header] button[data-variant="ghost"]:is(:hover, [data-state="open"]) {
-  background-color: oklch(from var(--desk) calc(l + 0.04) c h);
-}
-
-@media (hover: hover) {
-  [data-app-header] [data-pane-switcher] button[data-variant="ghost"]:not([aria-pressed="true"]):hover {
-    background-color: oklch(from var(--foreground) l c h / 0.1);
-  }
-}
-
-html.dark
-  [data-app-header]
-  [data-pane-switcher]
-  button[data-variant="ghost"][aria-pressed="true"]:is(:hover, [data-state="open"]) {
-  background-color: oklch(from var(--foreground) l c h / 0.15);
-}
-
-/*
-  Electron-mode outer-canvas alpha-aware retrofit.
-
-  Triggered by the `electron-mode` class added to <html> by the FOUC inline
-  script in index.html when `window.okDesktop` is present (preload bridge
-  runs before any inline page script). Web mode (no class) leaves the
-  outer canvas solid — visually unchanged from baseline.
-
-  Scope is narrow: ONLY the outer canvas surfaces become alpha-aware
-  so the BrowserWindow's `vibrancy: 'sidebar'` material shows through.
-  Inner editor surfaces (sidebar-inset, card, popover, dialog, tooltip-card,
-  --background) STAY OPAQUE — the visual depth cue. Vibrancy is exposed only
-  through the outer canvas; the inner main island floats opaquely above it.
-
-  The relative-color syntax `oklch(from var(--sidebar) l c h / <alpha>)`
-  reads --sidebar's cascaded value (set in :root for light, .dark for dark)
-  and produces the alpha-aware tint without duplicating OKLCH literals.
-  Single source of truth — when --sidebar moves, the alpha-aware tint moves
-  with it. No drift, no cycle (we override background-color, NOT --sidebar).
-
-  Browser support: relative-color syntax is Chromium 119+ / WebKit 16.4+ /
-  Firefox 128+. Electron 44 ships Chromium 152+ — fully supported.
-
-  prefers-reduced-transparency has its own dedicated fallback path below
-  (the @media (prefers-reduced-transparency: reduce) block) and is
-  intentionally NOT handled here.
-*/
-html.electron-mode {
-  background-color: transparent;
-  /*
-    macOS traffic-light safe-area reserve. The Electron main process places
-    the OS-drawn close/min/zoom buttons in the renderer's top-left: at
-    x=16, y=15 inside a project window's 44px AppHeader (lined up with the
-    file list's content edge), x=22, y=17 in note windows and x=22, y=24 in
-    every other window (see
-    `packages/desktop/src/main/window-chrome.ts` and `note-window.ts`). Any
-    top-row chrome or full-viewport overlay must reserve enough left padding
-    to clear that footprint. 78px = trafficLightPosition.x (22) + 3 buttons
-    × ~18px + margin. This token is the single source for that reserve:
-    AppHeader, the note and single-file windows' EditorHeader, GraphPanel,
-    and the connection and branch banners all consume it rather than
-    re-declaring the literal. The AppHeader adds 10px to it, so on darwin
-    back and forward start 12px after the window buttons at x=16, and on
-    the web the first button's icon lines up with the file list, 16px from
-    the edge. Windows and Linux re-declare it as 0px inside the AppHeader for
-    the same alignment (see the rule after the reduced-transparency block).
-    Web hosts (no `window.okDesktop`) never gain the `electron-mode` class,
-    so the variable is undefined there. Consumers MUST always supply a
-    fallback, and its value is the padding that consumer wants on the web:
-    `pl-[var(--ok-titlebar-reserve-left,1rem)]` for the ones whose base is
-    `px-4`, and `,0px` for the AppHeader, which supplies its own 10px on top
-    and so wants nothing added underneath. A bare no-fallback
-    `pl-[var(--ok-titlebar-reserve-left)]` is invalid-at-computed-value-time
-    on web and collapses `padding-left` to `0`, discarding the consumer's
-    base padding — a regression, not intended behavior. See precedent #49.
-  */
-  --ok-titlebar-reserve-left: 78px;
-}
-
-/*
-  Windows/Linux chrome (electron-platform-* classes come from the FOUC
-  script alongside electron-mode, read off `window.okDesktop.platform`).
-  No traffic lights on these platforms — collapse the left reserve back to
-  the 1rem base padding. The OS window controls instead float via Electron's
-  titleBarOverlay (Window Controls Overlay), so reserve the chrome row's edge
-  for them. Windows always places them top-right; Linux follows the desktop
-  environment's own title-bar layout, so a DE configured to put them on the
-  left gets only the 1rem base reserve and can crowd whatever sits leftmost
-  in the row. Verify on a packaged build before assuming the left edge is
-  clear there. The `titlebar-area-*` env() vars are live
-  exactly when WCO is enabled; the fallbacks make the reserve 0 on darwin,
-  web, and any WCO-less window. Consumers use the precedent-#49 fallback
-  form `mr-[var(--ok-titlebar-reserve-right,0px)]`.
-*/
-html.electron-mode.electron-platform-win32,
-html.electron-mode.electron-platform-linux {
-  --ok-titlebar-reserve-left: 1rem;
-  --ok-titlebar-reserve-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
-}
-
-@media (hover: hover) {
-  [data-app-header] :is([data-variant^="ghost"], [data-slot="menubar-trigger"]):not([aria-pressed="true"]):hover {
-    background-color: var(--desk-hover);
-  }
-}
-
-[data-app-header]
-  :is([data-variant^="ghost"], [data-slot="menubar-trigger"]):not([aria-pressed="true"]):is(
-    [data-state="open"],
-    [aria-expanded="true"]
-  ) {
-  background-color: var(--desk-hover);
-}
-
-html.electron-mode body {
-  background-color: oklch(from var(--desk) l c h / 0.85);
-}
-
-html.electron-mode [data-slot="sidebar-wrapper"] {
-  background-color: oklch(from var(--desk) l c h / 0.85);
-}
-
-html.electron-mode [data-app-header] {
-  background-color: oklch(from var(--desk) l c h / 0.85);
-}
-
-html.electron-mode [data-slot="sidebar-inner"] {
-  background-color: oklch(from var(--sidebar) l c h / 0.85);
-}
-
-/*
-  prefers-reduced-transparency revert.
-
-  When the user has enabled macOS System Settings → Accessibility → Display →
-  Reduce transparency, the alpha-aware outer canvas above is rolled back to
-  solid `var(--sidebar)`. Pairs with the main-side runtime path
-  (reduced-transparency-handler.ts) which calls `setVibrancy(null)` on every
-  BrowserWindow — both sides converge on solid surfaces, so the user sees
-  neither vibrancy material nor alpha-aware tints. Accessibility compliance
-  with no degraded readability.
-
-  Inner editor surfaces (sidebar-inset, card, popover, dialog, tooltip-card,
-  --background) are opaque always — the @media block has no business
-  redeclaring them. The cascade only touches what the cascade above touched.
-
-  Specificity: the un-mediaed alpha-aware rules above and these solid
-  reverts have identical (0,1,2) specificity; @media-takes-precedence is
-  what ranks them when the user-agent supports the media query. Browsers
-  without prefers-reduced-transparency (older WebKit / Gecko) ignore the
-  @media block entirely and fall through to the alpha-aware rules — same
-  result as a user who hasn't toggled the OS preference.
-*/
-@media (prefers-reduced-transparency: reduce) {
-  html.electron-mode {
-    background-color: var(--desk);
-  }
-
-  html.electron-mode body {
-    background-color: var(--desk);
-  }
-
-  html.electron-mode [data-slot="sidebar-wrapper"] {
-    background-color: var(--desk);
-  }
-
-  html.electron-mode [data-app-header] {
-    background-color: var(--desk);
-  }
-
-  html.electron-mode [data-slot="sidebar-inner"] {
-    background-color: var(--sidebar);
-  }
-}
-
-html.electron-mode.electron-platform-win32 [data-app-header],
-html.electron-mode.electron-platform-linux [data-app-header] {
-  --ok-titlebar-reserve-left: 0px;
-}
-
 html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   background-color: var(--sidebar);
 }
@@ -3650,7 +3424,8 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
  * keeps the soft in-range tint from compositing with the full-halo
  * selection paint if a future code path were to set both attributes. */
 @media (forced-colors: active) {
-  .ProseMirror .jsx-component-wrapper[data-range-selected="true"]:not([data-selected="true"])::after {
+  .ProseMirror
+    .jsx-component-wrapper[data-range-selected="true"]:not([data-selected="true"])::after {
     background: Highlight;
     opacity: 0.5;
   }
@@ -4753,12 +4528,17 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
 /* Suppress wrapper-level selection halo for File rows — see the comment
  * block above. The inner-row outline below is the selection feedback. */
 .ProseMirror .jsx-component-wrapper[data-component-type="file"][data-selected="true"]::after,
-.ProseMirror .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"]::after {
+.ProseMirror
+  .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"]::after {
   --selection-halo-opacity: 0;
 }
 
-.ProseMirror .jsx-component-wrapper[data-component-type="file"][data-selected="true"] a.ok-file-attachment,
-.ProseMirror .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"] a.ok-file-attachment {
+.ProseMirror
+  .jsx-component-wrapper[data-component-type="file"][data-selected="true"]
+  a.ok-file-attachment,
+.ProseMirror
+  .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"]
+  a.ok-file-attachment {
   /* Selection feedback is the muted background only — no outline ring.
    * The full-width row + bg tint reads clearly as "this row is the
    * thing you've selected" without painting a hard rectangle. The
@@ -5167,7 +4947,8 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    parent and child chrome bars from overlapping at the top-right.
    When hovering a Card inside Cards, only the Card's icons show.
    When hovering the Cards container gap, only Cards' icons show. */
-.jsx-component-wrapper:hover:not(:has(.component-children .jsx-component-wrapper:hover)) > .jsx-component-chrome {
+.jsx-component-wrapper:hover:not(:has(.component-children .jsx-component-wrapper:hover))
+> .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
@@ -5180,7 +4961,8 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    SelectionStatePlugin (precedent #34) — a plain attribute-presence
    negation, so a parent whose descendant is the selected block doesn't
    paint chrome on both the parent AND the child. */
-.jsx-component-wrapper[data-selected="true"]:not([data-has-child-selected="true"]) > .jsx-component-chrome {
+.jsx-component-wrapper[data-selected="true"]:not([data-has-child-selected="true"])
+> .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
@@ -5192,14 +4974,17 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    border, padding, opacity) — the hint is conveyed by *presence*, not by
    styling the gear differently. Hover upgrades the pill to show every
    button via the hover rule above. */
-.jsx-component-wrapper[data-needs-config="true"]:not(:has(.component-children .jsx-component-wrapper:hover))
-  > .jsx-component-chrome {
+.jsx-component-wrapper[data-needs-config="true"]:not(
+  :has(.component-children .jsx-component-wrapper:hover)
+) > .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
 /* In hint mode (not hovering the wrapper itself), hide every chrome button
    except the properties trigger so the gear is the only affordance shown. */
-.jsx-component-wrapper[data-needs-config="true"]:not(:hover):not(:has(.component-children .jsx-component-wrapper:hover))
+.jsx-component-wrapper[data-needs-config="true"]:not(:hover):not(
+    :has(.component-children .jsx-component-wrapper:hover)
+  )
   > .jsx-component-chrome
   > button:not([aria-label*="properties"]) {
   display: none;
@@ -5381,7 +5166,10 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
     > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
     animation-name: agent-flash-dark;
   }
-  .dark [data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
+  .dark
+    [data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
+    .ProseMirror
+    > *:nth-child(-n + 3) {
     animation-name: agent-flash-dark;
   }
 }
@@ -5816,8 +5604,7 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    `tests/stress/new-block-caret.e2e.ts`. */
 /* HUHU P-S3-03：用子选择器代替逐块 Decoration（见 chunk-wrapper-decoration.ts）；:where 让该规则特异性只有 `.ProseMirror`，
    下面的 selection / codeBlock 例外规则无需提高特异性即可覆盖。 */
-.ProseMirror[data-ok-cv]
-  > :where(:not(.ok-chunk-skip, .ProseMirror-widget, .ProseMirror-gapcursor, .ProseMirror-trailingBreak)) {
+.ProseMirror[data-ok-cv] > :where(:not(.ok-chunk-skip, .ProseMirror-widget, .ProseMirror-gapcursor, .ProseMirror-trailingBreak)) {
   content-visibility: auto;
   contain-intrinsic-size: 0 var(--ok-cv-h, 80px);
   transition: content-visibility 0s 32ms allow-discrete;
@@ -5883,124 +5670,6 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
     [data-electron-drag] {
     -webkit-app-region: no-drag;
   }
-}
-
-/* Page header — cover banner + page icon, rendered above PropertyPanel
-   inside the per-doc DocumentBoundary. The `<PageHeader>` component
-   only emits this DOM when at least one of `cover` / `icon` is set in
-   the doc's frontmatter, so docs without either pay zero layout cost.
-
-   Layout posture:
-     - Cover is a 200px-tall full-bleed banner (object-fit: cover so the
-       image fills the column regardless of intrinsic aspect ratio).
-     - Icon is a 72px square. When a cover is present, the icon overlaps
-       the cover's bottom edge so half sits on the banner, half hangs
-       into the property-panel gutter (Notion / AnyType convention —
-       the icon visually links the banner to the doc body). Without a
-       cover the icon sits inline above the property panel with no
-       overlap math.
-     - `aria-hidden=true` is on the wrapper (set in PageHeader.tsx) so
-       screen readers don't double-announce the doc title (the H1 in
-       the editor body is the canonical title — these are decoration). */
-/* The page header reuses the editor-content-aligned CSS grid so the
-   icon (and any future inline page-chrome) lines up horizontally with
-   the editor body H1 / paragraphs — same `content` column position. */
-.page-header {
-  position: relative;
-}
-
-/* Cover banner deliberately escapes the content column via
-   `grid-column: full-start / full-end` so it spans the editor's full
-   horizontal extent (margin to margin), matching the Notion / AnyType
-   convention where the banner is full-bleed and the icon hangs at the
-   body indent. */
-.page-header-cover {
-  position: relative;
-  grid-column: full-start / full-end;
-  width: 100%;
-  height: 200px;
-  overflow: hidden;
-  background-color: var(--muted);
-  /* Subtle inset border on the bottom edge so the banner reads as
-     "page chrome" rather than a generic image embed when the cover's
-     own pixels happen to match the editor bg. */
-  border-bottom: 1px solid var(--border);
-}
-
-.page-header-cover-slider {
-  /* The slider is the actual interactive layer that fills the fixed-height
-     .page-header-cover container. The img inside is sized 100% × 100% and
-     object-fit: cover clips within THIS box — without the width/height
-     here the wrapper would collapse to the img's natural aspect and
-     `object-position` would move within the natural size instead of the
-     visible chrome, so the drag would read as "phantom" (banner_y writes
-     but the visible framing never changes).
-
-     No `touch-action` override — the JS drag handler declines touch pointers
-     (see PageHeader `onPointerDown`), so vertical scroll on mobile falls
-     through as the browser default. */
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: ns-resize;
-  outline: none;
-}
-
-.page-header-cover-slider:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ring);
-}
-
-.page-header-cover-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* `object-position` is set inline from `banner_y` / `cover_y` — this is
-     the fallback for docs without a focal-position frontmatter key. */
-  object-position: center;
-  display: block;
-  /* Cover images aren't user-actionable today — disable native drag so
-     authors can't accidentally drag-eject the banner into another app. */
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-.page-header-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 0.5rem;
-  font-size: 56px;
-  line-height: 1;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  overflow: hidden;
-  /* No horizontal margin — the icon sits at the left edge of the
-     `content` grid column, which already lines up with the editor body
-     H1 / paragraph text (`.editor-content-aligned` does the math).
-     Vertical margins still apply: small breathing room above + below
-     when no cover, or negative-top to overlap the cover when present
-     (handled by the `--with-cover` modifier). */
-  margin: 0.75rem 0 0.25rem 0;
-}
-
-.page-header-icon--with-cover {
-  /* With cover: overlap the banner's bottom edge by half the icon
-     height (-36px) so the icon visually links banner to content. */
-  position: relative;
-  margin-top: -36px;
-  margin-bottom: 0.25rem;
-  /* Slightly lift the icon above the cover via a thin ring so it
-     doesn't blend into a busy banner. */
-  box-shadow: 0 0 0 2px var(--background);
-}
-
-.page-header-icon-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 }
 
 /* Sonner toast interactivity under a modal Radix layer.
@@ -6156,7 +5825,10 @@ html[data-bug-report-capturing] [data-slot="dialog-overlay"]:has(~ [data-bug-rep
   transition: none;
 }
 
-html:not([data-color-theme]):not(.dark) .raw-mdx-fallback-wrapper[data-severity="error"] > div > span {
+html:not([data-color-theme]):not(.dark)
+  .raw-mdx-fallback-wrapper[data-severity="error"]
+  > div
+  > span {
   color: #a31524;
 }
 
@@ -6204,7 +5876,11 @@ html:not([data-color-theme]).dark .cm-selectionLayer {
 }
 
 html:not([data-color-theme]) .cm-editor .cm-selectionBackground,
-html:not([data-color-theme]) .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+html:not([data-color-theme])
+  .cm-editor.cm-focused
+  > .cm-scroller
+  > .cm-selectionLayer
+  .cm-selectionBackground {
   background-color: var(--selection-soft);
 }
 
@@ -6229,7 +5905,9 @@ html:not([data-color-theme]):not(.dark) [data-slot="kbd"] {
 
 [data-agents-panel-mount][data-chat-alone]
   [data-agent-thread-root]
-  > :not(.absolute):not([data-testid="agent-thread-transcript"]):not(:has([data-testid="agent-thread-transcript"])) {
+  > :not(.absolute):not([data-testid="agent-thread-transcript"]):not(
+    :has([data-testid="agent-thread-transcript"])
+  ) {
   width: 100%;
   max-width: var(--chat-reading-width);
   margin-inline: auto;

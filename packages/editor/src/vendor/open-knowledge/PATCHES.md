@@ -380,6 +380,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `server-bridge/link-preview/html-metadata.ts`：复用固定 OK 版本的主进程外链预览模块。
 - `server-bridge/link-preview/ip-classifier.ts`：复用固定 OK 版本的主进程外链预览模块。
 - P-WP6-01 `scripts/ok-css-build.mjs` 从 `app/src/globals.css` 生成宿主样式。输出去除上游颜色主题表的导入及文件树默认蓝色规则，加入局部控件重置。宿主比较使用自己的时间线和版本冲突视图，生成时核对完整规则段摘要，排除未接入的上游 RenderedDiffView 和 Pierre 规则。保留运行时由 `@visimer/dom` 加上的 `.mw-canvas`、PDF 和批注选择样式。构建插件将 base/components 分别移入 `vendor.ok-base` / `vendor.ok-components`。
+  - 同样按段核对摘要，排除上游工作头像、窗口标题栏及外层透明背景、整页封面横幅的规则。保留协作光标、深色文件树变量、文件列表和弹层。图标和封面由属性行的 `PageHeaderWidgets` 展示，继续扫描其工具类。
 
 - P-WP6-02 `app/src/editor/link-preview/internal-doc-preview.ts`：随 OK 根切换 Vault 清空内容及反链缓存，迟到的旧 Vault 请求不填入新缓存。宿主复用本地笔记读取及反链路由。
 
