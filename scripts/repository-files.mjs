@@ -1,6 +1,9 @@
 import { execFileSync } from "node:child_process";
 
-// The complete index already exceeds Node's default 1 MiB stdout limit.
+/**
+ * The complete index already exceeds Node's default 1 MiB stdout limit.
+ * @param {string} root
+ */
 export function repositoryFiles(root, { includeUntracked = false } = {}) {
   const flags = includeUntracked ? ["-co", "--exclude-standard"] : [];
   return execFileSync("git", ["ls-files", "-z", ...flags], {
