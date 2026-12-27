@@ -52,11 +52,17 @@ export function nativeTitleOptions(): BrowserWindowConstructorOptions {
   };
 }
 
+// CSS 构建可将 #ffffff 压成 #fff。只展开无透明度的三位色，再逐字段核对同一内置调色板。
+function paletteToken(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return value.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3");
+}
+
 function matchPalette(value: unknown): Palette | undefined {
   if (typeof value !== "object" || value === null || Object.keys(value).length !== 3) return undefined;
   const colors = value as Record<string, unknown>;
   return allowed.find((entry) =>
-    fields.every((key) => Object.hasOwn(colors, key) && colors[key] === paletteColors(entry)[key]),
+    fields.every((key) => Object.hasOwn(colors, key) && paletteToken(colors[key]) === paletteColors(entry)[key]),
   );
 }
 
