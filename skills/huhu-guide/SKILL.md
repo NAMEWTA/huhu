@@ -21,6 +21,7 @@ description: 在 HUHU 资料库中用 CLI 或 MCP 查询笔记和标签、读取
 | 查一项决定并核对依据 | [知识读取](references/cli.md#知识读取) |
 | 创建人工待办、分类和前置任务 | [常用操作](references/cli.md#常用操作) |
 | 派遣 Agent、答复原提问、查询计划 | [任务、派遣与投递](references/cli.md#任务派遣与投递)和[计划与触发记录](references/cli.md#计划与触发记录) |
+| 核对 Git 推送范围、处理同步失败 | [Git 推送与同步](references/cli.md#git-推送与同步) |
 | 启动会话、检查终端输出或传文件 | [HomeCLI 工作台](references/cli.md#homecli-工作台)和 [SSH 与客户端文件](references/cli.md#ssh-与客户端文件) |
 | 连接客户端、查外部工具或恢复原操作 | [MCP 手册](references/mcp.md) |
 
