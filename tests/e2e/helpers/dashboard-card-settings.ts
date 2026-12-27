@@ -12,7 +12,7 @@ export function dashboardResizer(app: ElectronApplication, page: Page) {
       },
       [width, height] as const,
     );
-    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height]);
   };
 }
 
