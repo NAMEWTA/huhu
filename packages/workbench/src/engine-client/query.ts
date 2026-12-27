@@ -330,6 +330,13 @@ export function invalidateForEvent(
       return refreshNoteCommit(qc, vaultId, parsed.data, signal);
   }
   const entityKind = e.type === "entity.changed" ? String(p["kind"]) : "";
+  // A display preference changes the tree projection, not the note corpus.
+  if (entityKind === "notes-display-rules") {
+    return waitForRefresh(
+      refreshQueries(qc, { queryKey: queryKey(vaultId, "notes.hidden.get"), exact: true }, [signal]),
+      signal,
+    );
+  }
   if (entityKind === "mail-cache") {
     // Clear once before the ordinary active-only refresh. Parked local body
     // selections also observe this revision when React revives them.

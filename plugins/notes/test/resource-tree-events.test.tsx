@@ -498,29 +498,32 @@ test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即�
   stop();
 });
 
-test("B07 在设置保存时先收到不带路径的变更，再收到规则，返回已展开树只校准一次", async () => {
-  const { deps, explorer } = tree;
-  const changed = vi.fn();
-  const stop = explorer.watchDirectories(changed, () => []);
-  await act(() => root.render(<Harness hidden />));
-  await send("entity.changed", { kind: "note", id: "", op: "updated" });
-  expect(tree.loaded.size).toBe(0);
-  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
-  expect(changed).not.toHaveBeenCalled();
-  rules = { ...rules, displayIgnore: "*.txt", version: "v2" };
-  await act(() => root.render(<Harness hidden />));
-  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken);
-  await act(() => root.render(<Harness />));
-  expect(tree.deps).toBe(deps);
-  expect(tree.deps.isDisplayHidden("left/secret.txt", "file")).toBe(true);
-  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken + 1);
-  expect(changed).not.toHaveBeenCalled();
-  await act(() => root.render(<Harness hidden />));
-  await act(() => root.render(<Harness />));
-  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken + 1);
-  expect(changed).not.toHaveBeenCalled();
-  stop();
-});
+test.each(["note", "notes-display-rules"])(
+  "B07 先收到不带路径的 %s 变更，再收到规则，返回已展开树只校准一次",
+  async (kind) => {
+    const { deps, explorer } = tree;
+    const changed = vi.fn();
+    const stop = explorer.watchDirectories(changed, () => []);
+    await act(() => root.render(<Harness hidden />));
+    await send("entity.changed", { kind, id: "", op: "updated" });
+    expect(tree.loaded.size).toBe(0);
+    expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+    expect(changed).not.toHaveBeenCalled();
+    rules = { ...rules, displayIgnore: "*.txt", version: "v2" };
+    await act(() => root.render(<Harness hidden />));
+    expect(tree.explorer.refreshToken).toBe(explorer.refreshToken);
+    await act(() => root.render(<Harness />));
+    expect(tree.deps).toBe(deps);
+    expect(tree.deps.isDisplayHidden("left/secret.txt", "file")).toBe(true);
+    expect(tree.explorer.refreshToken).toBe(explorer.refreshToken + 1);
+    expect(changed).not.toHaveBeenCalled();
+    await act(() => root.render(<Harness hidden />));
+    await act(() => root.render(<Harness />));
+    expect(tree.explorer.refreshToken).toBe(explorer.refreshToken + 1);
+    expect(changed).not.toHaveBeenCalled();
+    stop();
+  },
+);
 
 test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未知路径仍覆盖全树", async () => {
   const { explorer } = tree;

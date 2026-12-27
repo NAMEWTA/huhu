@@ -811,7 +811,18 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       const f = await fixture(entry);
       const allowed = { path: "public.md", kind: "file" };
       f.put(allowed.path, "# Public");
+      const events: unknown[] = [];
+      const updated = { kind: "notes-display-rules", id: "", op: "updated" };
+      f.engine().events.subscribe((event) => {
+        if (
+          event.type === "entity.changed" &&
+          "kind" in event.payload &&
+          (event.payload.kind === "note" || event.payload.kind === updated.kind)
+        )
+          events.push(event.payload);
+      });
       const { expectedVersion, displayIgnore, assertUnchanged } = await seedDisplayRules(f);
+      expect(events).toEqual([updated]);
       await f.choose("notes.hidden.get", true);
       await f.choose("notes.hidden.set", true);
       const read = async () => {
@@ -842,7 +853,11 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
         await assertUnchanged();
       }
 
-      const accepted = await f.invoke("notes.hidden.set", change, randomUUID());
+      expect(events).toEqual([updated]);
+      const key = randomUUID();
+      const accepted = await f.invoke("notes.hidden.set", change, key);
+      expect(await f.invoke("notes.hidden.set", change, key)).toEqual(accepted);
+      expect(events).toEqual([updated, updated]);
       const current = DisplayRulePreferences.parse(await f.callDesktop("notes.hidden.get"));
       expect(current.version).not.toBe(expectedVersion);
       expect(current.displayIgnore).toBe(`${displayIgnore}/public.md\n`);

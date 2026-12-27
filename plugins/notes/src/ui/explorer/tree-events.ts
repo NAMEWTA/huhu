@@ -12,6 +12,8 @@ export function treeChange(event: Pick<HuhuEvent, "type" | "payload">): TreeChan
     return { type: "access", suspended: p.state !== "active" };
   if (event.type === "entity.changed" && "kind" in p) {
     if (p.kind === "tool-access" || (p.kind === "plugins" && "id" in p && p.id === "notes")) return { type: "access" };
+    // Retire pending paths immediately, before the new rule version arrives.
+    if (p.kind === "notes-display-rules") return { type: "structure", paths: [] };
     if (p.kind !== "note" && p.kind !== "archive") return;
     if ("path" in p && p.path) return { type: "structure", paths: [p.path] };
     // In-process creates, moves and deletions may arrive with an opaque note ID only.

@@ -32,10 +32,12 @@ type Sample = {
   operation: "save" | "clear";
   iteration: number;
   phase: "cold" | "warmup" | "warm";
-  outcome: "failed" | "timeout" | "ok";
+  outcome: "pending" | "failed" | "timeout" | "ok";
   stage: string;
   calls: CallTiming[];
   engineCalls?: number;
+  untimedCalls?: number;
+  abortedCalls?: number;
   directoryBodyBytes?: number;
   timing?: Awaited<ReturnType<typeof readPaint>>;
   pages?: number[];
@@ -113,6 +115,8 @@ async function measure(session: Session, item: Sample, expected: string[], previ
     item.engineCalls = item.calls.filter(
       (c) => c.startEpochMs >= timing.clickEpochMs - 1 && c.startEpochMs <= timing.readyEpochMs + 1,
     ).length;
+    item.untimedCalls = item.calls.filter((c) => c.startEpochMs < 0).length;
+    item.abortedCalls = item.calls.filter((c) => c.outcome === "net::ERR_ABORTED").length;
     item.directoryBodyBytes = item.calls
       .filter((c) => c.directoryPage)
       .reduce((bytes, c) => bytes + (c.bodyBytes ?? 0), 0);
@@ -143,6 +147,7 @@ function summarize(samples: Sample[]) {
     return {
       operation,
       success: elapsed.length,
+      pending: warm.filter((sample) => sample.outcome === "pending").length,
       failed: warm.filter((sample) => sample.outcome === "failed").length,
       timeout: warm.filter((sample) => sample.outcome === "timeout").length,
       notRun: warmRuns - warm.length,
@@ -179,7 +184,9 @@ test("B07 一万项显示规则保存与清空成本", async () => {
             elapsedMs: "真实保存 click 至返回前台已展开目录计数、前两项序号与路径一致且首项可命中，含切回知识库",
             projection: "计时后再遍历全部窗口，countObservedMs 为驱动侧观测，verificationMs 为核对开销",
             calls: "提交前到五页核对完的请求，响应起止相对请求，解码字节只计 vault.list 与显示规则",
-            engineCalls: "点击到树就绪间发起的能力请求数，跨时钟允许 1ms 误差",
+            engineCalls: "点击到树就绪间有起始时间的能力请求数，跨时钟允许 1ms 误差",
+            untimedCalls: "全观测期间无有效起始时间的请求，不能归入点击至就绪窗口",
+            abortedCalls: "全观测期间被取消的请求，可能与起始时间缺失的请求重合",
             frames: "click 至树就绪的帧间隔及重叠长任务和长帧阻塞，缺少观测能力记 null",
             memory: "每次逐窗核对后按进程采集工作集和进程生命期峰值 KiB，缺失记 null",
           },
@@ -226,7 +233,7 @@ test("B07 一万项显示规则保存与清空成本", async () => {
           operation,
           iteration,
           phase: iteration === 0 ? "cold" : iteration === 1 ? "warmup" : "warm",
-          outcome: "failed",
+          outcome: "pending",
           stage: "prepare",
           calls: [],
         };
@@ -237,7 +244,7 @@ test("B07 一万项显示规则保存与清空成本", async () => {
           item.stage = "complete";
           item.outcome = "ok";
         } catch (error) {
-          if (error instanceof Error && /timeout|timed out/iu.test(error.message)) item.outcome = "timeout";
+          item.outcome = error instanceof Error && /timeout|timed out/iu.test(error.message) ? "timeout" : "failed";
           throw error;
         } finally {
           save();

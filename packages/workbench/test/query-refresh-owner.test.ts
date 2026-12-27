@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
-import { queryKey, refreshCapabilityRead } from "../src/engine-client/query.js";
+import { invalidateForEvent, queryKey, refreshCapabilityRead } from "../src/engine-client/query.js";
 
 function heldRead() {
   let resolve!: (value: number) => void;
@@ -76,6 +76,46 @@ test("an exact refresh does not fetch a sibling input or a different Vault", asy
     expect(foreign).toHaveBeenCalledTimes(1);
   } finally {
     for (const stop of subscriptions) stop();
+    qc.clear();
+  }
+});
+
+test("B07 规则写入只刷新同库的显示偏好，真实笔记事件仍刷新首页和资料库", async () => {
+  const qc = cache();
+  const reads: string[] = [];
+  const observe = (vault: string, name: string) => {
+    const key = queryKey(vault, name);
+    qc.setQueryData(key, 0);
+    const observer = new QueryObserver(qc, {
+      queryKey: key,
+      queryFn: async () => reads.push(vault + "/" + name),
+    });
+    return observer.subscribe(() => {});
+  };
+  const stops = [
+    ...[
+      "notes.hidden.get",
+      "notes.list",
+      "vault.indexSnapshot",
+      "home.summary",
+      "home.notes.recent",
+      "health.events",
+    ].map((name) => observe("a", name)),
+    observe("b", "notes.hidden.get"),
+  ];
+  const changed = (kind: string) =>
+    invalidateForEvent(qc, "a", { type: "entity.changed", payload: { kind, op: "updated", id: "" } });
+  try {
+    await changed("notes-display-rules");
+    expect(reads).toEqual(["a/notes.hidden.get"]);
+    reads.length = 0;
+    await changed("note");
+    expect(reads).toEqual(
+      expect.arrayContaining(["a/notes.list", "a/home.summary", "a/home.notes.recent", "a/vault.indexSnapshot"]),
+    );
+    expect(reads).not.toContain("b/notes.hidden.get");
+  } finally {
+    for (const stop of stops) stop();
     qc.clear();
   }
 });
