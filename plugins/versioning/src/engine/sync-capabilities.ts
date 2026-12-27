@@ -390,7 +390,7 @@ export function registerSyncCapabilities(
           i.resolutions,
           (e) => auto.noteManualFailure(e),
           required(c, i.expected, "expected"),
-          () => check(c, caps.conflictsResolve.name),
+          () => checkPushHead(c, caps.conflictsResolve.name),
         );
         auto.configChanged();
         return r;

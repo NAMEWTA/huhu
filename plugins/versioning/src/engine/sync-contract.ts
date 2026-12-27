@@ -23,14 +23,16 @@ export const SyncTarget = z.strictObject({
 export type SyncTarget = z.infer<typeof SyncTarget>;
 export const SyncMode = z.enum(["pull", "push", "sync"]);
 export type SyncMode = z.infer<typeof SyncMode>;
+const OutgoingHistory = z.strictObject({ commits: z.array(syncOid.unwrap()), paths: z.array(z.string()) });
 export const SyncConfirmation = z.strictObject({
   id: z.uuidv4(),
   mode: SyncMode,
   remote: z.string(),
   branch: z.string(),
   localBranch: z.string(),
-  willCommit: z.boolean(),
-  willMerge: z.boolean(),
+  willCommitWorktree: z.boolean(),
+  integration: z.enum(["none", "fast-forward", "merge"]),
+  outgoing: OutgoingHistory,
 });
 export interface SyncPreview {
   confirmation?: z.infer<typeof SyncConfirmation>;
@@ -55,11 +57,7 @@ export const PushHeadApproval = z.strictObject({
   upstream: syncOid,
 });
 export type PushHeadApproval = z.infer<typeof PushHeadApproval>;
-export const PushHeadPreview = z.strictObject({
-  approval: PushHeadApproval,
-  commits: z.array(syncOid.unwrap()),
-  paths: z.array(z.string()),
-});
+export const PushHeadPreview = OutgoingHistory.extend({ approval: PushHeadApproval });
 export type PushHeadPreview = z.infer<typeof PushHeadPreview>;
 export const PushHeadResult = z.strictObject({
   head: syncOid.unwrap(),

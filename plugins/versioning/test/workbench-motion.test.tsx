@@ -1493,11 +1493,40 @@ function syncReview(mode: "sync" | "push" | "pull" = "pull") {
       remote: "fixture",
       localBranch: "topic",
       branch: "main",
-      willCommit: mode !== "pull",
-      willMerge: false,
+      willCommitWorktree: mode !== "pull",
+      integration: "none",
+      outgoing: { commits: [], paths: [] },
     },
   };
 }
+
+test.each(["sync", "pull"] as const)("B04 %s 分叉明确预告合并提交，仅发送时列出已有历史", async (mode) => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
+  await mount("sync");
+  const review = syncReview(mode);
+  call.mockResolvedValueOnce({
+    ...review,
+    ahead: 1,
+    behind: 1,
+    confirmation: {
+      ...review.confirmation,
+      willCommitWorktree: false,
+      integration: "merge",
+      outgoing: mode === "sync" ? { commits: ["1".repeat(40)], paths: ["Notes/历史.md"] } : { commits: [], paths: [] },
+    },
+  });
+  await click(mode === "sync" ? "sync-run" : "sync-pull");
+  const prompt = container.querySelector('[data-testid="sync-confirmation"]')!;
+  expect(prompt.textContent).toContain("合并提交");
+  expect(prompt.textContent).not.toContain("不在本地提交");
+  if (mode === "pull") expect(prompt.textContent).not.toContain("Notes/历史.md");
+  else {
+    expect(prompt.textContent).toContain("Notes/历史.md");
+    expect(prompt.textContent).toContain("1".repeat(12));
+    expect(container.querySelector('[data-testid="sync-preview-result"]')?.textContent).not.toContain("待推送 · 0");
+  }
+  await click("sync-cancel");
+});
 
 test.each(["refetch", "denied"] as const)("同步预览后的状态回读在 %s 时区分短暂核对与权限失效", async (reason) => {
   data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });

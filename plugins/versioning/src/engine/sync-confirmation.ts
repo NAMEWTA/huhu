@@ -3,9 +3,11 @@ import { mkdtempSync, rmSync, lstatSync, readlinkSync, createReadStream } from "
 import os from "node:os";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
+import type { ConflictSession } from "./conflicts/session.js";
 import type { GitRunner } from "./git.js";
 import { assertCredentialSnapshot } from "./sync-credentials.js";
 import type { SyncContent, KnowledgeSyncPolicy } from "./sync-content.js";
+import { outgoingCommits, outgoingPaths } from "./sync-outgoing.js";
 import type { SyncConfig } from "./sync-config-store.js";
 import type { SyncPreview, SyncMode } from "./sync-contract.js";
 import { SyncAuthFailure, isPlainSyncRemote } from "./remote-auth.js";
@@ -47,6 +49,7 @@ export class SyncCandidates {
     private readonly identity: { name: string; email: string },
     private readonly head: (ref?: string) => Promise<string | null>,
     private readonly revision: () => string,
+    private readonly authRevision: () => Promise<string | null>,
   ) {}
 
   private async source(signal: AbortSignal) {
@@ -59,6 +62,60 @@ export class SyncCandidates {
       .update((await this.git.run(["ls-files", "--stage", "-v", "-z"], { signal })).stdout)
       .digest("hex");
     return { localBranch, index };
+  }
+
+  // Preserve the destination, policy and local branch across a conflict and restart.
+  // A resolution never approves staging unrelated changes made in the meantime.
+  private async currentBranch(signal: AbortSignal) {
+    return (await this.git.run(["symbolic-ref", "--quiet", "HEAD"], { signal, okCodes: [1] })).stdout.trim();
+  }
+
+  async binding(signal: AbortSignal) {
+    const localBranch = await this.currentBranch(signal);
+    const destination = createHash("sha256")
+      .update(JSON.stringify([this.revision(), await this.authRevision()]))
+      .digest("hex");
+    return { localBranch, destination };
+  }
+
+  async continuation(session: ConflictSession | null, config: SyncConfig, signal: AbortSignal, check?: () => void) {
+    if (!session?.continuation?.localBranch) throw changed();
+    const { localBranch, destination } = session.continuation;
+    const assert = async () => {
+      if (config.mode === "full") {
+        if (
+          session.remoteRef !== "refs/remotes/origin/" + config.branch ||
+          destination !== (await this.binding(signal)).destination
+        )
+          throw changed();
+        await this.assertDestination(config.remote, signal);
+      }
+      if (localBranch !== (await this.currentBranch(signal))) throw changed();
+      signal.throwIfAborted();
+      check?.();
+    };
+    await assert();
+    return { assert, remoteHead: session.remoteHead };
+  }
+
+  async assertContinuation(remoteHead: string, upstream: string | null, signal: AbortSignal) {
+    if (
+      !upstream ||
+      (remoteHead !== upstream &&
+        (await this.git.run(["merge-base", "--is-ancestor", remoteHead, upstream], { signal, okCodes: [1] })).code !==
+          0)
+    )
+      throw changed();
+  }
+
+  async assertSend(review: Review, signal: AbortSignal) {
+    await this.assertDestination(review.remote, signal);
+    if (
+      (await this.currentBranch(signal)) !== "refs/heads/" + review.localBranch ||
+      review.authRevision !== (await this.authRevision()) ||
+      this.revision() !== review.preview.comparison.revision
+    )
+      throw changed();
   }
 
   async ensureOrigin(remote: string) {
@@ -212,6 +269,15 @@ export class SyncCandidates {
     const { mode, owner } = request;
     const { localBranch, index } = await this.source(signal);
     const candidate = await this.candidate(preview.comparison.local, plan, mode, policy, signal);
+    const { local, remote } = preview.comparison;
+    const willCommitWorktree = mode !== "pull" && candidate !== null;
+    const integration: "none" | "fast-forward" | "merge" =
+      mode === "push" || !preview.behind ? "none" : preview.ahead || willCommitWorktree ? "merge" : "fast-forward";
+    const commits =
+      mode !== "pull" && local && preview.ahead ? await outgoingCommits(this.git, local, remote, signal) : [];
+    if (mode !== "pull" && commits.length !== preview.ahead) throw changed();
+    if (commits.length && local) await this.content.verifyOutbound(local, remote, config.exclude, signal, policy);
+    const paths = await outgoingPaths(this.git, commits, signal);
     const id = randomUUID();
     const tracked = await this.head("refs/remotes/origin/" + config.branch);
     const review = {
@@ -237,8 +303,9 @@ export class SyncCandidates {
         remote: config.remote,
         branch: config.branch,
         localBranch,
-        willCommit: mode !== "pull" && candidate !== null,
-        willMerge: mode !== "push" && preview.behind > 0,
+        willCommitWorktree,
+        integration,
+        outgoing: { commits, paths },
       },
     };
   }

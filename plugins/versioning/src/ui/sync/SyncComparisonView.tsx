@@ -24,7 +24,12 @@ export function SyncComparisonView({
   onPath(path: string): void;
   onResolve(): void;
 }) {
-  const pushLabel = preview.confirmation?.mode === "pull" ? "本地更改（不推送）" : t.sync.willPush;
+  const pushLabel =
+    preview.confirmation?.mode === "pull"
+      ? "本地更改（不推送）"
+      : preview.confirmation?.outgoing.commits.length
+        ? "工作区待提交"
+        : t.sync.willPush;
   const pullLabel = preview.confirmation?.mode === "push" ? "远端更改（不合入）" : t.sync.willPull;
   const skipped = preview.skipped.map(({ path, reason }) => ({ id: path, path, detail: reason }));
   const entries =
@@ -45,6 +50,9 @@ export function SyncComparisonView({
       <p>
         {t.sync.ahead} {preview.ahead} · {t.sync.behind} {preview.behind}
       </p>
+      {!preview.confirmation && preview.ahead > 0 ? (
+        <p>待推送列表只显示工作区更改。另有 {preview.ahead} 个本地提交，选择按范围提交并推送或同步可核对提交和路径。</p>
+      ) : null}
       <Segmented<Group>
         label="同步预览范围"
         value={group}

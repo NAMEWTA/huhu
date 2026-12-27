@@ -5,6 +5,7 @@ import path from "node:path";
 import { errors } from "@huhu/contracts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { taskSyncValidation } from "../../tasks/src/engine/task-sync-validation.js";
+import { GitRunner } from "../src/engine/git.js";
 import { VaultGit } from "../src/engine/repo.js";
 import { DEFAULT_SYNC, VaultSync, classify } from "../src/engine/sync.js";
 import { sshCredentials, sshFiles } from "./fixtures/ssh-credentials.js";
@@ -85,8 +86,9 @@ test("B04 同步确认绑定同名文件字节、手工暂存、单次意图与�
     expect(result.confirmation).toMatchObject({
       mode: "sync",
       localBranch: "main",
-      willCommit: true,
-      willMerge: false,
+      willCommitWorktree: true,
+      integration: "none",
+      outgoing: { commits: [], paths: [] },
     });
     return { id: result.confirmation!.id, owner: "desktop" };
   };
@@ -187,6 +189,138 @@ test("B04 更换同步目标在确认时才绑定，确认前手改 origin 会�
   expect(git(a.root, "remote", "get-url", "origin").trim()).toBe(next);
   expect(git(remote, "show", "main:Notes/first.md")).toBe("original");
   expect(git(next, "show", "main:Notes/first.md")).toBe("changed");
+});
+
+test.each(["sync", "pull"] as const)("B04 分叉后 %s 预览和回执区分工作文件与新建合并提交", async (mode) => {
+  const { a, b, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base");
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  put(a.root, "Notes/local.md", "already committed");
+  git(a.root, "add", "--", "Notes/local.md");
+  git(a.root, "-c", "commit.gpgSign=false", "commit", "-qm", "local");
+  const local = git(a.root, "rev-parse", "HEAD").trim();
+  put(b.root, "Notes/theirs.md", "incoming");
+  await b.sync.run("push");
+  const theirs = git(remote, "rev-parse", "main").trim();
+  const owner = "desktop";
+  const preview = await a.sync.preview(undefined, undefined, undefined, { mode, owner });
+  expect(preview.push).toEqual([]);
+  expect(preview.pull).toContain("Notes/theirs.md");
+  expect.soft(preview.confirmation).toMatchObject({
+    willCommitWorktree: false,
+    integration: "merge",
+    outgoing: mode === "pull" ? { commits: [], paths: [] } : { commits: [local], paths: ["Notes/local.md"] },
+  });
+  const receipt = await a.sync.run(mode, undefined, undefined, undefined, { owner, id: preview.confirmation!.id });
+  expect(git(a.root, "show", "-s", "--format=%P", "HEAD").trim()).toBe(local + " " + theirs);
+  const merged = git(a.root, "rev-parse", "HEAD").trim();
+  expect(git(remote, "rev-parse", "main").trim()).toBe(mode === "pull" ? theirs : merged);
+  expect(git(a.root, "show", "HEAD:Notes/theirs.md")).toBe("incoming");
+  expect(git(a.root, "show", "HEAD:Notes/local.md")).toBe("already committed");
+  expect(receipt).toEqual({ committed: true, pushed: mode === "sync", pulled: true });
+});
+
+test("B04 已提交后删除的路径也出现在普通推送确认中，快进拉取不误报合并提交", async () => {
+  const { a, b, remote } = await twoVaults();
+  put(a.root, "Notes/start.md", "base");
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  const name = "Notes/空 格.md";
+  put(a.root, name, "first");
+  git(a.root, "add", "--", name);
+  git(a.root, "-c", "commit.gpgSign=false", "commit", "-qm", "add");
+  const add = git(a.root, "rev-parse", "HEAD").trim();
+  git(a.root, "rm", "--", name);
+  git(a.root, "-c", "commit.gpgSign=false", "commit", "-qm", "delete");
+  const del = git(a.root, "rev-parse", "HEAD").trim();
+  const owner = "desktop";
+  const review = await a.sync.preview(undefined, undefined, undefined, { mode: "push", owner });
+  expect(review.push).toEqual([]);
+  expect(review.confirmation).toMatchObject({
+    willCommitWorktree: false,
+    integration: "none",
+    outgoing: { commits: [del, add], paths: [name] },
+  });
+  const sent = await a.sync.run("push", undefined, undefined, undefined, { owner, id: review.confirmation!.id });
+  expect(sent).toMatchObject({ committed: false, pushed: true });
+  expect(git(remote, "show", add + ":" + name)).toBe("first");
+  const next = await b.sync.preview(undefined, undefined, undefined, { mode: "pull", owner });
+  expect(next.confirmation).toMatchObject({
+    willCommitWorktree: false,
+    integration: "fast-forward",
+    outgoing: { commits: [], paths: [] },
+  });
+  await expect(
+    b.sync.run("pull", undefined, undefined, undefined, { owner, id: next.confirmation!.id }),
+  ).resolves.toEqual({ committed: false, pulled: true, pushed: false });
+  expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(del);
+});
+
+test.each(["edit", "remove"] as const)("B04 阻止普通预览发送排除文件的在途历史 %s", async (change) => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base");
+  await a.sync.run("sync");
+  const before = git(remote, "rev-parse", "main");
+  const file = "fixture.bin";
+  put(a.root, file, "private V1");
+  git(a.root, "add", "--", file);
+  git(a.root, "-c", "commit.gpgSign=false", "commit", "-qm", "private");
+  if (change === "remove") {
+    git(a.root, "rm", "--", file);
+    git(a.root, "-c", "commit.gpgSign=false", "commit", "-qm", "remove");
+  } else put(a.root, file, "private V2");
+  a.sync.update({ exclude: [file] });
+  const prior = git(a.root, "rev-parse", "HEAD");
+  await expect(
+    a.sync.preview(undefined, undefined, undefined, { mode: "sync", owner: "desktop" }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(git(remote, "rev-parse", "main")).toBe(before);
+  expect(git(a.root, "rev-parse", "HEAD")).toBe(prior);
+  if (change === "edit") expect(readFileSync(path.join(a.root, file), "utf8")).toBe("private V2");
+});
+
+test("B04 普通推送在最后一刻改写 origin 也只发送到核准的目标", async () => {
+  const { a, remote } = await twoVaults();
+  const other = tmp();
+  execFileSync("git", ["init", "--bare", "-q", "--initial-branch=main", other]);
+  put(a.root, "Notes/target.md", "one destination");
+  const owner = "desktop";
+  const preview = await a.sync.preview(undefined, undefined, undefined, { mode: "push", owner });
+  const run = GitRunner.prototype.run;
+  let switched = false;
+  const intercept = vi.spyOn(GitRunner.prototype, "run").mockImplementation(function (this: GitRunner, args, opts) {
+    if (args.includes("push")) {
+      git(a.root, "config", "remote.origin.pushurl", other);
+      switched = true;
+    }
+    return run.call(this, args, opts);
+  });
+  try {
+    await a.sync.run("push", undefined, undefined, undefined, { owner, id: preview.confirmation!.id });
+  } finally {
+    intercept.mockRestore();
+  }
+  expect(switched).toBe(true);
+  expect(git(other, "for-each-ref")).toBe("");
+  expect(git(remote, "rev-parse", "main")).toBe(git(a.root, "rev-parse", "HEAD"));
+  expect(git(a.root, "remote", "get-url", "--push", "origin").trim()).toBe(other);
+});
+
+test("B04 新增排除规则后只继承已在目标的同一文件版本", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "fixture.bin", "common");
+  await a.sync.run("sync");
+  a.sync.update({ exclude: ["fixture.bin"] });
+  put(a.root, "fixture.bin", "private");
+  put(a.root, "Notes/next.md", "new");
+  const owner = "desktop";
+  const preview = await a.sync.preview(undefined, undefined, undefined, { mode: "push", owner });
+  const result = await a.sync.run("push", undefined, undefined, undefined, { owner, id: preview.confirmation!.id });
+  expect(result.pushed).toBe(true);
+  expect(git(remote, "show", "main:fixture.bin")).toBe("common");
+  expect(git(remote, "show", "main:Notes/next.md")).toBe("new");
+  expect(readFileSync(path.join(a.root, "fixture.bin"), "utf8")).toBe("private");
 });
 
 test("B04 对端在同步确认前前移或分叉时拒绝先提交", async () => {

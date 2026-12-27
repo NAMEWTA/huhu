@@ -25,6 +25,7 @@ const MAX_TEXT_BYTES = 10 * 1024 * 1024;
 const PREVIEW_CHARS = 4000;
 
 export interface ConflictHooks {
+  captureContinuation?: () => Promise<NonNullable<ConflictSession["continuation"]>>;
   /** 覆盖用户内容之前（规格总则 8：必须可恢复）；给出将被改写的路径。 */
   beforeOverwrite?: (paths: string[]) => Promise<void> | void;
   /** 语义文件拼出结果后的校验（kind/frontmatter）；不合法时抛错并指明文件。 */
@@ -124,6 +125,7 @@ export class SyncConflicts {
       localHead,
       remoteHead,
       remoteRef,
+      ...(this.hooks.captureContinuation && { continuation: await this.hooks.captureContinuation() }),
       analysisAlgorithm,
       files: projected,
       ...(safeGeneration ? { safeGeneration } : {}),
@@ -212,12 +214,14 @@ export class SyncConflicts {
     };
   }
 
-  async mergeVerifiedTree(localHead: string, remoteHead: string, tree: string): Promise<void> {
+  async mergeVerifiedTree(localHead: string, remoteHead: string, tree: string): Promise<string> {
     const { stdout } = await this.git.run(
       ["commit-tree", tree, "-p", localHead, "-p", remoteHead, "-m", "HUHU 同步：合并远端变更"],
       { env: this.identityEnv() },
     );
-    await this.applyMerge(localHead, stdout.trim(), "huhu merge verified tree");
+    const commit = stdout.trim();
+    await this.applyMerge(localHead, commit, "huhu merge verified tree");
+    return commit;
   }
 
   async read(p: string): Promise<ConflictFileView> {
@@ -241,7 +245,7 @@ export class SyncConflicts {
   }
 
   /** 应用逐块选择并生成合并提交（不经过带冲突标记的工作区）。返回新提交 OID。 */
-  async resolve(sessionId: string, resolutions: Resolution[]): Promise<string> {
+  async resolve(sessionId: string, resolutions: Resolution[], beforeApply?: () => Promise<void>): Promise<string> {
     const s = this.need();
     if (s.id !== sessionId) throw stale();
     const algorithm = conflictAnalysisAlgorithm(s);
@@ -351,6 +355,7 @@ export class SyncConflicts {
       rmSync(dir, { recursive: true, force: true });
     }
 
+    await beforeApply?.();
     await this.applyMerge(s.localHead, commit, "huhu resolve conflicts");
     clearSession(this.root);
     return commit;

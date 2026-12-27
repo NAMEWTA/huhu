@@ -1,3 +1,4 @@
+import { outgoingCommits, outgoingPaths } from "./sync-outgoing.js";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -113,7 +114,7 @@ export class SyncPushHead {
     return upstream;
   }
 
-  private async readPushHeadRemote(
+  async readPushHeadRemote(
     source: { config: SyncConfig; auth: NetworkAuth | null },
     id: string,
     signal: AbortSignal,
@@ -139,17 +140,7 @@ export class SyncPushHead {
       (await this.owner.git.run(["merge-base", "--is-ancestor", upstream, head], { signal, okCodes: [1] })).code !== 0
     )
       throw this.pushHeadChanged();
-    const { stdout } = await this.owner.git.run(
-      ["rev-list", "--max-count=1001", head, ...(upstream ? ["^" + upstream] : [])],
-      { signal },
-    );
-    const commits = stdout
-      .trim()
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .map((id) => syncOid.unwrap().parse(id));
-    if (commits.length > 1000) throw errors.invalidInput("待推送历史超过单次完整预览上限");
-    return commits;
+    return outgoingCommits(this.owner.git, head, upstream, signal, 1000);
   }
 
   private async verifyPushHead(
@@ -160,7 +151,7 @@ export class SyncPushHead {
     const policy = this.owner.knowledgeSync?.();
     const issue = await this.owner.validateCandidate(await gitTree(this.owner.git, source.head));
     if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
-    await this.owner.content.verifyOutbound(source.head, upstream, source.config.exclude, signal, policy, true);
+    await this.owner.content.verifyOutbound(source.head, upstream, source.config.exclude, signal, policy);
     return policy;
   }
 
@@ -175,15 +166,7 @@ export class SyncPushHead {
         const upstream = await this.readBranchSnapshot(source.config, source.auth, active, id);
         const commits = await this.pushHeadCommits(source.head, upstream, active);
         if (commits.length) await this.verifyPushHead(source, upstream, active);
-        const paths = new Set<string>();
-        for (const commit of commits) {
-          const { stdout } = await this.owner.git.run(
-            ["diff-tree", "--root", "-m", "-r", "--no-commit-id", "--name-only", "-z", commit, "--"],
-            { signal: active },
-          );
-          for (const file of stdout.split("\0").filter(Boolean)) paths.add(file);
-          if (paths.size > 10000) throw errors.invalidInput("待推送路径超过单次完整预览上限");
-        }
+        const paths = await outgoingPaths(this.owner.git, commits, active, 10000);
         const approval: PushHeadApproval = {
           id,
           revision: source.revision,
@@ -204,7 +187,7 @@ export class SyncPushHead {
         check?.();
         active.throwIfAborted();
         this.approvedPushHead = { owner, approval };
-        return { approval, commits, paths: [...paths].sort() };
+        return { approval, commits, paths };
       } catch (e) {
         return this.owner.track(e);
       }

@@ -1,3 +1,4 @@
+import { outgoingCommits } from "./sync-outgoing.js";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
@@ -231,16 +232,24 @@ export class SyncContent {
     exclude: readonly string[],
     signal: AbortSignal,
     policy: KnowledgeSyncPolicy | undefined,
-    strictExclude = false,
   ): Promise<void> {
-    const { stdout } = await this.git.run(["rev-list", head, ...(upstream ? [`^${upstream}`] : [])], { signal });
+    const outgoing = await outgoingCommits(this.git, head, upstream, signal);
+    const retained = exclude.length && upstream && outgoing.length ? await gitTree(this.git, upstream) : undefined;
     const checked = new Set<string>();
-    for (const oid of new Set([head, ...stdout.trim().split("\n").filter(Boolean)])) {
+    for (const oid of new Set([head, ...outgoing])) {
       if (signal.aborted) throw gitCancelled();
       const tree = await gitTree(this.git, oid);
       this.verifyAllowed(tree);
       await validateCredentialTree(this.git, tree, exclude);
-      if (strictExclude && [...tree.keys()].some((file) => matchingExclude(file, exclude)))
+      if (
+        oid !== upstream &&
+        [...tree].some(([file, entry]) => {
+          if (!matchingExclude(file, exclude)) return false;
+          // A previously shared file may stay unchanged; never publish a new excluded version.
+          const shared = retained?.get(file);
+          return shared?.mode !== entry.mode || shared.oid !== entry.oid;
+        })
+      )
         throw errors.invalidInput("待推送的 Git 历史含排除范围内的文件，不能只推送其中一部分");
       await this.verifyKnowledgeTree(tree, policy, exclude, checked);
       const safe = safeTree(tree);

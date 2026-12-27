@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -119,7 +120,7 @@ export class VaultSync {
       this.git,
       this.safeGit,
       () => this.knowledgeSync?.(),
-      () => this.readConfig().config.exclude,
+      () => this.configStore.readConfig().config.exclude,
     );
     this.configStore = new SyncConfigStore(root, planConfig);
     this.candidates = new SyncCandidates(
@@ -129,20 +130,21 @@ export class VaultSync {
       this.identity,
       (ref) => this.head(ref),
       () => this.toolConfig().revision,
+      async () => (await this.networkAuth(this.configStore.readConfig()))?.scope.revision ?? null,
     );
     this.pushHeadOwner = new SyncPushHead({
       root,
       git: this.git,
       content: this.content,
       requireWritable: () => this.requireWritable(),
-      readConfig: () => this.readConfig(),
-      configRevision: (stored) => this.configRevision(stored),
+      readConfig: () => this.configStore.readConfig(),
+      configRevision: (stored) => this.configStore.configRevision(stored),
       toolConfig: () => this.toolConfig(),
       head: (ref) => this.head(ref),
       networkAuth: (stored) => this.networkAuth(stored),
       network: (...args) => this.transport.network(...args),
       knowledgeSync: () => this.knowledgeSync?.(),
-      validateCandidate: (tree) => this.validateCandidate(tree),
+      validateCandidate: (tree) => this.mergeCandidate.validateCandidate(tree),
       exclusive: (work) => this.exclusive(work),
       signal: (signal) => this.signal(signal),
       markIdle: () => {
@@ -152,17 +154,18 @@ export class VaultSync {
     });
     this.cf = new SyncConflicts(root, this.git, identity, {
       ...hooks,
+      captureContinuation: () => this.candidates.binding(this.signal()),
       validateTree: async (tree, localParent, remoteParent) => {
         const ours = safeTree(await gitTree(this.git, localParent));
         const theirs = safeTree(await gitTree(this.git, remoteParent));
         const expected = await this.safeGit.mergeGeneration(localParent, remoteParent, ours, theirs);
         if (!expected) throw errors.invalidInput("保险箱整代发生分歧，已保留本地和远端版本");
         if (differentSafePaths(ours, theirs).length) await this.safeGit.validate(expected);
-        await this.verifyMergedSafe(tree, expected, ours);
+        await this.mergeCandidate.verifyMergedSafe(tree, expected, ours);
         await this.content.verifyIncomingKnowledge(tree, localParent, this.knowledgeSync?.());
-        const issue = await this.validateCandidate(await gitTree(this.git, tree));
+        const issue = await this.mergeCandidate.validateCandidate(await gitTree(this.git, tree));
         if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
-        await this.assertCandidateWorktree(tree, localParent);
+        await this.mergeCandidate.assertCandidateWorktree(tree, localParent);
       },
     });
     this.mergeCandidate = new SyncMergeCandidate({
@@ -179,8 +182,8 @@ export class VaultSync {
       git: this.git,
       exclusive: (work) => this.exclusive(work),
       signal: (signal) => this.signal(signal),
-      readConfig: () => this.readConfig(),
-      configRevision: (stored) => this.configRevision(stored),
+      readConfig: () => this.configStore.readConfig(),
+      configRevision: (stored) => this.configStore.configRevision(stored),
       head: () => this.head(),
       planDefault: (head, exclude) => this.safeGit.withLock(() => this.content.planIncluded(head, exclude)),
       requireWritable: () => this.requireWritable(),
@@ -213,10 +216,6 @@ export class VaultSync {
     return job;
   }
 
-  private readConfig(): StoredSyncConfig {
-    return this.configStore.readConfig();
-  }
-
   remote(): string {
     return this.configStore.remote();
   }
@@ -229,23 +228,15 @@ export class VaultSync {
     return this.configStore.toolConfig();
   }
 
-  private configRevision(stored: StoredSyncConfig): string {
-    return this.configStore.configRevision(stored);
-  }
-
   update(patch: z.input<typeof SyncConfigPatch>): SyncConfig {
     const { config, stored } = this.prepareConfig(patch);
-    this.saveConfig(stored);
+    this.configStore.saveConfig(stored);
     return config;
   }
 
   private prepareConfig(patch: z.input<typeof SyncConfigPatch>) {
     this.requireWritable();
     return this.configStore.prepareConfig(patch);
-  }
-
-  private saveConfig(stored: object): void {
-    this.configStore.saveConfig(stored);
   }
 
   updateConfig(
@@ -275,7 +266,7 @@ export class VaultSync {
       check?.();
       const { config, stored } = this.prepareConfig(patch);
       await updatePlans?.(config);
-      this.saveConfig(stored);
+      this.configStore.saveConfig(stored);
       return restricted ? this.toolConfig() : this.config();
     });
   }
@@ -286,7 +277,7 @@ export class VaultSync {
   }
 
   authStatus(expectedRemote?: string) {
-    const { config, authReconfigurationRequired } = this.readConfig();
+    const { config, authReconfigurationRequired } = this.configStore.readConfig();
     const target = isPlainSyncRemote(config.remote) ? httpTarget(config.remote) : null;
     if (expectedRemote !== undefined && (!target || httpTarget(expectedRemote) !== target))
       throw errors.invalidInput("认证状态属于当前同步目标");
@@ -303,7 +294,7 @@ export class VaultSync {
       const operation = this.signal(signal);
       if (operation.aborted) throw gitCancelled();
       this.requireWritable();
-      const { config, authReconfigurationRequired } = this.readConfig();
+      const { config, authReconfigurationRequired } = this.configStore.readConfig();
       const target = httpTarget(input.remote);
       if (!target || target !== httpTarget(config.remote) || !canSendAuthentication(target))
         throw errors.invalidInput("请先保存要配置的 HTTPS 远端");
@@ -330,7 +321,7 @@ export class VaultSync {
   async visibleStatus(): Promise<ReturnType<VaultSync["status"]>> {
     const status = this.status();
     if (status.name === "conflict" || status.name === "read-only" || status.name === "auth-failed") return status;
-    const { config, authReconfigurationRequired } = this.readConfig();
+    const { config, authReconfigurationRequired } = this.configStore.readConfig();
     if (!authReconfigurationRequired) return status;
     const target = httpTarget(config.remote);
     if (!target) return status;
@@ -565,7 +556,7 @@ export class VaultSync {
     request?: ManualRequest,
   ): Promise<SyncPreview> {
     if (signal.aborted) throw gitCancelled();
-    const stored = this.readConfig();
+    const stored = this.configStore.readConfig();
     const c = stored.config;
     const revision = this.toolConfig().revision;
     let auth = expected ? await this.assertToolTarget(stored, expected, signal) : undefined;
@@ -631,35 +622,10 @@ export class VaultSync {
     return result.stdout.trim() || null;
   }
 
-  private verifyMergedSafe(
-    tree: string,
-    expected: ReturnType<typeof safeTree>,
-    ours: ReturnType<typeof safeTree>,
-  ): Promise<void> {
-    return this.mergeCandidate.verifyMergedSafe(tree, expected, ours);
-  }
-
-  private validateCandidate(tree: Awaited<ReturnType<typeof gitTree>>) {
-    return this.mergeCandidate.validateCandidate(tree);
-  }
-
-  private assertCandidateWorktree(tree: string, localHead: string | null): Promise<void> {
-    return this.mergeCandidate.assertCandidateWorktree(tree, localHead);
-  }
-
   private withCandidateWrite<T>(write: () => Promise<T>): Promise<T> {
     return this.candidateValidation ? this.candidateValidation.withWrite(write) : write();
   }
 
-  private mergeRemote(
-    remoteRef: string,
-    remoteHead: string,
-    policy: KnowledgeSyncPolicy | undefined,
-  ): Promise<boolean> {
-    return this.mergeCandidate.mergeRemote(remoteRef, remoteHead, policy);
-  }
-
-  /** 同步一次：follow = 只拉取；full = 拉取后推送。冲突 → 回退合并、状态 conflict，抛 GIT_CONFLICT（附冲突文件）。 */
   run(
     mode: "pull" | "push" | "sync",
     signal?: AbortSignal,
@@ -681,7 +647,7 @@ export class VaultSync {
   ): Promise<boolean> {
     // 与配置保存共用队列，拿到执行权后再次确认当前修订。
     return this.exclusive(async () => {
-      const stored = this.readConfig();
+      const stored = this.configStore.readConfig();
       const c = stored.config;
       const signal = this.signal(planSignal);
       if (
@@ -717,11 +683,11 @@ export class VaultSync {
   private async runLocked(
     mode: "pull" | "push" | "sync",
     signal: AbortSignal,
-    stored = this.readConfig(),
+    stored = this.configStore.readConfig(),
     preparedAuth?: NetworkAuth,
     expected?: SyncTarget,
     check?: () => void,
-    approval?: ManualApproval,
+    approval?: ManualApproval | { resolution: string; remoteHead: string; assert: () => Promise<void> },
   ): Promise<{ pulled: boolean; pushed: boolean; committed: boolean }> {
     if (signal.aborted) throw gitCancelled();
     const c = stored.config;
@@ -736,15 +702,21 @@ export class VaultSync {
         if (mode !== "pull") await this.assertEffectiveRemote(c, signal, true);
       }
       const auth = fixedAuth === undefined ? (preparedAuth ?? (await this.networkAuth(stored))) : fixedAuth;
-      const review = approval ? this.candidates.take(approval, mode, c, auth?.scope.revision ?? null) : undefined;
+      const resolved = approval && "resolution" in approval ? approval : undefined;
+      await resolved?.assert();
+      const review =
+        approval && "id" in approval
+          ? this.candidates.take(approval, mode, c, auth?.scope.revision ?? null)
+          : undefined;
       if (review) {
         await this.candidates.prepareFetch(review, signal, check);
         await this.transport.network(c, auth, signal);
         await this.candidates.assertSource(review, signal);
       }
       const policy = this.knowledgeSync?.();
-      const candidate =
-        mode === "pull" && !review
+      const candidate = resolved
+        ? { head: resolved.resolution, committed: false }
+        : mode === "pull" && !review
           ? null
           : await this.withCandidateWrite(() =>
               this.safeGit.withLock(() => this.candidates.publish(mode, c.exclude, policy, signal, review, check)),
@@ -754,25 +726,27 @@ export class VaultSync {
       if (!review || localCommit) await this.transport.network(c, auth, signal, undefined, Boolean(expected));
       const remoteRef = `refs/remotes/origin/${c.branch}`;
       const upstream = await this.head(remoteRef);
+      if (resolved) await this.candidates.assertContinuation(resolved.remoteHead, upstream, signal);
       if (review && upstream !== review.preview.comparison.remote) throw errors.versionConflict("Git 远端");
       check?.();
       if (signal.aborted) throw gitCancelled();
       if (candidate && (await this.head()) !== candidate.head)
         throw errors.invalidInput("本地 Git 提交已变化，请重新同步");
       if (!candidate && expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
-      const pulled =
-        mode !== "push" &&
-        upstream !== null &&
-        (await this.withCandidateWrite(() =>
-          this.safeGit.withLock(() => this.mergeRemote(remoteRef, upstream, policy)),
-        ));
+      const merge =
+        mode !== "push" && upstream
+          ? await this.withCandidateWrite(() =>
+              this.safeGit.withLock(() => this.mergeCandidate.mergeRemote(remoteRef, upstream, policy)),
+            )
+          : null;
+      if (merge?.committed) localCommit = merge.head;
+      if (merge && (await this.head()) !== merge.head) throw errors.versionConflict("Git HEAD");
       let pushed = false;
       if (candidate) {
-        const source = pulled ? await this.head() : candidate.head;
+        const source = merge?.head ?? candidate.head;
         if (!source) throw errors.invalidInput("没有可推送的 Git 提交");
-        if (pulled && source !== upstream) localCommit = source;
         if (this.candidateValidation) {
-          const issue = await this.validateCandidate(await gitTree(this.git, source));
+          const issue = await this.mergeCandidate.validateCandidate(await gitTree(this.git, source));
           if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
         }
         // Only subtract history known to be at the destination of the push.
@@ -780,13 +754,35 @@ export class VaultSync {
         const pushUrl = (await this.git.run(["remote", "get-url", "--push", "--all", "origin"])).stdout;
         await this.content.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal, policy);
         policy?.assertCurrent();
-        if (review) await this.candidates.assertDestination(review.remote, signal);
         check?.();
-        await this.transport.network(c, auth, signal, source, Boolean(expected));
+        if (review || resolved) {
+          const id = randomUUID();
+          const beforeSend = async () => {
+            const latest = await this.pushHeadOwner.readPushHeadRemote({ config: c, auth }, id, signal);
+            if (latest !== upstream || (await this.head()) !== source) throw errors.versionConflict("Git 同步");
+            if (review) await this.candidates.assertSend(review, signal);
+            else await resolved!.assert();
+          };
+          await this.transport.network(
+            c,
+            auth,
+            signal,
+            source,
+            Boolean(expected),
+            { id, operation: "send" },
+            beforeSend,
+            this.git,
+            undefined,
+            () => {
+              policy?.assertCurrent();
+              check?.();
+            },
+          );
+        } else await this.transport.network(c, auth, signal, source, Boolean(expected));
         pushed = true;
       }
       this._status = { name: "idle", detail: "" };
-      return { pulled, pushed, committed: candidate?.committed ?? false };
+      return { pulled: merge !== null, pushed, committed: !!localCommit };
     } catch (e) {
       return this.track(withLocalResult(e, localCommit));
     }
@@ -850,7 +846,7 @@ export class VaultSync {
         await this.assertConflict(expected);
         if (expected.sessionId !== sessionId) throw errors.versionConflict(expected.sessionId);
         resolutions = resolutions.map((r) => ({ ...r, path: assertToolPath(this.root, r.path) }));
-        const stored = this.readConfig();
+        const stored = this.configStore.readConfig();
         if (stored.config.mode === "full") {
           const remote = toolRemote(stored.config.remote);
           if (!remote || this.cf.session()?.remoteRef !== `refs/remotes/origin/${stored.config.branch}`)
@@ -866,19 +862,22 @@ export class VaultSync {
         }
       }
       check?.();
+      const stored = this.configStore.readConfig();
+      const resume = await this.candidates.continuation(this.cf.session(), stored.config, this.signal(), check);
       const commit = await this.withCandidateWrite(() =>
-        this.safeGit.withLock(() => this.cf.resolve(sessionId, resolutions)),
+        this.safeGit.withLock(() => this.cf.resolve(sessionId, resolutions, resume.assert)),
       );
       this._status = { name: "idle", detail: "" };
-      if (this.config().mode !== "full") return { commit, pushed: false };
+      if (stored.config.mode !== "full") return { commit, pushed: false };
       try {
         const r = await this.runLocked(
           "sync",
           this.signal(),
-          undefined,
+          stored,
           undefined,
           target && { ...target, head: commit },
           check,
+          { resolution: commit, ...resume },
         );
         return { commit, pushed: r.pushed };
       } catch (e) {
