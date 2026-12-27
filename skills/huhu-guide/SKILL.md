@@ -17,6 +17,7 @@ description: 在 HUHU 资料库中用 CLI 或 MCP 查询笔记和标签、读取
 
 | 任务 | 先读 |
 | --- | --- |
+| 核对资料库、索引统计和操作范围 | [发现与诊断](references/cli.md#发现与诊断) |
 | 按标签找文件、使用模板或读写档案 | [笔记与档案](references/cli.md#笔记与档案) |
 | 查一项决定并核对依据 | [知识读取](references/cli.md#知识读取) |
 | 创建人工待办、分类和前置任务 | [常用操作](references/cli.md#常用操作) |

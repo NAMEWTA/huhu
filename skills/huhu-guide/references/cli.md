@@ -12,6 +12,10 @@ huhu plugins list --json
 
 第一条列出当前身份可调用的能力。后两条分别需要 `vault.info` 和 `plugins.list` 已开放。在桌面端 **MCP 管理 → 工具目录 → 工具** 核对开放范围。普通 CLI 不依赖 MCP 服务开关。浏览器里能看到条目也不代表 CLI 已获授权。
 
+用 `huhu vault info --json` 核对资料库名称和只读状态。`counts.files` 和 `counts.notes` 分别是当前身份可见的索引文件数和笔记数。工作台「数据与存储」顶部统计的是已列出的受管文件，两个地方的数字可能不同。`indexing` 表示正在建立索引。
+
+`indexScopeAllowed` 只表示知识访问范围是否允许管理整库索引。重建、取消或清除前，分别核对对应工具是否开放、当前身份是否获授权及资料库是否可写。外部调用还需用 `vault.info` 传入 `{"includeVersions":true}`，将返回的 `indexGeneration` 传给对应操作。版本冲突时重新核对当前状态。结果未知时用原意图键查回执。
+
 下文的 JSON 示例采用 POSIX shell 引号。也可将同一输入保存为 UTF-8 JSON 文件，把 `--input-json` 和它的参数换成 `--input-file <文件>`。使用 `--input-file -` 可从标准输入读取。
 
 ## 常用操作
