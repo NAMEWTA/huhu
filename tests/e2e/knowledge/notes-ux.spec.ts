@@ -101,7 +101,7 @@ test("Notes 新建、源码撤销、换色保留选区、菜单回焦与关联�
     await form.getByTestId("new-note-submit").click();
     const created = path.join(vault, "会议", "会议跟进.md");
     await expect(page.getByTestId("note-toolbar")).toContainText("会议跟进.md");
-    await expect(page.getByRole("dialog", { name: "从模板新建", exact: true })).toBeHidden();
+    await expect(form).toBeHidden();
     await expect(editor.locator(".ProseMirror")).toBeFocused();
     expect(readFileSync(path.join(vault, "会议", "无标题.md"), "utf8")).toBe("# 已有笔记\n");
     expect(readFileSync(created, "utf8")).toContain("会议跟进");

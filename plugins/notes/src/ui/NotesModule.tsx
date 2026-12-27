@@ -240,9 +240,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         '[data-testid="markdown-editor"] :is(.ProseMirror, .cm-content)[contenteditable="true"]',
       );
       if (!editor || editor.closest("[hidden], [inert]")) return false;
+      // 原生模态框在退场动画结束前仍使正文不可聚焦，即使祖先没有 inert 属性。
+      if (root.querySelector("dialog[open]")) return false;
+      editor.focus();
+      if (editor.ownerDocument.activeElement !== editor) return false;
       newNote.current = null;
       observer?.disconnect();
-      editor.focus();
       return true;
     };
     if (focus()) return;
@@ -251,7 +254,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["contenteditable", "hidden", "inert"],
+      attributeFilter: ["contenteditable", "hidden", "inert", "open"],
     });
     return () => observer?.disconnect();
   }, [active, knowledgeView, selected]);
