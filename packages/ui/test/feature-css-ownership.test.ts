@@ -84,7 +84,7 @@ test("the retired public Git-history subpath cannot resolve and the presentation
     "plugins/homecli/src/ui/WorkbenchChanges.tsx",
     "plugins/homecli/src/ui/WorkspaceGraphInspection.tsx",
     "plugins/versioning/src/ui/VaultCommitGraph.tsx",
-    "plugins/versioning/src/ui/sync/SyncPage.tsx",
+    "plugins/versioning/src/ui/sync/SyncComparisonView.tsx",
     "plugins/versioning/src/ui/versioning-location.ts",
   ]);
 });
