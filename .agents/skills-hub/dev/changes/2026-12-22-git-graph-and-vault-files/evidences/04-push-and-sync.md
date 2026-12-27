@@ -49,3 +49,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
 部分。dbc229898 修正普通确认、排除历史、分叉和续推，三组定向 60/60。9f2b16efc 长路径经列表核对，图谱推送超时原限重跑通过。待最终同版。 [三组单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-dbc229898.json) [首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+[数据包边界](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)排除四种设备派遣控制目录，保留库内持久凭据。普通 Git 同步与用户主动完整备份范围不同。未改普通推送的排除历史与确认条件。

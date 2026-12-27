@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-27 09:45 凭据迁移、派遣与界面验收
+
+整合 f6c15c09b，构建 c516846b8。库内密码与本机 SSH 指纹分开，[SSH 副本、MCP 与双终端](source/windows-journeys-c516846b8.json)通过。A12 前两项、A15 三项和 A16 外缘几何有 Windows 定向依据。保留首次 Home 停在 201px，[两轮逐键复验](source/windows-journeys-f6c15c09b.json)均通过。详见[过程](source/delivery-20261226.md)与[逐票](source/delivery-tickets-20261226.md)。
+
+下一步核对 A16 历史清单、A17–A22 与 B 票原场景，继续解决 A01、A12、A14 性能缺口。登记的 293 条均在整合祖先中，尚未进两端 main。未启动 Actions、发布、清理或归档。
+
 ## 2026-12-27 09:26 四槽、同步确认和减少动效
 
 整合 `e6c3e022b` 含 [289 个登记头](source/delivery-branches-20261226.tsv)，262 个直接为第二亲，27 个经后代合入。远端最近回读为 09:02，两端 main `e39ebed98`。A13 四槽、双终端与快返已复验。B04 和 B13 已经按实机首败修正并复验。凭据在设备目录不可用时经 ZIP 换库读回通过，SSH 文件超 6 行，先处理 OAuth 可用性和代理创建。另查 HomeCLI 四类派遣控制文件与打包边界。继续 A01、A12、A14、E3 实测缺口和分波核对。见[逐票表](source/delivery-tickets-20261226.md)及[复验](source/delivery-20261226.md)。本机 Windows 开发阶段未推送或运行工作流，未升版本、打标签、发布、回收分支或归档。

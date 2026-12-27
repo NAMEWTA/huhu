@@ -129,3 +129,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
 部分。2cd52c811 可见性、评分、祖先和撤权 44/44。e22cac033 批量监听事务首次 5 过 1 超时，原限重跑 6/6。保留 3a6245322 故障注入与真句柄的区别。2k 阻塞与热查仍超限。 [受限语料](../../2026-12-22-workbench-delivery-program/source/windows-unit-2cd52c811.json) [批量监听中断](../../2026-12-22-workbench-delivery-program/source/windows-unit-9f2b16efc.json)
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+2cd52c811 的可见语料、祖先路径、撤权和评分测试共 44/44，五档含非匹配语料。检索源文件到 c516846b8 无变化。[仓库与调度](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json)包括未来 schema 只读、ID_CONFLICT、条件更新与监听，25 过 1 NTFS 大小写跳过。计划存储 15/15、恢复 22/22。调度保留 plans_wall_clock 和 pendingOccurrences。实跑 A 推 B 拉 1/1，另 46 项未选。原备份用例现位于 package.test.ts:269，[全文件](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json) 59/59。故障测试的空间耗尽为注入，未填满物理磁盘。2k 阻塞、L3 检索性能仍未达标。

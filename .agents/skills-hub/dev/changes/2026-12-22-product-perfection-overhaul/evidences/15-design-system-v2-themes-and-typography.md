@@ -19,3 +19,7 @@ b5af551d7 构建后，tests/e2e/workflows/t3-ui-02-appearance.spec.ts 的 A15 �
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `0690ece67` [字体及禁用视觉](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 3/3。覆盖三字号、无代码登录、SSH 回环等宽字形、共享按钮和链接。[主题与动效](../../2026-12-22-workbench-delivery-program/source/windows-wave3-0690ece67.json)按文件列出。
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+[生成与测试](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json)在 c516846b8 复现 themes.generated.css 原字节，四主题八态、对比度等 79/79。[250 份 CSS](../../2026-12-22-workbench-delivery-program/source/windows-theme-audit-c516846b8.json)含 21 份外壳文件，固定像素字号清零。原七变量中 press-transform、focus-ring、label-transform 已删除，chrome-backdrop、chrome-glass、launch-backdrop、label-tracking 分别有 3、3、2、1 处引用。[真实界面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c516846b8.json)桌面与 Web 代码、TXT/JSON、无字体请求登录和 SSH 回环，JetBrains Mono 三字号 12/14/18 通过。该组另有 A16 首败。[桌面与 Web 构建](../../2026-12-22-workbench-delivery-program/source/windows-build-c516846b8.json)和样式检查通过。

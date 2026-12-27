@@ -15,9 +15,9 @@
 - `JetBrains Mono Variable` 按需子集/懒加载，不拖慢无代码页的首屏加载体积（对照 `14` 入口预算）。
 
 ## 验收
-- [ ] 运行 `pnpm gen:themes` 与 `pnpm exec vitest run packages/ui/test/theme.test.ts` 全绿：8 态下正文 ≥ 7:1、次要/主次悬停按下危险按钮与 Vercel 蓝链接 ≥ 4.5:1、焦点 ≥ 3:1、暗色 5 级表面亮度严格单调递增、透明叠底/强制色/禁用态全过。
-- [ ] 全仓检查确认原 7 个未消费主题变量已实现 **0 死变量**，`shell.css` 71 处硬编码 `font-size: <N>px` 清零并接入七级语义字阶变量。
-- [ ] 代码块、JSON/TXT 纯文本、SSH 输出与 `mono` 列真实生效 `JetBrains Mono` 且 12/14/18px 三字号缩放无错位；`pnpm build` 与 `pnpm check:ok-css` 全绿（Lead 核验）。
+- [x] 运行 `pnpm gen:themes` 与 `pnpm exec vitest run packages/ui/test/theme.test.ts` 全绿：8 态下正文 ≥ 7:1、次要/主次悬停按下危险按钮与 Vercel 蓝链接 ≥ 4.5:1、焦点 ≥ 3:1、暗色 5 级表面亮度严格单调递增、透明叠底/强制色/禁用态全过。
+- [x] 全仓检查确认原 7 个未消费主题变量已实现 **0 死变量**，`shell.css` 71 处硬编码 `font-size: <N>px` 清零并接入七级语义字阶变量。
+- [x] 代码块、JSON/TXT 纯文本、SSH 输出与 `mono` 列真实生效 `JetBrains Mono` 且 12/14/18px 三字号缩放无错位；`pnpm build` 与 `pnpm check:ok-css` 全绿（Lead 核验）。
 
 ## 验证入口
 - 实施者运行 `pnpm gen:themes`、`pnpm exec vitest run packages/ui/test/theme.test.ts` 及字阶回归单测。

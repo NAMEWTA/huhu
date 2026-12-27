@@ -1,0 +1,112 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "r91-host",
+      "sha256": "18baa8bf368bd35474076adb957d15395d3f43b1fb5e1c345746c4534ba713c3",
+      "file": "apps/engine/test/module-credential-host.test.ts",
+      "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+      "blob": "22a3b3bf5d8d62faa792e920f0cce188ee67a8b0",
+      "testRef": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "selection": "设备目录不可用时",
+      "mirrorName": "apps/engine/test/r91-host.test.ts",
+      "counts": {
+        "failed": 1,
+        "skipped": 2
+      }
+    },
+    {
+      "label": "v91-host",
+      "sha256": "792eac1fa1f4e1a4c96cd1fa8f0567417ad1bed33094eb8cd87fbbd0761fa037",
+      "file": "apps/engine/test/module-credential-host.test.ts",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "blob": "22a3b3bf5d8d62faa792e920f0cce188ee67a8b0",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v91-ssh",
+      "sha256": "a42d4eded30996d25547c95367ca4f4ca51709830dc1cbb67669b8ac657a4f80",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "blob": "50b11f53df49be41875157dc12f3b72e68021eb0",
+      "counts": {
+        "passed": 12,
+        "skipped": 1
+      }
+    },
+    {
+      "label": "v91-git",
+      "sha256": "a3fb82690c8e5b3c87a41f79bbfc89ba39e29edecddb1304d98ceeca97ff5033",
+      "file": "plugins/versioning/test/remote-auth.engine.test.ts",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "blob": "b45fa830adb0e026c51e64adad8d02159503a24f",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v91-mcp",
+      "sha256": "76ddf5595a6d8e768e2143bcbc28b7563105386e62c0ee4ab3e9f27d78c72a2f",
+      "file": "plugins/mcp/test/mcp-sources.test.ts",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "blob": "d4cf58dc3d3b8655be23fa1689d498d930bdffc1",
+      "counts": {
+        "passed": 55
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c91-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json apps/engine/src/boot.ts apps/engine/src/builtin-engine-registry.ts apps/engine/src/builtin-ssh.ts apps/engine/src/builtin-versioning.ts apps/engine/src/module-credential-host.ts apps/engine/test/module-credential-host.test.ts packages/kernel/src/credentials/module-credentials.ts plugins/mail/src/engine/registration.ts plugins/ssh/src/engine/device-proxies.ts plugins/ssh/src/engine/index.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c91-size",
+      "sha256": "496c902ac863d65d5e904974acc7eb89d5da2de73300de1ca9a61880dfe6d1c7",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "failed",
+      "summary": "plugins/ssh/src/engine/index.ts 530 > 524 LF"
+    },
+    {
+      "label": "c91-engine",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p apps/engine/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c91-ssh",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/ssh/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c91-mail",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/mail/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c91-kernel",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e6c3e022b2c71e26dde06151e2bb4947ef28ab81",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/kernel/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

@@ -27,3 +27,7 @@
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 部分。邮件快捷键、可见 60 秒无轮询和外部插件重新信任通过。插件权限定位首败后在活动面板复验通过。保险箱锁定时模块调用及撤销已有回执。待同版跨页。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+[设备目录不可用](../../2026-12-22-workbench-delivery-program/source/windows-unit-e6c3e022b.json)仍可使用库内持久凭据。独立复核发现无回执库时报可用却不能开始授权，[邮件 OAuth](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)修复后 3/3。

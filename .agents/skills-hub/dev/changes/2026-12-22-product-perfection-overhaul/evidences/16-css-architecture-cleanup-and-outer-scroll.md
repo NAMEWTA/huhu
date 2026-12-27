@@ -59,3 +59,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · Windows 工作台定向复核
 
 [三份清单与两端首用](../../2026-12-22-workbench-delivery-program/source/windows-journeys-02cae4bb5.json)不再合并计算正文和档案样式。另验真实加载失败；[单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)覆盖原位重试与跨页要求。
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+[样式检查](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json) A/B/C 均 0，1762 类、50 历史豁免，250 份 CSS 有 1 项分层例外，33 项归属，现存及登记重复均 0。需逐条追溯原清单。[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c516846b8.json) Web 健康页 1920×360 在 Home 后仍距顶部 201px，可滚 565px。原断言在 PageDown 首次非零时即发 Home。[原限复跑](../../2026-12-22-workbench-delivery-program/source/windows-outer-scroll-f6c15c09b.json)通过。c00dbd3db 逐键等原生 scrollend，检查最终偏移与焦点，未强制滚动或放宽超时。[复跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6c15c09b.json)使用 c516846b8 构建与 f6c15c09b 测试，两端设置和健康页由 1920×1080 经矮窗、窄屏再恢复，两轮各 16/16，外缘偏差限 1px。每轮 8 个可滚动场景均下移后回到 0。

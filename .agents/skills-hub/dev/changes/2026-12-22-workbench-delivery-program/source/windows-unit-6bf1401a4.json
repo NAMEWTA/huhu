@@ -1,0 +1,109 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "r92-oauth",
+      "sha256": "70c7e3833e325988b6382e75614e0ddbd8b5c388232f7308d1cc75e03eb9c905",
+      "file": "plugins/mail/test/web-oauth-callback.test.ts",
+      "commit": "0688020d2a4287aa390d7189ff90169b7a5bf89c",
+      "blob": "39df90c420642055f433fc2495d2855fe281b1ce",
+      "testRef": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "selection": "Web OAuth 精确",
+      "mirrorName": "plugins/mail/test/r92-oauth.test.ts",
+      "counts": {
+        "failed": 1,
+        "passed": 1,
+        "skipped": 1
+      }
+    },
+    {
+      "label": "r92-package",
+      "sha256": "a5edb0fbdd1237fd44a152e22ed92fdf79b4637cf02c017a606a6dab9f65d73b",
+      "file": "packages/vault/test/package.test.ts",
+      "commit": "0688020d2a4287aa390d7189ff90169b7a5bf89c",
+      "blob": "062944385c5a553ef276de0f2439c4b8a93fbdb3",
+      "testRef": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "selection": "HomeCLI",
+      "mirrorName": "packages/vault/test/r92-package.test.ts",
+      "counts": {
+        "failed": 3,
+        "skipped": 56
+      }
+    },
+    {
+      "label": "v92-oauth",
+      "sha256": "c6cd698bda7be8bf59ed18a9a1a07c14c367bfe0b2c563855b6bcd766810b98d",
+      "file": "plugins/mail/test/web-oauth-callback.test.ts",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "blob": "39df90c420642055f433fc2495d2855fe281b1ce",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v92-package",
+      "sha256": "f254071e7602e71038eb2bc4440633282ca86736d43125bf8673a738a93c30bd",
+      "file": "packages/vault/test/package.test.ts",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "blob": "062944385c5a553ef276de0f2439c4b8a93fbdb3",
+      "counts": {
+        "passed": 59
+      }
+    },
+    {
+      "label": "v92-manager",
+      "sha256": "54f939580227c4160239fc9c0c5bfe4afb00fcc1e8932aa337c939ecc8352aee",
+      "file": "plugins/ssh/test/manager.test.ts",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "blob": "b60ab4c0c426793164adea564e12e92e96e1e74a",
+      "counts": {
+        "passed": 36,
+        "skipped": 1
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c92-size",
+      "sha256": "359d408a11e98fe11e28b4072f71af3ab9a29a2a0721436c680da2466895f1ae",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c92-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/mail/src/engine/oauth-sessions.ts plugins/mail/test/web-oauth-callback.test.ts plugins/ssh/src/engine/device-proxies.ts plugins/ssh/src/engine/index.ts packages/vault/src/package/package.ts packages/vault/test/package.test.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c92-mail",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/mail/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c92-ssh",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/ssh/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c92-vault",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "6bf1401a47500b2ce72aa446631816058ba74f82",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/vault/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

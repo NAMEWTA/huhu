@@ -54,3 +54,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
 部分。dbc229898 同步引擎、界面和冲突 60/60。实际工作区推送清单和图谱在 9f2b16efc 定向通过。待合并验收。 [三组单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-dbc229898.json) [首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+[导入导出](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)首轮三项失败。a28746692 对四个完整派遣目录名不分大小写执行双向排除，包括计算条目。保留工作空间与 SSH 密码。整文件 59/59。Git 同步计划主库和伴随文件由[推拉](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json)单独验证。

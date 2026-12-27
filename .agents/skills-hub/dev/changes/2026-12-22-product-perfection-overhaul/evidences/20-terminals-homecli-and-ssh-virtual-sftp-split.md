@@ -74,3 +74,7 @@
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
 部分。d3ba3add8 回环 5000 项 5/5，p95 48.4 ms，桌面首帧 30.9 ms。原 71.7 ms 及 55.9 ms 超限保留。复制库带 SSH 密码，指纹信任只在本机。待最终复验。 [原驱动](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-d3ba3add8.json) [独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d3ba3add8.json)
+
+## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
+
+[宿主和派遣](../../2026-12-22-workbench-delivery-program/source/windows-unit-c516846b8.json)新增测试在 6bf1401a4 缺少控制目录时失败。fdec6f2a9 让四种派遣使用独立实例运行目录，派遣 2/2、模块 3/3，Linux 依赖外部二进制一项未选。[真实副本与终端](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c516846b8.json)验证 SSH 密码随库解锁，主机指纹独立，SSH 与 HomeCLI 保活。

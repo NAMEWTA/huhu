@@ -1,0 +1,118 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v95-themes",
+      "sha256": "e1a82a3f95aa529aa0b916d5872717e6fdf02b56c8f52744ea4e48845336c8c3",
+      "file": "packages/ui/test/theme.test.ts",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "blob": "65313eda21cfbb0e88a6e3cef3a21118747362fc",
+      "counts": {
+        "passed": 79
+      }
+    },
+    {
+      "label": "v95-repository",
+      "sha256": "48d5428c21933b92dd81957b1ec5dc8975a717d25e1b394de3c34de97563ed5e",
+      "file": "packages/vault/test/repository.test.ts",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "blob": "56c40d7fcf1a78ac0526473ef70b84633e83b013",
+      "counts": {
+        "passed": 25,
+        "skipped": 1
+      }
+    },
+    {
+      "label": "v95-plans",
+      "sha256": "9cf9e6fb2482fc2b94618807b4a6acd058fef84a35986906dad3f538d897e9cd",
+      "file": "plugins/automations/test/registry-plan-store.test.ts",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "blob": "f98f08088c06e07ff42a4f972cb69d8c727e1d0a",
+      "counts": {
+        "passed": 15
+      }
+    },
+    {
+      "label": "v95-plan-recovery",
+      "sha256": "46bec267c80be408223e17ae8fd208a90d9cc656e95cae76de24a0955b0b7901",
+      "file": "plugins/automations/test/plan-journal-recovery.test.ts",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "blob": "61e9221d5e2d1c79585ee54639f72921bbcdfdb6",
+      "counts": {
+        "passed": 22
+      }
+    },
+    {
+      "label": "v95-db-sync",
+      "sha256": "cba79fa5d916551d1b863ea4fd366e3d5d61a927aa6a56761f876330090faca5",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "blob": "11f941f853dafe63ee835a9fcd8d1df998130246",
+      "selection": "A 推送，B 拉取",
+      "counts": {
+        "passed": 1,
+        "skipped": 46
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c95-themes",
+      "sha256": "3930cfcd75b1107e363ccdab3f8a739be2c2e71067ad3034760f93c1d64425ad",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "pnpm --config.verify-deps-before-run=false gen:themes",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c95-projection",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "git diff --exit-code -- packages/ui/src/styles/themes.generated.css",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c95-css-class",
+      "sha256": "05348124cd8e2aa6de29e14b0741e431ecbf03186516595d93c499ce467d6c50",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "node scripts/check-css-classes.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c95-ok-css",
+      "sha256": "0f4b11e0c41d3ec0baceea300a60c6ce9e076ebebd23e9d9b784fac4b5f8b842",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "pnpm --config.verify-deps-before-run=false check:ok-css",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c96-css-layers",
+      "sha256": "4a1b68b032bb121a92385029986a011c7559a90011604a9390acb01b876049eb",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "node scripts/check-css-layers.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c96-css-ownership",
+      "sha256": "7ddce0c2bf277f67c92b06c1f014595273806195dc0c6198837abf1a526fca24",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "node scripts/check-css-ownership.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c96-css-duplicates",
+      "sha256": "f93cbab3f775b7cd2b0d128e38d679f823a76148186093347a92647436f693b0",
+      "commit": "c516846b865eac0a28e904673be6f5adfbc49a46",
+      "command": "node scripts/check-css-duplicates.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}
