@@ -57,11 +57,20 @@ test("F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一�
     const task = await call<TaskDto>(desktop, "tasks.create", { title: "Commit Original", body: "原正文" });
     const source = path.join(vault, task.path);
     const moved = path.join(vault, ".huhu/tasks/items", `Commit Renamed--${task.id}.md`);
-    const newText = readFileSync(source, "utf8").replace("原正文", "桌面已保存");
-    const [saved, renamed] = await Promise.all([
-      invoke<{ version: string }>(desktop, "notes.save", {
+    // 任务由任务模块写入。通用笔记保存不能覆盖受保护的任务文件，也不能充当竞争中的一次合法写入。
+    const original = readFileSync(source, "utf8");
+    expect(
+      await invoke(desktop, "notes.save", {
         path: task.path,
-        text: newText,
+        text: original.replace("原正文", "绕过任务保存"),
+        expectedVersion: task.version,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect(readFileSync(source, "utf8")).toBe(original);
+    const [saved, renamed] = await Promise.all([
+      invoke<TaskDto>(desktop, "tasks.update", {
+        id: task.id,
+        patch: { body: "桌面已保存" },
         expectedVersion: task.version,
       }),
       invoke<TaskDto>(web, "tasks.update", {
@@ -73,18 +82,22 @@ test("F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一�
     expect(Number(saved.ok) + Number(renamed.ok)).toBe(1);
     if (saved.ok) {
       expect(renamed).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-      expect(readFileSync(source, "utf8")).toBe(newText);
+      const bytes = readFileSync(source);
+      expect(bytes.toString("utf8")).toContain("桌面已保存");
+      expect(bytes.toString("utf8")).not.toContain("原正文");
       expect(existsSync(moved)).toBe(false);
-      expect(saved.data.version).toBe(versionOf(Buffer.from(newText)));
+      expect(saved.data.version).toBe(versionOf(bytes));
       expect(await invoke(web, "tasks.read", { id: task.id })).toMatchObject({
         ok: true,
-        data: { path: task.path, version: saved.data.version },
+        data: { id: task.id, title: task.title, path: task.path, version: saved.data.version, body: "桌面已保存" },
       });
     } else if (renamed.ok) {
       expect(["NOT_FOUND", "VERSION_CONFLICT"]).toContain(saved.error.code);
       expect(existsSync(source)).toBe(false);
       expect(renamed.data.version).toBe(versionOf(readFileSync(moved)));
       expect(await call(desktop, "tasks.read", { id: task.id })).toMatchObject({
+        id: task.id,
+        title: "Commit Renamed",
         path: renamed.data.path,
         version: renamed.data.version,
         body: task.body,

@@ -37,12 +37,18 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     const day = detail.locator('[data-segment="day"]').first();
     await day.focus();
     await page.keyboard.type("13");
-    await detail.getByRole("button", { name: "保存调整" }).press("Enter");
+    const save = detail.getByRole("button", { name: "保存调整" });
+    await save.press("Enter");
     await expect
       .poll(async () => (await call<PlanRef>(page, "automations.plans.read", { planId: plan.planId })).revision)
       .not.toBe(plan.revision);
+    // 引擎修订已改变时，抽屉可能还在等待保存回执。等表单解除写入锁、草稿清空。
+    await expect(day).toBeEnabled();
+    await expect(day).toHaveAttribute("aria-valuenow", "13");
+    await expect(save).toBeDisabled();
     await detail.getByRole("heading", { level: 2 }).focus();
     await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
     await expect(row).toBeFocused();
     await filterTrigger.press("Enter");
     await expect(management).toHaveValue("user");
@@ -83,7 +89,17 @@ test("全固定与混合修改反馈保留原计划修订", async () => {
     await directory.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row").click();
     const panel = directory.getByTestId("rule-detail");
     await expect(panel.getByRole("heading", { name: "可以调整" })).toBeVisible();
-    await expect(panel.getByRole("heading", { name: "由模块固定" })).toBeVisible();
+    const fixed = panel.getByRole("button", { name: "固定条件", exact: true });
+    const checkFixed = async () => {
+      await expect(fixed).toBeVisible();
+      if ((await fixed.getAttribute("aria-expanded")) === "false") await fixed.press("Enter");
+      await expect(fixed).toHaveAttribute("aria-expanded", "true");
+      await expect(panel.getByText("创建计划时已绑定来源模块。", { exact: true })).toBeVisible();
+      await expect(panel.getByText("创建计划时已选定目标。", { exact: true })).toBeVisible();
+    };
+    await expect(fixed).toHaveAttribute("aria-expanded", "false");
+    await checkFixed();
+    await expect(panel.locator("dd").filter({ hasText: "创建计划时已选定目标。" })).toContainText(task.title);
     expect(
       await call(page, "automations.plans.update", {
         planId: plan.planId,
@@ -101,7 +117,7 @@ test("全固定与混合修改反馈保留原计划修订", async () => {
     });
     await call(page, "plugins.setEnabled", { id: "tasks", enabled: false });
     await expect(panel.getByRole("status")).toContainText("来源插件未启用");
-    await expect(panel.getByRole("heading", { name: "由模块固定" })).toBeVisible();
+    await checkFixed();
     await expect(panel.getByRole("button", { name: "保存调整" })).toHaveCount(0);
   } finally {
     await close();
