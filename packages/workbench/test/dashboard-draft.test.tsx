@@ -6,6 +6,7 @@ import { CrossfadeSwitch } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ContributionRegistry, createUiStore } from "../src/index.js";
+import { checkExitParticipants } from "../src/state/exit-participants.js";
 
 const fixture = vi.hoisted(() => ({
   call: vi.fn(),
@@ -139,6 +140,93 @@ test("保存失败保留当前草稿并提示可重试；重试只提交当前�
   expect(fixture.setQueryData).toHaveBeenCalledWith(expect.anything(), view(saved));
 });
 
+test("修订冲突后继续编辑仍须对照，失权时不能回填旧对照，恢复后按选定修订提交新稿", async () => {
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  fixture.call.mockRejectedValueOnce(new CapabilityError("VERSION_CONFLICT", "布局已更改"));
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  await act(async () => api.update(reorder(original, movedAgain)));
+  expect(api.notice?.action).toBe("compare");
+  expect(api.canSave).toBe(false);
+  expect(ids(api.draft!.board)).toEqual(movedAgain);
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  expect(fixture.call).toHaveBeenCalledTimes(1);
+
+  const peer = view({ ...original, revision: "peer" });
+  fixture.call.mockResolvedValueOnce(peer);
+  await act(async () => api.checkLatest());
+  expect(api.latest).toEqual(peer);
+  const edited = api.draft!;
+  fixture.view = { ...peer, writable: false };
+  await act(async () => root.render(<Probe />));
+  await act(async () => api.resolveCompare(false));
+  await act(async () => api.resolveCompare(true));
+  expect(api.draft).toBe(edited);
+  expect(fixture.setQueryData).not.toHaveBeenCalled();
+
+  await act(async () => api.closeCompare());
+  fixture.view = peer;
+  await act(async () => root.render(<Probe />));
+  fixture.call.mockResolvedValueOnce(peer);
+  await act(async () => api.checkLatest());
+  await act(async () => api.resolveCompare(false));
+  expect(api.draft!.requestId).not.toBe(edited.requestId);
+  expect(api.canSave).toBe(true);
+  fixture.call.mockResolvedValueOnce(view({ ...edited.board, revision: "saved" }));
+  await act(async () => {
+    expect(await api.save()).toBe(true);
+  });
+  expect(fixture.call).toHaveBeenCalledTimes(4);
+  expect(fixture.call.mock.calls[3]?.[1]).toMatchObject({ baseRevision: "peer", layout: edited.board.layout });
+  expect(api.draft).toBeUndefined();
+});
+
+test("未读到本库布局时保留草稿，不能修改或提交", async () => {
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  const previous = api;
+  const draft = api.draft;
+  for (const snapshot of [undefined, { ...view(original), vaultId: "other" }]) {
+    fixture.view = snapshot;
+    await act(async () => root.render(<Probe />));
+    await act(async () => previous.update(reorder(original, movedAgain)));
+    await act(async () => {
+      expect(await previous.save()).toBe(false);
+      expect(await api.save()).toBe(false);
+    });
+    expect(api.draft).toBe(draft);
+    expect(api.notice?.text).toContain("草稿仍在");
+    expect(fixture.call).not.toHaveBeenCalled();
+  }
+});
+
+test("核实到原操作失败且原件已更新时，保留草稿并先对照，不按旧修订重试", async () => {
+  mode = () => "durable";
+  await act(async () => root.render(<Probe />));
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  fixture.call.mockRejectedValueOnce(new Error("请求中断"));
+  await act(async () => void (await api.save()));
+  engine.readOperation.mockResolvedValueOnce({
+    operationId: "failed",
+    state: "failed",
+    capability: "home.dashboard.update",
+    result: { ok: false },
+  });
+  fixture.call.mockResolvedValueOnce(view({ ...original, revision: "peer" }));
+  await act(async () => api.checkLatest());
+  expect(api.notice?.action).toBe("compare");
+  expect(ids(api.draft!.board)).toEqual(moved);
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+});
+
 test("保存成功后重开编辑，按实例 ID 读回相同顺序与位置", async () => {
   await act(async () => api.start());
   await act(async () => api.update(reorder(api.draft!.board, moved)));
@@ -177,6 +265,8 @@ test("发现标志缺失禁写，未受理的意图必须原键显式重试，�
   await act(async () => api.start());
   await act(async () => api.update(reorder(original, moved)));
   const id = api.draft!.requestId;
+  expect(api.canSave).toBe(false);
+  expect(api.notice?.text).toContain("写入权限");
   await act(async () => {
     expect(await api.save()).toBe(false);
   });
@@ -516,6 +606,7 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(button(dialog(), "复制卡片")).toBeUndefined();
     await click(button(dialog(), "完成"));
     await open(task.instanceId);
+    await rename("撤权前草稿");
     const revokedConfig = configure!;
     allowed = false;
     await draw();
@@ -537,11 +628,35 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(readOnlyDialog.open).toBe(false);
     expect(readOnlyDialog.isConnected).toBe(false);
     expect(container.querySelector('dialog[data-testid="home-dashboard-card-settings"]')).toBeNull();
+    const save = () => container.querySelector<HTMLButtonElement>('[data-testid="home-dashboard-save"]')!;
+    expect(save().disabled).toBe(true);
+    expect(button(container, "取消编辑").disabled).toBe(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("草稿仍在");
+    await act(async () => {
+      expect(await api.save()).toBe(false);
+    });
+    let closing!: Promise<boolean>;
+    await act(async () => {
+      closing = checkExitParticipants({
+        reason: "window",
+        signal: new AbortController().signal,
+        waitForUser: (decision) => decision,
+      });
+    });
+    const leave = container.querySelector<HTMLButtonElement>('[data-testid="home-dashboard-save-leave"]')!;
+    expect(leave.disabled).toBe(true);
+    expect(leave.closest("dialog")?.textContent).toContain("草稿仍在");
+    expect(button(container, "放弃并离开").disabled).toBe(false);
+    await click(button(container, "继续编辑"));
+    expect(await closing).toBe(false);
+    expect(api.draft).toBe(beforeRevoked);
     expect(fixture.call).not.toHaveBeenCalled();
     writable = true;
     fixture.view = { ...view(startBoard), writable };
     await draw();
+    expect(save().disabled).toBe(false);
     await open(task.instanceId);
+    expect(input().value).toBe("撤权前草稿");
     await rename("已保存的标题");
     await click(button(dialog(), "增大宽度"));
     await click(button(dialog(), "完成"));

@@ -111,7 +111,7 @@ export function Dashboard({
     setCardSettings(undefined);
     setFeedback("");
   }, [active, state]);
-  const locked = state.locked;
+  const locked = state.editLocked;
   const board = state.draft?.board ?? view?.board;
   const recovery = useRetainedValue(state.recovery);
   const byId = new Map(board?.instances.map((item) => [item.instanceId, item]));
@@ -124,11 +124,10 @@ export function Dashboard({
     settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null,
   );
   const settingsDefinition = settingsCard && definitions.get(settingsCard.widgetType);
-  const settingsLocked = locked || view?.writable !== true;
   const settingsCanCopy = Boolean(
     settingsCard && settingsDefinition?.maxInstances === null && allowed(settingsCard.widgetType),
   );
-  const settingsCanEdit = settingsOpen && !settingsLocked;
+  const settingsCanEdit = settingsOpen && !locked;
   const changeSettingsInstance = (patch: Partial<Instance>) => {
     if (settingsCanEdit && settingsCard) changeInstance(settingsCard.instanceId, patch);
   };
@@ -165,7 +164,7 @@ export function Dashboard({
   function resolveSettingsFocus() {
     const root = containerRef.current;
     const id = removedSettingsFocus.current;
-    if (!root || (id === undefined && !settingsLocked)) return null;
+    if (!root || (id === undefined && !locked)) return null;
     if (id) {
       const adjacent = [...root.querySelectorAll<HTMLElement>("[data-instance-id]")].find(
         (tile) => tile.dataset["instanceId"] === id,
@@ -253,7 +252,7 @@ export function Dashboard({
     insert({ instanceId, widgetType, config: definition.defaultConfig, hidden: false }, definition.defaultSize);
   }
   function openCatalog() {
-    if (locked || !definitionsReady || !view?.writable) return;
+    if (locked || !definitionsReady || !state.writable) return;
     if (!editing) state.start();
     setAddOpen(true);
   }
@@ -316,12 +315,12 @@ export function Dashboard({
               icon={Plus}
               data-testid="home-dashboard-add"
               onClick={openCatalog}
-              disabled={locked || !definitionsReady || !view?.writable}
+              disabled={locked || !definitionsReady}
             >
               添加卡片
             </Button>
             {view?.source === "stored" ? (
-              <Button onClick={() => void state.saveBackup()} disabled={locked}>
+              <Button onClick={() => void state.saveBackup()} disabled={state.locked}>
                 备份布局
               </Button>
             ) : null}
@@ -332,14 +331,14 @@ export function Dashboard({
               恢复默认布局
             </Button>
             <span className="hu-flex-fill" />
-            <Button data-testid="home-dashboard-cancel" onClick={state.cancel} disabled={locked && !state.retry}>
+            <Button data-testid="home-dashboard-cancel" onClick={state.cancel} disabled={state.locked && !state.retry}>
               取消编辑
             </Button>
             <Button
               variant="primary"
               data-testid="home-dashboard-save"
               onClick={() => void state.save()}
-              disabled={state.busy || (locked && !state.retry) || !state.dirty}
+              disabled={!state.canSave}
             >
               保存布局
             </Button>
@@ -418,7 +417,7 @@ export function Dashboard({
                   controlSize="micro"
                   icon={SlidersHorizontal}
                   data-dashboard-settings-trigger=""
-                  disabled={settingsLocked}
+                  disabled={locked}
                   label={`设置 ${name}`}
                   onClick={() => openCardSettings(p.instanceId)}
                 />
@@ -456,7 +455,7 @@ export function Dashboard({
           <p className="hu-hint-text">
             首页尚未显示任何卡片。{view.writable && !definitionsReady && "小组件目录尚未就绪，暂时无法编辑。"}
           </p>
-          {view.writable && !editing ? (
+          {state.writable && !editing ? (
             <Button onClick={openCatalog} disabled={locked || !definitionsReady}>
               添加首个小组件
             </Button>

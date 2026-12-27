@@ -40,7 +40,7 @@ export function DashboardLayoutDialogs({
 }) {
   const view = state.snapshot.data;
   const editing = state.draft !== undefined;
-  const locked = state.locked;
+  const locked = state.editLocked;
   const restoring = recovery?.intent.action === "restore";
   const list = (current: DashboardBoard) => {
     const instances = new Map(current.instances.map((item) => [item.instanceId, item]));
@@ -87,7 +87,7 @@ export function DashboardLayoutDialogs({
             <Button
               variant="primary"
               loading={state.busy}
-              disabled={!state.recovery?.preview.writable}
+              disabled={locked || !state.recovery?.preview.writable}
               onClick={state.confirmRecovery}
             >
               {restoring ? "确认恢复" : "确认修复"}
@@ -99,11 +99,13 @@ export function DashboardLayoutDialogs({
         {recovery ? (
           <>
             <p>
-              {recovery.preview.writable
-                ? restoring
-                  ? "确认后会保存这份布局，并替换当前布局草稿。"
-                  : "确认后将另存布局原件，再保存以下调整。"
-                : "当前资料库为只读，可以查看预计布局。"}
+              {editing && !state.writable
+                ? state.saveBlock
+                : recovery.preview.writable
+                  ? restoring
+                    ? "确认后会保存这份布局，并替换当前布局草稿。"
+                    : "确认后将另存布局原件，再保存以下调整。"
+                  : "当前资料库为只读，可以查看预计布局。"}
             </p>
             {recovery.preview.changes.length ? (
               <ul>
@@ -154,10 +156,12 @@ export function DashboardLayoutDialogs({
         actions={
           <>
             <Button onClick={state.closeCompare}>返回草稿</Button>
-            <Button onClick={() => state.resolveCompare(true)}>采用最新布局</Button>
+            <Button disabled={!state.writable} onClick={() => state.resolveCompare(true)}>
+              采用最新布局
+            </Button>
             <Button
               variant="primary"
-              disabled={state.locked || !state.latest?.writable}
+              disabled={locked || !state.latest?.writable}
               onClick={() => state.resolveCompare(false)}
             >
               以此版本为基准保留草稿
@@ -165,6 +169,7 @@ export function DashboardLayoutDialogs({
           </>
         }
       >
+        {state.latest && !state.writable && <p role="status">{state.saveBlock}</p>}
         {state.latest && state.draft ? (
           <div className="hu-dashboard-compare">
             <section>
@@ -192,7 +197,7 @@ export function DashboardLayoutDialogs({
             </Button>
             <Button
               variant="primary"
-              disabled={state.busy}
+              disabled={!state.canSave}
               data-testid="home-dashboard-save-leave"
               onClick={() => void state.chooseLeave("save")}
             >
@@ -201,7 +206,7 @@ export function DashboardLayoutDialogs({
           </>
         }
       >
-        <p>{state.busy ? "正在保存布局…" : "当前资料库的布局还未保存。"}</p>
+        <p>{state.busy ? "正在保存布局…" : (state.saveBlock ?? "当前资料库的布局还未保存。")}</p>
       </Dialog>
     </>
   );

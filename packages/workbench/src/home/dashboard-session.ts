@@ -36,6 +36,31 @@ type Edit = {
 };
 type Snapshot = Edit & { generation: number; checking: boolean };
 
+export type ModeProvider = () => "ordinary" | "durable" | undefined;
+
+// Both a new save and a retry must have a current grant. A retry also keeps
+// the original transport, including the intent key, across rediscovery.
+export function saveMode(provider: ModeProvider | undefined, write?: WriteCheck) {
+  const mode = provider ? provider() : "ordinary";
+  if (write && (write.capability !== updateCapability || !!write.intentKey !== (mode === "durable"))) return;
+  return mode;
+}
+
+export function dashboardAccess(edit: Snapshot, busy: boolean, writable: boolean, mode?: ModeProvider) {
+  const { phase, draft, write, checking } = edit;
+  const dirty = !!draft && !matchLayout(draft.base, draft.board);
+  const retry = phase === "retry" && !busy;
+  const locked = busy || checking || !!write;
+  const editLocked = locked || (!!draft && !writable);
+  const unauthorized = !!draft && (!locked || retry) && (!writable || !saveMode(mode, write));
+  const canSave = dirty && (!locked || retry) && !unauthorized && phase !== "conflict";
+  return { dirty, retry, locked, editLocked, unauthorized, canSave };
+}
+
+export function retainDraft(draft: Draft | undefined, conflict: boolean): Edit {
+  return draft ? { draft, ...(conflict && { phase: "conflict" as const }) } : {};
+}
+
 export function uncertain(error: unknown) {
   return (
     !(error instanceof CapabilityError) ||
