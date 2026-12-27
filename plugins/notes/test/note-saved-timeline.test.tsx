@@ -6,7 +6,7 @@ import { NoteInspector, type InspectorTab } from "../src/ui/NoteInspector.js";
 
 type Query = { data?: unknown; isSuccess?: boolean; isFetching?: boolean; isError?: boolean };
 const { query, called, retry, requestOpenTask, project } = vi.hoisted(() => ({
-  project: { vaultId: "fixture", connectionGeneration: 1, call: vi.fn() },
+  project: { vaultId: "fixture", connectionGeneration: 1, call: vi.fn(), onSessionObservation: vi.fn(() => vi.fn()) },
   query: new Map<string, Query>(),
   called: [] as { name: string; input: unknown }[],
   retry: vi.fn(),
@@ -74,6 +74,7 @@ function view(path = first, open = true, tab: InspectorTab = "history" as Inspec
 }
 beforeEach(() => {
   query.clear();
+  project.onSessionObservation.mockClear();
   project.call.mockReset().mockResolvedValue({
     kind: "document-commits",
     state: "not-repository",
@@ -105,6 +106,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  for (const { value: unsubscribe } of project.onSessionObservation.mock.results)
+    expect(unsubscribe).toHaveBeenCalledOnce();
 });
 
 test("Notes 只在当前文档历史分区打开时读取版本元数据，查看不提交编辑且显式转交选中版本", () => {
@@ -114,7 +117,9 @@ test("Notes 只在当前文档历史分区打开时读取版本元数据，查�
   editor.setSelectionRange(2, 6);
   expect(screen.getByRole("tab", { name: "历史" })).toBeTruthy();
   expect(historyQueries()).toEqual([]);
+  expect(project.onSessionObservation).not.toHaveBeenCalled();
   root.rerender(view());
+  expect(project.onSessionObservation).toHaveBeenCalledOnce();
   const timeline = screen.getByTestId("note-saved-timeline");
   expect(historyQueries().length).toBeGreaterThan(0);
   expect(historyQueries().every(({ input }) => JSON.stringify(input) === JSON.stringify({ path: first }))).toBe(true);
@@ -160,6 +165,8 @@ test("切换当前文件、关闭详情或停放 Notes 后不保留其他文件�
   expect(screen.getByTestId("note-saved-timeline").textContent).toContain("此文件暂无 HUHU 保存版本");
   called.length = 0;
   root.rerender(view(second, false));
+  for (const { value: unsubscribe } of project.onSessionObservation.mock.results)
+    expect(unsubscribe).toHaveBeenCalledOnce();
   expect(screen.queryByTestId("note-saved-timeline")).toBeNull();
   expect(historyQueries()).toEqual([]);
   root.rerender(view(second, true, "history" as InspectorTab, false));
