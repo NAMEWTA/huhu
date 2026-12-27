@@ -1,5 +1,7 @@
 import axe from "axe-core";
 import { expect, test, type Page } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 
@@ -86,8 +88,11 @@ test("axe：顶栏搜索与速记对话框", async () => {
     ).toBeFocused();
     expect(await violations(page)).toEqual([]);
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令" })).toBeFocused();
     await page.keyboard.press("ControlOrMeta+Shift+N");
-    await expect(page.getByTestId("quick-new-note").getByLabel("笔记名称")).toBeFocused();
+    const quickNote = page.getByTestId("quick-new-note");
+    await expect(quickNote.getByLabel("笔记名称")).toBeFocused();
+    await expect(quickNote.getByLabel("笔记模板")).toHaveValue("quick-note");
     expect(await violations(page)).toEqual([]);
   } finally {
     await close();
@@ -128,7 +133,12 @@ test("键盘：不碰鼠标新建笔记、新建任务并用空格勾选", async
     await expect(status).toHaveCount(0, { timeout: 10_000 });
     await page.getByTestId("task-nav-completed").press("Enter");
     await expect(status).toHaveAttribute("data-status", "completed");
-    await expect.poll(async () => (await import("node:fs")).readdirSync(`${vault}/Tasks`).length).toBe(1);
+    const directory = path.join(vault, ".huhu/tasks/items");
+    const files = readdirSync(directory);
+    expect(files).toHaveLength(1);
+    const saved = readFileSync(path.join(directory, files[0]!), "utf8");
+    expect(saved).toContain("键盘任务");
+    expect(saved).toContain("status: completed");
   } finally {
     await close();
   }
