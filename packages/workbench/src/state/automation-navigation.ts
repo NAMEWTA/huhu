@@ -7,6 +7,20 @@ export function createPlanIntentId(): string {
   return randomUuidV4();
 }
 
+const planKeys = ["automation-vault", "automation-plan"] as const;
+const occurrenceKeys = ["occurrence-vault", "occurrence-plan", "occurrence-id"] as const;
+export const automationParams = [...planKeys, ...occurrenceKeys];
+
+/** 仅在桌面已离开模块或确认换库时撤下地址。保留页签自己的选择，不触发详情关闭。 */
+export function clearDesktopAutomationLinks(keepVaultId?: string): void {
+  const url = new URL(window.location.href);
+  for (const keys of [planKeys, occurrenceKeys]) {
+    if (keepVaultId && url.searchParams.get(keys[0]) === keepVaultId) continue;
+    for (const name of keys) url.searchParams.delete(name);
+  }
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+}
+
 export function readAutomationPlanLink(vaultId: string): string | null {
   const params = new URLSearchParams(window.location.search);
   return params.get("automation-vault") === vaultId ? params.get("automation-plan") : null;

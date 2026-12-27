@@ -1409,6 +1409,13 @@ test("保留挂载的自动化中心由来源账本再次打开同一计划时�
   expect(heading()).toBe(retainedHeading);
   expect(heading()?.textContent).toContain("晨间提醒");
   expect(document.activeElement).toBe(heading());
+  // 已经挂载的页面还要消费来自其他模块的新计划，而非沿用上次的详情。
+  await render(false);
+  writeAutomationPlanLink("vault-auto", "plan-2");
+  await render(true);
+  expect(heading()?.textContent).toContain("周报整理");
+  expect(new URL(location.href).searchParams.get("automation-plan")).toBe("plan-2");
+  expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
   expect(harness.calls).toEqual([]);
 });
 

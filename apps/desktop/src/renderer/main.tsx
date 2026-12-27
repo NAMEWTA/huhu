@@ -3,6 +3,7 @@ import { deferredUi } from "@huhu/ui/deferred";
 import { AccessSkinRetry, startAfterAccessSkin } from "@huhu/workbench-app/access-skin";
 import {
   checkExitParticipants,
+  clearDesktopAutomationLinks,
   runFlushers,
   LaunchPage,
   WindowTitleBar,
@@ -197,6 +198,10 @@ function DesktopRoot() {
   const [vault, setVault] = useState<VaultHostState | "loading" | "failed">("loading");
   useEffect(connectWindowExit, []);
   useEffect(subscribeWindowChromeColors, []);
+  function changeVault(next: VaultHostState) {
+    clearDesktopAutomationLinks();
+    setVault(next);
+  }
   function readVault() {
     setVault("loading");
     return window.huhuHost.vault.state().then(setVault, () => setVault("failed"));
@@ -219,8 +224,8 @@ function DesktopRoot() {
       </div>
     );
   }
-  if (vault.path === null) return <LaunchPage state={vault} onOpened={setVault} />;
-  return <DesktopApp key={vault.path} vaultPath={vault.path} onVaultChange={setVault} />;
+  if (vault.path === null) return <LaunchPage state={vault} onOpened={changeVault} />;
+  return <DesktopApp key={vault.path} vaultPath={vault.path} onVaultChange={changeVault} />;
 }
 
 const root = createRoot(document.getElementById("root")!);

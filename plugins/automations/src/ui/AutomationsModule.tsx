@@ -11,6 +11,7 @@ import {
   readAutomationOccurrenceLink,
   useEngine,
   writeAutomationOccurrenceLink,
+  writeAutomationPlanLink,
   type ModuleProps,
 } from "@huhu/workbench";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -79,6 +80,25 @@ function AutomationCenter({
     setView("plans");
   };
   const clearPlanRequest = useCallback(() => setRequestedPlan(null), []);
+  const wasActive = useRef(hostActive);
+  useLayoutEffect(() => {
+    const entering = hostActive && !wasActive.current;
+    wasActive.current = hostActive;
+    if (browser || !hostActive) return;
+    const incoming = readAutomationPlanLink(vaultId);
+    if (entering && !readAutomationOccurrenceLink(vaultId)) {
+      // 来源模块先写链接再激活页签。新目标优先于保留在旧页签里的选择。
+      if (incoming && (incoming !== plan || view !== "plans" || occurrence)) {
+        setOccurrence(null);
+        setPlan(incoming);
+        setView("plans");
+        return;
+      }
+      if (occurrence) writeAutomationOccurrenceLink(vaultId, occurrence);
+    }
+    const shown = view === "plans" && !occurrence ? plan : null;
+    if (incoming !== shown) writeAutomationPlanLink(vaultId, shown);
+  }, [browser, hostActive, occurrence, plan, vaultId, view]);
 
   useEffect(() => {
     const sync = () => setOccurrence(readAutomationOccurrenceLink(vaultId));
