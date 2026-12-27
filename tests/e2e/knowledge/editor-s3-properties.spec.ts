@@ -1,20 +1,22 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { holdBridgeTimers } from "./session-slow-bridge.js";
 
 // S3 / C01–C05：OK 属性面板接入笔记顶部；属性与正文共用同一缓冲、同一文件；未触碰的 YAML 原样保留。
 
 async function gotoNotes(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-  await page.getByRole("button", { name: "知识库" }).first().click();
+  await openModuleFromDrawer(page, "知识库");
   await expect(page.getByTestId("notes-module")).toBeVisible();
   await treeSettled(page); // 树在文件事件合并后会重新列举；稳定后再点
 }
 
 const prose = (page: Page) => page.getByTestId("markdown-editor").locator(".ProseMirror").first();
+const titleInput = (panel: Locator) => panel.getByRole("textbox", { name: "title 的值", exact: true });
 
 test("S3：属性显示、只改属性不丢正文与其它键、改正文保留 frontmatter、未保存正文时改属性落同一文件", async () => {
   const { page, vault, close } = await openApp();
@@ -62,7 +64,7 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
 
     const read = () => readFileSync(file, "utf8");
     const saveState = page.getByTestId("save-state");
-    const title = panel.locator("textarea, input[type=text], input:not([type])").first();
+    const title = titleInput(panel);
 
     // 等待本次修改的实际文件内容，保存状态可能还在显示上一份已保存快照。
     const afterProperty = original.replace("title: 标题甲", "title: 标题乙");
@@ -115,22 +117,29 @@ test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入",
     await treeItem(page, "属性.md").click();
     const editor = prose(page);
     await expect(editor).toContainText("正文");
+    const title = titleInput(await openNoteProperties(page));
+    await expect(title).toHaveValue("原题");
     await editor.click();
+    await expect(editor).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     const source = await holdBridgeTimers(editor);
     await page.keyboard.insertText("首笔");
     const first = original.replace("正文", "正文首笔");
+    // Y.Text 同步交付时也会在桥的调用栈内安排自动保存。显式保存首笔，末字与属性仍由自动保存交付。
+    await expect.poll(source).toBe(first);
+    await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(read, { timeout: 10_000 }).toBe(first);
+    await expect(page.getByTestId("save-state")).toHaveText("已保存");
 
     await page.keyboard.insertText("末字");
     await expect(editor).toContainText("正文首笔末字");
     expect(await source()).toBe(first);
     expect(read()).toBe(first);
-    const title = (await openNoteProperties(page)).locator("textarea, input[type=text], input:not([type])").first();
     await title.fill("新题");
     await title.blur();
     const final = first.replace("title: 原题", "title: 新题").replace("首笔", "首笔末字");
     await expect.poll(read, { timeout: 10_000 }).toBe(final);
+    expect(await source()).toBe(final);
     await expect(page.getByTestId("save-state")).toHaveText("已保存");
   } finally {
     await close();
@@ -144,7 +153,7 @@ test("C04：先编辑未保存的属性，再写正文，一次保存包含两�
   try {
     writeFileSync(file, original);
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-    await page.getByRole("button", { name: "设置", exact: true }).first().click();
+    await openModuleFromDrawer(page, "设置");
     await page.getByTestId("settings-nav-editor").click();
     const autosave = page.getByRole("switch", { name: "自动保存" });
     await autosave.click();
@@ -153,7 +162,7 @@ test("C04：先编辑未保存的属性，再写正文，一次保存包含两�
     await treeItem(page, "逆序属性.md").click();
     const editor = prose(page);
     await expect(editor).toContainText("正文");
-    const title = (await openNoteProperties(page)).locator("textarea, input[type=text], input:not([type])").first();
+    const title = titleInput(await openNoteProperties(page));
     await title.fill("新题");
     await editor.click(); // blur 交付属性，立即继续编辑正文
     await page.keyboard.press("ControlOrMeta+End");
@@ -233,9 +242,6 @@ test("H04 页面图标和封面通过 Vault 媒体路径显示本地图片", asy
     await close();
   }
 });
-
-const titleInput = (panel: ReturnType<Page["getByTestId"]>) =>
-  panel.locator("textarea, input[type=text], input:not([type])").first();
 
 for (const [name, bom, eol] of [
   ["BOM", "\uFEFF", "\n"],
