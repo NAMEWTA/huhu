@@ -193,12 +193,16 @@ export class UncertainLog extends HuhuError {
 // The random draft is never a recovery input, even if its bytes are complete.
 export class Journal {
   compensating = false;
+  private readonly creationBatch: boolean;
+  private publishedCreation?: number;
   private readonly tracked = new Map<string, () => void>();
   constructor(
     readonly scope: OperationScope,
     private readonly file: string,
     public record: OpRecord,
-  ) {}
+  ) {
+    this.creationBatch = record.steps.length > 1 && record.steps.every(created);
+  }
 
   check() {
     if (this.compensating) this.scope.compensate();
@@ -232,12 +236,35 @@ export class Journal {
     }
   }
 
+  confirm(index: number, hooks: OperationHooks) {
+    const accepted = this.record.steps[index]!.phase === "accepted";
+    // For independent creates, the durable accepted record already proves how
+    // to undo publication. Fold the acknowledgement into the next stage's
+    // registration or the final commit. Observers still see a durable step.
+    if (
+      this.creationBatch &&
+      accepted &&
+      !hooks.afterStep &&
+      !hooks.afterPublish &&
+      !hooks.beforeFinalize &&
+      !hooks.retainCommitProof
+    ) {
+      requireEvidence(this.publishedCreation === undefined, "前一项创建确认尚未登记");
+      this.publishedCreation = index;
+    } else this.step(index, { done: true, ...(accepted && { phase: "confirmed" }) });
+  }
+
   step(index: number, patch: Partial<StepRecord>) {
     this.save((next) => Object.assign(next.steps[index]!, patch));
   }
 
   save(change?: (next: OpRecord) => void) {
     const next = structuredClone(this.record);
+    if (this.publishedCreation !== undefined) {
+      const published = next.steps[this.publishedCreation]!;
+      published.done = true;
+      published.phase = "confirmed";
+    }
     change?.(next);
     const bytes = JSON.stringify(next, null, 2);
     const draft = this.file + "." + randomUUID() + ".tmp";
@@ -287,6 +314,7 @@ export class Journal {
       }
       published = true;
       this.record = next;
+      delete this.publishedCreation;
       this.check();
     } catch (error) {
       this.scope.checkLost();
