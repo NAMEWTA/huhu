@@ -97,6 +97,8 @@ jobs:
       # Every independent E2E runner builds its exact native host artefacts; ordinary
       # lint/typecheck/unit tests above execute only once per platform.
       - run: pnpm build
+      # Independent browser journeys read the standalone graph, separate from web/dist.
+      - run: pnpm --filter @huhu/web run build
       - name: Plan the complete ordinary E2E inventory and this whole-file shard
         id: e2e-plan
         run: node scripts/e2e-shards.mjs prepare ${{ matrix.shard }} "${{ runner.temp }}/huhu-e2e-plan"
