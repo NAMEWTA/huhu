@@ -80,13 +80,28 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
       createHash("sha256")
         .update(readFileSync(join(vault, ".git", "index")))
         .digest("hex");
-    const snapshot = () => ({
-      head: git("rev-parse", "HEAD"),
-      refs: git("show-ref"),
-      index: index(),
-      tracked: git("--no-optional-locks", "diff", "--no-ext-diff", "--binary", "HEAD"),
-      draft: readFileSync(join(vault, draft), "utf8"),
-    });
+    const snapshot = () => {
+      const previous = index();
+      // diff refreshes cached stat data after an editor saves the original bytes,
+      // even with optional locks off. The observer must not change the measured file.
+      const tracked = git(
+        "--no-optional-locks",
+        "-c",
+        "diff.autoRefreshIndex=false",
+        "diff",
+        "--no-ext-diff",
+        "--binary",
+        "HEAD",
+      );
+      expect(index()).toBe(previous);
+      return {
+        head: git("rev-parse", "HEAD"),
+        refs: git("show-ref"),
+        index: previous,
+        tracked,
+        draft: readFileSync(join(vault, draft), "utf8"),
+      };
+    };
     const before = snapshot();
     const stagedBlob = git("hash-object", file);
     expect(before.head).toBe(ids.head);
