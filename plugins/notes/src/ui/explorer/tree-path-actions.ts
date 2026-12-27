@@ -1,4 +1,5 @@
-import type { HostFsEntry } from "./filesDeps.js";
+import type { host } from "@huhu/workbench";
+import type { EngineLike, HostFsEntry } from "./filesDeps.js";
 
 const failure = () => new Error("当前所选路径无法完整复制，请重新选择后重试。");
 const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
@@ -22,15 +23,41 @@ export function isAgentsCopyMarker(entry: Pick<HostFsEntry, "path" | "kind" | "a
   );
 }
 
+interface TreeAccess {
+  list(dir: string): Promise<{ entries: HostFsEntry[] }>;
+  allowed(entry: HostFsEntry): boolean;
+  current(): boolean;
+}
+
+export async function prepareTreeCopy(
+  paths: readonly string[],
+  kind: "full" | "relative",
+  options: TreeAccess & { engine: EngineLike; native: ReturnType<typeof host> },
+) {
+  if (!paths.length || !options.current()) throw failure();
+  let local: { root: string; platform: string } | undefined;
+  if (kind === "full") {
+    const { engine, native } = options;
+    if (!native) throw failure();
+    const [location, info, state] = await Promise.all([
+      engine.call<{ root: string }>("vault.location", {}),
+      native.appInfo(),
+      native.vault.state(),
+    ]);
+    if (!state.path || !options.current()) throw failure();
+    local = { root: location.root, platform: info.platform };
+  }
+  // Checking the actual selected parents must remain the final asynchronous read.
+  const selected = await checkedTreePaths(paths, { ...options, allowAgentsCopy: true });
+  return { count: selected.length, text: treePathText(selected, kind, local) };
+}
+
 /** Re-read only the actual parents of the captured selection via the authorized
  * listing. A denied/missing/filtered target rejects the entire batch. Never
  * read file contents or expand/load descendants for copying. */
 export async function checkedTreePaths(
   paths: readonly string[],
-  options: {
-    list(dir: string): Promise<{ entries: HostFsEntry[] }>;
-    allowed(entry: HostFsEntry): boolean;
-    current(): boolean;
+  options: TreeAccess & {
     /** Only the copy path opts into this exact list projection; reveal never does. */
     allowAgentsCopy?: true;
   },

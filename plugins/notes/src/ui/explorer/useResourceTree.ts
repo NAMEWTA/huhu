@@ -14,7 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createFilesDeps, indexedFolderCounts, type ListedDirState, type HostFsEntry } from "./filesDeps.js";
 import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
-import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
+import { checkedTreePaths, isAgentsCopyMarker, prepareTreeCopy } from "./tree-path-actions.js";
 import { treeChange } from "./tree-events.js";
 import { useDirectoryRefresh, useFolderCounts } from "./useDirectoryRefresh.js";
 import { r } from "./i18n.js";
@@ -138,12 +138,19 @@ export function useResourceTree(
   const readableRef = useRef(false);
   readableRef.current = !!prefs && !readFailed;
   const grants = useDiscoveredCapabilities();
+  const has = (name: string) => !grants.isError && grants.data?.some((c) => c.name === name) === true;
+  const relative = has("notes.hidden.get") && has("vault.list");
+  const full = relative && has("vault.location");
+  const copyGrants = useRef<{ relative: object | null; full: object | null }>({ relative: null, full: null });
+  useLayoutEffect(() => {
+    // Discovery may revoke and restore access independently of tree events.
+    // A regrant authorizes new copies only. Relative paths need no local root.
+    const current = copyGrants.current;
+    current.relative = relative ? (current.relative ?? {}) : null;
+    current.full = full ? (current.full ?? {}) : null;
+  }, [relative, full]);
   const mayWrite = (name: string) =>
-    readableRef.current &&
-    !location.isError &&
-    location.data?.readOnly === false &&
-    !grants.isError &&
-    grants.data?.some((c) => c.name === name) === true;
+    readableRef.current && !location.isError && location.data?.readOnly === false && has(name);
   const writeAllowedRef = useRef(false);
   writeAllowedRef.current = mayWrite("notes.hidden.set");
   const writingRules = useRef(false);
@@ -225,7 +232,7 @@ export function useResourceTree(
   const hostPathActions = {
     copyFull: native != null,
     canCopyRestrictedPath: (path: string) => {
-      if (!pathLifetime.current || !readableRef.current) return false;
+      if (!pathLifetime.current || !readableRef.current || !copyGrants.current.relative) return false;
       const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
       const entry = loadedRef.current.get(parent)?.entries.find((item) => item.path === path);
       return (
@@ -238,37 +245,27 @@ export function useResourceTree(
     revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
     copy: async (paths: readonly string[], kind: "full" | "relative") => {
       const life = pathLifetime.current,
+        grant = copyGrants.current[kind],
         epoch = pathEpoch.current,
         vaultId = engine.vaultId;
       const current = () =>
         !!life &&
+        !!grant &&
+        copyGrants.current[kind] === grant &&
+        owner.current === engine &&
+        generation === access.current &&
         readableRef.current &&
         pathLifetime.current === life &&
         pathEpoch.current === epoch &&
         engine.vaultId === vaultId;
       try {
-        if (!paths.length || !current()) throw new Error("选区已失效。");
-        let local: { root: string; platform: string } | undefined;
-        if (kind === "full") {
-          if (!native) throw new Error("当前宿主不能提供完整路径。");
-          const [location, info, state] = await Promise.all([
-            engine.call<{ root: string }>("vault.location", {}),
-            native.appInfo(),
-            native.vault.state(),
-          ]);
-          if (!state.path || !current()) throw new Error("原 Vault 已切换。");
-          local = { root: location.root, platform: info.platform };
-        }
-        // With the native root resolved, make the authoritative selected
-        // parents check the last asynchronous read before clipboard write.
-        const selected = await checkedTreePaths(paths, {
+        const { count, text } = await prepareTreeCopy(paths, kind, {
+          engine,
+          native,
           list: deps.inspectDirectory,
           allowed,
           current,
-          allowAgentsCopy: true,
         });
-        const count = selected.length;
-        const text = treePathText(selected, kind, local);
         if (!current()) throw new Error("原 Vault 已切换。");
         const result = await copyText(
           text,
@@ -283,8 +280,8 @@ export function useResourceTree(
         if (!current()) {
           feedback(
             locale === "en"
-              ? "Paths were copied from the previous vault. Check your clipboard."
-              : "原资料库路径已写入剪贴板，资料库或选区已变化，请核对。",
+              ? "Paths were copied, but the vault, permissions or selection changed. Check your clipboard."
+              : "路径已写入剪贴板，但资料库、权限或选区已变化，请核对。",
             "warning",
           );
           return;

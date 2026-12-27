@@ -14,16 +14,28 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 let emit: (event: { type: string; payload: unknown }) => void;
 let canSetRules = true;
+let withheld: string | undefined;
+let desktop: ReturnType<typeof syntheticHost> | undefined;
+function syntheticHost(copyText = vi.fn()) {
+  return {
+    copyText,
+    appInfo: async () => ({ platform: "linux" }),
+    vault: { state: async () => ({ path: "/fixture" }) },
+  };
+}
+const feedback = vi.fn();
 const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 let rules = initialRules;
 let rulesPending = false;
 const lookup = vi.fn();
 const queries = { getQueryCache: () => ({ find: lookup }) };
 vi.mock("@huhu/workbench", () => ({
-  host: () => null,
+  host: () => desktop ?? null,
   useEngine: () => engine,
   useDiscoveredCapabilities: () => ({
-    data: ["notes.hidden.get", "vault.list", ...(canSetRules ? ["notes.hidden.set"] : [])].map((name) => ({ name })),
+    data: ["notes.hidden.get", "vault.list", "vault.location", ...(canSetRules ? ["notes.hidden.set"] : [])]
+      .filter((name) => name !== withheld)
+      .map((name) => ({ name })),
   }),
   useWorkbenchTimeZone: () => ({ lastKnownZone: "UTC" }),
   queryKey: (...parts: unknown[]) => parts,
@@ -37,7 +49,7 @@ vi.mock("@huhu/workbench", () => ({
 }));
 vi.mock("../src/ui/useKnowledgeLocale.js", () => ({ useKnowledgeEditorLocale: () => "zh-Hans" }));
 
-const engine = { vaultId: "notes-test", call: vi.fn() };
+let engine = { vaultId: "notes-test", call: vi.fn() };
 // Mirror the two independent triggers in the editor host: the listing mounts
 // with a root read, and a positive refresh token broadcasts another refresh.
 const explorerReads: string[] = [];
@@ -82,7 +94,7 @@ const props: ResourceTreeProps = {
 };
 let tree: ReturnType<typeof useResourceTree>;
 function Tree() {
-  tree = useResourceTree(props, engine as unknown as Parameters<typeof useResourceTree>[1], vi.fn());
+  tree = useResourceTree(props, engine as unknown as Parameters<typeof useResourceTree>[1], feedback);
   return null;
 }
 function Harness({ hidden = false, explorer = false }: { hidden?: boolean; explorer?: boolean }) {
@@ -102,6 +114,10 @@ const skill = { name: "SKILL.md", kind: "file", path: ".agents/SKILL.md", protec
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(document.createElement("div"));
+  feedback.mockClear();
+  withheld = undefined;
+  desktop = undefined;
+  engine = { vaultId: "notes-test", call: vi.fn() };
   lookup.mockReset();
   engine.call.mockReset().mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
     entries: dir === ".agents" ? [skill] : [],
@@ -120,6 +136,94 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
+
+test.each(["vault.list", "notes.hidden.get"])("B09 复核目录时 %s 撤销再授予，旧复制不写，新选区可写", async (name) => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const pending = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(pending.promise);
+  const copy = tree.explorer.hostPathActions.copy([skill.path], "relative");
+  expect(engine.call).toHaveBeenCalledOnce();
+  withheld = name;
+  await act(() => root.render(<Harness />));
+  const allowedDuringRevocation = tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path);
+  withheld = undefined;
+  await act(() => root.render(<Harness />));
+  pending.resolve({ entries: [skill] });
+  await copy;
+  expect(writeText).not.toHaveBeenCalled();
+  expect(allowedDuringRevocation).toBe(false);
+  expect(feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("路径未复制"), "error");
+  await tree.explorer.hostPathActions.copy([skill.path], "relative");
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(skill.path);
+  expect(feedback).toHaveBeenLastCalledWith("已复制 1 项相对路径", "success");
+});
+
+test("B09 等待目录回读时切库，不把旧结果写到剪贴板或交给新引擎", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  desktop = syntheticHost();
+  await act(() => root.render(<Harness />));
+  engine.call.mockClear().mockReturnValueOnce(pending.promise);
+  const copy = tree.explorer.hostPathActions.copy([skill.path], "relative");
+  expect(engine.call).toHaveBeenCalledOnce();
+  engine = { vaultId: "other", call: vi.fn() };
+  await act(() => root.render(<Harness key="other" />));
+  pending.resolve({ entries: [skill] });
+  await copy;
+  expect(engine.call).not.toHaveBeenCalled();
+  expect(desktop.copyText).not.toHaveBeenCalled();
+  expect(feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("路径未复制"), "error");
+});
+
+test("B09 读取完整根路径期间丢失位置权限，仅相对路径仍可用", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  desktop = syntheticHost();
+  await act(() => root.render(<Harness />));
+  engine.call.mockClear().mockReturnValueOnce(pending.promise);
+  const copy = tree.explorer.hostPathActions.copy([skill.path], "full");
+  expect(engine.call).toHaveBeenCalledExactlyOnceWith("vault.location", {});
+  withheld = "vault.location";
+  await act(() => root.render(<Harness />));
+  pending.resolve({ root: "/fixture" });
+  await copy;
+  expect(engine.call).toHaveBeenCalledOnce();
+  expect(desktop.copyText).not.toHaveBeenCalled();
+  expect(feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("路径未复制"), "error");
+  await tree.explorer.hostPathActions.copy([skill.path], "relative");
+  expect(desktop.copyText).toHaveBeenCalledExactlyOnceWith(skill.path, { vaultId: "notes-test" });
+  expect(feedback).toHaveBeenLastCalledWith("已复制 1 项相对路径", "success");
+});
+
+test.each(["切库", "权限事件", "目录失权", "剪贴板拒绝"])("B09 写入在途时%s，只反馈真实结果", async (change) => {
+  const writing = Promise.withResolvers<void>();
+  const result = Promise.withResolvers<void>();
+  const copyText = vi.fn(async () => {
+    writing.resolve();
+    await result.promise;
+  });
+  desktop = syntheticHost(copyText);
+  await act(() => root.render(<Harness />));
+  const copy = tree.explorer.hostPathActions.copy([skill.path], "relative");
+  await Promise.race([writing.promise, copy]);
+  expect(copyText).toHaveBeenCalledExactlyOnceWith(skill.path, { vaultId: "notes-test" });
+  expect(feedback).not.toHaveBeenCalled();
+  if (change === "切库") {
+    engine = { vaultId: "other", call: vi.fn() };
+    await act(() => root.render(<Harness key="other" />));
+  } else if (change === "目录失权") {
+    withheld = "vault.list";
+    await act(() => root.render(<Harness />));
+  } else await send("knowledge.policyChanged", {});
+  if (change === "剪贴板拒绝") result.reject(new Error("denied"));
+  else result.resolve();
+  await copy;
+  expect(copyText).toHaveBeenCalledOnce();
+  if (change === "剪贴板拒绝") {
+    expect(feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("路径未复制"), "error");
+  } else {
+    expect(feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("已写入剪贴板"), "warning");
+  }
+});
 
 function activeCatalog() {
   return {
