@@ -81,7 +81,7 @@ export interface HomeWidgetContribution {
   /** 默认顺序，越小越靠前。 */
   order: number;
   component: ComponentType<{
-    onNavigate(moduleId: string): void;
+    onNavigate: NonNullable<ModuleProps["onNavigate"]>;
     config: DashboardBoard["instances"][number]["config"];
   }>;
   configure?: ComponentType<{

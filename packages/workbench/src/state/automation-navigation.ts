@@ -1,4 +1,5 @@
 import { PlanOccurrenceLinkSchema, type PlanOccurrenceLink, type PlanSource } from "@huhu/contracts";
+import type { ModuleEntryIntent, ModuleProps } from "../contributions.js";
 import { randomUuidV4, type EngineClient } from "../engine-client/client.js";
 import { captureTransientIntentSource } from "./open-request.js";
 export type { PlanOccurrenceLink } from "@huhu/contracts";
@@ -36,6 +37,38 @@ export function writeAutomationPlanLink(vaultId: string, planId: string | null):
     url.searchParams.delete("automation-vault");
   }
   window.history.replaceState(window.history.state, "", url);
+}
+
+/** 等离场与目标准入都通过再写地址，首次渲染与 Web 路由都从这里取得目标计划。 */
+export function automationPlanEntry(vaultId: string, planId: string, active: () => boolean): ModuleEntryIntent {
+  let delivered = false;
+  const isCurrent = () => !delivered && active();
+  return {
+    isCurrent,
+    beforeEnter() {
+      if (!isCurrent()) return;
+      delivered = true;
+      writeAutomationPlanLink(vaultId, planId);
+    },
+  };
+}
+
+export function navigateToAutomationPlan(
+  owner: EngineClient,
+  planId: string,
+  onNavigate: NonNullable<ModuleProps["onNavigate"]>,
+): void {
+  const { vaultId, connectionGeneration } = owner;
+  const source = captureTransientIntentSource(owner, "automations");
+  onNavigate(
+    "automations",
+    undefined,
+    automationPlanEntry(
+      vaultId,
+      planId,
+      () => owner.vaultId === vaultId && owner.connectionGeneration === connectionGeneration && source.canDeliver(),
+    ),
+  );
 }
 
 export const AUTOMATION_OCCURRENCE_NAVIGATION = "huhu:automation-occurrence-navigation";

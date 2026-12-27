@@ -11,7 +11,6 @@ import {
   useEngine,
   useEngineEvents,
   useQueryClient,
-  writeAutomationPlanLink,
 } from "@huhu/workbench";
 import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -92,7 +91,7 @@ export function KnowledgeWiki({
   project: string;
   setProject(value: string): void;
   open(path: string, locate?: string): void;
-  openAutomations?(): void;
+  openAutomations?(planId: string): void;
 }) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
@@ -413,14 +412,7 @@ export function KnowledgeWiki({
                   </Button>
                 )}
                 {plan.data?.plan && openAutomations && (
-                  <Button
-                    onClick={() => {
-                      writeAutomationPlanLink(engine.vaultId, plan.data!.plan!.planId);
-                      openAutomations();
-                    }}
-                  >
-                    在自动化中心查看运行和费用
-                  </Button>
+                  <Button onClick={() => openAutomations(plan.data!.plan!.planId)}>在自动化中心查看运行和费用</Button>
                 )}
               </div>
               {buildRows.length > 0 && (

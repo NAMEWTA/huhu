@@ -39,7 +39,7 @@ import { useDashboard } from "./useDashboard.js";
 import { HomeTaskCardContext } from "./widget-context.js";
 
 type Instance = DashboardBoard["instances"][number];
-type Navigate = (id: string) => void;
+type Navigate = NonNullable<ModuleProps["onNavigate"]>;
 type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry } & Pick<ModuleProps, "registerProtection">;
 
 export function HomeModule(props: HomeProps) {
@@ -156,8 +156,8 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
     if (available.isError) return "暂时无法读取可用能力";
     return "当前连接没有卡片所需的读取权限";
   };
-  const navigate: Navigate = (id) => {
-    void ui.getState().openModule(id);
+  const navigate: Navigate = (id, _section, entry) => {
+    void ui.getState().openModule(id, entry);
   };
 
   function renderWidget(instance: Instance) {

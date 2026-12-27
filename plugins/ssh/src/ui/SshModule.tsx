@@ -9,7 +9,7 @@ import {
   useEngine,
   useEngineEvents,
   useQueryClient,
-  writeAutomationPlanLink,
+  navigateToAutomationPlan,
   type ModuleProps,
 } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -541,8 +541,7 @@ function useSshModuleModel({ onNavigate, active = true }: Pick<ModuleProps, "onN
   const forwardPlan =
     desktop && onNavigate
       ? (id: string) => {
-          writeAutomationPlanLink(engine.vaultId, id);
-          onNavigate("automations");
+          navigateToAutomationPlan(engine, id, onNavigate);
         }
       : undefined;
 

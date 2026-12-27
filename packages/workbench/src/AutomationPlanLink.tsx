@@ -1,7 +1,7 @@
 import { Button } from "@huhu/ui";
 import { useModuleIcons, type ModuleProps } from "./contributions.js";
 import { useEngine } from "./engine-client/react.js";
-import { writeAutomationPlanLink } from "./state/automation-navigation.js";
+import { navigateToAutomationPlan } from "./state/automation-navigation.js";
 
 export function AutomationPlanLink({
   planId,
@@ -12,17 +12,8 @@ export function AutomationPlanLink({
   onNavigate: ModuleProps["onNavigate"];
   label?: string;
 }) {
-  const { vaultId } = useEngine();
+  const engine = useEngine();
   const modules = useModuleIcons();
   if (!onNavigate || !modules.automations) return null;
-  return (
-    <Button
-      onClick={() => {
-        writeAutomationPlanLink(vaultId, planId);
-        onNavigate("automations");
-      }}
-    >
-      {label}
-    </Button>
-  );
+  return <Button onClick={() => navigateToAutomationPlan(engine, planId, onNavigate)}>{label}</Button>;
 }

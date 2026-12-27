@@ -9,7 +9,6 @@ import {
   useEngineEvents,
   useQueryClient,
   useWorkbenchTimeZone,
-  writeAutomationPlanLink,
 } from "@huhu/workbench";
 import { ArrowUpRight, History, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -85,7 +84,13 @@ const jobReasons: Record<string, string> = {
   "locked-or-edited": "人工锁定或编辑的记忆已保留",
 };
 
-export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(): void; writable: boolean }) {
+export function KnowledgeJobs({
+  openAutomations,
+  writable,
+}: {
+  openAutomations?(planId: string): void;
+  writable: boolean;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "consolidate" });
@@ -154,15 +159,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   return (
     <div className="notes-kn-head-actions">
       {active && openAutomations ? (
-        <Button
-          layout="pill"
-          controlSize="compact"
-          icon={ArrowUpRight}
-          onClick={() => {
-            writeAutomationPlanLink(engine.vaultId, active.planId);
-            openAutomations();
-          }}
-        >
+        <Button layout="pill" controlSize="compact" icon={ArrowUpRight} onClick={() => openAutomations(active.planId)}>
           {active.availability.state === "blocked"
             ? "整理：计划受阻"
             : active.intent === "paused"

@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 import { EngineClient } from "../src/engine-client/client.js";
 import {
+  navigateToAutomationPlan,
   discardPendingAutomationSource,
   readAutomationOccurrenceLink,
   readAutomationPlanLink,
@@ -12,6 +13,9 @@ import {
   writeAutomationPlanLink,
 } from "../src/state/automation-navigation.js";
 import { bindOpenRequestSource, discardPendingOpenRequests } from "../src/state/open-request.js";
+
+import { createUiStore, registerModuleLeaveGuard } from "../src/state/ui-store.js";
+import type { ModuleEntryIntent } from "../src/contributions.js";
 
 const vaultId = "fixture-vault";
 const first = () =>
@@ -27,6 +31,57 @@ const second = () =>
     host: { kind: "desktop", token: "second-fixture" },
   });
 const plan = { planId: "fixture-plan", source: { plugin: "notes", object: { kind: "wiki", id: "fixture-wiki" } } };
+
+test("计划入口只在离场和准入通过后写入一次，撤权会作废在途目标", async () => {
+  const previous = location.href;
+  const state = window.history.state;
+  const owner = first();
+  const stop = bindOpenRequestSource(owner, (plugin) => plugin === "automations");
+  const ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
+  const reads: (string | null)[] = [];
+  const unsubscribe = ui.subscribe(() => reads.push(readAutomationPlanLink(vaultId)));
+  const open = (planId: string) => {
+    let request: ModuleEntryIntent | undefined;
+    navigateToAutomationPlan(owner, planId, (target, section, entry) => {
+      expect([target, section]).toEqual(["automations", undefined]);
+      request = entry;
+    });
+    expect(request).toBeDefined();
+    return request!;
+  };
+  try {
+    window.history.replaceState({ saved: 1 }, "", "/?q=kept#note");
+    const original = location.href;
+    const deny = registerModuleLeaveGuard(ui, "home", () => false);
+    expect(await ui.getState().openModule("automations", open("refused"))).toBe(false);
+    deny();
+    expect(location.href).toBe(original);
+    const permission = Promise.withResolvers<boolean>();
+    const release = registerModuleLeaveGuard(ui, "home", () => permission.promise);
+    const pending = ui.getState().openModule("automations", open("cancelled"));
+    expect(location.href).toBe(original);
+    discardPendingOpenRequests(owner, "automations");
+    permission.resolve(true);
+    expect(await pending).toBe(false);
+    release();
+    expect(reads).toEqual([]);
+    expect(location.href).toBe(original);
+    const entry = open("selected");
+    expect(await ui.getState().openModule("automations", entry)).toBe(true);
+    expect(reads).toEqual(["selected"]);
+    expect(new URL(location.href).searchParams.get("q")).toBe("kept");
+    expect(location.hash).toBe("#note");
+    expect(window.history.state).toEqual({ saved: 1 });
+    writeAutomationPlanLink(vaultId, "subsequent");
+    expect(ui.getState().openModule("automations", entry)).toBe(false);
+    entry.beforeEnter();
+    expect(readAutomationPlanLink(vaultId)).toBe("subsequent");
+  } finally {
+    stop();
+    unsubscribe();
+    window.history.replaceState(state, "", previous);
+  }
+});
 
 test("instant automation source belongs to the exact client, not a shared vault id", () => {
   const a = first();
