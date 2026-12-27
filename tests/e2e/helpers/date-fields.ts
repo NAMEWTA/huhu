@@ -42,3 +42,14 @@ export async function expectTime(field: Locator, value: string) {
   await expect(dateSegment(field, "hour")).toHaveAttribute("aria-valuenow", String(hour));
   await expect(dateSegment(field, "minute")).toHaveAttribute("aria-valuenow", String(minute));
 }
+
+export async function chooseLaterOccurrence(calendar: Locator) {
+  await expect(calendar.getByRole("radio")).toHaveCount(2);
+  await expect(calendar.locator("label").filter({ hasText: "较早（第一次）" })).toBeVisible();
+  const later = calendar.getByRole("radio", { name: "较晚（第二次）", exact: true });
+  await expect(later).not.toBeChecked();
+  await calendar.locator("label").filter({ hasText: "较晚（第二次）" }).click();
+  await expect(later).toBeChecked();
+  await calendar.getByRole("button", { name: "完成" }).click();
+  await expect(calendar).toBeHidden();
+}

@@ -1,7 +1,7 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
-import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, chooseLaterOccurrence, fillDate } from "../helpers/date-fields.js";
 import {
   _electron as electron,
   chromium,
@@ -955,6 +955,7 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+    expect(await call("settings.get", {})).toMatchObject({ dateTime: { zone: "America/New_York" } });
     const task = await call<TaskDto>("tasks.create", {
       title: "回拨与截止",
       type: "agent",
@@ -972,18 +973,9 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await fillDate(availableAt, "2026-11-01T01:30");
     await calendarTrigger(availableAt).click();
     const calendar = page.getByRole("dialog", { name: "选择最早派遣时间" });
-    await expect(calendar.getByRole("radio")).toHaveCount(2);
-    const later = calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ });
-    await calendar
-      .locator("label")
-      .filter({ hasText: /较晚.*UTC-05:00/ })
-      .click();
-    await expect(later).toBeChecked();
-    await calendar.getByRole("button", { name: "完成" }).click();
-    await expect(calendar).toBeHidden();
-    await expect(
-      availableAt.getByText("America/New_York · 该时刻出现两次 · 较晚 (UTC-05:00)", { exact: true }),
-    ).toBeVisible();
+    await chooseLaterOccurrence(calendar);
+    await expect(availableAt.getByText("该时刻出现两次 · 较晚", { exact: true })).toBeVisible();
+    await expect(availableAt).not.toContainText(/America\/New_York|UTC[-+]/);
     const saveAvailableAt = async (expected: string | null) => {
       await expect
         .poll(() => call("tasks.read", { id: task.id }))

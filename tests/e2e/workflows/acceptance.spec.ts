@@ -1,5 +1,5 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { calendarTrigger, dateSegment, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, chooseLaterOccurrence, dateSegment, fillDate } from "../helpers/date-fields.js";
 /* oxlint-disable typescript/no-explicit-any */
 import {
   _electron as electron,
@@ -621,25 +621,28 @@ test("ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
-    for (const [name, dir] of [
-      ["空间甲", dirA],
-      ["空间乙", dirB],
-    ] as const) {
-      await createLocalSpace(page, name, dir);
-      await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
-    }
-    await openAgentHistory(page);
     const history = page.getByTestId("homecli-history");
     const items = history.getByTestId("history-item");
     const search = history.getByRole("searchbox", { name: "搜索会话历史" });
-    await expect(items).toHaveCount(1);
-    await expect(items.first()).toContainText("乙目录里的提问");
+    for (const [name, dir, question] of [
+      ["空间甲", dirA, "甲目录里的提问"],
+      ["空间乙", dirB, "乙目录里的提问"],
+    ] as const) {
+      await createLocalSpace(page, name, dir);
+      await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await openAgentHistory(page);
+      await expect(items).toHaveCount(1);
+      await expect(items.first()).toContainText(question);
+    }
     await items.first().getByRole("button", { name: "查看记录 乙目录里的提问" }).click();
     await expect(history.getByTestId("history-transcript")).toContainText(realpathSync(dirB));
     await search.fill("乙目录");
+    await expect(search).toHaveValue("乙目录");
     const first = page.getByRole("button", { name: "空间甲", exact: true });
     await first.click();
     await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(search).toHaveValue("");
+    await expect(history.getByTestId("history-transcript")).toHaveCount(0);
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText("甲目录里的提问");
     await items.first().getByRole("button", { name: "查看记录 甲目录里的提问" }).click();
@@ -1643,6 +1646,30 @@ test("任务详情：提前派遣预检拒绝不可用目标，不生成派遣�
     });
     expect(created.ok).toBe(true);
     const taskId = created.data.id as string;
+    // Simulate an out-of-date picker. The dispatch and its preflight still reach the real host.
+    let stale = true;
+    await page.route("**/api/v1/call", async (route) => {
+      if (!stale || route.request().method() !== "POST") return route.fallback();
+      const { capability, input } = route.request().postDataJSON();
+      if (
+        capability !== "tasks.dispatch.targets" ||
+        input?.spaceId !== spaceId ||
+        input?.taskId !== taskId ||
+        input?.mode !== "existing"
+      )
+        return route.fallback();
+      const response = await route.fetch();
+      const result = await response.json();
+      if (!result.ok) return route.fulfill({ response });
+      const cached = {
+        mode: "existing",
+        provider: "codex",
+        sessionId: "fixture-missing-original-session",
+        available: true,
+        reason: null,
+      };
+      await route.fulfill({ response, json: { ...result, data: [...result.data, cached] } });
+    });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     const task = page.getByRole("button", { name: "打开任务 先核对原会话" });
     await task.click();
@@ -1664,10 +1691,17 @@ test("任务详情：提前派遣预检拒绝不可用目标，不生成派遣�
     await expect(managed).toHaveCount(0);
     expect(await call("tasks.dispatch.list", { taskId })).toMatchObject({ ok: true, data: [] });
     expect(await call("homecli.sessions.list", { spaceId })).toMatchObject({ ok: true, data: [] });
+    stale = false;
     await detail.getByRole("button", { name: "关闭任务详情", exact: true }).click();
+    await page.reload();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await task.click();
-    await expect(button).toBeEnabled();
+    await expect(detail.getByTestId("task-readiness-reasons")).toContainText("原会话或 CLI 已不可用，请重新选择。");
+    await expect(detail.getByRole("button", { name: "派发给 Agent", exact: true })).toBeDisabled();
     await expect(managed).toHaveCount(0);
+    expect(await call("tasks.dispatch.list", { taskId })).toMatchObject({ ok: true, data: [] });
+    expect(await call("homecli.sessions.list", { spaceId })).toMatchObject({ ok: true, data: [] });
     expect(await call("tasks.read", { id: taskId })).toMatchObject({
       ok: true,
       data: {
@@ -1708,7 +1742,8 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await page.keyboard.press("Escape");
     await expect(schedule).toBeFocused();
     await schedule.click();
-    await expect(editor).toContainText("America/New_York");
+    expect(await call("settings.get")).toMatchObject({ ok: true, data: { dateTime: { zone: "America/New_York" } } });
+    await expect(editor).not.toContainText(/America\/New_York|UTC[-+]/);
     await fillDate(timestamp, "2099-03-08T02:30");
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
@@ -1724,13 +1759,8 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
     await fillDate(timestamp, "2099-11-01T01:30");
     await calendarTrigger(timestamp).click();
     const calendar = editor.getByRole("dialog", { name: "选择跟进时间" });
-    const later = calendar.getByRole("radio", { name: /较晚.*UTC-05:00/ });
-    await calendar
-      .locator("label")
-      .filter({ hasText: /较晚.*UTC-05:00/ })
-      .click();
-    await expect(later).toBeChecked();
-    await calendar.getByRole("button", { name: "完成" }).click();
+    await chooseLaterOccurrence(calendar);
+    await expect(editor.getByText("该时刻出现两次 · 较晚", { exact: true })).toBeVisible();
     await editor.getByRole("button", { name: "保存跟进" }).click();
     await expect(section.getByText("一次性跟进已保存。", { exact: true })).toBeVisible();
     const [first] = (await followUps()).data.plans;
@@ -2167,7 +2197,9 @@ test("AU03 任务提醒：通知定位原发生及来源任务，并标为已读
     await expect(record.locator("[data-effect-id]").first()).toContainText("任务提醒已发送");
     await detail.getByRole("button", { name: "打开原计划" }).click();
     await page.getByTestId("rule-detail").getByRole("button", { name: "打开来源任务" }).click();
-    await expect(page.getByTestId("task-detail")).toContainText("到点提醒任务");
+    const source = page.getByTestId("task-detail");
+    await expect(source).toHaveAttribute("data-detail-task-id", t.data.id);
+    await expect(source.getByTestId("detail-title")).toHaveValue("到点提醒任务");
     await page.getByTestId("bell").click();
     await expect(page.getByTestId("notice-item").filter({ hasText: "到点提醒任务" })).toHaveAttribute(
       "data-read",
@@ -2215,12 +2247,17 @@ test("F28：关联任务的周期提醒在任务来源和中心使用同一计�
     await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${linked.planId}"]`)).toContainText(
       linked.title,
     );
+    const pane = page.getByTestId("plan-pane");
+    await expect(pane).toBeVisible();
+    await pane.getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(pane).toBeHidden();
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     await page.getByTestId("task-nav-next").click();
     await page
       .locator(`[data-task-id="${task.data.id}"]`)
       .getByRole("button", { name: "打开任务 核对周期提醒", exact: true })
       .click();
+    await page.getByTestId("task-reminders").click();
     const reminders = page.getByTestId("detail-reminders");
     await expect(reminders).toHaveCount(1);
     const plan = reminders.locator(`[data-plan-id="${linked.planId}"]`);
@@ -2398,7 +2435,7 @@ test("命令面板：桌面和 Web 按命中身份打开任务与带井号的笔
     await view
       .getByRole("listbox", { name: "搜索结果" })
       .getByRole("option")
-      .filter({ has: view.locator("strong").and(view.getByText(title, { exact: true })) })
+      .filter({ has: view.getByText(title, { exact: true }) })
       .click();
     await expect(palette).toBeHidden();
   }
@@ -2410,7 +2447,8 @@ test("命令面板：桌面和 Web 按命中身份打开任务与带井号的笔
         await expect(active).toHaveAttribute("data-pane", "tasks");
         const detail = active.getByTestId("task-detail");
         await expect(detail).toHaveAttribute("data-detail-task-id", taskIds.get(title)!);
-        await expect(detail.getByRole("heading", { name: title, exact: true })).toBeVisible();
+        await expect(detail).toHaveAccessibleName("任务详情 " + title);
+        await expect(detail.getByTestId("detail-title")).toHaveValue(title);
       } catch (error) {
         const snapshot = await active.ariaSnapshot({ timeout: 1_000 }).catch(() => "未找到工作台活动页面");
         await testInfo.attach(`${host}-${title}`, { body: snapshot, contentType: "text/plain" });

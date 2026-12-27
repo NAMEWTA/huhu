@@ -1414,12 +1414,10 @@ test("B12 B13 受邀 Web 触控末行编辑与取消回焦，连续横拖四时�
             return probe.read();
           });
           await gesture.dispose();
-          await test
-            .info()
-            .attach("reminder-swipe-" + swipe, {
-              body: JSON.stringify({ before, ...result }),
-              contentType: "application/json",
-            });
+          await test.info().attach("reminder-swipe-" + swipe, {
+            body: JSON.stringify({ before, ...result }),
+            contentType: "application/json",
+          });
         }
       }
       await expect.poll(remaining).toBeLessThanOrEqual(1);
@@ -1675,8 +1673,6 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       // the background navigation; dismiss the actual details like a user.
       const planPane = page.getByTestId("plan-pane");
       const savedRow = dir.locator(`[data-plan-id="${plan!.planId}"]`);
-      const newPlan = dir.getByRole("button", { name: "新建计划", exact: true });
-      const search = dir.getByRole("textbox", { name: "搜索计划", exact: true });
       await test.step("B13-native-detail-26-saved-plan-open", async () => {
         await expect(planPane).toBeVisible();
         await expect(page.locator('dialog:modal[data-testid="plan-pane"]')).toHaveCount(1);
@@ -1695,15 +1691,8 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
         await expect(page.locator("dialog:modal")).toHaveCount(0);
         await expect(savedRow.getByTestId("rule-row")).toBeVisible();
         await expect(savedRow).not.toHaveAttribute("data-selected", "true");
-        // The native drawer restores its invoker; the directory's explicit
-        // fallback is the search field if the original control was removed.
-        await expect
-          .poll(
-            async () =>
-              (await newPlan.evaluate((el) => el === el.ownerDocument.activeElement)) ||
-              (await search.evaluate((el) => el === el.ownerDocument.activeElement)),
-          )
-          .toBe(true);
+        // The newly created plan now has its own opener, which takes precedence over the search fallback.
+        await expect(savedRow.locator('button[aria-haspopup="dialog"]')).toBeFocused();
         expect(
           await call<OwnedAutomationPlan["detail"]>(page, "automations.plans.read", { planId: plan!.planId }),
         ).toMatchObject({ planId: plan!.planId, revision: detail.revision });
