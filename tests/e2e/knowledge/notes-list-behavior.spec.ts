@@ -25,7 +25,7 @@ test("A19 选中行菜单留在树内，标签胶囊与输入同排，长结果�
     await expect(treeFolder(page, "项目清单").locator("[data-ok-ext-badge]")).toHaveText("240");
     const row = treeItem(page, filename);
     await row.click();
-    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror").first();
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror:visible");
     await expect(editor).toContainText("保留正文");
     await row.hover();
     const trigger = page.getByTestId("notes-resource-tree").locator('[data-type="context-menu-trigger"]:visible');
@@ -71,9 +71,12 @@ test("A19 选中行菜单留在树内，标签胶囊与输入同排，长结果�
     expect(selected).toMatch(/^项目清单\/清单记录-\d{3}\.md$/u);
     expect(selected).not.toBe(first);
     await target.click();
-    await expect(editor).toContainText("平铺正文");
+    await expect(editor).toHaveCount(1);
+    await expect(editor).toContainText(readFileSync(path.join(vault, selected!), "utf8").trim());
     await search.fill("");
+    await treeSettled(page);
     await treeItem(page, filename).click();
+    await expect(editor).toHaveCount(1);
     await expect(editor).toContainText("保留正文");
     await openNoteProperties(page);
     await expect(tags.getByTestId("list-chip").filter({ hasText: "归档" })).toHaveCount(1);
