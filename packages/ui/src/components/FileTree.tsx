@@ -2,7 +2,17 @@ import type { FileTree as FileTreeModel } from "@pierre/trees";
 import { useFileTree } from "@pierre/trees/react";
 import "../styles/file-tree-entry.css";
 import { FileTreeSurface } from "./FileTreeSurface.js";
-import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type Ref,
+} from "react";
 import { fileIconKind } from "./FileIcon.js";
 import type { FileTreeEntry } from "./file-tree-directory.js";
 import { applyFileTreeFolderIcon, fileTreeDensity, fileTreeIcons, fileTreeRowCSS } from "./file-tree-presentation.js";
@@ -37,6 +47,7 @@ export function FileTree({
   label,
   entries,
   selected,
+  focusSelectedRef,
   expanded,
   initiallyOpen,
   onToggle,
@@ -46,6 +57,7 @@ export function FileTree({
   label: string;
   entries: readonly FileTreeEntry[];
   selected?: string | null | undefined;
+  focusSelectedRef?: Ref<() => void> | undefined;
   expanded?: ReadonlySet<string> | undefined;
   initiallyOpen?: boolean;
   onToggle?: (path: string, open: boolean) => void;
@@ -105,13 +117,45 @@ export function FileTree({
     for (const path of fileTreeAncestors(selected)) directoryHandle(model, path)?.expand();
   }, [expanded, model, selected]);
 
+  const selectedPath = selected && items.get(selected)?.kind === "directory" ? `${selected}/` : selected;
+  const pendingFocus = useRef<{ path: string; origin: Element | null } | null>(null);
   useLayoutEffect(() => {
-    const next = selected ? model.getItem(items.get(selected)?.kind === "directory" ? `${selected}/` : selected) : null;
+    pendingFocus.current = null;
+    const next = selectedPath ? model.getItem(selectedPath) : null;
     if (next && !next.isSelected()) next.select();
     for (const path of model.getSelectedPaths()) {
       if (path !== next?.getPath()) model.getItem(path)?.deselect();
     }
-  }, [items, model, selected]);
+  }, [items, model, selectedPath]);
+
+  // Pierre scrolls virtual rows into view without taking DOM focus from another pane.
+  const focusMountedRow = useCallback(() => {
+    const pending = pendingFocus.current;
+    if (!pending) return;
+    const host = model.getFileTreeContainer();
+    if (!host || host.ownerDocument.activeElement !== pending.origin) {
+      pendingFocus.current = null;
+      return;
+    }
+    const row = host.shadowRoot?.querySelector<HTMLElement>(
+      '[role="treeitem"][aria-selected="true"]:not([data-item-parked="true"])',
+    );
+    if (row?.dataset.itemPath !== pending.path) return;
+    pendingFocus.current = null;
+    row.focus();
+  }, [model]);
+  useImperativeHandle(
+    focusSelectedRef,
+    () => () => {
+      const host = model.getFileTreeContainer();
+      if (!host || !selected || !selectedPath) return;
+      for (const path of fileTreeAncestors(selected)) directoryHandle(model, path)?.expand();
+      pendingFocus.current = { path: selectedPath, origin: host.ownerDocument.activeElement };
+      model.scrollToPath(selectedPath);
+      focusMountedRow();
+    },
+    [focusMountedRow, model, selected, selectedPath],
+  );
 
   useLayoutEffect(() => {
     if (!expanded || !onToggle) return;
@@ -147,6 +191,7 @@ export function FileTree({
         if (itemTestId && entry?.kind === "file") row.dataset.testid = itemTestId;
         else delete row.dataset.testid;
       }
+      focusMountedRow();
     };
     // Pierre focuses with preventScroll after moving its own viewport. A
     // narrower enclosing tool panel may still clip the focused row.
@@ -165,7 +210,7 @@ export function FileTree({
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ["aria-expanded", "data-item-path", "style"],
+          attributeFilter: ["aria-expanded", "data-item-path", "data-item-parked", "style"],
         });
     });
     return () => {
@@ -173,7 +218,7 @@ export function FileTree({
       shadow?.removeEventListener("focusin", revealFocus);
       observer.disconnect();
     };
-  }, [items, itemTestId, label, model]);
+  }, [items, itemTestId, label, model, focusMountedRow]);
 
   function activate(event: MouseEvent) {
     const row = event.nativeEvent

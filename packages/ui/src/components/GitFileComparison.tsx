@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { HistoryFileContent } from "@huhu/contracts/git-history";
 import { ReviewDiff } from "./ReviewDiff.js";
 import { Segmented } from "./Segmented.js";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "./ui.js";
 
 const states = {
   absent: "此版本无文件",
@@ -18,6 +20,7 @@ export type GitFileComparisonProps = {
   before: HistoryFileContent;
   after: HistoryFileContent;
   labels: readonly [string, string];
+  onBackToFile?: () => void;
 };
 
 type Mode = "diff" | "before" | "after";
@@ -27,7 +30,7 @@ export function GitFileComparison(props: GitFileComparisonProps) {
   return <FilePreview key={JSON.stringify([props.path, props.oldPath, ...props.labels])} {...props} />;
 }
 
-function FilePreview({ path, oldPath, before, after, labels }: GitFileComparisonProps) {
+function FilePreview({ path, oldPath, before, after, labels, onBackToFile }: GitFileComparisonProps) {
   const [mode, setMode] = useState<Mode>("diff");
   const options: { value: Mode; label: string }[] = [{ value: "diff", label: "差异" }];
   if (after.kind === "text") options.push({ value: "after", label: "文件内容" });
@@ -44,6 +47,11 @@ function FilePreview({ path, oldPath, before, after, labels }: GitFileComparison
   return (
     <section className="hu-git-file" aria-label="文件预览">
       <div className="hu-git-file-heading">
+        {onBackToFile && (
+          <Button variant="ghost" icon={ArrowLeft} onClick={onBackToFile}>
+            返回文件
+          </Button>
+        )}
         {oldPath ? (
           <strong>
             {oldPath} → {path}

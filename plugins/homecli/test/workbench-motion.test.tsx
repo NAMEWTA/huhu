@@ -397,15 +397,17 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
           refs: [],
           next: null,
         };
-      if (request.kind === "commit")
+      if (request.kind === "commit") {
+        const commit = request.id === parent.id ? parent : head;
         return {
           kind: "commit",
-          commit: request.id === parent.id ? parent : head,
+          commit: { ...commit, message: commit.subject },
           parent: request.id === parent.id ? null : parent.id,
           changes: [{ path: "src/source.md", oldPath: null, status: "A", additions: 1, deletions: 0 }],
           restricted: false,
           truncated: false,
         };
+      }
       return {
         kind: "file",
         id: request.id,
@@ -687,7 +689,14 @@ function pendingGraphHistory() {
     if (request.kind !== "commit" || !request.id) throw new Error("未模拟图谱请求");
     return {
       kind: "commit",
-      commit: { id: request.id, parents: [], author: "Fixture", at: "2026-12-01T00:00:00.000Z", subject: "提交详情" },
+      commit: {
+        id: request.id,
+        parents: [],
+        author: "Fixture",
+        at: "2026-12-01T00:00:00.000Z",
+        subject: "提交详情",
+        message: "提交详情",
+      },
       parent: null,
       changes: [],
       restricted: false,

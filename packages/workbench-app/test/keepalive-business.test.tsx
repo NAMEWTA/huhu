@@ -703,7 +703,7 @@ test.each([
     expect(body.input.request.kind).toBe("commit");
     return response({
       kind: "commit",
-      commit: commit(body.input.request.id, "提交详情"),
+      commit: { ...commit(body.input.request.id, "提交详情"), message: "提交详情" },
       parent: null,
       changes: [],
       restricted: false,

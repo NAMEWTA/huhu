@@ -15,6 +15,10 @@
   margin-block: 8px 4px;
   font-size: var(--fs-heading);
 }
+.hu-graph-message {
+  white-space: pre-wrap;
+  font-size: var(--fs-body);
+}
 .hu-graph-details dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -26,6 +30,8 @@
 .hu-graph-details dd {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
   margin: 0;
   gap: 4px;
 }

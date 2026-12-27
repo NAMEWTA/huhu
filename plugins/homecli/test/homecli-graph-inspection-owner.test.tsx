@@ -212,7 +212,14 @@ function pendingGraphHistory() {
     if (request.kind !== "commit" || !request.id) throw new Error("未模拟图谱请求");
     return {
       kind: "commit",
-      commit: { id: request.id, parents: [], author: "Fixture", at: "2026-12-01T00:00:00.000Z", subject: "提交详情" },
+      commit: {
+        id: request.id,
+        parents: [],
+        author: "Fixture",
+        at: "2026-12-01T00:00:00.000Z",
+        subject: "提交详情",
+        message: "提交详情",
+      },
       parent: null,
       changes: [],
       restricted: false,

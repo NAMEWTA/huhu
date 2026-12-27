@@ -56,7 +56,7 @@ export const gitHistoryResponse = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("commit"),
-    commit,
+    commit: commit.extend({ message: z.string() }),
     parent: oid.nullable(),
     changes: z.array(change),
     truncated: z.boolean(),
@@ -124,13 +124,16 @@ export const gitHistoryEnvironment = { GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCO
 const maxBlobBytes = 96 * 1024;
 const maxPaths = 500;
 
+function parseCommit([id, parents, author, at, subject]: string[]): HistoryCommit {
+  return commit.parse({ id, parents: parents ? parents.split(" ") : [], author, at, subject });
+}
+
 function parseCommits(text: string): HistoryCommit[] {
   if (!text) return [];
   const fields = text.split("\0");
   const items: HistoryCommit[] = [];
   for (let index = 0; index + 4 < fields.length; index += 5) {
-    const [id, parents, author, at, subject] = fields.slice(index, index + 5);
-    items.push(commit.parse({ id, parents: parents ? parents.split(" ") : [], author, at, subject }));
+    items.push(parseCommit(fields.slice(index, index + 5)));
   }
   return items;
 }
@@ -348,10 +351,14 @@ export async function readGitHistory(
     };
   }
 
-  const [selected] = parseCommits(
-    await read(["log", "-1", "--no-show-signature", `--format=${format}`, "-z", request.id, "--"]),
-  );
-  if (!selected || selected.id !== request.id) throw new Error("提交对象不可用。");
+  // %B preserves the original paragraphs and Git's encoding conversion. Keep it
+  // off paged history and file reads, including the automatic first-file preview.
+  const selectionFormat = request.kind === "commit" ? format + "%x00%B" : format;
+  const fields = (
+    await read(["log", "-1", "--no-show-signature", `--format=${selectionFormat}`, "-z", request.id, "--"])
+  ).split("\0");
+  if (fields[0] !== request.id) throw new Error("提交对象不可用。");
+  const selected = parseCommit(fields);
   // Shallow boundaries can elide parents in git log. The commit header still carries their IDs.
   selected.parents = await parentsOf(selected.id);
   // Use only an actual direct parent. An omitted parent retains the first-parent default;
@@ -378,17 +385,20 @@ export async function readGitHistory(
   ]);
 
   if (request.kind === "commit") {
+    const message = fields[5];
+    if (message === undefined) throw new Error("提交说明不可用。");
+    const commit = { ...selected, message };
     if (comparison.code !== 0)
       return {
         kind: "commit",
-        commit: selected,
+        commit,
         parent: parent ?? null,
         changes: [],
         truncated: false,
         restricted: false,
         comparisonError,
       };
-    return { kind: "commit", commit: selected, parent: parent ?? null, ...historyChanges(comparison.stdout, canRead) };
+    return { kind: "commit", commit, parent: parent ?? null, ...historyChanges(comparison.stdout, canRead) };
   }
 
   const file = { kind: "file" as const, id: selected.id, parent: parent ?? null, path: request.path };

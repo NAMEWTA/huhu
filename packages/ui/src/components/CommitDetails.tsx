@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
 import { ChangeFileTree } from "./ChangeFileTree.js";
 import { commitTime } from "./CommitGraphTable.js";
 import { GitFileComparison } from "./GitFileComparison.js";
+import { CopyFeedbackButton } from "./feedback.js";
+import type { ClipboardWriter } from "./clipboard.js";
 import { Button, Select } from "./ui.js";
 import type { LoadGitHistory } from "./use-git-history-pages.js";
 
@@ -56,10 +58,12 @@ type CommitData = Extract<GitHistoryResponse, { kind: "commit" }>;
 function ChangePaths({
   data,
   path,
+  focusSelectedRef,
   onSelect,
 }: {
   data: CommitData;
   path: string | undefined;
+  focusSelectedRef: Ref<() => void>;
   onSelect(path: string): void;
 }) {
   const files = useMemo(
@@ -82,6 +86,7 @@ function ChangePaths({
         compactView
         files={files}
         selected={path}
+        focusSelectedRef={focusSelectedRef}
         onSelect={onSelect}
         empty={data.restricted ? null : "这个提交相对比较基线没有文件变更。"}
         actions={
@@ -99,6 +104,7 @@ function ChangePaths({
 export function CommitDetails({
   id,
   load,
+  writeClipboard,
   selected,
   parent,
   onCompareParent,
@@ -107,6 +113,7 @@ export function CommitDetails({
 }: {
   id: string;
   load: LoadGitHistory;
+  writeClipboard?: ClipboardWriter | undefined;
   selected?: string | undefined;
   parent?: string | undefined;
   onCompareParent(parent: string): void;
@@ -135,20 +142,35 @@ export function CommitDetails({
     [file, id, confirmedParent],
   );
   const version = useGraphRead<"file">(preview, load);
+  const focusFile = useRef<(() => void) | null>(null);
   if (!commit)
     return detail?.error ? <p role="alert">读取提交失败。{detail.error}</p> : <p role="status">正在读取提交…</p>;
+  const firstBreak = commit.message.indexOf("\n");
+  const title = firstBreak < 0 ? commit.message : commit.message.slice(0, firstBreak);
+  const body = firstBreak < 0 ? "" : commit.message.slice(firstBreak + 1).replace(/^\r?\n/, "");
   return (
     <>
-      <h2>{commit.subject || "无提交说明"}</h2>
-      <p>
-        {commit.author} · <time dateTime={commit.at}>{commitTime(commit.at)}</time>
-      </p>
+      <h2>{title || "无提交说明"}</h2>
+      {body && <div className="hu-graph-message">{body}</div>}
       <dl>
+        <dt>作者</dt>
+        <dd>
+          <span>{commit.author}</span>
+          <CopyFeedbackButton label="复制作者" value={commit.author} writeText={writeClipboard} />
+        </dd>
+        <dt>时间</dt>
+        <dd>
+          <time dateTime={commit.at} title={commit.at}>
+            {commitTime(commit.at)}
+          </time>
+          <CopyFeedbackButton label="复制提交时间" value={commit.at} writeText={writeClipboard} />
+        </dd>
         <dt>提交</dt>
         <dd>
           <code title={commit.id} aria-label={commit.id}>
             {commit.id.slice(0, 12)}
           </code>
+          <CopyFeedbackButton label="复制完整 OID" value={commit.id} writeText={writeClipboard} />
         </dd>
         <dt>父提交</dt>
         <dd>
@@ -195,7 +217,7 @@ export function CommitDetails({
       ) : data.comparisonError ? (
         <p role="status">{data.comparisonError}</p>
       ) : (
-        <ChangePaths data={data} path={file?.path} onSelect={onSelect} />
+        <ChangePaths data={data} path={file?.path} focusSelectedRef={focusFile} onSelect={onSelect} />
       )}
       {file && !version ? <p role="status">正在读取文件版本…</p> : null}
       {version?.error ? <p role="alert">读取文件失败。{version.error}</p> : null}
@@ -203,6 +225,7 @@ export function CommitDetails({
       {file && version?.data ? (
         <GitFileComparison
           path={file.path}
+          onBackToFile={() => focusFile.current?.()}
           oldPath={version.data.oldPath}
           before={version.data.before}
           after={version.data.after}

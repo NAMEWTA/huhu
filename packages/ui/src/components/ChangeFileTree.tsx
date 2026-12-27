@@ -3,7 +3,7 @@ import { FileIcon } from "./FileIcon.js";
 import { FileTree } from "./FileTree.js";
 import { Segmented } from "./Segmented.js";
 import { Badge, IconButton } from "./ui.js";
-import { useMemo, useState, type ReactNode } from "react";
+import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
 export interface ChangeFile {
   id: string;
@@ -38,6 +38,7 @@ export function ChangeFileTree({
   files,
   onSelect,
   selected,
+  focusSelectedRef,
   title = "变更文件",
   empty = "没有待审查的文件。",
   itemTestId,
@@ -49,6 +50,7 @@ export function ChangeFileTree({
   files: readonly ChangeFile[];
   onSelect?(id: string): void;
   selected?: string | null | undefined;
+  focusSelectedRef?: Ref<() => void> | undefined;
   title?: string;
   empty?: string | null;
   actions?: ReactNode;
@@ -59,6 +61,16 @@ export function ChangeFileTree({
 }) {
   const [view, setView] = useState(initialView);
   const flat = view === "list";
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const focusTree = useRef<(() => void) | null>(null);
+  useImperativeHandle(
+    focusSelectedRef,
+    () => () => {
+      if (flat) selectedButton.current?.focus();
+      else focusTree.current?.();
+    },
+    [flat],
+  );
   const active = files.find((file) => file.id === selected);
   const entries = useMemo(
     () =>
@@ -114,6 +126,7 @@ export function ChangeFileTree({
               label={title}
               entries={entries}
               selected={active?.path}
+              focusSelectedRef={focusTree}
               initiallyOpen
               itemTestId={view === "tree" ? itemTestId : undefined}
               onSelect={(path) => {
@@ -131,6 +144,7 @@ export function ChangeFileTree({
                   <li key={file.id} data-testid={itemTestId}>
                     <button
                       className="hu-file-path-row"
+                      ref={selected === file.id ? selectedButton : undefined}
                       type="button"
                       aria-pressed={selected === file.id}
                       title={entry.title}

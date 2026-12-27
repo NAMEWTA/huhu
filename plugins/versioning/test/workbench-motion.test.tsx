@@ -1078,9 +1078,10 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
       return { kind: "history", commits, refs: [], branch: "main", head: newer.id, next: null };
     if (request.kind === "commit") {
       const changes = [{ path: "draft.md", oldPath: null, status: "A", additions: 1, deletions: 0 }];
+      const commit = commits.find(({ id }) => id === request.id)!;
       return {
         kind: "commit",
-        commit: commits.find(({ id }) => id === request.id),
+        commit: { ...commit, message: commit.subject },
         parent: request.id === newer.id ? older.id : null,
         changes,
         truncated: false,
