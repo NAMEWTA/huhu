@@ -117,6 +117,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("尚未保存的人工草稿");
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
+    await expect(notes.getByTestId("save-state")).toHaveText("未保存修改");
 
     const read = await call<{ version: string }>(page, "notes.read", { path: "铜湾.md" });
     await call(page, "notes.save", {
@@ -155,7 +156,9 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     );
     await waitForWikiBuild(page, 3, receipt);
     expect(readFileSync(path.join(vault, rel), "utf8")).toContain("铜湾已经关闭。");
+    await expect(notes.getByTestId("document-tabs").getByRole("tab", { selected: true })).toHaveAttribute("title", rel);
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
+    await expect(notes.getByTestId("note-save-conflict")).toBeVisible();
     expect(readFileSync(path.join(vault, rel), "utf8")).not.toContain("尚未保存的人工草稿");
   } finally {
     await desktop.close();

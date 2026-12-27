@@ -4,11 +4,16 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, controlMotion, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
-import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
+import { useWorkbenchTimeZone, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import { Save } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
-import { documentSessions, useDocumentSession, useNoteEditorPort } from "./documents/useDocumentSession.js";
+import {
+  desktopWikiPage,
+  documentSessions,
+  useDocumentSession,
+  useNoteEditorPort,
+} from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import { n, t } from "./i18n.js";
@@ -77,14 +82,25 @@ export function NoteDocument(props: NoteDocumentProps) {
   const ed = settings.data?.editor;
   // 保存 / 冲突 / 草稿 / flush 全部在 DocumentSession 里（按 (vaultId, path) 引用计数，生命周期长于本组件）
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
-  const text: string | null = snap.loaded ? snap.text : null;
+  // 策略变更会清空读取结果。只有当前库和路径重新允许读取后，才能显示和保存原会话中的草稿。
+  const wiki = desktopWikiPage(useEngine(), path);
+  const currentPage = useCapability<{ version: string }>("notes.read", { path }, { enabled: wiki });
+  const hidden = wiki && !currentPage.isSuccess;
+  useLayoutEffect(() => {
+    if (!wiki || !session) return;
+    if (hidden) return session.holdAutosave();
+    const latest = session.getSnapshot();
+    if (latest.hasUnsaved && latest.state !== "conflict" && currentPage.data?.version !== latest.baseVersion)
+      session.notifyExternalChange("modified", undefined, currentPage.data?.version);
+  }, [wiki, session, hidden, currentPage.data?.version]);
+  const text: string | null = snap.loaded && !hidden ? snap.text : null;
   const state: SaveState = snap.state === "error" ? "dirty" : snap.state;
   const committedState = snap.preeditOnly ? "saved" : state;
   const saveStatusId = useId();
   const draft = snap.draft;
   const flushError = snap.flushError;
   const encodingUnsupported = flushError === unsupportedEncoding;
-  const { editor, draining, readOnly, notice, retry } = useNoteEditorPort(session, encodingUnsupported);
+  const { editor, draining, readOnly, notice, retry } = useNoteEditorPort(session, encodingUnsupported || hidden);
   const encodingNotice = encodingUnsupported ? (
     <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} />
   ) : null;
@@ -225,15 +241,21 @@ export function NoteDocument(props: NoteDocumentProps) {
 
   // 非编辑器来源的文本变化（载入 / 合并 / 恢复草稿）立即交给父组件
   useEffect(() => {
+    if (hidden) {
+      editedText.current = null;
+      pushText("");
+      return;
+    }
     if (!session || !snap.loaded) return;
     if (snap.text !== editedText.current) pushText(snap.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pushText 只用 ref 与稳定的 onText
-  }, [session, snap.loaded, snap.text]);
+  }, [session, snap.loaded, snap.text, hidden]);
 
   const save = useCallback(() => !readOnly && session?.flush(), [readOnly, session]);
   const flushForComments = useCallback(
-    (): Promise<boolean> => session?.flush({ untilClean: true }) ?? Promise.resolve(true),
-    [session],
+    (): Promise<boolean> =>
+      hidden ? Promise.resolve(false) : (session?.flush({ untilClean: true }) ?? Promise.resolve(true)),
+    [session, hidden],
   );
   useEffect(() => {
     registerFlush(flushForComments);
@@ -329,6 +351,20 @@ export function NoteDocument(props: NoteDocumentProps) {
     setCanRedo(e?.canRedo() ?? false);
   }, [snap.text, mode]);
 
+  if (hidden && !currentPage.isError) return <NoteLoading />;
+  if (wiki && (currentPage.isError || (!snap.loaded && flushError && !encodingUnsupported))) {
+    const retryRead = async () => {
+      if (!session || !(await currentPage.refetch()).isSuccess) return;
+      // 首次打开时授权查询和会话可能同时失败。仅未载入的空会话需要重新读取正文和草稿。
+      const latest = session.getSnapshot();
+      if (!latest.loaded && !latest.hasUnsaved) session.notifyExternalChange();
+    };
+    return (
+      <Banner tone="danger" action={<Button onClick={() => void retryRead()}>重试</Button>}>
+        {currentPage.error?.message ?? flushError}
+      </Banner>
+    );
+  }
   if (text === null)
     return encodingNotice ?? (flushError ? <Banner tone="danger">{flushError}</Banner> : <NoteLoading />);
   const reading = mode === "preview";

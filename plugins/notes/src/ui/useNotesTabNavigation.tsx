@@ -2,6 +2,7 @@ import { ARCHIVE_ROOT, archiveSegments, isKnowledgeWikiPath, type DocTab } from 
 import { ContentButton } from "@huhu/ui/controls";
 import { Folder } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type RefObject } from "react";
+import type { ImageOpenIntent } from "./viewers/image-origin.js";
 import type { FileTreeCommand, NoteRef } from "./NoteExplorer.js";
 import { a } from "./archives/i18n.js";
 import { ArchivesSidebar, type ArchivesSidebarProps } from "./archives/ArchivesSidebar.js";
@@ -247,12 +248,23 @@ export function useNotesTabNavigation({
   };
   /** 档案记录标签 → 同一文件的 Markdown 标签。 */
   const openAsMarkdown = (path: string) => openNote(path);
-  const restoreWebSelection = (path: string | null, fileRefs: readonly NoteRef[]) => {
+  const restoreWebSelection = (
+    path: string | null,
+    fileRefs: readonly NoteRef[],
+    retainedViewer: Pick<ImageOpenIntent, "path" | "vaultId"> | null,
+  ) => {
     if (!path) {
       setBrowse(true);
       return;
     }
-    if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path)) openLinked(path);
+    const knownFile = fileRefs.some((file) => file.path === path);
+    // Reattaching a parked Web pane replays its URL. Keep the live viewer in its
+    // chosen mode. A fresh link or an explicit file click still opens the detail.
+    if (knownFile && selected === path && retainedViewer?.vaultId === vaultId && retainedViewer.path === path) {
+      showDocuments();
+      return;
+    }
+    if (knownFile || every.data?.some((note) => note.path === path)) openLinked(path);
     else {
       setBrowse(true);
       setError("此文件不存在或当前身份无法访问。");

@@ -4,6 +4,7 @@ import {
   detectTextFormat,
   mergeText,
   type SessionDraft,
+  type SessionOptions,
   type NoteFile,
   type MarkdownEquivalence,
   type EditorComposition,
@@ -25,6 +26,30 @@ export { detectTextFormat, documentKindOf } from "./session-model.js";
  * 行为与抽取前的 `NoteDocument` 完全一致（自动保存 800 ms、保存串行、离开时落盘或留草稿、冲突三选一）。
  */
 export class DocumentSession extends SessionWriter {
+  private readonly wikiPage: boolean;
+  private pendingWikiCheck: { seq: number; version: string | undefined; release(): void } | undefined;
+
+  constructor(options: SessionOptions & { wikiPage?: boolean }) {
+    super(options);
+    this.wikiPage = !!options.wikiPage;
+  }
+
+  get checkingWikiChange() {
+    return this.pendingWikiCheck !== undefined;
+  }
+
+  private finishWikiCheck() {
+    const pending = this.pendingWikiCheck;
+    if (!pending) return;
+    this.pendingWikiCheck = undefined;
+    pending.release();
+  }
+
+  protected override acceptBaseline(file: NoteFile) {
+    this.finishWikiCheck();
+    super.acceptBaseline(file);
+  }
+
   load(expectedRevision?: number, isCurrent = () => true): Promise<boolean> {
     return this.loadFile(expectedRevision, isCurrent, "load");
   }
@@ -456,7 +481,7 @@ export class DocumentSession extends SessionWriter {
     return true;
   }
 
-  notifyExternalChange(change?: string, writeId?: string): void {
+  notifyExternalChange(change?: string, writeId?: string, observedVersion?: string): void {
     if (this.disposed || !this.connection || this.reconnecting) return;
     if (change === "deleted") {
       this.loadSeq++;
@@ -494,11 +519,11 @@ export class DocumentSession extends SessionWriter {
           if (this.pendingExternalRead === pending) this.pendingExternalRead = null;
         });
     } else {
-      void this.checkDirtyExternalChange();
+      void this.checkDirtyExternalChange(observedVersion);
     }
   }
 
-  private async checkDirtyExternalChange(): Promise<void> {
+  private async checkDirtyExternalChange(observedVersion?: string): Promise<void> {
     const generation = this.baselineGeneration;
     const loadSeq = this.loadSeq;
     const diskRevision = this.diskRevision;
@@ -510,18 +535,38 @@ export class DocumentSession extends SessionWriter {
       checkSeq === this.externalCheckSeq &&
       !this.activeFileWrite &&
       !this.lateWriteConflict;
-    let file: NoteFile;
+    // 自动保存和退出结算都须等当前磁盘取样。旧查询的版本可能落后于自己的保存回执。
+    if (this.wikiPage)
+      this.pendingWikiCheck = {
+        seq: checkSeq,
+        version: observedVersion ?? this.pendingWikiCheck?.version,
+        release: this.pendingWikiCheck?.release ?? this.holdAutosave(),
+      };
     try {
-      file = await this.request<NoteFile>("notes.read", { path: this.id.path });
+      const file = await this.request<NoteFile>("notes.read", { path: this.id.path });
+      if (!canCheck() || this.matchesSavedFile(file)) return;
+      if (!this.hasUnsavedText()) {
+        this.notifyExternalChange();
+        return;
+      }
+      this.markExternalConflict();
     } catch {
-      // 后续通知或脏缓冲轮询仍会核对磁盘，保留原保存状态和错误。
-      return;
+      // 已读到不同版本却无法再次确认时，不能以旧版自动提交。无版本提示仍等后续通知或轮询。
+      const version = this.pendingWikiCheck?.version;
+      if (version && version !== this.version && canCheck() && this.hasUnsavedText()) this.markExternalConflict();
+    } finally {
+      if (this.pendingWikiCheck?.seq === checkSeq) this.finishWikiCheck();
     }
-    // 保存回执可能比对应的文件变更通知更早到达。
-    if (!canCheck() || this.matchesSavedFile(file)) return;
-    if (!this.hasUnsavedText()) {
-      this.notifyExternalChange();
-      return;
+  }
+
+  private markExternalConflict() {
+    if (this.wikiPage) {
+      // 发布会替换受管属性。保留原基线和三方合并祖先，直到用户显式处理冲突。
+      this.baselineGeneration++;
+      this.clearAutosave();
+      this.equivalentMarkdown = undefined;
+      this.lateWriteConflict = { ancestor: this.savedText, unknown: false };
+      this.finishWikiCheck();
     }
     this.state = "conflict";
     this.emit();
@@ -540,19 +585,22 @@ export class DocumentSession extends SessionWriter {
         if (this.state !== "dirty" || this.activeFileWrite) return;
         const generation = this.baselineGeneration;
         const diskRevision = this.diskRevision;
+        const check = this.pendingWikiCheck;
         void this.request<NoteFile>("notes.read", { path: this.id.path })
           .then((f) => {
             if (
-              this.isBaselineCurrent(generation) &&
-              this.diskRevision === diskRevision &&
-              !this.activeFileWrite &&
-              this.state === "dirty" &&
-              f.version !== this.version &&
-              f.text !== this.text
-            ) {
-              this.state = "conflict";
-              this.emit();
-            }
+              !this.isBaselineCurrent(generation) ||
+              this.diskRevision !== diskRevision ||
+              this.activeFileWrite ||
+              this.state !== "dirty" ||
+              check !== this.pendingWikiCheck
+            )
+              return;
+            // A later successful poll can settle an outstanding read of this exact baseline.
+            if (check && check.seq === this.externalCheckSeq && this.matchesSavedFile(f)) {
+              this.externalCheckSeq++;
+              this.finishWikiCheck();
+            } else if (f.version !== this.version && f.text !== this.text) this.markExternalConflict();
           })
           .catch(() => undefined);
       }, this.pollMs);

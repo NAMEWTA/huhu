@@ -11,6 +11,7 @@ import {
   useQueryClient,
 } from "@huhu/workbench";
 import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
+import { isKnowledgeWikiPath, KNOWLEDGE_ROOTS } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { agentsSessionEngine } from "./agents-session-engine.js";
@@ -29,6 +30,28 @@ type Grants = readonly { name: string }[];
 type Read<T> = { status: "pending" | "success" | "error"; data: T | undefined } | undefined;
 type Client = ReturnType<typeof useEngine>;
 type Queries = ReturnType<typeof useQueryClient>;
+
+// Wiki 编译器允许编辑集合首页和分类页。规范、使用说明、受管记忆和普通同名目录不参与交接。
+export function desktopWikiPage(engine: Client, path: string): boolean {
+  if (!isKnowledgeWikiPath(path) || engine.endpoint.host.kind !== "desktop") return false;
+  const relative = path.slice(KNOWLEDGE_ROOTS.wiki.length + 1);
+  const [collection, category, name, ...rest] = relative.split("/");
+  if (!collection || !/^wiki-[a-f0-9]{24}$/.test(collection) || rest.length) return false;
+  if (!name) return category === "_index.md";
+  return (
+    ["entities", "topics", "relations", "metrics", "open_questions"].includes(category!) &&
+    /\.md$/i.test(name) &&
+    !/^(?:mem-|(?:MEMORY|USAGE|_schema)\.md$)/i.test(name)
+  );
+}
+
+export function hasDesktopWikiDraft(engine: Client, path: string): boolean {
+  if (!desktopWikiPage(engine, path) || !documentSessions.isBound(engine.vaultId, engine.connectionGeneration))
+    return false;
+  const snap = documentSessions.get(engine.vaultId, path)?.getSnapshot();
+  return !!snap?.loaded && snap.hasUnsaved;
+}
+
 const grantsKey = (engine: Client) =>
   queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration });
 
@@ -173,6 +196,9 @@ function bindDocument(engine: Client, qc: Queries, path: string, source: Source 
   // generation at submission, including queued saves after the editor parks.
   const canSaveBody = () =>
     !withdrawal(engine).get() &&
+    (!desktopWikiPage(engine, path) ||
+      (qc.getQueryState(queryKey(engine.vaultId, "notes.read", { path }))?.status === "success" &&
+        !documentSessions.get(engine.vaultId, path)?.checkingWikiChange)) &&
     bodyAccess(
       engine.vaultId,
       qc.getQueryState<VaultMetadata>(queryKey(engine.vaultId, "vault.info", metadata)),
@@ -273,6 +299,7 @@ export function useDocumentSession(
           const session = new DocumentSession({
             id,
             engine: binding.engine,
+            wikiPage: desktopWikiPage(engine, path),
             ...(binding.canSaveBody && { canSaveBody: binding.canSaveBody }),
             ...(browserDraft && { browserDraft }),
             ...(binding.onSaved && { onSaved: binding.onSaved }),
@@ -315,7 +342,9 @@ export function useDocumentSession(
       });
     return () => {
       cancelled = true;
-      void lease?.release({ handoff: archive?.kind === "archive" }).catch(reportReleaseError);
+      // 策略刷新会重挂笔记模块。同一次提交内让原文件接手会话，避免抢先结算未保存的编辑。
+      const handoff = archive?.kind === "archive" || hasDesktopWikiDraft(engine, path);
+      void lease?.release({ handoff }).catch(reportReleaseError);
     };
   }, [engine, path, qc, source]);
 

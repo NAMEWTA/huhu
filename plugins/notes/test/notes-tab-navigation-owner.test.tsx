@@ -47,7 +47,11 @@ type Navigation = {
   openArchiveType(path: string): void;
   openArchivesHome(): void;
   openRequestedPath(path: string, folder: boolean | undefined, currentNotes: readonly NoteRef[] | undefined): void;
-  restoreWebSelection(path: string | null, fileRefs: readonly NoteRef[]): void;
+  restoreWebSelection(
+    path: string | null,
+    fileRefs: readonly NoteRef[],
+    retainedViewer: { vaultId: string; path: string } | null,
+  ): void;
   focusTab(key: string): void;
   closeTab(key: string): void;
   runFileCommand(command: FileTreeCommand): void;
@@ -240,13 +244,36 @@ test("ordinary folder, archive record, explicit file and Web restore use the exi
   expect(shell().sidebar.views.files.expanded).toContain("ordinary/subfolder");
   expect(chooseSection).toHaveBeenLastCalledWith("all");
   const file = { path: "folder/pic.png", id: null, title: "pic.png", file: { size: 8, mtimeMs: 1 } };
-  await step(() => api().restoreWebSelection(file.path, [file]));
+  await step(() => api().restoreWebSelection(file.path, [file], null));
   expect(tabFilePath(tab()!)).toBe(file.path);
   const beforeMissing = tab();
-  await step(() => api().restoreWebSelection("missing.md", [file]));
+  await step(() => api().restoreWebSelection("missing.md", [file], null));
   expect(tab()).toBe(beforeMissing);
   expect(browse).toHaveBeenLastCalledWith(true);
   expect(report).toHaveBeenLastCalledWith("此文件不存在或当前身份无法访问。");
+});
+
+test("Web 回到已关闭详情的图片目录时不重放打开意图，显式再开和重新载入仍有效", async () => {
+  const path = "folder/pic.png";
+  const file = { path, id: null, title: "pic.png", file: { size: 8, mtimeMs: 1 } };
+  const retained = { vaultId, path };
+  await mount(await owner(), fileTab(vaultId, path))();
+  // A persisted tab alone cannot consume a fresh deep link.
+  await step(() => api().restoreWebSelection(path, [file], null));
+  expect(prepareViewer).toHaveBeenCalledExactlyOnceWith(path, false, "detail");
+  prepareViewer.mockClear();
+  await step(() => api().restoreWebSelection(path, [file], retained));
+  expect(prepareViewer).not.toHaveBeenCalled();
+  expect(browse).toHaveBeenLastCalledWith(false);
+  await step(() => api().openNote(path));
+  expect(prepareViewer).toHaveBeenCalledExactlyOnceWith(path, false, "detail");
+  prepareViewer.mockClear();
+  await step(() => api().restoreWebSelection(path, [file], { vaultId: "other", path }));
+  expect(prepareViewer).toHaveBeenCalledExactlyOnceWith(path, false, "detail");
+  prepareViewer.mockClear();
+  await step(() => api().restoreWebSelection(path, [], retained));
+  expect(report).toHaveBeenLastCalledWith("此文件不存在或当前身份无法访问。");
+  expect(prepareViewer).not.toHaveBeenCalled();
 });
 
 test("B11 跨模块目录请求只打开同一目录的首页，不跳到不同大小写的相邻目录", async () => {

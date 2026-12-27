@@ -30,6 +30,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -46,7 +47,7 @@ import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
 import { captureDocumentProviderDrop } from "@huhu/editor/document-provider-lifetime";
-import { documentProviderScope, documentSessions } from "./documents/useDocumentSession.js";
+import { documentProviderScope, documentSessions, hasDesktopWikiDraft } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeSettings, useNotesCatalog } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
@@ -340,9 +341,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setMoveRevision((revision) => revision + 1);
     }
   }
+  // 普通文件列表不包含暂时不可读的 Wiki。只为当前编辑中的原稿保留会话，正文另按路径复核。
+  const keepWikiDraft = useEffectEvent((alive: Set<string>) => {
+    if (tab?.kind === "file" && tab.vaultId === vaultId && hasDesktopWikiDraft(engine, tab.path)) alive.add(tab.path);
+  });
   useEffect(() => {
     if (aliveKey === null) return;
     const alive = new Set(aliveKey ? aliveKey.split("\n") : []);
+    keepWikiDraft(alive);
     // 索引可能先看到旧路径消失。保留正在移动的标签，直到操作回执把它们重定位。
     for (const held of pathsBeingMoved.current) for (const path of held) alive.add(path);
     dispatch({ type: "prune", alive });
@@ -489,7 +495,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   useWebSelection(
     "notes",
     browse ? null : selected,
-    (path) => restoreWebSelection(path, fileRefs),
+    (path) => restoreWebSelection(path, fileRefs, viewerOpenIntent),
     active && listsReady,
   );
   const openKnowledgePath = (path: string, quote?: string) => {

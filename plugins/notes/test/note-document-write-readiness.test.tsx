@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import "./editor-range-geometry.js";
-import { browserDraftEntries, switchBrowserDraftScope } from "@huhu/workbench";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { browserDraftEntries, switchBrowserDraftScope, useEngine } from "@huhu/workbench";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NoteDocument, preloadEditorSurface, type NoteDocumentProps } from "../src/ui/NoteDocument.js";
 import { TextFileView } from "../src/ui/viewers/TextFileView.js";
-import { documentSessions, DocumentSessionConnection } from "../src/ui/documents/useDocumentSession.js";
+import {
+  desktopWikiPage,
+  documentSessions,
+  DocumentSessionConnection,
+  hasDesktopWikiDraft,
+} from "../src/ui/documents/useDocumentSession.js";
 import type { NoteEditorSurfaceProps } from "../src/ui/documents/NoteEditorSurface.js";
 
 const fault = vi.hoisted(() => ({
@@ -266,6 +271,224 @@ test.each([256 * 1024, 256 * 1024 + 1])("热预载后 %i 字符文档首挂即�
   expect(editor().dataset.mode).toBe(large ? "rich" : "source");
   expect(editor().value).toBe(text);
   expect(writes()).toEqual([]);
+});
+
+const wikiFolder = `.huhu/knowledge/wiki/wiki-${"a".repeat(24)}`;
+const wikiHome = wikiFolder + "/_index.md";
+const wikiEntity = wikiFolder + "/entities/wiki-" + "b".repeat(40) + ".md";
+
+test("桌面受管 Wiki 仅首页和分类正文参与交接，普通目录、记忆和只读说明不参与", () => {
+  const page = renderHook((path: string) => desktopWikiPage(useEngine(), path), { initialProps: wikiHome });
+  expect(page.result.current).toBe(true);
+  page.rerender(wikiEntity);
+  expect(page.result.current).toBe(true);
+  page.rerender(wikiFolder + "/topics/用户改名的专题.md");
+  expect(page.result.current).toBe(true);
+  for (const path of [
+    "Wiki/_index.md",
+    wikiEntity.replace(".huhu/knowledge/wiki", "Wiki"),
+    wikiFolder + "/MEMORY.md",
+    wikiFolder + "/memories/mem-" + "c".repeat(32) + ".md",
+    wikiFolder + "/entities/mem-" + "c".repeat(32) + ".md",
+    wikiFolder + "/memories/自行改名.md",
+    wikiFolder + "/_schema.md",
+    wikiFolder + "/USAGE.md",
+  ]) {
+    page.rerender(path);
+    expect(page.result.current).toBe(false);
+  }
+});
+
+test("Wiki 首页首次授权查询和会话读取都失败时，原页重试可重新载入正文", async () => {
+  props.path = wikiHome;
+  const readKey = key("notes.read", { path: props.path });
+  cache.set(readKey, failure(undefined));
+  call.mockRejectedValueOnce(new Error("首次会话读取失败"));
+  const view = render(<NoteDocument {...props} />);
+  await waitFor(() => expect(session()?.getSnapshot().flushError).toBe("首次会话读取失败"));
+  const original = session();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  const permitted = success({ path: props.path, text: "原文", version: "v1" });
+  retry.mockImplementation(async () => {
+    cache.set(readKey, permitted);
+    return permitted;
+  });
+  call.mockRejectedValueOnce(new Error("会话尚未恢复"));
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await screen.findByText("会话尚未恢复");
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await screen.findByRole("textbox", { name: "正文" });
+  expect(session()).toBe(original);
+  expect(editor().value).toBe("原文");
+  expect(original.getSnapshot().flushError).toBeNull();
+  expect(writes()).toEqual([]);
+  view.unmount();
+});
+
+test("Wiki 默认自动保存等待核对，冲突期间不提交，显式解决后允许按新版本保存", async () => {
+  autosave = true;
+  props.path = wikiFolder + "/topics/改名.md";
+  const readKey = key("notes.read", { path: props.path });
+  cache.set(readKey, success({ path: props.path, version: "v1", text: "原文" }));
+  const update = await renderDocument();
+  vi.useFakeTimers();
+  fireEvent.change(editor(), { target: { value: "原文与人工草稿" } });
+  cache.set(readKey, pending);
+  update();
+  const published = { path: props.path, version: "v2", text: "新正文" };
+  const read = Promise.withResolvers<typeof published>();
+  call.mockReturnValueOnce(read.promise);
+  cache.set(readKey, success(published));
+  update();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await session().flush()).toBe(false);
+    read.resolve(published);
+  });
+  expect(session().getSnapshot()).toMatchObject({ state: "conflict", baseVersion: "v1" });
+  fireEvent.change(editor(), { target: { value: "继续编辑草稿" } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await session().flush()).toBe(false);
+  });
+  expect(writes()).toEqual([]);
+  expect(editor().value).toBe("继续编辑草稿");
+  call.mockResolvedValueOnce(published);
+  await act(async () => fireEvent.click(screen.getByTestId("note-keep-mine")));
+  call.mockResolvedValueOnce({ version: "v3" });
+  await save();
+  expect(writes()).toEqual([expect.objectContaining({ text: "继续编辑草稿", expectedVersion: "v2" })]);
+  // 保存回执先到，授权查询仍为 v2，下一次自动保存须使用会话已确认的 v3。
+  fireEvent.change(editor(), { target: { value: "保存回执后的新编辑" } });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(writes()[1]).toEqual(expect.objectContaining({ text: "保存回执后的新编辑", expectedVersion: "v3" }));
+});
+
+test("Wiki 同版轮询可结束挂起的核对，迟到的外改响应不再制造冲突", async () => {
+  autosave = true;
+  props.path = wikiEntity;
+  const original = { path: props.path, text: "原文", version: "v1" };
+  cache.set(key("notes.read", { path: props.path }), success(original));
+  await renderDocument();
+  vi.useFakeTimers();
+  fireEvent.change(editor(), { target: { value: "继续编辑" } });
+  const delayed = Promise.withResolvers<typeof original>();
+  call.mockReturnValueOnce(delayed.promise);
+  session().notifyExternalChange();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2450);
+  });
+  expect(session().checkingWikiChange).toBe(true);
+  expect(writes()).toEqual([]);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+    delayed.resolve({ ...original, text: "过时回执", version: "v0" });
+  });
+  expect(session().checkingWikiChange).toBe(false);
+  expect(session().getSnapshot()).toMatchObject({ state: "dirty", baseVersion: "v1" });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(850);
+  });
+  expect(writes()).toEqual([expect.objectContaining({ text: "继续编辑", expectedVersion: "v1" })]);
+});
+
+test("Wiki 已见新版但复核失败仍保留冲突，旧请求未返回也不阻塞显式解决后的自动保存", async () => {
+  autosave = true;
+  props.path = wikiEntity;
+  const readKey = key("notes.read", { path: props.path });
+  const original = { path: props.path, version: "v1", text: "原文" };
+  const published = { ...original, version: "v2", text: "新正文" };
+  cache.set(readKey, success(original));
+  const update = await renderDocument();
+  vi.useFakeTimers();
+  fireEvent.change(editor(), { target: { value: "未保存的原稿" } });
+  const delayed = Promise.withResolvers<typeof original>();
+  call.mockReturnValueOnce(delayed.promise);
+  session().notifyExternalChange();
+  call.mockRejectedValueOnce(new Error("复核未完成"));
+  cache.set(readKey, success(published));
+  update();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await session().flush()).toBe(false);
+  });
+  expect(session().getSnapshot()).toMatchObject({ state: "conflict", baseVersion: "v1", text: "未保存的原稿" });
+  expect(writes()).toEqual([]);
+  call.mockResolvedValueOnce(published);
+  await act(async () => session().keepMine());
+  fireEvent.change(editor(), { target: { value: "解决后的新编辑" } });
+  call.mockResolvedValueOnce({ version: "v3" });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    delayed.resolve(original);
+  });
+  expect(writes()).toEqual([expect.objectContaining({ text: "解决后的新编辑", expectedVersion: "v2" })]);
+  expect(session().getSnapshot()).toMatchObject({ state: "saved", baseVersion: "v3" });
+});
+
+test("Wiki 策略刷新重挂时保留原稿，精确回读失败时隐藏，重建后按原版本提示冲突", async () => {
+  props.path = wikiEntity;
+  props.detail = <p>旧版详情</p>;
+  const readKey = key("notes.read", { path: props.path });
+  const originalFile = { path: props.path, text: "原文", version: "v1" };
+  cache.set(readKey, success(originalFile));
+  const show = (revision: number) => (
+    <>
+      <DocumentSessionConnection />
+      {revision > 0 && <NoteDocument key={revision} {...props} />}
+    </>
+  );
+  const view = render(show(1));
+  await screen.findByRole("textbox", { name: "正文" });
+  const original = session();
+  const held = renderHook((path: string) => hasDesktopWikiDraft(useEngine(), path), { initialProps: props.path });
+  expect(held.result.current).toBe(false);
+  fireEvent.change(editor(), { target: { value: "原文与人工草稿" } });
+  expect(original.getSnapshot().hasUnsaved).toBe(true);
+  held.rerender(props.path);
+  expect(held.result.current).toBe(true);
+  held.rerender(props.path.replace("entities", "topics"));
+  expect(held.result.current).toBe(false);
+  const current = engine;
+  for (const change of [
+    { vaultId: "another" },
+    { connectionGeneration: 2 },
+    { endpoint: { host: { kind: "browser" } } },
+  ]) {
+    engine = { ...current, ...change };
+    held.rerender(props.path);
+    expect(held.result.current).toBe(false);
+  }
+  engine = current;
+  held.unmount();
+
+  cache.set(readKey, pending);
+  await act(async () => view.rerender(show(2)));
+  expect(session()).toBe(original);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByText("旧版详情")).toBeNull();
+  expect(await original.flush()).toBe(false);
+  cache.set(readKey, { ...failure(originalFile), error: new Error("资料不存在或不可访问") });
+  view.rerender(show(2));
+  expect(screen.getByText("资料不存在或不可访问")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByText("旧版详情")).toBeNull();
+  expect(await original.flush()).toBe(false);
+  expect(call.mock.calls.filter(([name]) => name === "notes.draft.save")).toEqual([]);
+
+  const published = { ...originalFile, text: "重新发布的正文", version: "v2" };
+  call.mockResolvedValueOnce(published);
+  cache.set(readKey, success(published));
+  view.rerender(show(2));
+  await screen.findByTestId("note-save-conflict");
+  expect(session()).toBe(original);
+  expect(original.getSnapshot()).toMatchObject({ state: "conflict", baseVersion: "v1", hasUnsaved: true });
+  expect(editor().value).toBe("原文与人工草稿");
+  expect(writes()).toEqual([]);
+  view.rerender(show(0));
+  await waitFor(() => expect(session()).toBeUndefined());
 });
 
 test("Web 当前路径重查断线时只读，原页重试获准后仍能保存同版草稿", async () => {
