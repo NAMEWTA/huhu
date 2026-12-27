@@ -1,0 +1,88 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c174-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json scripts/check-asar-contents.mjs scripts/renderer-projection.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-format",
+      "sha256": "1f7cfa3414b7dcb5bf0f16675f6a117afd2d407b43f22a0ed4e10854d98a9167",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check apps/desktop/package.json scripts/check-asar-contents.mjs scripts/renderer-projection.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-size",
+      "sha256": "4343f2d15658ffddae6de165463b168fc3340d7bdbefd60cf22b52521f7b93b5",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-frozen",
+      "sha256": "07f1cd09829cc4805ec896c61f1f18751865947b33a5c221c6cde6abfbd28bf4",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "pnpm --config.verify-deps-before-run=false install --offline --frozen-lockfile --lockfile-only --ignore-scripts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-guard",
+      "sha256": "1df3675a09ddbe05bae74764c9f317d203af9ac28e6644d6e1cf804ba1cc7af6",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "node scripts/check-asar-contents.mjs \"$scratch26/desktop-170/win-unpacked/resources/app.asar\" --projections apps/desktop/out/renderer apps/web/dist",
+      "status": "passed",
+      "summary": "预期拒绝并实际退出 1。34a815b94 的包内有 node_modules/@excalidraw。首次包装器期望额外 Error 前缀误判，直接读取原日志确认。"
+    },
+    {
+      "label": "desk-174",
+      "sha256": "01a2aa2c804dbc3658b14c2bec64fbe6fe6ecc21fd55c43b78f6586bdcb996a9",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-174",
+      "sha256": "b9e61648907fad8b750c718a2707e373a266ee39cbd5bc52c58f62b9171346ce",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-asar-neg",
+      "sha256": "65f953706cba265fbcb50d5acb239c91471a614481487fbfcb2c5c47f2049f8e",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "node --test --test-concurrency=1 --test-name-pattern=ASAR scripts/renderer-projection.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-unpacked",
+      "sha256": "47ee8d281bc673d31144e9702ef21e3360bb46145a8ba62310cb6a1b05faa54a",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never \"--config.directories.output=$scratch26/desktop-174\"",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c174-asar",
+      "sha256": "a79a3f143c64d1144faab49fe4f0eb13be8c66e1e7d8b422a749c7eb8028ccd5",
+      "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+      "command": "node scripts/check-asar-contents.mjs \"$scratch26/desktop-174/win-unpacked/resources/app.asar\" --projections apps/desktop/out/renderer apps/web/dist",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

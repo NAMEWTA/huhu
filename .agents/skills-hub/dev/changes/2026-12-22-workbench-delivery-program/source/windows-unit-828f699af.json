@@ -1,0 +1,71 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v168-storage",
+      "sha256": "a30c1d690af9b8839407b65e32c350fa6a1e3720c29323752a98b97dc8fc2a9b",
+      "file": "packages/workbench/test/storage-layout.test.tsx",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "blob": "208a1163c6abe4824c7fc04e3635a46a30b2530b",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v168-kernel",
+      "sha256": "edb64b45fd73dc684218b15e9800aadc8e5fb04c230d0a073d3d002062ba8c44",
+      "file": "packages/kernel/test/kernel-exposure.test.ts",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "blob": "9775eadeca2da0f623e4f7a2240a14afe2a3779a",
+      "selection": "工作台仅取库元数据|插件启停检查版本|只读调度拒绝清除|磁盘锁忙时",
+      "counts": {
+        "passed": 5,
+        "skipped": 104
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c168-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/kernel/src/capabilities/vault.ts packages/workbench/src/settings/StoragePage.tsx packages/workbench/test/storage-layout.test.tsx tests/e2e/workflows/storage-authorization.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c168-format",
+      "sha256": "ec198d21345f656cf03b0e8e8e862c39bbf2086a6abf9b8e3185380809a8a263",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/kernel/src/capabilities/vault.ts packages/workbench/src/settings/StoragePage.tsx packages/workbench/test/storage-layout.test.tsx tests/e2e/workflows/storage-authorization.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c168-size",
+      "sha256": "806b3fd4627bf2c38220ddb36c487f97a66305000ad1e54176ae9e95be9c4495",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c168-k",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/kernel/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c168-w",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "828f699af526fef8a109ed50bf1f54ae188f1ea9",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/workbench/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

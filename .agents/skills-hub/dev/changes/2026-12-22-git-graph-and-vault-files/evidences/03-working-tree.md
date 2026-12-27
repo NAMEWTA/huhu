@@ -54,3 +54,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [同版实仓回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)完成同路径不同字节的部分暂存、工作副本和仅提交所选版本核对，结合此前独立刷新、单项和整组、陈旧确认及多行说明用例。
+
+## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
+
+[新组合检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-00ae2c7c5.json)扩展单文件取消再暂存和成功同步独立文件。[首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-00ae2c7c5.json)在预览后发现 index 摘要变化。用隔离仓库复现相同字节写回但 mtime 改变，[Git 原生对照](../../2026-12-22-workbench-delivery-program/source/windows-index-observer-8923493b8.json)验证单独 `--no-optional-locks diff` 会刷新缓存而 `-c diff.autoRefreshIndex=false` 不会。7cdb8f433 与生产读取策略对齐，每次读取都比对索引原件，保留所有工作区、引用和暂存断言。[静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-8923493b8.json)。 [交叉操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7f80b880d.json)通过。切父核对改名，切 HomeCLI 后目标不变。取消暂存再暂存，只提交已确认版本，保留同路径新编辑。回读本地和 bare 引用、文件及暂存。

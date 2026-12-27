@@ -79,3 +79,7 @@
 ## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
 
 [桌面和 Web 构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-63626bb69.json)后，Windows 独立桌面重新运行原用例。[图谱几何](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-63626bb69.json)中 1001 提交、18px、320×568、100% 和 200% 各 8 个命中检查均通过，列表高 134px。分别选择 855、859 后从详情返回，焦点、滚动、选中与真实 Git 读取次数通过，仓库摘要不变。
+
+## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
+
+[34a815b94 桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-34a815b94.json) 1001 条跨页重验通过。见[视口与缩放命中](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-34a815b94.json)。本次未启用万条开关。

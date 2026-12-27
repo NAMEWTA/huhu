@@ -1,0 +1,42 @@
+{
+  "entries": 1043,
+  "version": "0.0.23",
+  "commit": "3f7ecf09e9bfb5fa5fcdc13bd38ff831ac043b2b",
+  "shared": 870,
+  "platform": "Windows x64",
+  "mode": "unpacked, --publish never",
+  "bytes": 17103079,
+  "packagesAtRoot": 40,
+  "logicalModuleBytesIncludingUnpacked": 9870967,
+  "largestRootModulesIncludingUnpacked": {
+    "imapflow": 1477395,
+    "nodemailer": 1405386,
+    "@koromix": 1062736,
+    "koffi": 974792,
+    "ssh2": 686353,
+    "@parcel": 566969,
+    "cpu-features": 410298,
+    "nan": 406881,
+    "encoding-japanese": 385485,
+    "node-addon-api": 372406,
+    "iconv-lite": 325658,
+    "libmime": 325633,
+    "pino": 293871,
+    "ip-address": 270110,
+    "tweetnacl": 150770,
+    "socks": 119495,
+    "@zone-eu": 93079,
+    "smart-buffer": 86512,
+    "picomatch": 64873,
+    "libqp": 51333,
+    "buildcheck": 37876,
+    "thread-stream": 37009,
+    "safer-buffer": 33788,
+    "libbase64": 32045
+  },
+  "hashes": {
+    "archive": "ae1efc2df4c33420f9caa1fbb8e6c0b5283f5171dc4339cef6daa0db902066d2",
+    "desktopManifest": "076118cf9aaec9a8a2a9c68b66f3b364db05287163c8ec0ac198a18a399118b7",
+    "webManifest": "d34471b9763dfdb0eb3a90eec952281b8a15fce7c87c9e9b6430af6778e83c25"
+  }
+}

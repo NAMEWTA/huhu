@@ -54,3 +54,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
 
 [实机宽窄两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)均通过。断线核对同一原请求和修订，唯一发生只产生一条站内提醒，关闭原生抽屉回计划行，确认浮层后仍未读，经铃铛读回原计划、发生、操作及唯一副作用，最终已读。禁用系统通知。
+
+## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
+
+[异页直达与回焦](../../2026-12-22-workbench-delivery-program/source/windows-unit-d4d3985b9.json) 47/47。计划所在行不在当前页时 Esc 回搜索框，不跳页抢焦点。 [重载首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-024f243d9.json)180 秒超时。窄屏已恢复任务详情，列表不可操作。8e9392d2b 直接核对恢复的任务、计划 ID、修订、台北时间与 UTC，[重测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5e1288cc2.json)通过，启停、删除、任务和文档回读均通过。

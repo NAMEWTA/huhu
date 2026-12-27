@@ -1,0 +1,113 @@
+{
+  "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+  "build": "34a815b94aa7e4962e79c914150a3355068a96d2",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w170-storage",
+      "stats": {
+        "startTime": "2026-12-27T06:57:27.968Z",
+        "duration": 39743.810000000005,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "2978bd2e998ed625ae36de988d85beb5c7a651583cac170bbb454c8712cf4a66",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/storage-authorization.spec.ts",
+          "specBlob": "25f78b61b53cd7ac88ca7ad509d9f909dd822b55",
+          "line": 65,
+          "name": "B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空预览且不能管理整库索引",
+          "result": "passed",
+          "ms": 11906,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 16,
+          "name": "B14 关闭前备份开关在两次独立进程重开后控制切库确认",
+          "result": "passed",
+          "ms": 8971,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 81,
+          "name": "B14 存储实际回执：索引取消与重试、清除确认、数据包同名拒绝、提示开关重开",
+          "result": "passed",
+          "ms": 9085,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-layout.spec.ts",
+          "specBlob": "f111e05098fd997afaa47ff0f2b38a2fe9b68f4d",
+          "line": 49,
+          "name": "四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件",
+          "result": "passed",
+          "ms": 7866,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w170-graph",
+      "stats": {
+        "startTime": "2026-12-27T06:58:09.465Z",
+        "duration": 20562.749,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "bf9cc7a2d1bb886ebf0606cbb93593d1bf2328bd444260c1db285904ec34381a",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "88036d6d6dce123bb713788e9c16365ed056d539",
+          "line": 111,
+          "name": "B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏焦点回退",
+          "result": "passed",
+          "ms": 19641,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w170-code",
+      "stats": {
+        "startTime": "2026-12-27T06:58:32.056Z",
+        "duration": 22957.527,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "b6c5d571e1d597e9c17b6d7b2f1f7eaa84fcb0e7cd54fe7516e39d000e22f780",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/deferred-grammar.spec.ts",
+          "specBlob": "94794d5fc589c398966364ac0d2ec9b4cc4a7e1f",
+          "line": 16,
+          "name": "A14 独立桌面与 Web 普通文稿不取语法包，首次有语言的代码块着色并保留原文",
+          "result": "passed",
+          "ms": 9485,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/home-route-style-first-use.spec.ts",
+          "specBlob": "38d402873e312f9e4dd59629055b60dd56a03372",
+          "line": 54,
+          "name": "A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体",
+          "result": "passed",
+          "ms": 11885,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

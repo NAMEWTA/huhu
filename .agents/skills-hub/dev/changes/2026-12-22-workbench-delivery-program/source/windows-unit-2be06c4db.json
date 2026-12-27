@@ -1,0 +1,77 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v167-storage",
+      "sha256": "58fee30c7e8be218a6ef96dec1890bcdb4fde072a7b47fd29ae7b33008540ff6",
+      "file": "packages/workbench/test/storage-layout.test.tsx",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "blob": "eceda18dbacdc19918c97e344b16b943d5d2142b",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v167-package",
+      "sha256": "189f232b8351efca0c077f18fc52178ad5e1271bfd40ff32096a731cfaeb16a2",
+      "file": "packages/workbench/test/storage-package-progress.test.tsx",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "blob": "2ed8f1b3c5f5813804a816b3a7754cffd56900bc",
+      "counts": {
+        "passed": 2
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c167-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/workbench/src/settings/StoragePage.tsx packages/workbench/src/settings/StoragePendingOperations.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c167-format",
+      "sha256": "d2ad9e0ef035bbcfc5e25a51b1799ebdb203f400b517d1cfdf172ad544c13c8d",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/workbench/src/settings/StoragePage.tsx packages/workbench/src/settings/StoragePendingOperations.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c167-size",
+      "sha256": "19ca73faa6482b795a96735119ebde9fbdc5dccead315902b8e43b04998cf137",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c167-w",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/workbench/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-167",
+      "sha256": "c505a91c1aef311d59eb99342f0f3438163425519122565698462c5b1d9e0ea5",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-167",
+      "sha256": "f031fa06d69f29d719e911704384115f6aaafb47ed0f0244d9d6c2f765e50c24",
+      "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

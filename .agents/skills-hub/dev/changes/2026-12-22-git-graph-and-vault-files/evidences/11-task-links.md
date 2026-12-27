@@ -43,3 +43,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实�
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [同一产品真实引擎](../../2026-12-22-workbench-delivery-program/source/windows-unit-real-git-93e78b192.json)取消与重复确认重跑通过，2/2。未调整超时。结合此前 4 条真实入口、歧义、撤权及创建验证。
+
+## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
+
+[重载首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-024f243d9.json)180 秒超时。窄屏已恢复任务详情，列表不可操作。8e9392d2b 直接核对恢复的任务、计划 ID、修订、台北时间与 UTC，[重测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5e1288cc2.json)通过，启停、删除、任务和文档回读均通过。

@@ -1,0 +1,93 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v170-desk",
+      "sha256": "52472dd3bd55f2905c7b1cf91e02d327ae28e947ef30b3c3995cf344a264fafa",
+      "file": "apps/desktop/test/renderer-assets.test.ts",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "blob": "9edfb71f8f381733c9d555ce5aac506d9e0d04c0",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v170-web",
+      "sha256": "ec11313b77831bf7e921a06ed4e995ab51ea0286784d6a08f344ace0fd9a9552",
+      "file": "packages/kernel/test/web-assets.test.ts",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "blob": "a0d7d73ee447eaf6be5515a4b6039808857253d0",
+      "counts": {
+        "passed": 1
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c170-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/helpers/renderer-entry-receipt.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c170-format",
+      "sha256": "237b2b1ec71eab43c6047b23153e56800c815c867a84f629bae1719212a9aebc",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/helpers/renderer-entry-receipt.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c170-size",
+      "sha256": "e62ffac68f6cb3786a6de8c66c4a81c1759fcb9e1269f2208d51b872b870eb7c",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-170",
+      "sha256": "bdcc3ddaf4b99cb08593ec709ec9bd80bbd218da4b7a334f2155842cf63f3fba",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-170",
+      "sha256": "9f241dc319dbc808ef5142b1121e4482d79afa1ab9a6737663f87c6cb8f27e43",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c170-asar-neg",
+      "sha256": "930ad94e22d99ae3b0f8f97ba57f58056d0f82eedba2dc348180cfa72561daeb",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "node --test --test-concurrency=1 --test-name-pattern=ASAR scripts/renderer-projection.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c170-unpacked",
+      "sha256": "154e07cd1e31ac964469b796664ea977b3cc3041ac19fb0750c3abb00a382fb0",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never \"--config.directories.output=$scratch26/desktop-170\"",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c170-asar",
+      "sha256": "2497bdb7309dd531dde4cd2a9b144959ab368035fa2c1c6f7534496140bdad5c",
+      "commit": "34a815b94aa7e4962e79c914150a3355068a96d2",
+      "command": "node scripts/check-asar-contents.mjs \"$scratch26/desktop-170/win-unpacked/resources/app.asar\" --projections apps/desktop/out/renderer apps/web/dist",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

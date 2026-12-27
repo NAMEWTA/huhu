@@ -69,3 +69,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [同步实仓](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json) 48 过，Windows 文件名含星号用例 1 跳。核对历史已删、临门更换目标、远端前移和纯推送保留本地内容。[授权与发送中断](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)先 2 败后 3 过，明确未发送与结果未知分别恢复。结合[后台并发](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)及两端真实操作。未触发线上推送。
+
+## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
+
+[同库提交、纯推送和同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7f80b880d.json)通过。纯推送只发送已提交历史，随后仅同步一份独立文稿，核对两端 HEAD、文件和暂存。恢复临时排除规则后各项范围默认仍关闭，全部勾选后取消无回执。第二客户端制造分叉，冲突取消后确认工作区、暂存和两端历史。初次预览的索引观察副作用见 [Git 对照](../../2026-12-22-workbench-delivery-program/source/windows-index-observer-8923493b8.json)。

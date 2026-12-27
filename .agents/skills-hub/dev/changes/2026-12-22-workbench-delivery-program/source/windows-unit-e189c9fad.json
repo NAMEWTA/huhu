@@ -1,0 +1,32 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c176-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e189c9faddb1566ced6014b48e783babe6ae40a6",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/workflows/versioning-graph-content.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c176-format",
+      "sha256": "237b2b1ec71eab43c6047b23153e56800c815c867a84f629bae1719212a9aebc",
+      "commit": "e189c9faddb1566ced6014b48e783babe6ae40a6",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/workflows/versioning-graph-content.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c176-size",
+      "sha256": "6d0dc21de4421d287c3ae508267814e050e3eb663dab1890e0d7e0a6a2cfc4d4",
+      "commit": "e189c9faddb1566ced6014b48e783babe6ae40a6",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

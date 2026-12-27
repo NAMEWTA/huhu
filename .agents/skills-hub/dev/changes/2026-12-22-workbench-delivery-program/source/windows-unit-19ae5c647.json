@@ -1,0 +1,43 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v165-index",
+      "sha256": "9bea01e18f402b505ef0249c99e03f3ce2d80a4c1a298efc8b230e9ea92cbda7",
+      "file": "packages/vault/test/index-tag-projection.test.ts",
+      "commit": "19ae5c6476dca843532fc5281520410f88a3d261",
+      "blob": "c67889ac1a9d2fe885dfb0cdba7344765a936051",
+      "counts": {
+        "passed": 3
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c165-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "19ae5c6476dca843532fc5281520410f88a3d261",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/vault/test/index-tag-projection.test.ts packages/vault/src/index/index-projection.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c165-format",
+      "sha256": "2846752ed5ac7fe6db57baf4235432549268e59c0866a328e863264a6d5ad982",
+      "commit": "19ae5c6476dca843532fc5281520410f88a3d261",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/vault/test/index-tag-projection.test.ts packages/vault/src/index/index-projection.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c165-size",
+      "sha256": "46f317a8b909f460ad47e4dd44ab620666bc5f1c6d5db98cdc826db5fe1c05a7",
+      "commit": "19ae5c6476dca843532fc5281520410f88a3d261",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

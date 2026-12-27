@@ -63,3 +63,7 @@
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [浅克隆与分离 HEAD](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)在 93e78b192 构建上通过。98485d5d6 将缺父提示限定到对应的状态区域，仍核对快速换文件时的晚到 blob、暂存和工作区。另见[切父与改名](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)。
+
+## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
+
+[B02 反例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0db7c17f5.json)中同一路径同时出现在保留的隐藏目录树和活动列表，标题选择器不唯一。[过滤到可访问的列表项](../../2026-12-22-workbench-delivery-program/source/windows-unit-e189c9fad.json)后[真实窗口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-00ae2c7c5.json)通过。双向受限改名四端点、统计排除、中文空格路径同名文件、空内容、仅换行以及末尾换行逐字核对，HEAD、引用、索引原件和工作文件保持不变。 [首轮静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-0db7c17f5.json)。

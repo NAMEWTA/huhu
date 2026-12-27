@@ -1,0 +1,58 @@
+{
+  "commit": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+  "build": "2be06c4dbe78645775aab2754e932f7e645dc17a",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w167-storage",
+      "stats": {
+        "startTime": "2026-12-27T06:48:04.466Z",
+        "duration": 157459.022,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "209fcdb2a0cd1657dd579a7d0102cb0c8af7dfada0e84384f56e5babbf8f1fbc",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/storage-authorization.spec.ts",
+          "specBlob": "bdc8925f8e556d95b1dcf0f7caaaee18ba388045",
+          "line": 65,
+          "name": "B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空预览且不能管理整库索引",
+          "result": "passed",
+          "ms": 83852,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 16,
+          "name": "B14 关闭前备份开关在两次独立进程重开后控制切库确认",
+          "result": "failed",
+          "ms": 35598,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 81,
+          "name": "B14 存储实际回执：索引取消与重试、清除确认、数据包同名拒绝、提示开关重开",
+          "result": "passed",
+          "ms": 21694,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-layout.spec.ts",
+          "specBlob": "f111e05098fd997afaa47ff0f2b38a2fe9b68f4d",
+          "line": 49,
+          "name": "四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件",
+          "result": "passed",
+          "ms": 13495,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}
