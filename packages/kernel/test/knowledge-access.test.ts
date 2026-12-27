@@ -6,6 +6,7 @@ import { type Caller, type CapabilityResult, type KnowledgeScope, type McpSessio
 import { readBoundedZip, Vault, VaultIndex, versionOf } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
 import { z } from "zod";
+import { bindKnowledgeResources, KnowledgeBindingSchema } from "../src/knowledge-access.js";
 import {
   CapabilityRegistry,
   Dispatcher,
@@ -64,6 +65,43 @@ test.each(["ssh-first", "knowledge-first"] as const)(
     }
   },
 );
+
+test("受限主体按来源读取，整库索引管理同时复核当前权限与持久化操作绑定", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-management-"));
+  const scope = { scopeId: "scope-index" };
+  const reader = { caller: "web:index", subject: "web:index" };
+  const owner = { caller: "desktop", subject: "desktop" };
+  const state: KnowledgeAccessState = {
+    active: true,
+    available: true,
+    roots: [],
+    paths: [],
+    grants: [{ subject: reader.subject, scope, purposes: ["recall"] }],
+  };
+  const gate = new KnowledgeAccessGate(
+    dir.path,
+    () => state,
+    () => [scope.scopeId],
+  );
+  const operations = ["vault.reindex", "vault.clearIndex", "vault.reindexCancel"].map((name) =>
+    KnowledgeBindingSchema.parse(bindKnowledgeResources(name, {}, true)),
+  );
+  const check = (actor: typeof reader, allowed: boolean) => {
+    const guard = gate.guard(actor);
+    for (const op of operations) {
+      if (allowed) expect(() => guard.assert(op)).not.toThrow();
+      else expect(() => guard.assert(op)).toThrow();
+    }
+  };
+  check(reader, true);
+  state.roots = ["managed"];
+  check(reader, false);
+  expect(gate.guard(reader).canManageIndex).toBe(false);
+  check(owner, true);
+  expect(gate.guard(owner).canManageIndex).toBe(true);
+  state.available = false;
+  check(owner, false);
+});
 
 test("sibling lookups retain all ancestor and exact rules and recheck live state", () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-siblings-"));

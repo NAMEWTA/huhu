@@ -13,6 +13,7 @@ export type KnowledgeBinding = {
   managedDelete?: true | undefined;
   managedHistory?: true | undefined;
   governedSync?: true | undefined;
+  indexManagement?: true | undefined;
   stamp?: string | undefined;
 };
 export const KnowledgeBindingSchema = z.strictObject({
@@ -25,6 +26,7 @@ export const KnowledgeBindingSchema = z.strictObject({
   managedDelete: z.literal(true).optional(),
   managedHistory: z.literal(true).optional(),
   governedSync: z.literal(true).optional(),
+  indexManagement: z.literal(true).optional(),
   stamp: z.string().optional(),
 });
 
@@ -86,9 +88,12 @@ export function bindKnowledgeResources(
   });
   const history = capability.startsWith("history.");
   const governedSync = /^(?:sync|conflicts)\./.test(capability);
+  const indexManagement =
+    capability === "vault.reindex" || capability === "vault.reindexCancel" || capability === "vault.clearIndex";
   const whole =
     capability.startsWith("git.") ||
     governedSync ||
+    indexManagement ||
     /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(
       capability,
     );
@@ -111,6 +116,7 @@ export function bindKnowledgeResources(
     subtree: (write && !capability.startsWith("notes.draft.")) || history,
     whole,
     ...(governedSync && { governedSync: true as const }),
+    ...(indexManagement && { indexManagement: true as const }),
     ...(capability === "notes.save" && { noteEdit: true as const }),
     ...(capability === "notes.delete" && { managedDelete: true as const }),
     ...(/^history\.(timeline|read|checkpoint)$/.test(capability) && { managedHistory: true as const }),
