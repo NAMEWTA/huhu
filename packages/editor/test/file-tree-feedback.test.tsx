@@ -209,7 +209,8 @@ test("空目录给首个文件夹命名时拦截外部拖入，取消后仍能�
     expect(dataTransfer.dropEffect).toBe("none");
     expect(fireEvent.drop(field, { dataTransfer })).toBe(false);
     fireEvent.keyDown(field, { key: "Escape" });
-    await waitFor(() => expect(input()).toBeNull());
+    await waitFor(() => expect(document.querySelector(".file-tree-empty-text")).not.toBeNull());
+    expect(document.querySelector(FILE_TREE_TAG_NAME)).toBeNull();
     const again = await begin();
     expect(again.value).toBe("New Folder");
     expect(writes).toEqual([]);
