@@ -1,14 +1,17 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { OwnedAutomationPlan } from "@huhu/contracts";
 import { assert, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
+import { graphGitOverrides, initGraphRepository } from "../../../packages/ui/test/commit-graph-fixture.js";
 import type { PlanScheduler } from "../../automations/src/engine/plan-scheduler.js";
-import { gitInstalled } from "../src/engine/git.js";
+import { gitInstalled, GitRunner } from "../src/engine/git.js";
+import { PushHeadPreview, VaultSync } from "../src/engine/sync.js";
+import { SyncPushHead } from "../src/engine/sync-push-head.js";
 
 type PlanDetail = OwnedAutomationPlan["detail"];
 
@@ -29,6 +32,29 @@ const git = (dir: string, ...args: string[]) => execFileSync("git", ["-C", dir, 
 const commit = (dir: string, title: string) =>
   git(dir, "-c", "user.name=Fixture", "-c", "user.email=fixture@localhost", "commit", "--quiet", "-m", title);
 
+function desktop(current: () => RunningEngine | undefined) {
+  async function dispatch(capability: string, input: unknown = {}, intentKey?: string) {
+    const engine = current();
+    assert(engine);
+    return engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: intentKey ?? randomUUID(),
+      ...(intentKey && { intentKey }),
+    });
+  }
+  async function call<T = unknown>(capability: string, input: unknown = {}, intentKey?: string): Promise<T> {
+    const result = await dispatch(capability, input, intentKey);
+    assert(result.ok, JSON.stringify(result));
+    return result.data as T;
+  }
+  const settings = () =>
+    call<{ mode: string; revision: string; periodics: { pull: PlanDetail; sync: PlanDetail } }>("sync.get");
+  const read = (planId: string) => call<PlanDetail>("automations.plans.read", { planId });
+  return { call, dispatch, settings, read };
+}
+
 test.skipIf(!(await gitInstalled()))(
   "full plan pulls and pushes through the original Git lock; pausing it survives both plugin and Engine restarts",
   async () => {
@@ -46,21 +72,7 @@ test.skipIf(!(await gitInstalled()))(
     const configFile = path.join(vaultPath, ".huhu/sync/config.json");
     writeFileSync(configFile, JSON.stringify({ remote, branch: "main", exclude: [] }));
     let engine: RunningEngine | undefined;
-    async function call<T = unknown>(capability: string, input: unknown = {}, intentKey?: string): Promise<T> {
-      assert(engine);
-      const result = await engine.dispatcher.call("desktop", {
-        capability,
-        input,
-        requestId: randomUUID(),
-        idempotencyKey: intentKey ?? randomUUID(),
-        ...(intentKey && { intentKey }),
-      });
-      assert(result.ok, JSON.stringify(result));
-      return result.data as T;
-    }
-    const settings = () =>
-      call<{ mode: string; revision: string; periodics: { pull: PlanDetail; sync: PlanDetail } }>("sync.get");
-    const read = (planId: string) => call<PlanDetail>("automations.plans.read", { planId });
+    const { call, settings, read } = desktop(() => engine);
     async function pause(plan: PlanDetail) {
       expect(
         await call("automations.plans.pause", {
@@ -135,4 +147,125 @@ test.skipIf(!(await gitInstalled()))(
     }
   },
   25_000,
+);
+
+test.skipIf(!(await gitInstalled()))(
+  "B04 自动同步发送途中确认纯推送，共用队列、拒绝过期预览且原意图回查不再发送",
+  async () => {
+    using work = mkdtempDisposableSync(path.join(tmpdir(), "huhu-sync-queue-"));
+    const vaultPath = path.join(work.path, "vault");
+    const remote = path.join(work.path, "remote.git");
+    mkdirSync(vaultPath);
+    const local = initGraphRepository(vaultPath);
+    local("init", "--bare", "-q", "--initial-branch=main", "--template=", remote);
+    const note = path.join(vaultPath, "note.md");
+    writeFileSync(note, "base");
+    local("add", "note.md");
+    local("commit", "-qm", "base");
+    const base = local("rev-parse", "HEAD");
+    local("push", "--quiet", remote, "main");
+    writeFileSync(note, "approved");
+    local("commit", "-qam", "approved");
+    const approved = local("rev-parse", "HEAD");
+    seedPluginPreferences(vaultPath, { versioning: true, automations: true });
+    let engine: RunningEngine | undefined;
+    const { call, dispatch, settings, read } = desktop(() => engine);
+    let release!: () => void;
+    const readyToSend = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let background: Promise<void> | undefined;
+    let manual: ReturnType<typeof dispatch> | undefined;
+    const now = fixture.now;
+    try {
+      for (const [key, value] of Object.entries(graphGitOverrides(work.path))) vi.stubEnv(key, value);
+      engine = await boot({ vaultPath, create: true });
+      await call("sync.update", { remote, branch: "main", mode: "full", pullIntervalSec: 3600, pushIntervalSec: 61 });
+      const { planId } = (await settings()).periodics.sync;
+      const { approval, commits } = PushHeadPreview.parse(await call("sync.pushHead.preview"));
+      expect(approval).toMatchObject({ head: approved, upstream: base });
+      expect(commits).toEqual([approved]);
+      writeFileSync(note, "automatic");
+
+      // Hold only the actual Git send. Both owners, the queue and the scheduler run unmodified.
+      const run = GitRunner.prototype.run;
+      const approvals = vi.spyOn(SyncPushHead.prototype, "isApproved");
+      const queue = vi.spyOn(VaultSync.prototype, "exclusive");
+      const pushes: string[][] = [];
+      let checksAtDelivery: number | undefined;
+      vi.spyOn(GitRunner.prototype, "run").mockImplementation(async function (this: GitRunner, args, options) {
+        if (!args.includes("push")) return run.call(this, args, options);
+        pushes.push([...args]);
+        await readyToSend;
+        const result = await run.call(this, args, options);
+        checksAtDelivery = approvals.mock.calls.length;
+        return result;
+      });
+      assert(fixture.runtime);
+      await fixture.runtime.tick();
+      fixture.now += 61_000;
+      // tick awaits its scheduled effects, so join it only after opening the send gate.
+      background = fixture.runtime.tick();
+      void background.catch(() => undefined);
+      await expect.poll(() => pushes.length, { timeout: 20_000 }).toBe(1);
+      const automatic = local("rev-parse", "HEAD");
+      expect(local("rev-parse", "HEAD^")).toBe(approved);
+      expect(local("show", "HEAD:note.md")).toBe("automatic");
+      expect(git(remote, "rev-parse", "main")).toBe(base);
+
+      // New work after the automatic commit must belong to neither send.
+      writeFileSync(note, "manual index");
+      local("add", "note.md");
+      writeFileSync(note, "later worktree");
+      writeFileSync(path.join(vaultPath, "later.md"), "untracked");
+      const index = local("write-tree");
+      const status = () => local("status", "--porcelain", "--", "note.md", "later.md");
+      const before = status();
+      expect(before.split(/\r?\n/)).toEqual(["MM note.md", "?? later.md"]);
+      const send = () => dispatch("sync.pushHead", { approval });
+      manual = send();
+      await expect.poll(() => queue.mock.calls.length, { timeout: 5_000 }).toBe(2);
+      expect(queue.mock.contexts[1]).toBe(queue.mock.contexts[0]);
+      expect(approvals).not.toHaveBeenCalled();
+      release();
+      await background;
+      const rejected = {
+        ok: false,
+        error: { code: "VERSION_CONFLICT", details: { outcome: "not-sent", previewId: approval.id } },
+      };
+      expect(await manual).toMatchObject(rejected);
+      expect(await send()).toMatchObject(rejected);
+      expect(checksAtDelivery).toBe(0);
+      expect(approvals).toHaveBeenCalledOnce();
+      const latest = async () => (await read(planId)).lastOccurrence;
+      await expect.poll(async () => (await latest())?.state, { timeout: 8_000 }).toBe("completed");
+      const occurrenceId = (await latest())!.occurrenceId;
+      expect(await call("automations.plans.readOccurrence", { occurrenceId })).toMatchObject({
+        occurrence: { occurrenceId, plan: { planId }, state: "completed", timing: { trigger: "scheduled" } },
+        effects: [{ occurrenceId, state: "completed", domainRef: { kind: "git-commit", id: automatic } }],
+      });
+      expect(pushes).toHaveLength(1);
+      expect(pushes[0]!.slice(-2)).toEqual(["origin", automatic + ":refs/heads/main"]);
+      expect(git(remote, "rev-parse", "main")).toBe(automatic);
+      expect(git(remote, "show", "main:note.md")).toBe("automatic");
+      expect(git(remote, "ls-tree", "--name-only", "main", "--", "later.md")).toBe("");
+      expect(local("rev-parse", "HEAD")).toBe(automatic);
+      expect(local("write-tree")).toBe(index);
+      expect(local("show", ":note.md")).toBe("manual index");
+      expect(readFileSync(note, "utf8")).toBe("later worktree");
+      expect(readFileSync(path.join(vaultPath, "later.md"), "utf8")).toBe("untracked");
+      expect(status()).toBe(before);
+    } finally {
+      release();
+      try {
+        await Promise.allSettled([background, manual]);
+        await engine?.shutdown();
+      } finally {
+        fixture.now = now;
+        vi.restoreAllMocks();
+        vi.unstubAllEnvs();
+      }
+    }
+  },
+  60_000,
 );
