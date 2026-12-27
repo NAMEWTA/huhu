@@ -33,6 +33,7 @@
 @import "./components/workspace-page-content.css" layer(components);
 @import "./components/core-interactions.css" layer(components);
 @import "./components/radio-choice.css" layer(components);
+@import "./components/task-markdown.css" layer(components);
 @import "./components/task-selection.css" layer(components);
 @import "./components/workspace-interactions.css" layer(components);
 @import "./components/settings.css" layer(components);

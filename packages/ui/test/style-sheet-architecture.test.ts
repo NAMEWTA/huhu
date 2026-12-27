@@ -17,6 +17,31 @@ function children(file: string, direct = false) {
   });
   return targets;
 }
+test("Markdown typography stays in the public stylesheet and task skin without entering Home", () => {
+  const typography = ui + "components/task-markdown.css";
+  const workspace = ui + "style-parts/workbench-workspace-page-content.css";
+  const task = ui + "style-parts/workbench-task-selection.css";
+  for (const file of children(workspace))
+    postcss.parse(read(file)).walkRules((rule) => {
+      expect(rule.selector, file).not.toMatch(/\.markdown\b/);
+    });
+  for (const file of [ui + "index.css", task]) {
+    const entries = children(file);
+    expect(entries.filter((path) => path === typography)).toHaveLength(1);
+    expect(entries.indexOf(typography)).toBe(entries.indexOf(ui + "components/task-selection.css") - 1);
+    expect(read(file)).toContain('components/task-markdown.css" layer(components)');
+  }
+  const selectors = new Set<string>();
+  postcss.parse(read(typography)).walkRules((rule) => {
+    for (const selector of rule.selectors) {
+      expect(selector).toMatch(/^\.markdown\b/);
+      selectors.add(selector);
+    }
+  });
+  for (const selector of [".markdown", ".markdown h2", ".markdown th", ".markdown img", ".markdown a:hover"])
+    expect(selectors.has(selector), selector).toBe(true);
+});
+
 test("the public shell entry preserves its order but owns no view rules", () => {
   const entry = shell + "shell.css";
   const parsed = postcss.parse(read(entry));
