@@ -17,6 +17,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -31,7 +32,16 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(async () => {
-  await act(() => root.unmount());
+  // TanStack's offset observer debounces the scroll-end notification,
+  // including on mount. Deliver it while React and the scrollport are live.
+  try {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+    });
+  } finally {
+    await act(() => root.unmount());
+    vi.useRealTimers();
+  }
   host.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -353,6 +363,9 @@ test("万条提交按视口挂载，保留离屏选中、焦点和跨窗口方�
   expect(row(id(8050)).getAttribute("aria-pressed")).toBe("true");
   expect(row(id(8050)).closest("tr")?.getAttribute("aria-rowindex")).toBe("8053");
   await scroll(8050);
+  await act(async () => {
+    await vi.runOnlyPendingTimersAsync();
+  });
   expect(document.activeElement).toBe(row(id(99)));
   expect(row(id(8052))).not.toBeNull();
   expect(mounted()).toBeLessThan(24);
