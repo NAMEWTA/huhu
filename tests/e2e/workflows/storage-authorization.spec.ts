@@ -1,0 +1,168 @@
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+test.use({ trace: "off", video: "off", screenshot: "off" });
+
+const restricted = "B14-按范围授权.md";
+const control = "B14-公开对照.md";
+const marker = "B14RestrictedStorageNote";
+const query = "B14PublicStorageNote";
+const originals = new Map([
+  [restricted, "# 范围内原文\n\n" + marker + "\n"],
+  [control, "# 公开文件\n\n" + query + "\n"],
+]);
+type Counts = { files: number; notes: number };
+
+async function invite(desktop: Page) {
+  const scope = { scopeId: "scope-bfourteen" };
+  await call(
+    desktop,
+    "knowledge.sources.configure",
+    {
+      registration: { kind: "vault", path: restricted },
+      expectedRevision: "r0",
+      scope,
+      permissions: { recall: true, evidence: true },
+    },
+    "b14-storage-origin",
+  );
+  const access = await createWebAccess(desktop, await startLocalHost(desktop), "B14 文件统计");
+  let { revision } = await call<{ revision: string }>(desktop, "knowledge.policy.read", {});
+  const grant = async (enabled: boolean) => {
+    const next = await call<{ revision: string }>(desktop, "knowledge.policy.update", {
+      expectedRevision: revision,
+      grants: enabled ? [{ subject: access.id, scope, purposes: ["recall"] }] : [],
+    });
+    revision = next.revision;
+  };
+  await grant(true);
+  const resources = { "knowledge.scopes": [scope.scopeId] };
+  const preview = await call<{ revision: number; catalogRevision: string }>(desktop, "gateway.policy.preview", {
+    resources,
+  });
+  await call(desktop, "gateway.policy.update", {
+    resources,
+    expectedRevision: preview.revision,
+    catalogRevision: preview.catalogRevision,
+  });
+  await grant(false);
+  return { ...access, grant };
+}
+
+async function storagePage(page: Page) {
+  await page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByTestId("settings-nav-data").click();
+  const storage = page.getByTestId("settings-storage");
+  await expect(storage).toBeVisible();
+  return storage;
+}
+
+test("B14 受邀 Web 文件和索引统计随实际授权变化，撤权清空预览且不能管理整库索引", async () => {
+  test.setTimeout(100_000);
+  const { page, vault, close } = await openOwnedApp(
+    {},
+    withPluginChoices({ notes: true }, (root) => {
+      for (const [file, text] of originals) writeFileSync(join(root, file), text, { flag: "wx" });
+    }),
+  );
+  let browser: Browser | undefined;
+  try {
+    await engineReady(page);
+    const access = await invite(page);
+    const ownerSearch = async () =>
+      (await call<{ hits: { path: string }[] }>(page, "vault.search", { query })).hits.map(({ path }) => path);
+    await expect.poll(ownerSearch, { timeout: 30_000 }).toContain(control);
+    const owner = await storagePage(page);
+    await owner.getByTestId("storage-file").filter({ hasText: restricted }).click();
+    await expect(owner.getByTestId("storage-preview")).toContainText(marker);
+    await owner.getByRole("tab", { name: "索引与恢复" }).click();
+    await expect(owner.getByTestId("storage-reindex")).toBeEnabled();
+    await expect(owner.getByTestId("storage-index-clear")).toBeEnabled();
+
+    browser = await chromium.launch();
+    const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
+    await connectWebWorkbench(web, access.link);
+    const storage = await storagePage(web);
+    const file = (name: string) => storage.getByTestId("storage-file").filter({ hasText: name });
+    const invoke = async (capability: string, input: object = {}) => {
+      const response = await web.request.post(access.origin + "/api/v1/call", {
+        headers: { origin: access.origin },
+        data: { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+      });
+      expect(response.ok()).toBe(true);
+      return response.json();
+    };
+    const projection = async (allowed: boolean) => {
+      await expect(file(control)).toBeVisible();
+      const { files, truncated } = await call<{ files: { path: string }[]; truncated: boolean }>(
+        web,
+        "vault.managedFiles",
+        {},
+      );
+      expect(truncated).toBe(false);
+      expect(files.some((entry) => entry.path === restricted)).toBe(allowed);
+      await expect(storage.getByTestId("storage-metric-files")).toHaveText(String(files.length));
+      if (allowed) {
+        await file(restricted).click();
+        await expect(storage.getByTestId("storage-preview")).toContainText(marker);
+      } else {
+        await expect(file(restricted)).toHaveCount(0);
+        await expect(storage).not.toContainText(marker);
+        await expect(storage).not.toContainText(restricted);
+        expect(await invoke("vault.readFile", { path: restricted })).toMatchObject({
+          ok: false,
+          error: { code: "NOT_FOUND" },
+        });
+      }
+    };
+    const indexCounts = async () => {
+      await storage.getByRole("tab", { name: "索引与恢复" }).click();
+      const { counts } = await call<{ counts: Counts }>(web, "vault.info", {});
+      await expect(storage.getByTestId("storage-counts")).toHaveText(
+        `${counts.files} 个文件 · ${counts.notes} 篇笔记已建立索引`,
+      );
+      return counts;
+    };
+    await projection(false);
+    const baseline = await indexCounts();
+    await storage.getByRole("tab", { name: "文件结构" }).click();
+    await access.grant(true);
+    await expect(file(restricted)).toBeVisible();
+    const expanded = await indexCounts();
+    // Compare the delta on this principal: the owner's other internal files need not be visible here.
+    expect.soft(expanded).toEqual({ files: baseline.files + 1, notes: baseline.notes + 1 });
+    await storage.getByRole("tab", { name: "文件结构" }).click();
+    await projection(true);
+    await access.grant(false);
+    // No reload or navigation: the live preview and the former row must retire on this session.
+    await expect(file(restricted)).toHaveCount(0);
+    await projection(false);
+    expect(await indexCounts()).toEqual(baseline);
+
+    const generation = async () =>
+      (await call<{ indexGeneration: string }>(page, "vault.info", { includeVersions: true })).indexGeneration;
+    const before = await generation();
+    expect(before).toBeTruthy();
+    for (const [id, capability] of [
+      ["storage-reindex", "vault.reindex"],
+      ["storage-index-clear", "vault.clearIndex"],
+    ] as const) {
+      await expect.soft(storage.getByTestId(id).and(web.locator(":visible:enabled"))).toHaveCount(0);
+      expect.soft(await invoke(capability), capability).toMatchObject({
+        ok: false,
+        error: { code: expect.stringMatching(/^(PERMISSION_DENIED|NOT_FOUND)$/) },
+      });
+      expect.soft(await generation(), capability).toBe(before);
+    }
+    expect.soft(await ownerSearch()).toContain(control);
+    for (const [file, text] of originals) expect(readFileSync(join(vault, file), "utf8")).toBe(text);
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
