@@ -167,28 +167,6 @@
   .hu-dashboard-catalog-filters {
     grid-template-columns: minmax(0, 1fr) max(140px, 30%);
   }
-  .hu-dashboard-catalog {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  }
-  .hu-dashboard-catalog-card {
-    position: relative;
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    background: var(--panel);
-  }
-  .hu-dashboard-flip-inner {
-    min-block-size: 112px;
-  }
-  .hu-dashboard-flip-face {
-    border: 0;
-    box-shadow: none;
-    border-radius: 11px;
-    padding: 12px;
-  }
-  .hu-dashboard-catalog-actions {
-    padding: 8px;
-    border-top: 1px solid var(--line);
-  }
   @container dashboard-tile (max-width: 450px) {
     .hu-dashboard-widget .tasks-home-widget > .shell-card-head {
       flex-direction: column;

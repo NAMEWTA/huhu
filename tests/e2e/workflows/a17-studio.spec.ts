@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -16,6 +16,70 @@ import { connectWebWorkbench, engineCall } from "../helpers/public-workbench.js"
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
+
+async function openCardDialog(
+  page: Page,
+  trigger: Locator,
+  dialog: Locator,
+  field: Locator,
+  selector: string,
+  display: string,
+  activation: "keyboard" | "touch",
+) {
+  const release = Promise.withResolvers<void>();
+  const attempts: string[] = [];
+  const styles = /\.css(?:\?.*)?$/;
+  const panel = dialog.locator(selector).first();
+  await page.route(styles, async (route) => {
+    const href = route.request().url();
+    if (new URL(href).origin !== new URL(page.url()).origin) return route.continue();
+    const response = await route.fetch({ maxRedirects: 0 });
+    if (!response.ok() || !(await response.text()).includes(selector)) return route.fulfill({ response });
+    attempts.push(href);
+    if (attempts.length === 1) return route.abort("failed");
+    await release.promise;
+    return route.fulfill({ response });
+  });
+  try {
+    await trigger.press("Enter");
+    await expect(field).toBeFocused();
+    const retry = dialog.getByRole("button", { name: "重试", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(dialog.getByRole("status").filter({ has: retry })).toContainText("加载失败");
+    expect(attempts).toHaveLength(1);
+    await expect(panel).toHaveCount(0);
+    await field.fill("暂存输入");
+    if (activation === "keyboard") await retry.press("Enter");
+    else await retry.tap();
+    await expect.poll(() => attempts.length).toBe(2);
+    await expect(panel).toHaveCount(0);
+    await expect(field).toHaveValue("暂存输入");
+    if (activation === "keyboard") await expect(field).toBeFocused();
+    else await field.fill("");
+    release.resolve();
+    await expect(panel).toHaveCSS("display", display);
+    if (activation === "keyboard") {
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue("暂存输入");
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await trigger.tap();
+    await expect(field).toBeFocused();
+    await expect(panel).toHaveCSS("display", display);
+    expect(attempts).toEqual([attempts[0], attempts[0]]);
+    expect(
+      await page.evaluate(
+        (url) => [...document.styleSheets].filter((sheet) => sheet.href === url && !sheet.disabled).length,
+        attempts[0],
+      ),
+    ).toBe(1);
+  } finally {
+    release.resolve();
+    await page.unroute(styles);
+  }
+}
 
 test("A17 首页工作室窄屏读回整板，排序取消、标题、习惯、修订冲突、停用占位及零卡恢复", async ({ browser }) => {
   test.setTimeout(120000);
@@ -96,11 +160,29 @@ test("A17 首页工作室窄屏读回整板，排序取消、标题、习惯、�
 
       await customize.tap();
       await move.press("ArrowUp");
-      await card("default-focus").locator("[data-dashboard-settings-trigger]").tap();
       const settings = page.getByTestId("home-dashboard-card-settings");
-      await settings.getByRole("textbox", { name: "卡片标题" }).fill("午间阅读");
+      const title = settings.getByRole("textbox", { name: "卡片标题" });
+      await openCardDialog(
+        page,
+        card("default-focus").locator("[data-dashboard-settings-trigger]"),
+        settings,
+        title,
+        ".hu-dashboard-card-settings-row",
+        "flex",
+        "keyboard",
+      );
+      await title.fill("午间阅读");
       await settings.getByRole("button", { name: "完成", exact: true }).tap();
-      await board.getByTestId("home-dashboard-add").tap();
+      const catalog = page.getByRole("dialog", { name: "添加卡片" });
+      await openCardDialog(
+        page,
+        board.getByTestId("home-dashboard-add"),
+        catalog,
+        catalog.getByRole("searchbox", { name: "搜索卡片" }),
+        ".hu-dashboard-catalog-card",
+        "flex",
+        "touch",
+      );
       await page.getByRole("button", { name: "添加 习惯", exact: true }).tap();
       await expect(board.getByTestId("card-habits")).toBeVisible();
       const arranged = await order();

@@ -52,38 +52,13 @@
     font: 600 var(--fs-label) / 1.5 var(--font-ui);
   }
 
-  .hu-dashboard-card-settings-body {
-    display: grid;
-    min-inline-size: 0;
-    gap: var(--space-3);
-  }
-
   .hu-dashboard-card-settings-group p {
     margin: 0;
     overflow-wrap: anywhere;
   }
 
-  .hu-dashboard-card-settings-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .hu-dashboard-card-settings-danger {
-    border-block-start: 1px solid var(--hairline);
-    padding-block-start: var(--space-3);
-  }
-
   .hu-dashboard-card-settings-groups :is(button, input, select) {
     scroll-margin-block: var(--space-3);
-  }
-
-  @container dashboard-card-settings (max-width: 26rem) {
-    .hu-dashboard-card-settings-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
   }
 
   .hu-dashboard-tile {
@@ -260,95 +235,14 @@
     gap: 16px;
   }
 
-  .hu-dashboard-catalog-filters,
-  .hu-dashboard-catalog {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
-    gap: 12px;
-  }
-
   .hu-dashboard-catalog-filters {
+    display: grid;
+    gap: 12px;
     margin-block-end: 14px;
   }
 
   .hu-dashboard-catalog-filters > * {
     min-inline-size: 0;
-  }
-
-  .hu-dashboard-catalog-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .hu-dashboard-flip-heading {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2);
-    font-size: var(--fs-list);
-    font-weight: 600;
-  }
-
-  /* 翻卡：两个面叠在同一格，沿 Y 轴转 180°。触发器与添加/恢复操作在转动区之外，所以焦点位置不随翻转变化。 */
-  .hu-dashboard-flip {
-    display: grid;
-    flex: 1;
-    perspective: 800px;
-    cursor: pointer;
-  }
-
-  .hu-dashboard-flip-inner {
-    display: grid;
-    min-block-size: 134px;
-    transform-style: preserve-3d;
-  }
-
-  .hu-dashboard-flip-face {
-    display: flex;
-    grid-area: 1 / 1;
-    flex-direction: column;
-    justify-content: center;
-    gap: 7px;
-    padding: 16px;
-    min-inline-size: 0;
-    backface-visibility: hidden;
-  }
-
-  .hu-dashboard-flip-back {
-    background: var(--accent-soft);
-    transform: rotateY(180deg);
-  }
-
-  .hu-dashboard-flip-trigger {
-    margin-inline-end: auto;
-  }
-
-  .hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-inner {
-    transform: rotateY(180deg);
-  }
-
-  /* 系统或工作台减少动效：不旋转，直接显示当前面。 */
-  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-inner,
-  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-back {
-    transform: none;
-  }
-
-  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-face[inert] {
-    visibility: hidden;
-  }
-
-  .hu-dashboard-catalog-card small {
-    color: var(--muted);
-  }
-
-  .hu-dashboard-catalog-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-block-start: auto;
   }
 
   .hu-dashboard-canvas[data-dashboard-narrow] .hu-dashboard-grid {

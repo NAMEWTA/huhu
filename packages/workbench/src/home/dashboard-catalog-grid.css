@@ -1,0 +1,110 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .hu-dashboard-catalog {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    gap: 12px;
+  }
+
+  .hu-dashboard-catalog-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hu-dashboard-flip-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--fs-list);
+    font-weight: 600;
+  }
+
+  /* 翻卡：两个面叠在同一格，沿 Y 轴转 180°。触发器与添加/恢复操作在转动区之外，所以焦点位置不随翻转变化。 */
+  .hu-dashboard-flip {
+    display: grid;
+    flex: 1;
+    perspective: 800px;
+    cursor: pointer;
+  }
+
+  .hu-dashboard-flip-inner {
+    display: grid;
+    min-block-size: 134px;
+    transform-style: preserve-3d;
+  }
+
+  .hu-dashboard-flip-face {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+    padding: 16px;
+    min-inline-size: 0;
+    backface-visibility: hidden;
+  }
+
+  .hu-dashboard-flip-back {
+    background: var(--accent-soft);
+    transform: rotateY(180deg);
+  }
+
+  .hu-dashboard-flip-trigger {
+    margin-inline-end: auto;
+  }
+
+  .hu-dashboard-catalog-card[data-flipped] .hu-dashboard-flip-inner {
+    transform: rotateY(180deg);
+  }
+
+  /* 系统或工作台减少动效：不旋转，直接显示当前面。 */
+  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-inner,
+  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-back {
+    transform: none;
+  }
+
+  .hu-dashboard-catalog-card[data-reduced] .hu-dashboard-flip-face[inert] {
+    visibility: hidden;
+  }
+
+  .hu-dashboard-catalog-card small {
+    color: var(--muted);
+  }
+
+  .hu-dashboard-catalog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block-start: auto;
+  }
+}
+
+@layer modules {
+  .hu-dashboard-catalog {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  }
+  .hu-dashboard-catalog-card {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--panel);
+  }
+  .hu-dashboard-flip-inner {
+    min-block-size: 112px;
+  }
+  .hu-dashboard-flip-face {
+    border: 0;
+    box-shadow: none;
+    border-radius: 11px;
+    padding: 12px;
+  }
+  .hu-dashboard-catalog-actions {
+    padding: 8px;
+    border-top: 1px solid var(--line);
+  }
+}

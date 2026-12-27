@@ -14,7 +14,9 @@ import {
   useEdgeLight,
   useRetainedValue,
 } from "@huhu/ui";
-import { ChevronDown, ChevronUp, Copy, Grip, Minus, Plus, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { deferredUi } from "@huhu/ui/deferred";
+import { withViewStyles } from "@huhu/ui/view-styles";
+import { ChevronDown, ChevronUp, Grip, Plus, SlidersHorizontal } from "lucide-react";
 import { useLayoutEffect, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
 import { WidgetBoundary, WidgetContent, useDashboardWidgetConfig } from "./DashboardWidget.js";
@@ -34,6 +36,14 @@ import { DashboardLayoutDialogs } from "./DashboardLayoutDialogs.js";
 
 import "./dashboard.css";
 import "./dashboard-modules.css";
+
+const CardActions = deferredUi(
+  "卡片操作",
+  withViewStyles(
+    () => import("./DashboardCardActions.js").then(({ DashboardCardActions }) => DashboardCardActions),
+    "卡片操作样式加载失败",
+  ).load,
+).component;
 
 type Instance = DashboardBoard["instances"][number];
 type Controller = ReturnType<typeof useDashboard>;
@@ -148,6 +158,14 @@ export function Dashboard({
   function openCardSettings(id: string) {
     removedSettingsFocus.current = undefined;
     setCardSettings(id);
+  }
+  function copySettingsInstance() {
+    if (!settingsCanEdit || !settingsCanCopy || !settingsCard || !settingsPlacement) return;
+    insert(
+      { ...settingsCard, instanceId: createRequestId(), config: structuredClone(settingsCard.config) },
+      settingsPlacement,
+    );
+    setCardSettings(undefined);
   }
   function removeSettingsInstance() {
     if (!settingsCanEdit || !board || !settingsCard) return;
@@ -501,87 +519,15 @@ export function Dashboard({
                 <p className="hu-hint-text">{unavailableReason(settingsCard.widgetType)}</p>
               )}
             </fieldset>
-            <fieldset className="hu-dashboard-card-settings-group">
-              <legend>卡片尺寸</legend>
-              <div className="hu-dashboard-card-settings-body">
-                <p className="hu-hint-text">
-                  当前尺寸：
-                  <output data-testid="home-dashboard-card-size">
-                    {settingsPlacement.w} × {settingsPlacement.h}
-                  </output>
-                  {narrow ? "（窄屏仍以单列显示）" : ""}
-                </p>
-                {settingsDefinition ? (
-                  <div className="hu-dashboard-card-settings-row">
-                    <Button
-                      icon={Minus}
-                      disabled={!settingsCanEdit || settingsPlacement.w <= settingsDefinition.minSize.w}
-                      onClick={() => resizeSettings({ w: settingsPlacement.w - 1, h: settingsPlacement.h })}
-                    >
-                      缩小宽度
-                    </Button>
-                    <Button
-                      icon={Plus}
-                      disabled={
-                        !settingsCanEdit ||
-                        settingsPlacement.w >= Math.min(settingsDefinition.maxSize.w, DASHBOARD_COLUMNS)
-                      }
-                      onClick={() => resizeSettings({ w: settingsPlacement.w + 1, h: settingsPlacement.h })}
-                    >
-                      增大宽度
-                    </Button>
-                    <Button
-                      icon={RotateCcw}
-                      disabled={!settingsCanEdit}
-                      onClick={() => resizeSettings(settingsDefinition.defaultSize)}
-                    >
-                      恢复推荐尺寸
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </fieldset>
-            <fieldset className="hu-dashboard-card-settings-group" data-testid="home-dashboard-card-common">
-              <legend>常用操作</legend>
-              {settingsCanCopy ? (
-                <div className="hu-dashboard-card-settings-row">
-                  <Button
-                    icon={Copy}
-                    disabled={!settingsCanEdit}
-                    onClick={() => {
-                      if (!settingsCanEdit || !settingsCanCopy) return;
-                      insert(
-                        {
-                          ...settingsCard,
-                          instanceId: createRequestId(),
-                          config: structuredClone(settingsCard.config),
-                        },
-                        settingsPlacement,
-                      );
-                      setCardSettings(undefined);
-                    }}
-                  >
-                    复制卡片
-                  </Button>
-                </div>
-              ) : (
-                <p className="hu-hint-text">此卡片当前不可复制。</p>
-              )}
-            </fieldset>
-            <fieldset
-              className="hu-dashboard-card-settings-group hu-dashboard-card-settings-danger"
-              data-testid="home-dashboard-card-danger"
-            >
-              <legend>移除实例</legend>
-              <div className="hu-dashboard-card-settings-body">
-                <p className="hu-hint-text">只移除这张卡片，不删除原来的业务对象；取消编辑可恢复整板。</p>
-                <div className="hu-dashboard-card-settings-row">
-                  <Button icon={Trash2} variant="danger" disabled={!settingsCanEdit} onClick={removeSettingsInstance}>
-                    移除卡片
-                  </Button>
-                </div>
-              </div>
-            </fieldset>
+            <CardActions
+              placement={settingsPlacement}
+              definition={settingsDefinition}
+              narrow={narrow}
+              editable={settingsCanEdit}
+              onResize={resizeSettings}
+              onCopy={settingsCanCopy ? copySettingsInstance : undefined}
+              onRemove={removeSettingsInstance}
+            />
           </div>
         ) : null}
       </Dialog>

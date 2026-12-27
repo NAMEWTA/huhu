@@ -16,7 +16,7 @@ import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
-import { isUnfocused, onBackdrop, restoreFocus } from "./dialog-interaction.js";
+import { firstDialogField, isUnfocused, onBackdrop, restoreFocus } from "./dialog-interaction.js";
 
 export interface DialogProps {
   open: boolean;
@@ -170,13 +170,7 @@ export function Dialog({
       const wasOpen = d.open;
       if (reopening || !wasOpen) {
         const explicit = initialFocusRef?.current;
-        const target =
-          explicit ??
-          d
-            .querySelector(".hu-modal-body")
-            ?.querySelector<HTMLElement>(
-              'input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])',
-            );
+        const target = explicit ?? firstDialogField(d);
         if (!wasOpen) {
           invoker.current ??= d.ownerDocument.activeElement;
           // Let showModal focus the intended field directly, before it defaults to the header button.

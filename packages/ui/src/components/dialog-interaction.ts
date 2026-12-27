@@ -1,6 +1,14 @@
 import type { PointerEvent } from "react";
 import { canRestoreOverlayFocus } from "./host-ui.js";
 
+export function firstDialogField(dialog: HTMLDialogElement) {
+  return dialog
+    .querySelector(".hu-modal-body")
+    ?.querySelector<HTMLElement>(
+      'input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])',
+    );
+}
+
 export const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) =>
   !active ||
   active === dialog.ownerDocument.body ||

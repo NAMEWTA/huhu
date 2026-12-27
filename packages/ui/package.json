@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./controls": "./src/controls.ts",
+    "./view-styles": "./src/view-styles.ts",
     "./terminal": "./src/terminal.ts",
     "./theme-catalog": "./src/themes/index.ts",
     "./resize-handle": "./src/resize-handle.ts",

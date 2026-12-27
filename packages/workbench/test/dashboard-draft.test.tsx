@@ -538,7 +538,10 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     trigger.focus();
     await click(trigger);
     expect(dialog().open).toBe(true);
-    expect(document.activeElement).toBe(input());
+    const title = input();
+    expect(document.activeElement).toBe(title);
+    await act(async () => vi.dynamicImportSettled());
+    expect(document.activeElement).toBe(title);
   };
   try {
     await draw();

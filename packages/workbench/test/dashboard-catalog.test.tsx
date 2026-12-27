@@ -69,6 +69,7 @@ async function open(overrides: Partial<Parameters<typeof DashboardCatalog>[0]> =
       </MotionProvider>,
     ),
   );
+  await act(async () => vi.dynamicImportSettled());
   return props;
 }
 

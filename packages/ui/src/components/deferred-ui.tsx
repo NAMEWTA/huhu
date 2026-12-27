@@ -1,4 +1,6 @@
 import { Button, EmptyState } from "./ui.js";
+import { firstDialogField } from "./dialog-interaction.js";
+import { canRestoreOverlayFocus } from "./host-ui.js";
 import { useLayoutEffect, useState, type ComponentType, type ReactNode } from "react";
 
 /** Cache immutable renderer code, never a mounted tree, endpoint, or business response. */
@@ -49,19 +51,26 @@ export function deferredUi<P extends object>(
     }
     if (view.error)
       return (
-        <EmptyState
-          title={`${title}加载失败`}
-          action={
-            <Button
-              onClick={() => {
-                setView({});
-                setAttempt((value) => value + 1);
-              }}
-            >
-              重试
-            </Button>
-          }
-        />
+        <div role="status">
+          <EmptyState
+            title={`${title}加载失败`}
+            action={
+              <Button
+                onClick={({ currentTarget }) => {
+                  const dialog = currentTarget.closest("dialog");
+                  if (dialog?.open && currentTarget === dialog.ownerDocument.activeElement) {
+                    const field = firstDialogField(dialog);
+                    if (canRestoreOverlayFocus(field)) field.focus({ preventScroll: true });
+                  }
+                  setView({});
+                  setAttempt((value) => value + 1);
+                }}
+              >
+                重试
+              </Button>
+            }
+          />
+        </div>
       );
     if (pendingView !== undefined) return pendingView;
     return (
