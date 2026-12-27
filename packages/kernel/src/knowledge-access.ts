@@ -218,6 +218,9 @@ export class KnowledgeAccessGate {
         );
         if (!candidates.length) return false;
         const allowed = candidates.every((candidate) => {
+          // Restricted readers cannot acquire the workbench's root skill
+          // projection through a generic read, a directory alias or a replay.
+          if (!owner && AT_OR_UNDER(candidate, ".agents")) return false;
           if (
             AT_OR_UNDER(candidate, KNOWLEDGE_BASE) &&
             (!isKnowledgeWikiPath(candidate) || !roots.some((root) => AT_OR_UNDER(candidate, root)))
@@ -486,11 +489,12 @@ export class KnowledgeAccessGate {
       if (!Array.isArray(rows)) continue;
       const projectedSearchHit = capability === "vault.search" && key === "hits";
       const permitted = rows.filter((item) => visible(item, projectedSearchHit));
-      // A filtered ranked page would still disclose the old counts, order and cursor.
+      // Filtering an already paginated result still discloses the old counts
+      // and cursor. A directory cursor can even contain the revoked name.
       if (
-        key === "hits" &&
         permitted.length !== rows.length &&
-        (capability === "knowledge.search" || capability === "vault.search")
+        ((key === "hits" && (capability === "knowledge.search" || capability === "vault.search")) ||
+          (key === "entries" && capability === "vault.list"))
       )
         throw denied();
       projected[key] = permitted;
