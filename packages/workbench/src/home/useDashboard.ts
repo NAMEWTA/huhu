@@ -24,6 +24,10 @@ import {
   editable,
   matchLayout,
   dashboardSession,
+  dashboardAccess,
+  retainDraft,
+  saveMode,
+  type ModeProvider,
   uncertain,
   withOperation,
   readReceipt,
@@ -48,13 +52,14 @@ interface Recovery {
 export function useDashboard(
   ui: StoreApi<UiState>,
   registerProtection?: ModuleProps["registerProtection"],
-  modeProvider?: () => "ordinary" | "durable" | undefined,
+  modeProvider?: ModeProvider,
   canCommit?: (board: DashboardBoard) => boolean,
 ) {
   const engine = useEngine();
   const qc = useQueryClient();
   const session = dashboardSession(engine);
-  const { draft, generation, phase, checking, write } = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const edit = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const { draft, generation, phase, checking, write } = edit;
   const snapshot = useCapability<DashboardView>(capability, {}, { enabled: !checking });
   const [message, setNotice] = useState<Notice>();
   const [latest, setLatest] = useState<DashboardView>();
@@ -64,16 +69,20 @@ export function useDashboard(
   const pending = useRef<LeaveChoice | undefined>(undefined);
   const inFlight = useRef<Promise<boolean> | undefined>(undefined);
   const mounted = useRef(false);
-  const controls = useRef({ save, cancel });
+  const writable = !snapshot.isError && snapshot.data?.writable === true && snapshot.data.vaultId === engine.vaultId;
+  const controls = useRef({ save, cancel, writable, modeProvider });
   useLayoutEffect(() => {
-    controls.current = { save, cancel };
+    controls.current = { save, cancel, writable, modeProvider };
   });
   const isCurrent = () => mounted.current && session.getSnapshot().generation === generation;
   const live = session.getSnapshot;
   const set = (edit: Parameters<typeof session.set>[1]) => isCurrent() && session.set(generation, edit);
-  const dirty = !!draft && !matchLayout(draft.base, draft.board);
-  const retry = phase === "retry" && !busy;
-  const locked = busy || checking || !!write;
+  const access = dashboardAccess(edit, busy, writable, modeProvider);
+  const saveBlock = access.unauthorized
+    ? "暂时无法确认布局写入权限或原提交方式。草稿仍在，请恢复权限后重试。"
+    : phase === "conflict"
+      ? "其他会话已保存新版本。你的草稿仍在。请先对照最新版本。"
+      : undefined;
   const notice: Notice | undefined = checking
     ? { text: "当前会话、权限和布局原件仍需核实。若暂时无法读取，请稍后重试。", action: "verify" }
     : phase === "verify"
@@ -82,8 +91,8 @@ export function useDashboard(
           action: "verify",
           error: true,
         }
-      : phase === "conflict"
-        ? { text: "其他会话已保存新版本。你的草稿仍在。", action: "compare", error: true }
+      : saveBlock
+        ? { text: saveBlock, ...(phase === "conflict" && writable && { action: "compare" as const }), error: true }
         : message;
 
   useLayoutEffect(() => {
@@ -168,14 +177,15 @@ export function useDashboard(
   );
 
   function start() {
-    if (!snapshot.data?.writable || live().draft || live().write || live().checking || busy) return;
+    if (!controls.current.writable || !snapshot.data || live().draft || live().write || live().checking || busy) return;
     const board = snapshot.data.board;
     if (set({ draft: { base: board, board, requestId: createRequestId() } })) setNotice(undefined);
   }
   function update(board: DashboardBoard) {
-    const { draft: current, write } = live();
-    if (!current || inFlight.current || write) return;
-    if (set({ draft: { ...current, board, requestId: createRequestId() } })) setNotice(undefined);
+    const { draft: current, write, phase } = live();
+    if (!current || !controls.current.writable || inFlight.current || write) return;
+    const draft = { ...current, board, requestId: createRequestId() };
+    if (set(retainDraft(draft, phase === "conflict"))) setNotice(undefined);
   }
   function cancel() {
     const { write, phase } = live();
@@ -222,17 +232,9 @@ export function useDashboard(
     if (!isCurrent() || checking || phase === "conflict" || (write && phase !== "retry")) return Promise.resolve(false);
     if (!current) return Promise.resolve(true);
     if (matchLayout(current.base, current.board)) return Promise.resolve(cancel());
-    if (snapshot.data && (!snapshot.data.writable || snapshot.data.vaultId !== engine.vaultId))
-      return Promise.resolve(false);
+    const supported = saveMode(controls.current.modeProvider, write);
+    if (!controls.current.writable || !supported) return Promise.resolve(false);
     if (blockedByHabit(current.board)) return Promise.resolve(false);
-    const supported = modeProvider ? modeProvider() : "ordinary";
-    if (
-      !supported ||
-      (write && (write.capability !== updateCapability || !!write.intentKey !== (supported === "durable")))
-    ) {
-      setNotice({ text: "暂时无法确认布局写入权限或原提交方式，请重新获取权限后重试。", error: true });
-      return Promise.resolve(false);
-    }
     const key = current.requestId;
     const submission: WriteCheck = write ?? {
       capability: updateCapability,
@@ -289,6 +291,7 @@ export function useDashboard(
       if (!isCurrent()) return;
       if (view.vaultId !== engine.vaultId || !view.writable || !["stored", "default"].includes(view.source))
         throw new Error("布局原件不可读");
+      const retained = retainDraft(draft, view.board.revision !== draft?.base.revision);
       if (write && outstanding) {
         await wrote(
           view,
@@ -298,11 +301,11 @@ export function useDashboard(
             : "原操作已完成。当前显示之后更新的布局。",
         );
       } else if (write && outstanding === null) {
-        set(draft ? { draft } : {});
+        set(retained);
         setNotice({ text: "原操作已失败，请核对当前布局。", error: true });
       } else if (write?.capability === recoveryCapability) {
         qc.setQueryData(queryKey(engine.vaultId, capability), view);
-        set(draft ? { draft } : {});
+        set(retained);
         setNotice({ text: "已读取当前布局，无法确认是否由这次恢复写入。" });
       } else if (write && draft && view.board.revision === draft.base.revision) {
         if (write.intentKey) {
@@ -331,7 +334,7 @@ export function useDashboard(
   }
 
   function resolveCompare(useLatest: boolean) {
-    if (!latest || !draft || (!useLatest && live().write) || !isCurrent()) return;
+    if (!latest || !draft || !controls.current.writable || (!useLatest && live().write) || !isCurrent()) return;
     qc.setQueryData(queryKey(engine.vaultId, capability), latest);
     set(useLatest ? {} : { draft: { ...draft, base: latest.board, requestId: createRequestId() } });
     setLatest(undefined);
@@ -340,7 +343,7 @@ export function useDashboard(
 
   async function previewRecovery(intent: DashboardRecoveryIntent) {
     const sameVisit = captureVisit();
-    if (locked || (live().draft && intent.action !== "restore") || inFlight.current) return;
+    if (access.locked || (live().draft && intent.action !== "restore") || inFlight.current) return;
     setBusy(true);
     setNotice(undefined);
     try {
@@ -372,7 +375,7 @@ export function useDashboard(
 
   async function saveBackup() {
     const sameVisit = captureVisit();
-    if (locked || inFlight.current) return;
+    if (access.locked || inFlight.current) return;
     setBusy(true);
     try {
       const committed = await engine.call<DashboardView>(capability);
@@ -408,8 +411,9 @@ export function useDashboard(
 
   function confirmRecovery() {
     if (
-      locked ||
+      access.locked ||
       !recovery?.preview.writable ||
+      (live().draft && !controls.current.writable) ||
       inFlight.current ||
       (live().draft && recovery.intent.action !== "restore")
     )
@@ -421,7 +425,7 @@ export function useDashboard(
     }
     const key = createRequestId();
     const check: WriteCheck = { capability: recoveryCapability, idempotencyKey: key };
-    const kept = draft ? { draft } : {};
+    const kept = retainDraft(draft, phase === "conflict");
     if (!set({ ...kept, write: check, phase: "saving" })) return;
     setBusy(true);
     const operation = engine
@@ -467,11 +471,11 @@ export function useDashboard(
 
   return {
     snapshot,
-    locked,
-    retry,
+    ...access,
+    writable,
+    saveBlock,
     resetVisit,
     draft,
-    dirty,
     notice,
     latest,
     recovery,
