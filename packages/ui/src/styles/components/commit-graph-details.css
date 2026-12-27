@@ -144,11 +144,15 @@
     padding: 4px 8px;
     gap: 4px;
   }
+  /* Leave a full first row below the sticky heading in short touch windows. */
   .hu-graph-toolbar .hu-search-box {
-    flex-basis: 10em;
+    flex-basis: max(124px, 7em);
+  }
+  .hu-graph-toolbar .hu-search-box:has(> button) > svg {
+    display: none;
   }
   .hu-graph-toolbar label {
-    flex: 1 1 100%;
+    flex: 1 1 max(152px, 9.5em);
   }
   .hu-graph-toolbar select {
     flex: 1;

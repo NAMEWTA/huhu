@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { hex } from "../../../packages/ui/src/themes/color.js";
 import { THEMES, type ThemeId } from "../../../packages/ui/src/themes/index.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 
@@ -66,8 +67,16 @@ export async function expectWorkbenchAppearance(page: Page, sample: AppearanceSa
   await expect(html).toHaveAttribute("data-mode", sample.mode);
   await expect(html).toHaveCSS("color-scheme", sample.mode);
   const core = THEMES[sample.theme].modes[sample.mode].core;
-  await expect(html).toHaveCSS("--accent", core.accent);
-  await expect(html).toHaveCSS("--panel", core.panel);
+  // Production CSS may shorten #ffffff to #fff. Compare resolved colors.
+  await expect
+    .poll(async () => {
+      const tokens = await html.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return ["--accent", "--panel"].map((name) => style.getPropertyValue(name).trim());
+      });
+      return tokens.map(hex);
+    })
+    .toEqual([hex(core.accent), hex(core.panel)]);
   await expect(html).toHaveAttribute("data-density", sample.density);
   await expect(html).toHaveAttribute("data-motion", sample.reduced ? "reduced" : "full");
   await expect(html).toHaveCSS("--font-size", sample.fontSize + "px");

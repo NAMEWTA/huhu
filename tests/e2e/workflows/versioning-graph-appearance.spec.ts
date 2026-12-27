@@ -91,9 +91,24 @@ async function inspectGraph(page: Page, sample: AppearanceSample, head: string, 
       await expect(pane).toHaveAttribute("data-detail", "closed");
       await expect(details).toHaveCount(0);
     }
-    await reachable("查找提交", graph.getByLabel("查找提交、作者或哈希"));
+    const search = graph.getByLabel("查找提交、作者或哈希");
+    await reachable("查找提交", search);
     await reachable("刷新提交", graph.getByRole("button", { name: "刷新提交" }));
+    await reachable("分支范围", graph.getByRole("combobox", { name: "范围" }));
+    await reachable("推送与同步", graph.getByTestId("graph-open-sync"));
     await reachable("工作区首行", worktree);
+    await expect(worktree).toBeInViewport({ ratio: 0.99 });
+    if (sample.width === 320 && sample.fontSize === 18) {
+      await search.fill("不同设备");
+      const clear = graph.getByRole("button", { name: "清空搜索", exact: true });
+      await reachable("清空搜索", clear);
+      await reachable("有内容的搜索框", search);
+      expect(records["有内容的搜索框"]!.control.width).toBeGreaterThanOrEqual(44);
+      expect(records["清空搜索"]!.control.width).toBeGreaterThanOrEqual(44);
+      await clear.click();
+      await expect(search).toHaveValue("");
+      await reachable("清空后首行", worktree);
+    }
     await worktree.press("ArrowDown");
     await expect(merge).toBeFocused();
     await reachable("合并行", merge);
@@ -116,8 +131,8 @@ async function inspectGraph(page: Page, sample: AppearanceSample, head: string, 
       };
     });
     readings.appearance = appearance;
-    expect(hex(appearance.background)).toBe(appearance.panel);
-    expect(hex(appearance.node)).toBe(appearance.accent);
+    expect(hex(appearance.background)).toBe(hex(appearance.panel));
+    expect(hex(appearance.node)).toBe(hex(appearance.accent));
     expect(appearance.listSize).toBeCloseTo(Math.max(12, appearance.rootSize * 0.75, (sample.fontSize * 13) / 14), 1);
     expect(appearance.titleWidth).toBeGreaterThan(appearance.listSize);
     await page.keyboard.press("Enter");
