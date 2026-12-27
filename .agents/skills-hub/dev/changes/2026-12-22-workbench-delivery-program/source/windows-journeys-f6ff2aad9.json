@@ -1,0 +1,149 @@
+{
+  "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+  "build": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w224-folder",
+      "stats": {
+        "startTime": "2026-12-27T11:06:00.408Z",
+        "duration": 62117.816,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "d38196cd863ec1f0bdc78b9edf6aa6881cc5469242a00f26fd9d83899fffcd77",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 24,
+          "name": "A06 行内、右键与 Shift+F10 的目标一致，方向键和 Enter 可操作边缘菜单",
+          "result": "passed",
+          "ms": 15868,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 97,
+          "name": "A06/A10：三种入口显示同一限制，右键保留多选，空白菜单在根创建",
+          "result": "passed",
+          "ms": 12360,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 218,
+          "name": "A05：已挂载的树随外部 mkdir/rmdir 更新",
+          "result": "passed",
+          "ms": 9088,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 236,
+          "name": "A07：非 Markdown 副本送入系统回收站，外部还原保留字节",
+          "result": "passed",
+          "ms": 11366,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 265,
+          "name": "A07 拖到 Pierre 树空白处回到根目录，重名和移入自身保留原文件",
+          "result": "passed",
+          "ms": 11356,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w224-mount",
+      "stats": {
+        "startTime": "2026-12-27T11:07:04.285Z",
+        "duration": 14857.411,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "b1236e170064aadf095b0d5d870309390f209eda83a3f9981818f48c653d8f9f",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-first-listing.spec.ts",
+          "specBlob": "fc1082ce81c3fd3f865d17b903608372983f4652",
+          "line": 197,
+          "name": "首次挂载与新建完成同批时，真实根目录列举和树都显示新笔记",
+          "result": "passed",
+          "ms": 13909,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w224-a14",
+      "stats": {
+        "startTime": "2026-12-27T11:07:20.977Z",
+        "duration": 117462.05900000001,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "a4727aa1505490b46269116840e4a94a14d2ee977de9c15e4092a8bce64a17a4",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+          "specBlob": "4890dce8f4c5c84278866550baf00df260ad909d",
+          "line": 305,
+          "name": "A14 three builds retain actual ordinary Notes + restore, and route memory/wiki/inspector to their real view owners",
+          "result": "passed",
+          "ms": 636,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+          "specBlob": "4890dce8f4c5c84278866550baf00df260ad909d",
+          "line": 341,
+          "name": "A14 actual plain Notes remains editable while a cold view waits, honors the newer file, and first panels are styled on both hosts",
+          "result": "failed",
+          "ms": 18625,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+          "specBlob": "45c32f74a446b1e3d32e00218125655023dad81d",
+          "line": 92,
+          "name": "A14 ordinary raw-looking fenced text never loads the MDX source editor; damaged documents really edit on both hosts",
+          "result": "passed",
+          "ms": 21339,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+          "specBlob": "45c32f74a446b1e3d32e00218125655023dad81d",
+          "line": 145,
+          "name": "A14 a late raw block accepts CRDT input, undo and real Chromium IME without surrendering focus to a late module",
+          "result": "failed",
+          "ms": 44055,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+          "specBlob": "45c32f74a446b1e3d32e00218125655023dad81d",
+          "line": 259,
+          "name": "A14 a direct cold broken document remains genuinely editable while its actual enhanced-module response is in flight",
+          "result": "passed",
+          "ms": 27967,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

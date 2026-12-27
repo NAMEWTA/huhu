@@ -1,0 +1,157 @@
+{
+  "sha": "51ccc1169d138e3b7a14d6d678c97c7c5fc71d8b",
+  "run": 52065697709,
+  "platform": "windows-2022",
+  "lint": {
+    "job": 160988674167,
+    "error": [
+      "a21-plugin-center-state.spec.ts:89:131 Empty object binding pattern",
+      "terminal-ownership.spec.ts:106:15 Unexpected aliasing of this to local variable"
+    ]
+  },
+  "sourceSize": {
+    "job": 160988674193,
+    "platform": "ubuntu-22.04",
+    "prior": "e39ebed9837c907720598d0b2973623c03ff6b5c",
+    "LF": [
+      "MailAccountDialog.tsx 752 > 751",
+      "McpSourcesPanel.tsx 851 > 850",
+      "ToolPolicyCatalog.tsx 724 > 714"
+    ]
+  },
+  "vendor": {
+    "job": 160988673917,
+    "file": "ExternalHandoffGate.owner.dom.test.tsx",
+    "error": "Tooltip must be used within TooltipProvider",
+    "passed": 9200,
+    "failed": 2,
+    "skipped": 2
+  },
+  "e2e": [
+    {
+      "shard": 2,
+      "job": 160988674203,
+      "failed": [
+        "tests/e2e/a11y.spec.ts:79:1 axe：顶栏搜索与速记对话框",
+        "tests/e2e/a11y.spec.ts:97:1 键盘：不碰鼠标新建笔记、新建任务并用空格勾选",
+        "tests/e2e/agents/hc09-shared-file-tree.spec.ts:31:1 A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切换",
+        "tests/e2e/agents/u09-homecli.spec.ts:17:1 U09 本机目录与项目历史按来源分页，取消跨检出恢复不创建会话",
+        "tests/e2e/knowledge/editor-parity-closeout-remaining.spec.ts:51:1 Embed 占位符可打开属性，外链不发请求，编辑后关闭重开仍显示阻止状态",
+        "tests/e2e/knowledge/editor-s3-parity.spec.ts:357:1 B08 保存、评论刷新、属性更新和列表更新保留活动实例、焦点与组合输入",
+        "tests/e2e/knowledge/vault-purpose.spec.ts:13:1 M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP",
+        "tests/e2e/perf.spec.ts:241:1 编辑输入延迟 p95 ≤ 16 ms（实时预览，5,000 行文档）",
+        "tests/e2e/ssh/lifecycle.spec.ts:207:1 H12.1 新格式备份恢复主机和跳板路由，用独立口令一次解锁整条路由",
+        "tests/e2e/ssh/lifecycle.spec.ts:437:1 mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知灵动岛保留原终端",
+        "tests/e2e/ssh/prototype-workbench.spec.ts:6:1 SSH 未连接时只有主机目录，连接后分栏、关闭终端和独立文件保留各自租约",
+        "tests/e2e/ssh/prototype-workbench.spec.ts:81:1 P05 抽屉高度、菜单回焦与独立文件页签",
+        "tests/e2e/workflows/automation-workbench.spec.ts:7:1 窄屏键盘改期返回原行，从中心返回同一任务",
+        "tests/e2e/workflows/automation-workbench.spec.ts:64:1 全固定与混合修改反馈保留原计划修订",
+        "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts:304:1 A14 three builds retain actual ordinary Notes + restore, and route memory/wiki/inspector to their real view owners",
+        "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts:342:1 A14 actual plain Notes remains editable while a cold view waits, honors the newer file, and first panels are styled on both hosts",
+        "tests/e2e/workflows/p7-shell.spec.ts:256:1 P7 U03 空资料库保留默认卡片，取消自定义不写布局",
+        "tests/e2e/workflows/p7-shell.spec.ts:316:1 全局新建直达任务与速记",
+        "tests/e2e/workflows/ssh-workspaces.spec.ts:1083:1 H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏",
+        "tests/e2e/workflows/ssh-workspaces.spec.ts:2131:1 H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归档内容和错误",
+        "tests/e2e/workflows/tasks-layout.spec.ts:63:1 S5 提前完成弹窗打开后前置重开，旧确认不写入，再确认只完成一次",
+        "tests/e2e/workflows/tasks-layout.spec.ts:683:1 Agent 未选 CLI 时点击空白收起详情，切换工作台后可继续编辑",
+        "tests/e2e/workflows/tasks-layout.spec.ts:773:3 U04 1280×800 100% 个人待办和 Agent 单栏键盘创建",
+        "tests/e2e/workflows/tasks-layout.spec.ts:773:3 U04 1280×800 125% 个人待办和 Agent 单栏键盘创建",
+        "tests/e2e/workflows/tasks-layout.spec.ts:898:1 U04 创建写入失败保留表单，重试只创建一次",
+        "tests/e2e/workflows/tasks-layout.spec.ts:1366:1 多级分类与任务移动",
+        "tests/e2e/workflows/vault-commit.spec.ts:55:1 F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一个结果"
+      ]
+    },
+    {
+      "shard": 3,
+      "job": 160988674286,
+      "failed": [
+        "tests/e2e/agents/homecli-machines.spec.ts:305:1 homecli 同名远端历史分别预览和固定，恢复时在所选主机启动",
+        "tests/e2e/agents/homecli-machines.spec.ts:457:1 自动化中心切换 HC 观察草稿的机器，并恢复、暂停和删除保存的计划",
+        "tests/e2e/agents/homecli-machines.spec.ts:793:1 P04 外部终端交互、租约和代次重连",
+        "tests/e2e/agents/homecli-machines.spec.ts:944:1 hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜色，隐藏恢复和删除只影响配置",
+        "tests/e2e/agents/homecli-machines.spec.ts:1122:1 hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都指向原 Space",
+        "tests/e2e/agents/homecli-machines.spec.ts:1223:1 hc02 同机独立项目保留同名检出，添加关联目录定位原 Space",
+        "tests/e2e/agents/homecli-machines.spec.ts:1479:1 hc03 A2 主树 Shell 与关联检出 Agent 在原 Space 分别落位",
+        "tests/e2e/agents/homecli-machines.spec.ts:1544:1 hc03 A7 超时与布局冲突核对原终端，切回 Space 和重新落位不重复启动",
+        "tests/e2e/agents/homecli-workbench-tools.spec.ts:113:1 hc05 同标签跨检出切换时文件、变更、图谱和下一次启动跟随原窗格",
+        "tests/e2e/agents/homecli-workbench-tools.spec.ts:291:1 hc05 从所选工作树恢复原生历史并按新进程定位原分栏",
+        "tests/e2e/agents/homecli-workbench-tools.spec.ts:451:1 hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文件和原终端",
+        "tests/e2e/knowledge/comments-persistence.spec.ts:18:1 D01 / D06 属性评论取消不落盘，创建后重开与移动均保留",
+        "tests/e2e/knowledge/editor-s3-properties.spec.ts:107:1 C04：正文仍待慢桥交付时改属性，末字和属性一同写入",
+        "tests/e2e/knowledge/journey.spec.ts:300:1 A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启后从管理恢复",
+        "tests/e2e/knowledge/layout-tab-menu.spec.ts:196:1 U01 工作台 12 个标签单行溢出、多行稳定与重开保留",
+        "tests/e2e/knowledge/remembered-passages.spec.ts:8:1 M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提示选区失效",
+        "tests/e2e/knowledge/skill-review.spec.ts:8:1 M10 工作台审核固定技能 hash，修改工作副本与撤证有可见状态",
+        "tests/e2e/knowledge/wiki-first-build.spec.ts:10:1 M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识生成不占用自建目录",
+        "tests/e2e/workflows/acceptance.spec.ts:601:1 ACC-AG-05 切换 Space：右侧历史只显示当前 Space 目录的会话，搜索框被清空",
+        "tests/e2e/workflows/acceptance.spec.ts:758:1 homecli 历史固定：固定后置顶、重新进入后仍在；取消固定恢复时间顺序（落盘 homecli/pins.json）",
+        "tests/e2e/workflows/acceptance.spec.ts:1426:1 版本历史：对比基准“与当前内容 / 与前一版”切换，标签与 +n −m 随之变化",
+        "tests/e2e/workflows/acceptance.spec.ts:1634:1 任务详情：提前派遣预检拒绝不可用目标，不生成派遣记录或会话",
+        "tests/e2e/workflows/acceptance.spec.ts:1690:1 任务详情的一次性跟进可辨别时钟回拨、改期和取消",
+        "tests/e2e/workflows/acceptance.spec.ts:2122:1 AU03 任务提醒：通知定位原发生及来源任务，并标为已读",
+        "tests/e2e/workflows/acceptance.spec.ts:2187:1 F28：关联任务的周期提醒在任务来源和中心使用同一计划",
+        "tests/e2e/workflows/acceptance.spec.ts:2394:1 命令面板：桌面和 Web 按命中身份打开任务与带井号的笔记",
+        "tests/e2e/workflows/acceptance.spec.ts:2759:1 homecli：Space 可以编辑（改名）与删除（只删配置，不动目录文件）",
+        "tests/e2e/workflows/t3-ui-01-controls.spec.ts:9:1 T3 共享控件容器断点、焦点与粗指针命中",
+        "tests/e2e/workflows/t3-ui-01-controls.spec.ts:276:1 P7 工作台普通、图标和微型操作分档，按压只缩图形，触摸保持九点命中",
+        "tests/e2e/workflows/t3-ui-05-workspaces.spec.ts:10:1 T3 homecli 对齐、路径复制回执与真实终端保留",
+        "tests/e2e/workflows/t3-ui-05-workspaces.spec.ts:120:1 T3 SSH 同排工具、主机概览和左右断点导航",
+        "tests/e2e/workflows/ux-overlays.spec.ts:90:1 UX03 公开 Web H5 抽屉拖动取消和左缘返回",
+        "tests/e2e/workflows/window-chrome-select.spec.ts:174:1 P01 选择框中线、月年导航与原生回退",
+        "tests/e2e/workflows/workbench-pages.spec.ts:19:1 UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，保存后可重新打开",
+        "tests/e2e/motion-perf.spec.ts:366:1 mo11 交互动效首反馈 P95、慢帧占比与长任务预算",
+        "tests/e2e/workflows/h5-navigation.spec.ts:307:1 手机主从与终端控制条",
+        "tests/e2e/workflows/web-file-transfer.spec.ts:209:1 隔离预览与邮箱回调"
+      ]
+    },
+    {
+      "shard": 4,
+      "job": 160988674204,
+      "failed": [
+        "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts:92:1 A14 ordinary raw-looking fenced text never loads the MDX source editor; damaged documents really edit on both hosts",
+        "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts:145:1 A14 a late raw block accepts CRDT input, undo and real Chromium IME without surrendering focus to a late module",
+        "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts:259:1 A14 a direct cold broken document remains genuinely editable while its actual enhanced-module response is in flight",
+        "tests/e2e/knowledge/explorer-first-listing.spec.ts:42:1 首次挂载与新建完成同批时，真实根目录列举和树都显示新笔记",
+        "tests/e2e/knowledge/host-routes.spec.ts:10:1 宿主路由：打开笔记、切源码、打开批注页，没有 /api 404 与“加载页面失败”",
+        "tests/e2e/knowledge/session-archives.spec.ts:27:3 档案正文慢桥在退出前结算并在新实例读回",
+        "tests/e2e/knowledge/session-archives.spec.ts:27:3 档案正文慢桥在切换资料库前结算并在新实例读回",
+        "tests/e2e/knowledge/system-deletion.spec.ts:123:1 MO08 档案记录行删除：系统拒收后仍在确认框内，取消保留记录，二次确认永久删除后才收起",
+        "tests/e2e/shell.spec.ts:376:1 任务：新建、改状态为已完成并写入 Vault 文件；杀死 Engine 后显示未连接，可重启",
+        "tests/e2e/shell.spec.ts:449:1 知识库：新建笔记、编辑自动保存到文件、预览双链、改名改写链接",
+        "tests/e2e/shell.spec.ts:639:1 homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/spaces/，不启动任何进程（ACC-AG-01）",
+        "tests/e2e/shell.spec.ts:1422:1 mo10 设置换页保留草稿，工作台导航和通知灵动岛互斥",
+        "tests/e2e/shell.spec.ts:1454:1 插件中心：停用知识库后 rail 项消失，依赖提示；重启后保持；再启用恢复",
+        "tests/e2e/shell.spec.ts:2931:1 版本与同步：文件历史查看/恢复；Git 页初始化、暂存、提交",
+        "tests/e2e/shell.spec.ts:3011:1 Agent 文件面板按两个 Space 开文件，并从授权仓库建立和打开 worktree",
+        "tests/e2e/shell.spec.ts:3429:1 homecli：shell 里 exit 之后，会话标记为已结束（带退出码），不再提供终端；其他会话不受影响",
+        "tests/e2e/shell.spec.ts:3876:1 自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并可定位原会话",
+        "tests/e2e/shell.spec.ts:4088:1 任务界面：分类计数、搜索、新建对话框（截止日 / 分类 / Agent 执行）、接下来 / 已完成 / 月历、详情面板、编辑与删除",
+        "tests/e2e/shell.spec.ts:4500:1 能力网关：开放/关闭能力开关、不可开放的能力无开关；创建令牌只显示一次并可撤销；MCP 开关",
+        "tests/e2e/shell.spec.ts:4754:1 P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选择隔离",
+        "tests/e2e/shell.spec.ts:4904:1 P42 旧 Vault 重开与恢复默认",
+        "tests/e2e/ssh/file-properties.spec.ts:381:1 A07 独立 Web 文件会话按路径前进和返回，保留桌面来源与原连接",
+        "tests/e2e/ssh/file-properties.spec.ts:472:1 A07 从未连接主机打开独立文件管理并单独释放原连接",
+        "tests/e2e/ssh/monitoring.spec.ts:122:1 H9.3 原生服务器工具复用原窗口并只取消自身查询",
+        "tests/e2e/ssh/monitoring.spec.ts:229:1 Workbench monitors a saved panel in the background and controls the active Pane separately",
+        "tests/e2e/workflows/automation-forms.spec.ts:141:1 U07 保存 90 分钟间隔，预览、目录与重开详情保持一致",
+        "tests/e2e/workflows/editor-deferred-owner-styles.spec.ts:158:3 A14 actual first owner stylesheet before visible CodeMirror property in both hosts",
+        "tests/e2e/workflows/editor-deferred-owner-styles.spec.ts:158:3 A14 actual first owner stylesheet before visible CodeMirror modal in both hosts",
+        "tests/e2e/workflows/mail-ux10.spec.ts:192:1 邮件高级设置与失败发送保留输入",
+        "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:30:1 T3 外观三档密度重开、换 Vault 与失败回退",
+        "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:307:1 P7 系统明暗保留菜单焦点，键盘切换明暗后底片按实宽落位，显式选择与恢复默认"
+      ]
+    }
+  ],
+  "aggregate": {
+    "job": 161007286927,
+    "error": "missing e2e-proof windows-2022-1-a1"
+  },
+  "repository": "NAMEWTA/huhu",
+  "newer": {
+    "head": "1b0c84e2c45dad9a29e279379c4f185e084c5fad",
+    "run": 52098040503,
+    "windowsJob": 161092322222,
+    "vendorJob": 161092321924,
+    "statusAt1903": "3 个平台的首片阻于工作流契约，vendor 同两条失败。其他分片在途。"
+  }
+}

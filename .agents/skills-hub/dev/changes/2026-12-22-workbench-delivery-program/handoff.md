@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-27 19:13 · 已切至独立检出，目录提交时机与分片前提复验
+
+本地整合线 f6ff2aad9 现在检出在 `temp/skills-hub/worktree/wt-owner-ssh-26`。主检出由外部同步进程使用，18:56 的外部提交 1b0c84e2c 已保留并双亲合入 bd59d5d2f。两端 main 仍为 e39ebed98。[426 条分支合并记录](source/delivery-branches-20261226.tsv)，[18:56 的 102 个远端头与 330 个本地头](source/windows-ref-inventory-f6ff2aad9.tsv)。执行前重新读取 Git 和其他进程状态，不在主检出混合暂存。
+
+[目录创建首败](source/windows-journeys-folder-boundary-c8e9198d3.json)与[宿主检查](source/windows-unit-f6ff2aad9.json)已复验。[11 条旅程](source/windows-journeys-f6ff2aad9.json)有 9 条通过、2 条失败。接续 A14 文档详情冷开焦点、原始 MDX 组字落盘，再核对[旧 CI 的 Windows 失败清单](source/windows-ci-51ccc1169.json)。新增空树拖入、筛选后目录重名已重现，修复在 feat/delivery-empty-tree-drop-guard-20261226。A12、A14 及 E3 仍超标，尚未终验、推主线或发布。
+
 ## 2026-12-27 18:38 · 文件树启动探测与目录删除缺口
 
 整合线 c8e9198d3。[421 个已整合分支头](source/delivery-branches-20261226.tsv)与[两端引用](source/windows-ref-inventory-c8e9198d3.tsv)已分别登记。[入口实取](source/windows-a14-0666ce5e0.json)仍超预算。接续 [38 个宿主签名中余 2 个未接入](source/windows-unit-c8e9198d3.json)，已在 Windows 重现新建文件夹未确认就写入。tree-confirm-and-create 与 tree-creation-contract 仍在处理。A12、A14、E3 和同候选门禁尚未通过，无新推送或发行。

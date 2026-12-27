@@ -137,3 +137,7 @@ f2c51803f 经 66d7925e9 合入。生成器按三段源码摘要排除未挂载�
 [Windows 独立桌面 6 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0666ce5e0.json)含文件树八组触控和三项批注。[路由实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-0666ce5e0.json)直达笔记没有 useHandoffDispatch 独立请求。对照[此前构建](../../2026-12-22-workbench-delivery-program/source/windows-a14-66d7925e9.json)，JS gzip9 从 1,425,285 到 1,402,493 字节，CSS 含注入从 461,947 到 462,327 字节。恢复 Home 的桌面 CSS 含注入 167,802 字节。两次间还有其他更改，不能归因于单一改动。预算仍未通过。
 
 对 0666ce5e0 产物执行 check-host-endpoints --assert，38 个签名初检 12 个未识别。压缩后静态 POST 使用反引号，浏览器上传是 EngineClient.uploadBrowserTransfer 的 PUT。[检查器反例](../../2026-12-22-workbench-delivery-program/source/windows-host-boundary-c8e9198d3.json)复现。d42694072 经 c8e9198d3 合入，识别无插值方法和特定的引擎上传形态，拒绝无法判断的动态方法、展开、错误接收者、错误方法和缺失路由。[投影 21 项及传输 4 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-c8e9198d3.json)通过。同一产物复核剩余 /api/delete-path 与 /api/trash/cleanup 两项未接入。文件树有一条新建目录预写后尝试删除的真实路径，另有未使用的上游删除逻辑，不能通过放宽检查移除这两项。
+
+## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
+
+[本机两端构建与宿主签名](../../2026-12-22-workbench-delivery-program/source/windows-unit-f6ff2aad9.json)已重新核验。[知识视图和原始 MDX](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6ff2aad9.json)实跑 3/5，详情关闭按钮未聚焦、真实组字未落盘。

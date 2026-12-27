@@ -1,0 +1,235 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v221-chain",
+      "sha256": "0ad8c8eeb2c06d476d2733be15284df1d52dc0b84ed42a26548daa1d32f8de20",
+      "file": "packages/editor/test/comments-panel-ownership.test.ts",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "blob": "a3c1c2bc7eb9ac6fc3e6d174b5a3b82d902ea056",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v224-tree",
+      "sha256": "9b8557289a8bec357333ad9aec75fd9aa951aa240a92d79cd542db280fc2f3dd",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "blob": "7db39f620fba22db5659e962f2a0cffac7af2650",
+      "counts": {
+        "passed": 17
+      }
+    },
+    {
+      "label": "v223-mail",
+      "sha256": "b93db50081b8b42c23ea0e06ee0bd8e0d3702e102d7fa3563e0f865f762a5911",
+      "file": "plugins/mail/test/account-dialog.test.tsx",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "blob": "9224c88465889c26c89b2f8b465127ce095ea4b5",
+      "counts": {
+        "passed": 23
+      }
+    },
+    {
+      "label": "v223-mcp",
+      "sha256": "2f0af3c6beb988be7c7e6c95b05c930ce06638c5e67e94fcd260aa8f192ea7c1",
+      "file": "plugins/mcp/test/mcp-sources-panel.test.ts",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "blob": "4fb6dfbe8a75f647d3ff30ad6539b2e5256d61a8",
+      "counts": {
+        "passed": 17
+      }
+    },
+    {
+      "label": "v223-catalog",
+      "sha256": "c9b1051f9c0a57e2a23d124ae7c3b6924d8e496d1533e6de3793a5301c0228e2",
+      "file": "plugins/mcp/test/tool-catalog-badge.test.tsx",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "blob": "c0e060ac43b2e5a10b3b61da193d8a21716cfd36",
+      "counts": {
+        "passed": 1
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c220-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "8a90cb28be62fd5de1846eeccea5b4af8ce78df1",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/editor/test/file-tree-feedback.test.tsx tests/e2e/knowledge/explorer-keyboard.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c220-format",
+      "sha256": "3a6f50b9fa404dcd42a126b3923a7e7753a345707d6dbf1d28f48b7fad1c767f",
+      "commit": "8a90cb28be62fd5de1846eeccea5b4af8ce78df1",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/editor/test/file-tree-feedback.test.tsx tests/e2e/knowledge/explorer-keyboard.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c220-size",
+      "sha256": "4f9cfc3923a809d9d588b8736c7897d6ce558168dea45b16644a612c1013a95a",
+      "commit": "8a90cb28be62fd5de1846eeccea5b4af8ce78df1",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c222-ci-red",
+      "sha256": "e85ed9297fff52b0ec9a4bea8be2b65f6b808657dbb829fde1da5ae5372792f1",
+      "commit": "1b0c84e2c45dad9a29e279379c4f185e084c5fad",
+      "command": "node --test scripts/check-ordinary-e2e-workflow.test.mjs",
+      "status": "failed",
+      "summary": "10 通过、3 失败。工作流缺少独立 Web 构建，两个反例无法复现参照物。"
+    },
+    {
+      "label": "c221-size",
+      "sha256": "b6bb217007a3c1738c3f6c8acef9308c814a1cc15cd17a2f00cc4da906c3820a",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c221-host",
+      "sha256": "59e4f81d382e2f39526226eeca8cea863db944660b6f72bf066a9bf71832e9ab",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "node packages/editor/build/check-host-endpoints.mjs --assert",
+      "status": "failed",
+      "summary": "切换检出后复用旧产物，45 项中 4 个未接。结果不适用新代码，重新构建核对。"
+    },
+    {
+      "label": "c221-setup",
+      "sha256": "1b7223d1c853b44a48ed0aacea7a0e951847eaa81e5df03845b02251c1d9c484",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c221-adapter",
+      "sha256": "e5f8ed3aafe3f387e9c99117db13939ea6ed2b5138b2a279c993e784021b2938",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/file-tree-adapter.test.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v221-tree",
+      "sha256": "a0b5e8415bb5cda7e7e65448aa122ffea1b1e626fa9ea888025a1bc9c93cb881",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "node node_modules/vitest/vitest.mjs run packages/editor/test/file-tree-feedback.test.tsx",
+      "status": "failed",
+      "summary": "未收集，检出仍安装 lucide-react 1.24.0，无法解析 icons/bot。"
+    },
+    {
+      "label": "c221-tree-reload",
+      "sha256": "19c07f67ba4d283d5863fc93bf7955c88bd93329e19afb3e9a080790eaef1ac9",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/file-tree-refresh.dom.test.tsx",
+      "status": "failed",
+      "summary": "同一未收集原因。"
+    },
+    {
+      "label": "c224-install",
+      "sha256": "cd8814f0ee8b9ec9752b9d0fbd01247cd5e5e3e5f5bf4a819066b65ea7f0fa30",
+      "commit": "46238597fe88cdc774a1a6394791e6cd93d03fed",
+      "command": "pnpm install --frozen-lockfile --offline --reporter=append-only",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c224-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/editor/test/file-tree-feedback.test.tsx tests/e2e/knowledge/explorer-keyboard.spec.ts tests/e2e/knowledge/explorer-first-listing.spec.ts tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c224-format",
+      "sha256": "3c2e8374278d7f15111779893c212d77429519b76665d743427996eb511152f9",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check .github/workflows/ci.yml packages/editor/test/file-tree-feedback.test.tsx tests/e2e/knowledge/explorer-keyboard.spec.ts tests/e2e/knowledge/explorer-first-listing.spec.ts tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c224-size",
+      "sha256": "7acf50358166012731e0dd0aefd5b258af74d59a15903332daa7732228bcbb42",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c224-shard",
+      "sha256": "d8a372c4f5710cb4925c90c6ef8988a1662988895fe7e3bd101beec37b0e6330",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node --test scripts/check-ordinary-e2e-workflow.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c224-push",
+      "sha256": "3b4c1d4ab811bb4105c551da2d34e0e038df0bfa06e7412f9da6fddf6503465b",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node --input-type=module -e \"import{audit}from './scripts/check-source-size.mjs';let previous='e39ebed9837c907720598d0b2973623c03ff6b5c';const result=await audit(process.cwd(),{prior:[previous]});console.log({previous,...result});if(result.failures.length)process.exitCode=1\"",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c223-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/mail/src/ui/MailAccountDialog.tsx plugins/mcp/src/ui/McpSourcesPanel.tsx plugins/mcp/src/ui/ToolPolicyCatalog.tsx plugins/mcp/src/ui/ToolPolicyImpact.tsx tests/e2e/workflows/a21-plugin-center-state.spec.ts tests/e2e/ssh/terminal-ownership.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c223-format",
+      "sha256": "6e11d9e6644782a6759dc87b91c4050e85c600915042130d953e136baaf1ff8b",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check plugins/mail/src/ui/MailAccountDialog.tsx plugins/mcp/src/ui/McpSourcesPanel.tsx plugins/mcp/src/ui/ToolPolicyCatalog.tsx plugins/mcp/src/ui/ToolPolicyImpact.tsx tests/e2e/workflows/a21-plugin-center-state.spec.ts tests/e2e/ssh/terminal-ownership.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c221-tree-reload-b",
+      "sha256": "f522e7bbad1e6ee9c6324a578be51879d38b686251a964b9dbbfdc7d2786e927",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/components/file-tree-refresh.dom.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-224",
+      "sha256": "59d894be38ad83b12533bd836db9bf285ad7d6bcac83676e2690d909162db743",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-224",
+      "sha256": "6c5d7323c02056aa093d6ebec035f678429a4d439eb83250c8619585b1c68d56",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c224-host",
+      "sha256": "a2b101593acb9da34fd05f43ede029a0421b7c5b0513cef71f3652491870b7f7",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "command": "node packages/editor/build/check-host-endpoints.mjs --assert",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

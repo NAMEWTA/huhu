@@ -83,3 +83,7 @@ b8f099d28 经 5c00656c8 合入。连接、路径和会话代次隔离回调，�
 ## 2026-12-27 · 18:38 · 文件树启动探测与目录删除缺口
 
 6ef9fc504 经 4bfaa66ee 合入。新建请求仅由首次选中目标的界面接手，切走取消等待。严格模式从 A 切至 B 再回 A 不再抢焦点，新建 C 后接续 D 仍可聚焦。独立审查复核了交接和取消。[12 项单测、笔记和根工程类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4bfaa66ee.json)通过。0666ce5e0 的[新建、源码、菜单和关联任务](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0666ce5e0.json)通过。
+
+## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
+
+[目录提前写入](../../2026-12-22-workbench-delivery-program/source/windows-journeys-folder-boundary-c8e9198d3.json)对照[确认后目录与首次列举](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6ff2aad9.json)，Windows 桌面 6/6。独立复核新增空树与标签过滤边界，尚待验证。

@@ -73,3 +73,7 @@
 ## 2026-12-27 · 18:38 · 文件树启动探测与目录删除缺口
 
 对 0666ce5e0 产物执行 check-host-endpoints --assert，38 个签名初检 12 个未识别。压缩后静态 POST 使用反引号，浏览器上传是 EngineClient.uploadBrowserTransfer 的 PUT。[检查器反例](../../2026-12-22-workbench-delivery-program/source/windows-host-boundary-c8e9198d3.json)复现。d42694072 经 c8e9198d3 合入，识别无插值方法和特定的引擎上传形态，拒绝无法判断的动态方法、展开、错误接收者、错误方法和缺失路由。[投影 21 项及传输 4 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-c8e9198d3.json)通过。同一产物复核剩余 /api/delete-path 与 /api/trash/cleanup 两项未接入。文件树有一条新建目录预写后尝试删除的真实路径，另有未使用的上游删除逻辑，不能通过放宽检查移除这两项。
+
+## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
+
+[历史失败清单](../../2026-12-22-workbench-delivery-program/source/windows-ci-51ccc1169.json)与[Windows 本机结果](../../2026-12-22-workbench-delivery-program/source/windows-unit-f6ff2aad9.json)。保持四分片、完整发现与执行身份，补齐每片独立 Web 产物。行数按 e39ebed98 比较通过，工作流契约 13/13。剩余失败按实际用例核对。

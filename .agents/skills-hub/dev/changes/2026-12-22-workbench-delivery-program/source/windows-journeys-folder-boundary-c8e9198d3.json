@@ -1,0 +1,36 @@
+{
+  "platform": "Windows x64",
+  "source": "c8e9198d369574924ad647ca61059f5df31c0d71",
+  "build": "0666ce5e00c7bdc1e4a421c061421b5d54931091",
+  "scope": "临时测试覆盖。三次均为首败，不归入最终套件。正式断言落在 e151d6076dbf83922b98ce6c7b807fc12f335e9e 的宿主和资源树用例，补充见 a4344e49bc33109eb6d61afcc03c3559eab25b80。",
+  "cases": [
+    {
+      "label": "w220-folder-red",
+      "title": "A06/A10：三种入口显示同一限制，右键保留多选，空白菜单在根创建",
+      "stats": {
+        "startTime": "2026-12-27T10:34:53.247Z",
+        "duration": 41391.132,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "evidence": "独立桌面，尚在命名，根目录读回已有 New Folder。",
+      "sha256": "6e1053529d5f6d0adff9ed3c26e358ed504316d45f1ef27f7d0bb34300e21f93"
+    },
+    {
+      "label": "v220-folder-red",
+      "failed": 1,
+      "unselected": 15,
+      "evidence": "尚未确认名称，已有 POST。",
+      "sha256": "c3d5b7fc741240515c51788756ed8a70ddda5dd83c6537874bc57d046b1c9385"
+    },
+    {
+      "label": "v220-both-red",
+      "failed": 3,
+      "unselected": 14,
+      "evidence": "空树与非空树先写入，创建被拒后无法开始命名。",
+      "sha256": "86d6ecfc8d4206391e58421868bd67fc245377a008f8280c0edb90fb09a8c1b9"
+    }
+  ]
+}

@@ -47,3 +47,7 @@
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
 [共享职责检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dfe301542.json)和[Windows 工作台](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dfe301542.json)已覆盖插件中心、账本输入与保险箱锁梁。保险箱两项定向单测，仍须全量验收。
+
+## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
+
+[原推送检查](../../2026-12-22-workbench-delivery-program/source/windows-ci-51ccc1169.json)与[本机修正](../../2026-12-22-workbench-delivery-program/source/windows-unit-f6ff2aad9.json)。Mail 向导、MCP 来源和策略目录共 41/41。
