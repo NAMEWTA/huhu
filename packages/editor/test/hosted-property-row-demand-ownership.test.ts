@@ -18,6 +18,7 @@ const row = component("FrontmatterRow.tsx");
 const body = component("PropertyPanelRows.tsx");
 const readonlyBody = component("ReadonlyPropertyRows.tsx");
 const demand = component("DeferredPropertyPanel.tsx");
+const properties = path.join(root, "src/rich/DocumentProperties.tsx");
 const model = component("property-value-model.ts");
 const selected = new Set(
   [
@@ -27,6 +28,7 @@ const selected = new Set(
     body,
     readonlyBody,
     demand,
+    properties,
     model,
     component("ObjectWidget.tsx"),
     component("PropertyPanelController.tsx"),
@@ -114,6 +116,7 @@ test("hosted rich entry leaves actual property rows for property use, including 
   expect(entry("eagerReadonly").exports).toEqual(expect.arrayContaining(["ReadonlyPropertyPanel", "ReadonlyRow"]));
   expect(closure("eager", false).has(normalized(row))).toBe(true);
   expect(closure("eagerReadonly", false).has(normalized(widget))).toBe(true);
+  expect(closure("rich", false).has(normalized(properties))).toBe(true);
   // The old graph fails here because both rendered row families are real static
   // imports, not because an implementation file is absent.
   for (const name of ["host", "rich"] as const) {

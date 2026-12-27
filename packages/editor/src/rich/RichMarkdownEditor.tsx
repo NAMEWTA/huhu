@@ -36,7 +36,6 @@ import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { InlineFind, type FindHandle } from "./InlineFind";
 import { Button } from "@huhu/ui";
 import { getMarkdownSourceViewForDoc } from "@/editor/full-page-cm-views";
-import { DeferredPropertyPanel } from "@/components/DeferredPropertyPanel";
 import { documentHistory } from "@/editor/document-history";
 import { useSourceView } from "./use-source-view";
 import { TiptapEditor } from "@/editor/TiptapEditor";
@@ -50,7 +49,7 @@ import type { LocalDocProvider } from "../host/hocuspocus-provider";
 import { DocumentProvider, useDocumentContext } from "../host/document-context";
 import { useRememberedPassages } from "./remembered-passages";
 import { outlineHeadings, type OutlineHeading } from "./outline-headings";
-import { ReadonlyProperties } from "./ReadonlyProperties";
+import { DocumentProperties } from "./DocumentProperties";
 
 export type { OutlineHeading } from "./outline-headings";
 export type EditorViewMode = "rich" | "source" | "read";
@@ -216,8 +215,6 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     return managedKnowledgePropertyKeys(readFmRegionWithError(props.persistedPropertySource).map);
   }, [props.readOnlyPropertyKeys, props.persistedPropertySource]);
   const isChinese = i18n.locale.startsWith("zh");
-  const propertyHeading = isChinese ? "笔记属性" : "Note properties";
-  const managedHint = isChinese ? "由记忆服务维护" : "Managed by the memory service";
   const propertiesReadOnly = readOnly || mode === "read";
   useEffect(() => {
     if (!onRevealSource || !enableEmojiPicker) return;
@@ -732,24 +729,13 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
                 data-testid={showSource ? undefined : "editor-scroll-container"}
               >
                 {showProperties ? (
-                  <div className="editor-ok-properties" data-testid="editor-properties">
-                    {propertiesReadOnly ? (
-                      <ReadonlyProperties
-                        provider={provider}
-                        heading={propertyHeading}
-                        managedKeys={propertyKeys}
-                        managedHint={managedHint}
-                      />
-                    ) : (
-                      <DeferredPropertyPanel
-                        provider={provider as never}
-                        heading={propertyHeading}
-                        readOnlyKeys={propertyKeys}
-                        readOnlyHint={managedHint}
-                        addLabel={isChinese ? "添加笔记属性" : "Add note property"}
-                      />
-                    )}
-                  </div>
+                  <DocumentProperties
+                    provider={provider}
+                    readOnly={propertiesReadOnly}
+                    chinese={isChinese}
+                    managedKeys={propertyKeys}
+                    composing={composing}
+                  />
                 ) : null}
                 {richReady ? (
                   <DocumentProvider host={activeDocumentHost}>

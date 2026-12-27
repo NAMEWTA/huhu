@@ -131,6 +131,13 @@ test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入",
     await expect.poll(read, { timeout: 10_000 }).toBe(first);
     await expect(page.getByTestId("save-state")).toHaveText("已保存");
 
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return;
+      const call = request.postDataJSON() as { capability: string; input?: { path?: string; text?: string } };
+      if (call.capability === "notes.save" && call.input?.path === "属性.md" && typeof call.input.text === "string")
+        writes.push(call.input.text);
+    });
     await page.keyboard.insertText("末字");
     await expect(editor).toContainText("正文首笔末字");
     expect(await source()).toBe(first);
@@ -141,6 +148,7 @@ test("C04：正文仍待慢桥交付时改属性，末字和属性一同写入",
     await expect.poll(read, { timeout: 10_000 }).toBe(final);
     expect(await source()).toBe(final);
     await expect(page.getByTestId("save-state")).toHaveText("已保存");
+    expect(writes).toEqual([final]);
   } finally {
     await close();
   }
