@@ -426,6 +426,35 @@ it("shows a readable error, keeps the way back and disables the original when th
   expect(button("查看原图").disabled).toBe(false);
 });
 
+it("B10 解码失败后在原窗口重读，丢弃损坏图并将焦点交还图面", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  await show(view());
+  await waitFor(() => expectPng(cover()?.src, "AAAA"));
+  const dialog = detailPane();
+  const broken = cover()!.src;
+  await act(async () => cover()!.dispatchEvent(new Event("error")));
+  expectRetired(broken);
+  expect(recallImage(currentImageClient(), "shots/a.png", 100, 7)).toBeUndefined();
+  const replacement = deferred<Response>();
+  handlers["vault.readBinary"] = () => replacement.promise;
+  const retry = button("重新读取");
+  await act(() => {
+    retry.focus();
+    retry.click();
+  });
+  expect(cover()).toBeNull();
+  expect(document.activeElement).toBe(surface());
+  expect(button("查看原图").disabled).toBe(true);
+  await act(() => replacement.resolve(ok({ base64: "BBBB" })));
+  await waitFor(() => expectPng(cover()?.src, "BBBB"));
+  expect(detailPane()).toBe(dialog);
+  expect(dialog.open).toBe(true);
+  expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]);
+  expect(document.activeElement).toBe(surface());
+  await act(() => button("查看原图").click());
+  expect(surface().dataset.original).toBe("true");
+});
+
 it("reports a catalog that cannot be listed and still lets the user get back to the picture", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   handlers["vault.list"] = () => fail("目录不可读");
