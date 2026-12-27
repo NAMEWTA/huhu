@@ -4,14 +4,16 @@ import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
+  OccurrenceDetailSchema,
+  PlanMutationResultSchema,
   TASK_AUTOMATION_ACTIONS,
   type Occurrence,
   type OwnedAutomationPlan,
   type PlanDraft,
-  type PlanMutationResultSchema,
   type PlanRef,
   type TaskDto,
 } from "../../../packages/contracts/src/index.js";
+import type { Notification } from "../../../packages/kernel/src/notifications.js";
 import type { TaskAutomationReceiptView } from "../../../plugins/tasks/src/engine/automation-runs.js";
 import type { z } from "zod";
 import { openApp, openOwnedApp } from "../helpers/launch.js";
@@ -202,6 +204,158 @@ test("任务提醒改期与中心同步", async () => {
     await expect(page.getByTestId("rule-detail")).toContainText("14:35");
   } finally {
     await desktop.close();
+  }
+});
+
+test("B12/B13 任务提醒改期断线后核对原请求，同一发生只通知一次", async () => {
+  test.setTimeout(150_000);
+  const { app, page, close } = await openOwnedApp();
+  try {
+    // Keep the real scheduler, notification store and bell, but never show a system notification.
+    await app.evaluate(({ Notification }) => {
+      Notification.isSupported = () => false;
+    });
+    await engineReady(page);
+    const call = caller(page);
+    const zone = (await page.evaluate(() => new Date().getTimezoneOffset())) === -480 ? "Asia/Tokyo" : "Asia/Taipei";
+    await call("settings.update", { patch: { dateTime: { zone }, appearance: { motion: "reduced" } } });
+    const task = await call<TaskDto>("tasks.create", { title: "改期回执与唯一通知", type: "human" });
+    const initial = saved(
+      await createPlan(call, draft(actions.reminder, taskTarget(task), "2099-03-20T01:30:00.000Z")),
+    );
+    const { planId } = initial;
+    const notices = () => call<Notification[]>("notifications.list", { module: "tasks" });
+    const read = () => call<OwnedAutomationPlan["detail"]>("automations.plans.read", { planId });
+    await enterMotionModule(page, "任务");
+    await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+    const trigger = page.getByTestId("task-reminders");
+    const panel = page.getByTestId("detail-reminders");
+    const row = panel.locator(`[data-plan-id="${planId}"]`);
+    await trigger.click();
+    await expect(row).toHaveAttribute("data-plan-revision", initial.revision);
+    await row.getByRole("button", { name: "编辑提醒", exact: true }).click();
+    const field = panel.locator(".tasks-reminder-form > .hu-date-control");
+    // The editor accepts whole minutes. Allow time to recover and reopen before the real scheduled tick.
+    const due = new Date(Math.ceil((Date.now() + 30_000) / 60_000) * 60_000);
+    const scheduledFor = due.toISOString();
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(due);
+    const part = (name: Intl.DateTimeFormatPartTypes) => parts.find(({ type }) => type === name)!.value;
+    const local = `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+    await fillDate(field, local);
+    await expectDate(field, local);
+    await expect(panel.getByRole("combobox", { name: "重复规则" })).toHaveValue("once");
+    const attempts: { input: { intentId: string }; idempotencyKey: string }[] = [];
+    const receipts: ReturnType<typeof saved>[] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON() as { capability: string } & (typeof attempts)[number];
+      if (request.capability !== "automations.plans.update") return route.continue();
+      const { input, idempotencyKey } = request;
+      attempts.push({ input, idempotencyKey });
+      const response = await route.fetch();
+      const result = await response.json();
+      expect(result.ok).toBe(true);
+      receipts.push(saved(PlanMutationResultSchema.parse(result.data)));
+      if (receipts.length === 1) return route.abort("connectionreset");
+      await route.fulfill({ response });
+    });
+    await panel.getByRole("button", { name: "应用更改", exact: true }).click();
+    const recover = panel.getByRole("button", { name: "核对原请求", exact: true });
+    await expect(recover).toBeEnabled();
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({
+      idempotencyKey: expect.any(String),
+      input: {
+        intentId: attempts[0]!.idempotencyKey,
+        planId,
+        expectedRevision: initial.revision,
+        patch: { "trigger.kind": "once", "trigger.at": scheduledFor },
+      },
+    });
+    const { revision } = receipts[0]!;
+    expect(revision).not.toBe(initial.revision);
+    const revised = { planId, revision, nextAt: scheduledFor, intent: "enabled", state: "scheduled" };
+    expect(await read()).toMatchObject(revised);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(recover).toBeEnabled();
+    expect(attempts).toHaveLength(1);
+    await recover.click();
+    await expect.poll(() => receipts.length).toBe(2);
+    await expect(panel.getByRole("button", { name: "关闭提醒" })).toBeEnabled();
+    await expect(row).toHaveAttribute("data-plan-revision", revision);
+    expect(attempts).toEqual([attempts[0], attempts[0]]);
+    expect(receipts).toMatchObject([revised, revised]);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(panel.locator("[data-plan-id]")).toHaveCount(1);
+    await expect(row).toHaveAttribute("data-plan-revision", revision);
+    await expect(row).toContainText("一次性 · 已启用");
+    await expect(row.locator("time")).toHaveAttribute("datetime", scheduledFor);
+    await expect(row.locator("time")).toContainText(local.slice(-5));
+    await panel.getByRole("button", { name: "在自动化中查看", exact: true }).click();
+    const selected = page.getByTestId("plan-directory").locator('li[data-plan-id][aria-current="true"]');
+    await expect(selected).toHaveAttribute("data-plan-id", planId);
+    await expect(selected.locator("time")).toHaveAttribute("datetime", scheduledFor);
+    const next = page.getByTestId("rule-detail").locator(".automations-facts time");
+    await expect(next).toHaveAttribute("datetime", scheduledFor);
+    await expect(next).toContainText(local.slice(-5));
+    expect(await read()).toMatchObject(revised);
+    expect(await notices()).toEqual([]);
+    await expect
+      .poll(() => history(call, initial), { timeout: 100_000, intervals: [1_000] })
+      .toMatchObject([
+        {
+          plan: { planId, revision },
+          state: "completed",
+          phase: "acknowledged",
+          timing: { trigger: "scheduled", scheduledFor },
+        },
+      ]);
+    const [occurrence] = await history(call, initial);
+    const { occurrenceId, operationRef } = occurrence!;
+    const title = "任务提醒：" + task.title;
+    const delivered = await notices();
+    expect(delivered).toMatchObject([{ title, read: false, occurrence: { planId, occurrenceId } }]);
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: title });
+    await expect(toast).toHaveCount(1);
+    await expect(toast.getByRole("button", { name: "查看本次触发" })).toBeVisible();
+    await toast.getByRole("button", { name: "知道了" }).click();
+    await expect(toast).toHaveCount(0);
+    expect(await notices()).toEqual(delivered);
+    const receipt = OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId }));
+    expect(receipt.occurrence).toEqual(occurrence);
+    expect(receipt.effects).toMatchObject([
+      { occurrenceId, state: "completed", domainRef: { kind: "notification", id: delivered[0]!.id } },
+    ]);
+    await page.getByTestId("bell").click();
+    const notice = page.getByTestId("notification-panel").getByTestId("notice-item").filter({ hasText: title });
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toHaveAttribute("data-read", "false");
+    await notice.click();
+    const detail = page.getByTestId("notification-occurrence").getByTestId("occurrence-detail");
+    await expect(detail).toHaveAttribute("data-plan-id", planId);
+    await expect(detail).toHaveAttribute("data-occurrence-id", occurrenceId);
+    await expect(detail).toHaveAttribute("data-operation-ref", operationRef);
+    await expect(detail).toContainText("通知已送达");
+    await expect(detail.locator(".automations-facts time").first()).toHaveAttribute("datetime", scheduledFor);
+    await expect(detail.locator("[data-effect-id]")).toHaveAttribute("data-effect-id", receipt.effects[0]!.effectId);
+    await expect(detail.locator("[data-effect-id]")).toContainText("已完成");
+    await expect.poll(notices).toEqual([{ ...delivered[0]!, read: true }]);
+    expect(await history(call, initial)).toEqual([occurrence]);
+    expect(await read()).toMatchObject({ planId, revision, state: "finished", nextAt: null });
+    expect(attempts).toHaveLength(2);
+  } finally {
+    await close();
   }
 });
 
