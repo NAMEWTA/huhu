@@ -98,19 +98,22 @@ test("A20 SSH 观察端重连仍不可写，弹出窗归位后恢复原终端控
       // handshake, traffic, and server control arbitration; no fake mode frames.
       const interrupt = await page.evaluateHandle(() => {
         const Original = window.WebSocket;
-        let source: WebSocket | undefined;
+        let closeSource: (() => void) | undefined;
         window.WebSocket = class extends Original {
           constructor(...args: ConstructorParameters<typeof WebSocket>) {
             super(...args);
             if (new URL(this.url).pathname.startsWith("/ws/terminal/")) {
-              source = this;
+              closeSource = () => {
+                if (this.readyState !== Original.OPEN) throw new Error("Expected a live shell transport");
+                this.close();
+              };
               window.WebSocket = Original;
             }
           }
         };
         return () => {
-          if (!source || source.readyState !== Original.OPEN) throw new Error("Expected a live shell transport");
-          source.close();
+          if (!closeSource) throw new Error("No terminal transport was created");
+          closeSource();
         };
       });
       const module = await connect(page, server.port);

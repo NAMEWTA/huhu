@@ -86,8 +86,9 @@ test("插件中心拒绝旧版本选择，成功回执丢失后只重读，运�
   }
 });
 
-test("外部插件选择已保存但启动失败可重试，摘要变化后仅重新信任的版本在独立进程启动", async ({}, info) => {
+test("外部插件选择已保存但启动失败可重试，摘要变化后仅重新信任的版本在独立进程启动", async () => {
   test.setTimeout(120_000);
+  const info = test.info();
   const { app, page, vault, close } = await openApp();
   try {
     await engineReady(page);
