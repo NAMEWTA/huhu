@@ -410,7 +410,7 @@ export function AppShell({
         key={
           module.id === "safe"
             ? revision + "-" + safeRevision
-            : module.id === "ssh" || module.id === "homecli"
+            : module.id === "ssh" || module.id === "homecli" || module.id === "plugins"
               ? module.id
               : revision
         }

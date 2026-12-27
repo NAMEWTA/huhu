@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { defaultDashboardBoard, SettingsSchema } from "@huhu/contracts";
+import { defaultDashboardBoard, SettingsSchema, type PluginStatus } from "@huhu/contracts";
+import { WorkbenchToaster } from "@huhu/ui";
+import { PluginCenterModule } from "@huhu/workbench/plugin-center-module";
 import {
   AppShell,
   bindBrowserVerifier,
@@ -263,6 +265,119 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
 });
+
+test.each(["回执前", "回执后", "回执后失权再恢复"])(
+  "知识库停用%s重同步，详情和撤销绑定原选择与写权限",
+  async (mode) => {
+    const saved = deferred<void>();
+    const refresh = deferred<void>();
+    let cache!: ReturnType<typeof useQueryClient>;
+    let enabled = true;
+    let readOnly = false;
+    let refreshing = false;
+    const plugin = (id: string, title: string, desiredEnabled: boolean): PluginStatus => ({
+      id,
+      title,
+      description: "",
+      version: "1.0.0",
+      origin: "builtin",
+      activation: "vault-open",
+      defaultEnabled: true,
+      selectionSource: "user",
+      desiredEnabled,
+      runtimeState: desiredEnabled ? "active" : "inactive",
+      ...(desiredEnabled ? {} : { reasonCode: "plugin-disabled" }),
+      permissions: [],
+      dependsOn: [],
+      optionalDeps: [],
+      missingOrDisabledDeps: [],
+      contributes: { modules: [id], settingsPages: [], capabilities: [] },
+    });
+    const notes = () => plugin("notes", "知识库", enabled);
+    const metadata = { view: "metadata", id: "v", name: "演示", readOnly, indexing: false, formatVersion: 1 };
+    respond = async (name) => {
+      if (name === "vault.info") {
+        if (refreshing) await refresh.promise;
+        return { ...metadata, readOnly };
+      }
+      if (name === "plugins.preferences.status") return { state: "ready", revision: 1 };
+      if (name === "plugins.list") return [plugin("tasks", "任务", true), notes()];
+      if (name === "plugins.setEnabled") {
+        enabled = (inputs.at(-1) as { enabled: boolean }).enabled;
+        if (!enabled) await saved.promise;
+        return { ...notes(), alsoEnabled: [], alsoDisabled: [] };
+      }
+      return undefined;
+    };
+    function Plugins(props: ModuleProps) {
+      cache = useQueryClient();
+      return (
+        <>
+          <WorkbenchToaster />
+          <PluginCenterModule {...props} />
+        </>
+      );
+    }
+    registry.register({ modules: [moduleOf("plugins", Plugins)] });
+    await mount();
+    await visit("plugins");
+    await tick();
+    const toggle = () =>
+      host.querySelector<HTMLButtonElement>('[data-pane="plugin:notes"][data-layer="active"] [role="switch"]')!;
+    const undo = () => host.querySelector<HTMLButtonElement>("[data-sonner-toast] [data-action]");
+    await click(host.querySelector<HTMLButtonElement>('[data-testid="plugin-row"][data-plugin="notes"]')!);
+    await tick();
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    await click(toggle());
+    const target = { id: "notes", expectedVersion: "1.0.0" };
+    expect(inputs).toEqual([{ ...target, enabled: false }]);
+    if (mode !== "回执前") {
+      await act(() => saved.resolve());
+      await tick();
+      expect(undo()?.textContent).toBe("撤销");
+    }
+
+    const full = queryKey("v", "vault.info");
+    const versions = queryKey("v", "vault.info", { includeVersions: true });
+    const key = queryKey("v", "vault.info", { view: "metadata" });
+    cache.setQueryData(full, { counts: { notes: 7 } });
+    cache.setQueryData(versions, { version: "private" });
+    refreshing = true;
+    proofEpoch = Socket.current.epoch = "b";
+    await act(() => Socket.current.send("resync"));
+    await tick();
+    expect(cache.getQueryData(full)).toBeUndefined();
+    expect(cache.getQueryData(versions)).toBeUndefined();
+    expect(cache.getQueryData(key)).toEqual(metadata);
+    expect(cache.getQueryState(key)?.fetchStatus).toBe("fetching");
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    if (mode === "回执前") await act(() => saved.resolve());
+    readOnly = mode === "回执后失权再恢复";
+    await act(() => refresh.resolve());
+    await tick();
+    if (readOnly) {
+      expect(toggle().disabled).toBe(true);
+      readOnly = false;
+      await act(() => Socket.current.send("knowledge.policyChanged"));
+      await tick();
+      expect(toggle().disabled).toBe(false);
+    }
+    expect(undo()?.closest("[data-sonner-toast]")?.textContent).toContain("已停用「知识库」");
+    await click(undo()!);
+    await tick();
+    if (mode === "回执后失权再恢复") {
+      expect(writes).toHaveLength(1);
+      expect(toggle().getAttribute("aria-checked")).toBe("false");
+    } else {
+      expect(inputs).toEqual([
+        { ...target, enabled: false },
+        { ...target, enabled: true },
+      ]);
+      expect(writes).toHaveLength(2);
+      expect(toggle().getAttribute("aria-checked")).toBe("true");
+    }
+  },
+);
 
 test("日记时钟隐藏期间停转，跨日返回后立即校时", async () => {
   vi.setSystemTime(new Date("2026-12-23T23:59:45Z"));
