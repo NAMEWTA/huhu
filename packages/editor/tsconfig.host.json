@@ -10,6 +10,7 @@
     "*.config.ts",
     "build/*.d.mts",
     "test/core-routes.test.ts",
+    "test/local-awareness-resume.test.ts",
     "test/compact-agent-highlight.test.tsx",
     "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",
