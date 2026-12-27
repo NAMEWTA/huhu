@@ -105,3 +105,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [同版构建](../../2026-12-22-workbench-delivery-program/source/windows-build-549f95498.json)首次替换 Web 目录失败，原样复跑两端通过。[隔离桌面七条入口和转场](../../2026-12-22-workbench-delivery-program/source/windows-a14-549f95498.json)记录样式、字体与脚本。恢复首页 CSS 含注入 168230 字节，独立 Web 直达笔记 CSS 476253、JS gzip 1475703，超标。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[93e78b192 两端构建](../../2026-12-22-workbench-delivery-program/source/windows-build-93e78b192.json)与[七段实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-93e78b192.json)。CSS 含注入，桌面无库 80636、恢复首页 168230，Web 登录 82967、直达笔记 476253。后者 JS gzip 1475821。复核样式 35、60、80 仍有共享入口，首页依赖工作台标签、设置行和反馈。不得简单后移整个文件或漏算编辑器请求。

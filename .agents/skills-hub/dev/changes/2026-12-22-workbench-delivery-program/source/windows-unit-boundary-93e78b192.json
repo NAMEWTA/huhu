@@ -1,0 +1,47 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v126-b07-red0",
+      "sha256": "76f2795f9c5bd408e4973b032f6dad97bb996cd1975d76e3d3afae9805aad2ef",
+      "file": "plugins/versioning/test/git-credential-display.test.ts",
+      "commit": "93e78b19228f6c15074969c44b0b58d3c686773d",
+      "blob": "47afa5c11f62cb8958c114190437c71f6d5b1dae",
+      "selection": "B07",
+      "counts": {
+        "failed": 1,
+        "skipped": 4
+      },
+      "testSource": "在该版本上仅追加显示规则反例，产品不变。"
+    },
+    {
+      "label": "v126-b07-red1",
+      "sha256": "26d5bb042bad91adb2f643f0b955596663ff471b86304420c997eddfedbd34c6",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "93e78b19228f6c15074969c44b0b58d3c686773d",
+      "blob": "2606c3aac8b4d3130b76a5c47086cf4df1f716f6",
+      "selection": "B07",
+      "counts": {
+        "failed": 2,
+        "skipped": 47
+      },
+      "testSource": "在该版本上仅追加显示规则反例，产品不变。"
+    },
+    {
+      "label": "v126-b07-red2",
+      "sha256": "5a9ce5ef88550470309008a8454404734f4ffad5e2bf53b91e95799a3d5d6e78",
+      "file": "packages/vault/test/package.test.ts",
+      "commit": "93e78b19228f6c15074969c44b0b58d3c686773d",
+      "blob": "326b9c5623a3b2a84a53cfd2344312cefea3dad9",
+      "selection": "B07",
+      "counts": {
+        "failed": 1,
+        "skipped": 60
+      },
+      "testSource": "在该版本上仅追加显示规则反例，产品不变。"
+    }
+  ],
+  "gates": []
+}

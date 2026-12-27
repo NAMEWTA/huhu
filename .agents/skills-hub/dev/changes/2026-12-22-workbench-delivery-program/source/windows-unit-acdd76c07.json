@@ -1,0 +1,185 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v120-agents-red",
+      "sha256": "78f5af237320ebda3d82e04eef04369819154e4b18a9688212a4cbaeefe92323",
+      "file": "packages/kernel/test/agents-path-matrix.test.ts",
+      "commit": "e73cf8058098ee62a2353bf6d5d7be69c56c6489",
+      "blob": "10697577c3d55e39075bae1ea9a2a940c7cb8a79",
+      "rawTestBlob": "b4fff00ac8c802235cfc43da6489b669f39d4818",
+      "testRef": "0e75855edb17e5d855ac7dad4ac4268f47d0c2e4",
+      "testSource": "首版反例。rawTestBlob 为格式化前实跑文件，testRef 为格式化后提交。",
+      "counts": {
+        "failed": 3,
+        "passed": 3
+      }
+    },
+    {
+      "label": "v120-agents",
+      "sha256": "69ba69bf1d4cbbbdc787e44edfe25c450a99d537d3127a401ae46eb329a3a3b6",
+      "file": "packages/kernel/test/agents-path-matrix.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "10697577c3d55e39075bae1ea9a2a940c7cb8a79",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v120-graph",
+      "sha256": "33b7571b3d69e7b42b389797b0fea6add36f9176b502ab0dea178b23b085e6a8",
+      "file": "packages/ui/test/commit-graph.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "d59f7f3f51c6a85b89b95db1a08ef9bf93413cfe",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v120-select",
+      "sha256": "741cb3f390e3fafdf5a9cec92f58a617d128d030c0b2563edc6220b510c1fe93",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "6bf1956726fde383437f7e27cdefa3e01f6eb399",
+      "counts": {
+        "passed": 11
+      }
+    },
+    {
+      "label": "v120-per",
+      "sha256": "21c14037fed70fe6934e7dbce7dff4474aeb07304f5e4e84c3f9b8a9ebc899f1",
+      "file": "plugins/versioning/test/periodic-sync.engine.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "65555330b7fe8eb4c4658b8247a1e5a6a1b9f2e1",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v120-link",
+      "sha256": "fc824965af576ec02c4ea04d5dceb48e3a44ba8952a661988ccc468fb3914143",
+      "file": "packages/workbench/test/automation-source-fence.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "e73b62a3c06ac86ca79760cb26d9a71e29fb1d75",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "v120-exposure",
+      "sha256": "84d5b190fdda4c5f832fefafbb8d81e747547470968d5216a495e800f18bb425",
+      "file": "plugins/versioning/test/domain-exposure.engine.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "7fff4e7d910afda3322e50724a62a64cf57f0f15",
+      "counts": {
+        "passed": 7
+      }
+    },
+    {
+      "label": "v120-k0",
+      "sha256": "6d3489e6a574958167a456d1b14c7ba0c23164881ac0279aa889ef4a0b22c1f6",
+      "file": "packages/kernel/test/agents-workbench.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "237eee8f87263f95975069b9b8d6d7c79b9278b5",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v120-k1",
+      "sha256": "eabea721db1f6729a29385e9723124f0a45307d1e702538c5bf5139e45b98c50",
+      "file": "packages/kernel/test/agents-owned-workbench.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "4c46c69d98208945548832396786817f466caeb0",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v120-k2",
+      "sha256": "08a52adc039f568c969aa99afc6ca814b2144f418a63d5849cead664e7f6042f",
+      "file": "packages/kernel/test/knowledge-access.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "f59d7ee74f585764c07e6307357d4be980e86a8a",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v120-entry",
+      "sha256": "c1bc02cd571b2488cf4b0ef54d99a921701b121564d45b98cee14e500c6475b5",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "5f6c044090d0883b8f23dde9f67e7c8dec5c047b",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v120-hc",
+      "sha256": "131b6bb5f092fb6e49f4696a8e5e74da8760a520558a3fe5b9f0ae7f14890bc4",
+      "file": "plugins/homecli/test/homecli-graph-inspection-owner.test.tsx",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "f336645c305e0179a647b51ebcdc9639bc64e4ff",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v121-page-red",
+      "sha256": "ea55f7d12d5fde8312c142e69fd16e9f992a4a7559ad18e738cf8f0e3a6614e1",
+      "file": "packages/kernel/test/agents-path-matrix.test.ts",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "blob": "23a0ef6f01a8d8b51fa68f4491d5bb85d12566d7",
+      "testRef": "e4fb4168c64cd21c34dcfc2d645c61281f9e9ee6",
+      "counts": {
+        "failed": 2,
+        "passed": 6
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c120-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/kernel/src/knowledge-access.ts packages/kernel/test/agents-path-matrix.test.ts packages/contracts/src/git-history/read.ts packages/ui/src/components/ChangeFileTree.tsx packages/ui/src/components/CommitDetails.tsx packages/ui/src/components/CommitGraph.tsx packages/ui/src/components/FileTree.tsx packages/ui/src/components/GitFileComparison.tsx packages/ui/test/commit-graph-fixture.ts packages/ui/test/commit-graph-selection.test.tsx packages/ui/test/commit-graph.test.ts packages/workbench-app/test/keepalive-business.test.tsx plugins/homecli/src/ui/WorkbenchChanges.tsx plugins/homecli/test/homecli-graph-inspection-owner.test.tsx plugins/homecli/test/workbench-motion.test.tsx plugins/versioning/src/ui/VaultCommitGraph.tsx plugins/versioning/test/versioning-entry.test.tsx plugins/versioning/test/workbench-motion.test.tsx tests/e2e/agents/u01-commit-graph.spec.ts tests/e2e/workflows/versioning-graph-integration.spec.ts tests/e2e/workflows/versioning-ux11.spec.ts plugins/versioning/test/periodic-sync.engine.test.ts packages/workbench/test/automation-source-fence.test.ts plugins/versioning/test/domain-exposure.engine.test.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c120-workbench",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/workbench run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c120-ui",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/ui run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c120-versioning",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/plugin-versioning run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c120-homecli",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "acdd76c0782d9a9c6f99dc5320f82bafd25ed934",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/plugin-homecli run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

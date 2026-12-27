@@ -55,3 +55,7 @@
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
 [首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)在详情内找合并点超时。b4fae2091 先按 Esc 核对原父节点焦点，再进入另一父边。[双库复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5cc836079.json)通过。文件行回焦还未验。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[旧版读取中途撤权或切项目、键盘全选与编码反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-acdd76c07.json)在 5fbc504e6 后由[图 9、选择 12、树 8](../../2026-12-22-workbench-delivery-program/source/windows-unit-93e78b192.json)复验。对照 [U14](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json) 的第二父文件集、增删行数、改名及只读摘要。93e78b192 [U14 复跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)首轮超时，重跑通过。另有浅克隆用例在 151 行匹配 4 个状态，未执行后面的旧名和迟到结果断言，保留未验。

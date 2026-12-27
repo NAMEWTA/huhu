@@ -54,3 +54,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
 [改名首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)由 Windows 不能创建控制字符文件名触发，未到 Git。实盘按平台选名，再统一核对 NUL 流、控制字符与拒绝旧名，[修复后 3 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[三种模式与非仓检查点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)结合[改名、原文档定位](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)验证原位对照。[历史探针](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json) 3/3。仍需把原文稿与历史恢复后的权限、遗忘操作一起核对。

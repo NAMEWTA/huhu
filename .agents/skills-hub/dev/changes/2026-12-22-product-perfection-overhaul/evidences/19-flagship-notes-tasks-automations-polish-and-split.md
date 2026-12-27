@@ -101,3 +101,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
 核心记忆、检索与诊断停放[原实现 15 过 5 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-057cec1a3.json)。在途移出结果不重发、草稿保留和失权后重读由 ffd31b3e0 修复，[交叉淡入与详情 50 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)。另查任务与提醒 [151 + 35 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)，类型检查和重建单列。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+955182913 用现有异步守卫表达延迟确认，保留切库与失权反例。[修复后类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)通过。93e78b192 [运行列表与回执](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 8/8。[隔离桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)已完成任务多日期、自动保存与隐藏反链通过。长列表返回读到平铺正文 191，需分辨是否真实错页。

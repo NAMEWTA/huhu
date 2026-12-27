@@ -1,0 +1,177 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v123-list-red",
+      "sha256": "bbdc0b2b15068e4f268b46a6786f59bb39d3b7f4f2090239499604fc4fce2839",
+      "file": "plugins/notes/test/knowledge-list-delivery.engine.test.ts",
+      "commit": "1e1385ceab78bc2edd46f2b57e930b9a64fafb47",
+      "blob": "9b390129bce4af2f23c7bf4cb6d3895d2d8d8392",
+      "counts": {
+        "failed": 1,
+        "passed": 1
+      }
+    },
+    {
+      "label": "v123-list",
+      "sha256": "b94769c10ad07131d49137569d0f1332d24e39ba8ba403ffd280ab2ba3f636b8",
+      "file": "plugins/notes/test/knowledge-list-delivery.engine.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "9b390129bce4af2f23c7bf4cb6d3895d2d8d8392",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v123-agent",
+      "sha256": "57e707861784886fc1c59bae88715b310e59848636f6d5faef8345148bf822ff",
+      "file": "packages/kernel/test/agents-path-matrix.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "23a0ef6f01a8d8b51fa68f4491d5bb85d12566d7",
+      "counts": {
+        "failed": 2,
+        "passed": 6
+      }
+    },
+    {
+      "label": "v123-pkg",
+      "sha256": "5862da89b92c3db00f4b0e340adcea2903fe81caf840241bab11fbd8b4dd1e89",
+      "file": "packages/vault/test/package.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "2871d41ca1df60ca9e953917a75b59d9ce1e90c9",
+      "counts": {
+        "passed": 60
+      }
+    },
+    {
+      "label": "v123-vault",
+      "sha256": "f4613c4a7d29c9e4884377de0012187cc4195ef71e66abd60948dc4d049bbe12",
+      "file": "packages/vault/test/list.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "5d55eca6d544f63c599f2767cd7463cd6530b68c",
+      "counts": {
+        "passed": 9
+      }
+    },
+    {
+      "label": "v123-dyn",
+      "sha256": "ad8c3d6351e8f634bdf3583e0458e831997ab5c22f5a68c56a56c1a031ae8527",
+      "file": "packages/kernel/test/search-dynamic-recheck.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "44310b06585a8917a5b3febc0bb559cb5673ce00",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v123-kr",
+      "sha256": "8a55a7eb4ff45a778c4f0a6c8079d5a1b0922e3f639b314893af5e67a94e1137",
+      "file": "packages/kernel/test/search-restricted.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "d93eca4adff33caf68630043752f3ae969a5fe30",
+      "counts": {
+        "passed": 23
+      }
+    },
+    {
+      "label": "v123-stages",
+      "sha256": "7895e9c1525559805ec967bf2c8f52e82dff10cbb1942a94e845b3fd34024184",
+      "file": "packages/kernel/test/search-restricted-stages.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "5d16728cc39c92abf997c2def16b4fd0b2fd85dd",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v123-kg",
+      "sha256": "839d0c5b179d7d0e2f5c8f3ec13de8ff64ee4f615b5f0576f768d65d9bb8075c",
+      "file": "packages/kernel/test/knowledge-access.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "f59d7ee74f585764c07e6307357d4be980e86a8a",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v123-ssh",
+      "sha256": "b394ace4478a39da84be326c40a4de24f9df6c81d716574f16cfdc1070f16861",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "50b11f53df49be41875157dc12f3b72e68021eb0",
+      "selection": "完整备份换设备|Git 新副本",
+      "counts": {
+        "passed": 2,
+        "skipped": 11
+      }
+    },
+    {
+      "label": "v123-charts",
+      "sha256": "427e529ab5fe4fa91011f5900132fe6ffbbe6c85fffb55fd79ce27a868696bdc",
+      "file": "plugins/ledger/test/report-charts.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "5bde730cad8eebb04924ecef7d0aaf8553e4f33f",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v123-reports",
+      "sha256": "8c600b2bee15a61c4a670cbd3858bdff2518b5bdc8a7454069ba46def0633040",
+      "file": "plugins/ledger/test/reports-engine.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "8020e4f2ff326fe8656f7c8a97b9ef1c2a7989eb",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "v123-name",
+      "sha256": "1e5705f83c11db4552569e8163a993fda358429e12af2bc57fb466cf6d4d957c",
+      "file": "apps/engine/test/engine.test.ts",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "blob": "bee5152bf1c36494c955a1155af56dfc6187052a",
+      "selection": "versioning：命名版本",
+      "counts": {
+        "passed": 1,
+        "skipped": 49
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c123-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/kernel/src/knowledge-access.ts packages/kernel/test/agents-path-matrix.test.ts packages/kernel/src/dispatcher.ts packages/kernel/src/dispatch-results.ts packages/kernel/src/capabilities/vault.ts packages/kernel/src/capabilities/define.ts packages/vault/src/list.ts packages/kernel/src/capabilities/vault-files.ts packages/vault/src/package/package.ts packages/vault/test/package.test.ts plugins/notes/test/knowledge-list-delivery.engine.test.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c123-vault",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/vault run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c123-kernel",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/kernel run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c123-notes",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "9235d33f4653e4bbcac8ee7d3dcd56e1ad596c67",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/plugin-notes run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

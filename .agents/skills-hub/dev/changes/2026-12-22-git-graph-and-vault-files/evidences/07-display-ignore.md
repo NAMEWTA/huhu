@@ -64,3 +64,7 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 ed2f483ed 对照树内部先投影、后端先写入显示规则再改名。保留原断言，先核对真实新路径、旧文件消失和原字节，再读偏好、暂显、隐藏、恢复和清空。[c92bc4939](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)首次复验与[806b95900](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)重建后复验均通过，另有[资源树、规则设置与编译](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 39/39。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[真实树](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json)与[规则及视图](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)核对万条路径、编译次数与树计数。移动、暂显、保存重开另见既有实机记录。[在 93e78b192 仅追加测试](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-93e78b192.json)后 4 项全败，默认同步和数据包可带入显示规则。

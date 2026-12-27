@@ -32,3 +32,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 标签和显示规则叠加，独立 Web 暂显不写、恢复再计数，在[c92bc4939](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)与[806b95900](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)各过一次。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[标签与键盘](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)对照 explorer-keyboard 中的 CDP 触控、长列表滚动、降动效及焦点恢复。与显示规则叠加的重新计数另见 806b95900。

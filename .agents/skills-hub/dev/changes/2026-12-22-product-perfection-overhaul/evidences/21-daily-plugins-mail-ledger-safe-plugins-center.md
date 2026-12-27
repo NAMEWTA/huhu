@@ -35,3 +35,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [分文件单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)插件中心 20 过，邮件 27 过，账本 29 过，保险箱 101 过。插件中心另核对[回执丢失、版本和工具开放](../../2026-12-22-workbench-delivery-program/source/windows-journeys-72c3d2d37.json)、[外部包摘要与启动重试](../../2026-12-22-workbench-delivery-program/source/windows-journeys-830360898.json)及[MCP 停用与入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[报表与图表](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 5+8 通过。邮件列表按事件刷新，MailPresentation 使用绝对时间。mail-observation 的 30 秒时钟只会在日期窗口发生变化时改变范围，不循环刷新邮件。未将绝对时间报为相对时间。

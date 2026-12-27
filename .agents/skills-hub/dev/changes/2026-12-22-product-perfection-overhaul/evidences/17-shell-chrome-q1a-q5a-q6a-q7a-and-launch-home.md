@@ -39,3 +39,7 @@
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
 [旧构建首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cca859536.json)有 3 项。[修复后 6+3 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)包括无库重载失败再试、恢复页三种关窗选择、崩溃后可见计划、停放页、历史与 A→B→A 切库。准入拒绝和旧连接晚到另见[定向测试](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)，工作台类型仍待复验。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[壳层、受管副本、首页和独立 Web 深链](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)与[Windows 标题栏](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)覆盖真实宿主。另核 [u17-02 切身份](../../2026-12-22-workbench-delivery-program/source/windows-journeys-20261226.json)、[双页草稿退出](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json)和[工作室冲突与重开](../../2026-12-22-workbench-delivery-program/source/windows-journeys-838038060.json)。93e78b192 [示例 5、浏览器草稿 19](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json)、[恢复 6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)通过。

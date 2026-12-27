@@ -1,0 +1,63 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v119-entry",
+      "sha256": "acbfa5f10a0c765930003d470c7a4a5bf873e2c42003f4d896438b6a0271e58a",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "commit": "5cc836079e4d1a1b6f6684afa7423e992499c4a1",
+      "blob": "1e451e3e572535844c63fd172354c3b19d4af549",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v119-motion",
+      "sha256": "835ea004a601affc2c5084b0eeb38b13ce6a6732fb65b530b11c23c4f5b9a17e",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "5cc836079e4d1a1b6f6684afa7423e992499c4a1",
+      "blob": "7ea0e8223e9c1d694fb9a3f0250b172530a94b54",
+      "selection": "成功只刷新一次真实结果|原提交确认遇实时只读|确定成功后的 Git 状态刷新失败",
+      "counts": {
+        "passed": 3,
+        "skipped": 97
+      }
+    },
+    {
+      "label": "v119-exposure",
+      "sha256": "6e2846bdf822644303e37649ed0aa7479e9b1302072770b38a9943361bcbc171",
+      "file": "plugins/versioning/test/domain-exposure.engine.test.ts",
+      "commit": "5cc836079e4d1a1b6f6684afa7423e992499c4a1",
+      "blob": "765885e583d33f10b8b486ba3dfc307585b2152c",
+      "selection": "Versioning and Safe audit|ordinary workbench discard and approved commit stay private",
+      "counts": {
+        "failed": 2,
+        "passed": 2,
+        "skipped": 3
+      }
+    },
+    {
+      "label": "v119-sync",
+      "sha256": "0e8d317e2e5a54fdbfb432e8104cacbd4da3219d09e664565b6128feb02d5165",
+      "file": "plugins/versioning/test/auto-sync.test.ts",
+      "commit": "5cc836079e4d1a1b6f6684afa7423e992499c4a1",
+      "blob": "7fc8b10048448a66ffc2a3b499b824ea7799e724",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v119-history",
+      "sha256": "f79004266123f488e148e10088cf491b5124a1e011b362d828753f34bed17ead",
+      "file": "plugins/versioning/test/knowledge-history-probe.test.ts",
+      "commit": "5cc836079e4d1a1b6f6684afa7423e992499c4a1",
+      "blob": "81aaba18b7396c800f3ea1a8c14468277f42db42",
+      "counts": {
+        "passed": 3
+      }
+    }
+  ],
+  "gates": []
+}

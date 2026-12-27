@@ -36,3 +36,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [新一轮图片组件](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 50/50，核对原图读取、撤权、迟到结果和回收。原 TXT/JSON 实机首败记录仍保留。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[窄屏信息和无预览操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c8b83d02.json)、[附件入口与文本预览](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)、[原图与焦点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)分别核对。新增[路由复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 9/9，另有 10 项未选。

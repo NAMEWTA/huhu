@@ -66,3 +66,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [范围检查和预览](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 15/15，历史分页 UI 5/5。[分页、历史、传输进度及投影](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)共 30/30。[只推送和按范围同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)逐项核对账本与 MCP 初始未选、选后预览、取消重开，冲突后检查引用、草稿和索引。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[历史探针](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json) 3/3，包含重启后遗忘墓碑。[数据包与 SSH](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 60+2 通过。0e4940e6a 仅排除本机 SSH 信任文件。完整备份换机与 Git 新副本都可使用库内密码，需再次确认指纹。

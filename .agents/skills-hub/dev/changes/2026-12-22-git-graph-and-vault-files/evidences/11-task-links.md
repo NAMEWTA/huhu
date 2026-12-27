@@ -35,3 +35,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实�
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [四个实机场景](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)核对正文和相关资源、改名后重读、返回保草稿、明确缺页的取消与确认创建，包含独立 Web。目录首页及邻近同名的单测见 5156453d2。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[双端任务正文与相关资源](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json) 4/4，[路径与歧义](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json) 10/10。93e78b192 [撤权与创建](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 2+8 通过，真实引擎 1/2，取消与重复确认场景超时。

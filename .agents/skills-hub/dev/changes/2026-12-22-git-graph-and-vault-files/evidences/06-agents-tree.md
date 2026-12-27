@@ -30,3 +30,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [真实目录、可写文本及受控预览](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json) 4/4。包含保存、重开、外部修改后重列、来源只读，以及后续新增同目录条目。仍需合并核对禁止路径与撤权矩阵。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[入口矩阵首败与修复](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)后，0918a428b 用真实 Web 会话复现前页 A.md 后来受限而末页 B 仍返回旧总数。e4fb4168c 在含游标的末页重新验证计入统计的路径，沿用 Dispatcher 的可见性复核。[引擎复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 2/2。另一个夹具首轮非末页取总数有误，改后仍少算通用列表的 .huhu。

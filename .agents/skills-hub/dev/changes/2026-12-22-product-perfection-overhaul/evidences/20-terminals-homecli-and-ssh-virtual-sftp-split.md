@@ -90,3 +90,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [预挂载与标签隔离](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json) HomeCLI 15/15，SSH 书签、目录跟随与流量 8/8。结合 07d5913e7 实机反序重连场景。5k 绘制计时独立判定。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[HomeCLI 生命周期、交互、提供方与 SSH](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json)分别通过 8、5、8、5，另有 88 项未选。双检出预览两次超过 5 秒。5k 首屏以 d3ba3add8 的 48.4、30.9 ms 及[实机行为](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d3ba3add8.json)判定，书签另见 07d5913e7。两插件 src 最长源码 941 和 947 行，样式首行核对层序，[样式检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-549f95498.json)通过。

@@ -63,3 +63,7 @@
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
 [页边 3 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)，[双宿主和回程首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)。[原产品补反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-graph-red-6b09aa377.json)和[实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-graph-red-6b09aa377.json)证实详情仅有标题，另保留既有 Git 超时。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[入口 8 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json)、[实仓图 3 项与选择](../../2026-12-22-workbench-delivery-program/source/windows-unit-93e78b192.json)、[U01 与独立仓库来回切换](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)核对当前目标、换库与多父分页。6590a70e6 只在选择后读正文，保留完整 OID、作者与原时区。5fbc504e6 补非默认编码与首行空白。长场景进入写操作后超时，未算整条通过。

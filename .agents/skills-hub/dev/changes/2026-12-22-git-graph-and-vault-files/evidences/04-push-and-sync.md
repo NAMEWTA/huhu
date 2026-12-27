@@ -61,3 +61,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [双端回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)本地 bare 只推既有提交，检查 index 与工作文件。账本和 MCP 三项勾选、取消、重开全关。范围同步预览显示本地提交，分叉冲突后核实各端与取消效果。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[后台与手动同步竞争](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)在 9d3e91bfe 后 2/2，使用真实 bare 远端。前台排队时后台已经推送，陈旧批准不能再发，核对原意图、index 与未跟踪文件。桌面拉取的测试改为预览后提交确认号，保留 GIT_CONFLICT 的核对。

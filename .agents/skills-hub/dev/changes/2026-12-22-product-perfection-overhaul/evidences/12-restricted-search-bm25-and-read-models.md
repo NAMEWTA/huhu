@@ -137,3 +137,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
 逐文件核对[存储故障矩阵](../../2026-12-22-workbench-delivery-program/source/windows-unit-3a6245322.json)的最后十份回执。四组矩阵 72 过、五类真实进程中断 11 过、Windows 文件占用 5 过，覆盖不可删写入回执和可重建缓存。后续扩展的[搜索进程恢复](../../2026-12-22-workbench-delivery-program/source/windows-unit-9f2b16efc.json)第一次 5 过 1 超时，复验 6 过。受限搜索成本另计。
+
+## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
+
+[五档受限热查](../../2026-12-22-workbench-delivery-program/source/windows-e2-pairs-81ed9dc1d.json)与[权限检查次数](../../2026-12-22-workbench-delivery-program/source/windows-search-cost-20261226.md)对照。独立复核确认稳定查询复用可见分区，来源是 Map。全可见零命中最快仍为 4119.782 ms。冷建批量写入或减少切片恢复点的重复守卫不能消除逐项物理授权，25 ms 未通过。
