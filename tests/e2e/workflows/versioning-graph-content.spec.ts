@@ -124,7 +124,7 @@ test("B02 受限改名双向隐藏，中文空格同名文件、空文件与仅�
         before: before === null ? { kind: "absent" } : { kind: "text", text: before },
         after: { kind: "text", text: after },
       });
-      const row = list.locator(`button[title="${path}"]`);
+      const row = list.getByRole("listitem").locator(`button[title="${path}"]`);
       await expect(row).toContainText(`${status} · +${additions} −${deletions}`);
       await row.press("Enter");
       await expect(row).toHaveAttribute("aria-pressed", "true");
@@ -135,7 +135,7 @@ test("B02 受限改名双向隐藏，中文空格同名文件、空文件与仅�
       else await expect(diff).toContainText(before.trimEnd());
       await details.getByRole("tab", { name: "文件内容", exact: true }).click();
       const pre = details.getByRole("region", { name: "文件预览" }).locator("pre");
-      expect(await pre.textContent()).toBe(after);
+      await expect(pre).toHaveJSProperty("textContent", after);
     }
     expect(snapshot()).toEqual(initial);
   } finally {
