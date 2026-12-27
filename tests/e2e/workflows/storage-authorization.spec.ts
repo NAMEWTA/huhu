@@ -201,7 +201,6 @@ test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者�
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
     await connectWebWorkbench(web, access.link);
-    const invoke = webCaller(web, access.origin);
     const index = () =>
       call<{ indexing: boolean; indexGeneration: string }>(page, "vault.info", { includeVersions: true });
     const guest = await storagePage(web);
@@ -223,10 +222,9 @@ test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者�
     expect(active.indexing).toBe(true);
     expect(active.indexGeneration).toBeTruthy();
     expect(active.indexGeneration).not.toBe(before.indexGeneration);
-    expect(await invoke("vault.reindexCancel")).toMatchObject({
-      ok: false,
-      error: { code: expect.stringMatching(/^(PERMISSION_DENIED|NOT_FOUND)$/) },
-    });
+    // Use the guest page's live connection for both the observation and
+    // the single cancel request. A transport error must not count as a denial.
+    await expect(call(web, "vault.reindexCancel", {})).rejects.toThrow(/"code":"(PERMISSION_DENIED|NOT_FOUND)"/);
     expect(await index()).toMatchObject({ indexing: true, indexGeneration: active.indexGeneration });
     const [receipt] = await Promise.all([
       page.waitForResponse((response) => {
