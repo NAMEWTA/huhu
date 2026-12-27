@@ -395,6 +395,9 @@ async function inspectGraph(
   await tab(detail, "并排").click();
   await expect(detail.getByRole("region", { name: "差异 renamed.md" })).toContainText("根文件");
   if (key) await scene(page, key, detail);
+  // 详情在窄栏覆盖列表。先用键盘返回刚刚查看的父提交，再选合并点。
+  await tab(detail, "并排").press("Escape");
+  await expect(row(ids.side)).toBeFocused();
   await row(ids.head).click();
   await button(detail, "跳转到父提交 " + ids.main).click();
   await treeFile(detail, "remove.md").click();
