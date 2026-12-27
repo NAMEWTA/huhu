@@ -34,3 +34,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 部分。窄屏图谱返回提交、部分暂存、同路径重暂存、基线变化、丢弃取消和晚到保存实机通过。待同版。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 08:22 存储与 Git 回执复验
+
+部分。1c1fae42d 重暂存早于读回，两次失败。9e665ccdf 按回执分隔操作，实机 2/2，刷新失败只重读 1/1。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [完整回执复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9e665ccdf.json) [重读](../../2026-12-22-workbench-delivery-program/source/windows-unit-9e665ccdf.json)

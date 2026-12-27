@@ -1,0 +1,45 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v75-guide",
+      "sha256": "3ea6e7e8fc4c88b9afdc0f1690505a8c3d9f7039be399eb932b4d93585405fb7",
+      "file": "apps/cli/test/cli.test.ts",
+      "commit": "bca6a65cfc6962112a5fa9a1dd0e37898e2616d5",
+      "blob": "6cbceed96c095137db70bcbc923e981eb00c5cd9",
+      "selection": "便捷命令",
+      "counts": {
+        "passed": 1,
+        "skipped": 17
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c75-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "bca6a65cfc6962112a5fa9a1dd0e37898e2616d5",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/workflows/storage-behavior.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c75-cli",
+      "sha256": "f109de3f5eb65be043fc9d7ac8e3157024e6f48de77d74173575f3c3ce0cdd2d",
+      "commit": "bca6a65cfc6962112a5fa9a1dd0e37898e2616d5",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/cli run build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c75-manual",
+      "sha256": "3dea7ba97651c506d744d78ca15e463f61500e019a9376472ae8d2b70ec5fbb5",
+      "commit": "bca6a65cfc6962112a5fa9a1dd0e37898e2616d5",
+      "command": "node apps/cli/dist/cli.mjs --skill",
+      "status": "passed",
+      "summary": "exit 0，5/5 项通过，含 Git 同步边界和 SSH 换机说明"
+    }
+  ]
+}

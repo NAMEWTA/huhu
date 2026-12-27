@@ -47,3 +47,7 @@
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [百页原件](../../2026-12-22-workbench-delivery-program/source/windows-graph-viewport-9bec8ab27.json)与[实际用例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json)。真实 1001 条 11 页、10000 条 100 页，按 Git 校验拓扑及逐页请求，37 和 216 个位置全部命中，最多挂载 24 行，中心偏差最大 0.015625 px。首败与热测在 cad96c923 另列。
+
+## 2026-12-27 · 08:22 存储与 Git 回执复验
+
+部分。1c1fae42d 实机 1001 与 10000 条图逐页、窄屏、深页命中通过。待同版终验。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)

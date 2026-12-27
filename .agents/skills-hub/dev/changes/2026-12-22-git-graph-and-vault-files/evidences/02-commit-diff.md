@@ -39,3 +39,7 @@
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 [Windows 实际桌面两种规模](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-cad96c923.json) 核对从文件按钮按下至首行差异可命中，文件名含中文和空格。首轮 10000 项在范围复位失败，[不变时限重跑](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-retry-cad96c923.json) 通过。两档各 30 热样本，文件操作 p95 分别 414.4 和 429.6 ms，每次仅一条文件读取。未宣称相对提速。
+
+## 2026-12-27 · 08:22 存储与 Git 回执复验
+
+部分。此前两档热测各 30/30。1c1fae42d 双父、改名、手机 Web 及只读联验通过。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)

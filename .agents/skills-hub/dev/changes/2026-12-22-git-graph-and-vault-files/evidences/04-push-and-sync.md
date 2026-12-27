@@ -37,3 +37,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
 [首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a1b36eaf5.json) 0/4，[中途复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e9950dbae.json) 2/4，两个消息重名及取消前跟踪引用被改写。[44d1d67be](../../2026-12-22-workbench-delivery-program/source/windows-journeys-44d1d67be.json) 4/4，取消后核对引用、索引和文件原样，冲突后核对本地提交及远端。另见[目标与授权反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-44d1d67be.json)。
+
+## 2026-12-27 · 08:22 存储与 Git 回执复验
+
+部分。1c1fae42d 纯推送、同步组 4/4 和冲突回读通过。33fe24f34 定向单测 16/16。待候选及包验。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-33fe24f34.json) [手册](../../2026-12-22-workbench-delivery-program/source/windows-unit-bca6a65cf.json)

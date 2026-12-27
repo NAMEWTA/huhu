@@ -32,3 +32,7 @@
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
 [存储复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cbb7509a3.json)补上数据库真实失败。只在本次合成库内持有 SQLite 写锁，清除报错后行和文件保留、原文可搜，释放后重新确认清除并重建成功。初次读配置文件和文件列表等待两项失败。
+
+## 2026-12-27 · 08:22 存储与 Git 回执复验
+
+部分。1c1fae42d 存储 6/6，含两次进程重开、提示开关、未完成操作、SQLite 写锁重试和原列表超时。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [关闭提示直接返回的首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2594e6bdc.json)

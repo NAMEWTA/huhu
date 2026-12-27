@@ -1,0 +1,308 @@
+{
+  "commit": "1c1fae42d4a476e6cf54d8666947fb05574dc7fa",
+  "build": "1c1fae42d4a476e6cf54d8666947fb05574dc7fa",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w76-storage",
+      "stats": {
+        "startTime": "2026-12-27T00:08:47.890Z",
+        "duration": 35580.749,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "6ac91f5ca378705bcd1485ab429ce864510291ee2a661330f7c890147cf1ff34",
+      "cases": [
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6da1156aa9d630ee5abbaabe00123d54b7151bc9",
+          "line": 2475,
+          "name": "重新打开 Vault 时覆盖自带技能，保留相同文件和自定义内容",
+          "result": "passed",
+          "ms": 4472,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6da1156aa9d630ee5abbaabe00123d54b7151bc9",
+          "line": 2507,
+          "name": "设置：数据与存储——重建索引、导出数据包（结果带 SHA-256）、导入到空目录；非法路径给出明确错误",
+          "result": "passed",
+          "ms": 5577,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/acceptance.spec.ts",
+          "specBlob": "363358f5383ec508f3114949b6eaac162c03f26f",
+          "line": 2794,
+          "name": "数据与存储：开启“关闭前提示导出数据包”后，切换资料库必须先导出并确认备份可用",
+          "result": "passed",
+          "ms": 3180,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/acceptance.spec.ts",
+          "specBlob": "363358f5383ec508f3114949b6eaac162c03f26f",
+          "line": 2991,
+          "name": "有未完成操作：数据页列出它，关闭 / 切换资料库前即使没开提示也要先导出并确认备份",
+          "result": "passed",
+          "ms": 3707,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 16,
+          "name": "B14 关闭前备份开关在两次独立进程重开后控制切库确认",
+          "result": "passed",
+          "ms": 8271,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "5eb905d72b40d02ec71a07a20bc6dc923bbef570",
+          "line": 81,
+          "name": "B14 存储实际回执：索引取消与重试、清除确认、数据包同名拒绝、提示开关重开",
+          "result": "passed",
+          "ms": 8881,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w76-sync",
+      "stats": {
+        "startTime": "2026-12-27T00:09:25.265Z",
+        "duration": 108398.505,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "edcd54d3d66fbc85991c004c008547ec1e1502923c9f7ad34a79d727e4717a12",
+      "cases": [
+        {
+          "spec": "tests/e2e/agents/hc10-change-graph.spec.ts",
+          "specBlob": "adc824b0327f146416f39f808c7f57aea2ff9add",
+          "line": 158,
+          "name": "hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式同步才改变引用",
+          "result": "passed",
+          "ms": 18587,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/agents/hc10-change-graph.spec.ts",
+          "specBlob": "adc824b0327f146416f39f808c7f57aea2ff9add",
+          "line": 239,
+          "name": "hc10 Vault 文本冲突显示共同祖先与两侧，预览不自动确认",
+          "result": "passed",
+          "ms": 9937,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6da1156aa9d630ee5abbaabe00123d54b7151bc9",
+          "line": 3520,
+          "name": "同步：配置本地远端 → 预览 → 同步；远端副本制造冲突 → 界面逐块解决并推送",
+          "result": "passed",
+          "ms": 27022,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "d335bad8e04fad40b7d7ad1d66d65e546d2e9117",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "passed",
+          "ms": 51284,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w76-cross",
+      "stats": {
+        "startTime": "2026-12-27T00:11:15.527Z",
+        "duration": 39300.765999999996,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "921eb9aee7ff5a7f7aba0189d48a9236c85aa561b39d728fd75e47e058711c28",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/a18-command-palette.spec.ts",
+          "specBlob": "9298d091007613b4844a0e487803e63628019af0",
+          "line": 111,
+          "name": "Q2-A 命令面板通过真实标签、最近访问及待办定位 · 桌面",
+          "result": "passed",
+          "ms": 5474,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a18-command-palette.spec.ts",
+          "specBlob": "9298d091007613b4844a0e487803e63628019af0",
+          "line": 111,
+          "name": "Q2-A 命令面板通过真实标签、最近访问及待办定位 · 375px 触控 Web",
+          "result": "passed",
+          "ms": 9656,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-terminals.spec.ts",
+          "specBlob": "a1e3ad9957c4ea40dab0a2e01cc6450941a6c059",
+          "line": 72,
+          "name": "A13 桌面四个非终端槽满员后打开第五页，HomeCLI 与 SSH 原连接仍可交互",
+          "result": "passed",
+          "ms": 8626,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/p7-shell.spec.ts",
+          "specBlob": "b50d466ed4bc8e1949ba6209af796bb0523d119f",
+          "line": 676,
+          "name": "P7 U15 四种主题各切换明暗，返回工作台读回并恢复默认外观",
+          "result": "passed",
+          "ms": 7487,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/p7-shell.spec.ts",
+          "specBlob": "b50d466ed4bc8e1949ba6209af796bb0523d119f",
+          "line": 699,
+          "name": "P7 U15 减少动效下的紧凑与触摸密度、字号两端及大字号卡片目录",
+          "result": "passed",
+          "ms": 6190,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w77-ux",
+      "stats": {
+        "startTime": "2026-12-27T00:12:07.102Z",
+        "duration": 96400.19,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "b20f7f2c93dd8c28add4a7122657f2b40ac6893b216c341b23070d07edbe452e",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 116,
+          "name": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+          "result": "passed",
+          "ms": 17929,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 267,
+          "name": "B03 部分暂存与普通重新暂存后刷新同一路径的已核对差异",
+          "result": "passed",
+          "ms": 6422,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 312,
+          "name": "B04 只推送已提交内容与原按范围同步入口区分",
+          "result": "passed",
+          "ms": 8936,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 366,
+          "name": "独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄切换保留选择",
+          "result": "passed",
+          "ms": 7027,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 498,
+          "name": "B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并仅提交重新确认的内容",
+          "result": "failed",
+          "ms": 35583,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 656,
+          "name": "U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快速返回均不改引用、索引或工作树",
+          "result": "passed",
+          "ms": 18795,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w77-graph",
+      "stats": {
+        "startTime": "2026-12-27T00:13:45.000Z",
+        "duration": 75338.427,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "89dd6e1de85ee0d16db7df16f9238b030d1630b22e335e61f0cb852c657f6e71",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 86,
+          "name": "B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏焦点回退",
+          "result": "passed",
+          "ms": 13508,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 88,
+          "name": "B01 真实项目图 10000 条逐页原始拓扑、深页命中及窄屏回返",
+          "result": "passed",
+          "ms": 60989,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w78-ux",
+      "stats": {
+        "startTime": "2026-12-27T00:17:14.979Z",
+        "duration": 36583.345,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "fa7fce154d43b16d4ef024ac5cb7d589792fbc915aff977deb373a17dbfe1d5f",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "2d3e5476f46f22b8e923b0f1317a9af00b3e6caa",
+          "line": 498,
+          "name": "B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并仅提交重新确认的内容",
+          "result": "failed",
+          "ms": 35679,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}
