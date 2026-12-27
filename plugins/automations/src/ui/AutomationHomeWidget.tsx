@@ -2,13 +2,19 @@ import { ContentButton } from "@huhu/ui/controls";
 import type { AutomationHomeSummarySchema } from "@huhu/contracts";
 import type { z } from "zod";
 import { Button } from "@huhu/ui";
-import { useCapability, useEngine, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
+import {
+  type ModuleProps,
+  useCapability,
+  useEngine,
+  useWorkbenchTimeZone,
+  navigateToAutomationPlan,
+} from "@huhu/workbench";
 import { ArrowRight } from "lucide-react";
 import { planSourceName } from "../shared/plan-directory.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 
-export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) => void }) {
-  const { vaultId } = useEngine();
+export function AutomationHomeWidget({ onNavigate }: { onNavigate: NonNullable<ModuleProps["onNavigate"]> }) {
+  const engine = useEngine();
   const { zone } = useWorkbenchTimeZone();
   const summary = useCapability<z.infer<typeof AutomationHomeSummarySchema>>("automations.plans.summary");
   const next = summary.data?.next;
@@ -27,13 +33,7 @@ export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) 
             {summary.data.blocked > 0 && <p>{summary.data.blocked} 条受阻</p>}
             {next?.nextAt ? (
               <p data-testid="automation-widget-next-plan">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    writeAutomationPlanLink(vaultId, next.planId);
-                    onNavigate("automations");
-                  }}
-                >
+                <Button variant="ghost" onClick={() => navigateToAutomationPlan(engine, next.planId, onNavigate)}>
                   {next.title}
                 </Button>
                 · {planSourceName(next.source.plugin)} ·{" "}

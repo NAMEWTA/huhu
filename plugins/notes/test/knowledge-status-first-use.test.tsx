@@ -18,7 +18,9 @@ const fixture = vi.hoisted(() => ({
   report: vi.fn(),
   navigate: vi.fn(),
 }));
-vi.mock("@huhu/workbench", () => ({
+vi.mock("@huhu/workbench", async () => ({
+  navigateToAutomationPlan: (await import("../../../packages/workbench/src/state/automation-navigation.js"))
+    .navigateToAutomationPlan,
   takeAutomationSource: () => undefined,
   useEngine: () => ({ endpoint: { host: { kind: "desktop" } } }),
   useEngineEvents: () => {},
@@ -32,8 +34,8 @@ vi.mock("../src/ui/KnowledgeRestoreNotice.js", () => ({ KnowledgeRestoreNotice: 
 vi.mock("../src/ui/KnowledgeJobs.js", () => {
   fixture.loaded.push("jobs");
   return {
-    KnowledgeJobs: ({ writable, openAutomations }: { writable: boolean; openAutomations(): void }) => (
-      <button disabled={!writable} onClick={openAutomations}>
+    KnowledgeJobs: ({ writable, openAutomations }: { writable: boolean; openAutomations(planId: string): void }) => (
+      <button disabled={!writable} onClick={() => openAutomations("status-plan")}>
         任务
       </button>
     ),
@@ -140,7 +142,21 @@ test("正文和单独记忆表单不加载状态栏，换库丢弃迟到结果�
   expect(screen.getByText("索引")).toBe(index);
   expect(screen.getByRole("button", { name: "任务" })).toBe(jobs);
   fireEvent.click(jobs);
-  expect(fixture.navigate).toHaveBeenCalledWith("automations");
+  expect(fixture.navigate).toHaveBeenCalledWith(
+    "automations",
+    undefined,
+    expect.objectContaining({ beforeEnter: expect.any(Function) }),
+  );
+  const entry = fixture.navigate.mock.calls[0]![2];
+  const prior = window.location.href;
+  try {
+    expect(window.location.search).not.toContain("automation-plan");
+    entry.beforeEnter();
+    expect(new URL(window.location.href).searchParams.get("automation-vault")).toBe("b");
+    expect(new URL(window.location.href).searchParams.get("automation-plan")).toBe("status-plan");
+  } finally {
+    window.history.replaceState(window.history.state, "", prior);
+  }
 
   fixture.unavailable = true;
   page.rerender(<Page vault="b" file="draft.md" />);

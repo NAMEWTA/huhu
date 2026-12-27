@@ -5,6 +5,7 @@ import {
   useCapability,
   useHasCapability,
   useEngineEvents,
+  navigateToAutomationPlan,
   type ModuleProps,
   type useEngine,
 } from "@huhu/workbench";
@@ -170,7 +171,9 @@ export function useNotesSecondaryViews(
         {knowledgeView !== "files" && writable && (
           <status.KnowledgeJobs
             writable={canWrite}
-            {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+            {...(onNavigate && {
+              openAutomations: (planId: string) => navigateToAutomationPlan(engine, planId, onNavigate),
+            })}
           />
         )}
       </div>
@@ -200,7 +203,9 @@ export function useNotesSecondaryViews(
                 project={wikiProject}
                 setProject={setWikiProject}
                 open={openKnowledgePath}
-                {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+                {...(onNavigate && {
+                  openAutomations: (planId: string) => navigateToAutomationPlan(engine, planId, onNavigate),
+                })}
               />
             ),
           },

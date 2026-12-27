@@ -9,7 +9,7 @@ import { CalendarDateField } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { Button } from "@huhu/ui/controls";
-import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import { randomUuidV4, useCapability, useEngine, navigateToAutomationPlan, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
@@ -73,8 +73,7 @@ export function LedgerRecurringPage({
 
   function center(plan: PlanSummary) {
     if (!onNavigate) return;
-    writeAutomationPlanLink(engine.vaultId, plan.planId);
-    onNavigate("automations");
+    navigateToAutomationPlan(engine, plan.planId, onNavigate);
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
