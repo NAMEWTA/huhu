@@ -115,6 +115,28 @@
       "source source";
     padding: 8px 12px;
   }
+  .hu-graph-page-heading:not(.hu-graph-context-heading) {
+    grid-template-areas:
+      "crumb back"
+      "title back"
+      "source source";
+  }
+  .hu-graph-page-heading:not(.hu-graph-context-heading) .hu-graph-source {
+    min-inline-size: 0;
+    flex-wrap: nowrap;
+  }
+  .hu-graph-source code {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .hu-graph-toolbar {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .hu-graph-toolbar .hu-search-box {
+    flex-basis: 10em;
+  }
   .hu-graph-toolbar label {
     flex: 1 1 100%;
   }

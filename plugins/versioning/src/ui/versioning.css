@@ -32,6 +32,15 @@
     min-inline-size: 0;
     min-block-size: 0;
   }
+  @media (max-height: 700px) {
+    .version-module .hu-page:has(.version-commit-graph-surface) > .hu-page-head {
+      padding-block: var(--space-1);
+      gap: var(--space-1);
+    }
+    .version-module .hu-page-body:has(.version-commit-graph-surface) {
+      padding: 0;
+    }
+  }
   .version-git-changes > .hu-master-detail {
     height: auto;
   }
