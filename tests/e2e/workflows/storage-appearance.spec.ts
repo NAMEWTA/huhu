@@ -18,7 +18,7 @@ const file = "普通资料库里的长中文文件名用来确认窄屏重排和
 const original = "# 存储外观\n\n仅使用隔离测试资料库。\n";
 type Measurements = Record<string, unknown>;
 
-// The local tabs and the rules table may scroll horizontally. The selected target
+// The local tabs may scroll horizontally. The selected target
 // must fit its actual scrollport and receive pointer events after scrolling.
 async function reachable(control: Locator, label: string, results: Measurements) {
   await control.scrollIntoViewIfNeeded();
@@ -110,6 +110,32 @@ async function inspectStorage(page: Page, sample: AppearanceSample, results: Mea
     } else {
       const rules = pane.getByTestId("storage-rules");
       await expect(rules).toContainText("恢复文件");
+      const structure = await rules.evaluate((table) => {
+        const columns = [...table.querySelectorAll("th")].map((th) => th.textContent);
+        const stacked = getComputedStyle(table.querySelector("thead")!).display === "none";
+        const rows = [...table.querySelectorAll("tbody tr")].map((row) => {
+          const cells = [...row.querySelectorAll("td")];
+          return {
+            labels: cells.flatMap((cell) =>
+              [...cell.querySelectorAll("span")].filter((el) => el.clientWidth > 0).map((el) => el.textContent),
+            ),
+            widths: cells.map((cell) => cell.clientWidth),
+            excess: Math.max(...cells.map((cell) => cell.scrollWidth - cell.clientWidth)),
+          };
+        });
+        return { width: table.clientWidth, overflow: table.scrollWidth - table.clientWidth, stacked, columns, rows };
+      });
+      results["规则排列"] = structure;
+      expect(structure.columns).toEqual(["类别", "例子", "位置", "可删除"]);
+      if (sample.width <= 390) expect(structure.stacked).toBe(true);
+      if (sample.width >= 1280) expect(structure.stacked).toBe(false);
+      expect(structure.overflow).toBeLessThanOrEqual(1);
+      for (const row of structure.rows) {
+        expect(row.excess).toBeLessThanOrEqual(1);
+        expect(row.labels).toEqual(structure.stacked ? structure.columns : []);
+        if (structure.stacked) expect(Math.min(...row.widths)).toBeGreaterThanOrEqual(structure.width - 1);
+      }
+      await reachable(rules.locator("code").filter({ hasText: ".huhu/operations/" }), "恢复文件路径", results);
       await reachable(rules.locator("tbody tr:last-child td:last-child"), "规则末格", results);
     }
 
