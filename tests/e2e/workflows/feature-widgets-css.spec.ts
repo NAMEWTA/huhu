@@ -18,6 +18,7 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
     "::view-transition-group(*.hu-shared-image)",
   ];
   const shared = [
+    ".hu-page-body",
     ".hu-table",
     ".hu-sortable-list",
     ".hu-settings-row",
@@ -111,6 +112,7 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
 }
 
 const commonSkin = {
+  ".hu-page-body": ["feature", "workbench-page-body"],
   ".hu-system-pane-search .hu-search-box": ["feature", "workbench-system-tools"],
   "dialog.hu-modal[data-dialog-layout=detail-drawer]": ["feature", "workbench-preview-drawer"],
   ".hu-metric-cell": ["feature", "workbench-dashboard-controls"],

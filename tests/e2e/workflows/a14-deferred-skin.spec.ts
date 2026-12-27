@@ -15,14 +15,15 @@ function hold() {
 
 test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试和样式到达先于挂载", async () => {
   test.setTimeout(120_000);
-  const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true }));
+  const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true }));
   try {
     await engineReady(desktop.page);
     const { link } = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "按需样式");
     const browser = await chromium.launch();
     const notification = hold(),
       tasks = hold(),
-      notes = hold();
+      notes = hold(),
+      ledger = hold();
     try {
       const web = await browser.newPage({
         hasTouch: true,
@@ -36,10 +37,12 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await expect(slot(77)).toHaveCount(1);
       await expect(web.locator(".hu-drop-actions")).toHaveCSS("flex-shrink", "0");
       await expect(slot(78)).toHaveCount(1);
-      for (const rank of [22, 24, 27, 33, 34, 38, 41, 56, 61, 79, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [20, 22, 24, 27, 33, 34, 38, 41, 56, 61, 79, 81, 82, 101])
+        await expect(slot(rank)).toHaveCount(0);
       let panels = 0,
         selections = 0,
-        noteTabs = 0;
+        noteTabs = 0,
+        pageBodies = 0;
       await web.route(/\.css(?:\?.*)?$/, async (route) => {
         const rank = await web.evaluate(
           (url) =>
@@ -48,6 +51,11 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
             )?.dataset.huhuStyleSlot,
           route.request().url(),
         );
+        if (rank === "20" && ++pageBodies === 1) {
+          await ledger.ready;
+          await route.abort("failed");
+          return;
+        }
         if (rank === "61" && ++panels === 1) {
           await notification.ready;
           await route.abort("failed");
@@ -118,8 +126,26 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
           true,
         );
       }
-      for (const rank of [38, 56, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [20, 38, 56, 101]) await expect(slot(rank)).toHaveCount(0);
+
+      await web.getByTestId("rail-module-ledger").tap();
+      await expect.poll(() => pageBodies).toBe(1);
+      const book = web.getByTestId("ledger-module");
+      await expect(book).toHaveCount(0);
+      ledger.release();
+      const failure = web.getByRole("status").filter({ hasText: "账本加载失败" });
+      await expect(failure).toBeVisible();
+      await expect(slot(20)).toHaveCount(0);
+      await expect(book).toHaveCount(0);
+      await failure.getByRole("button", { name: "重试" }).press("Enter");
+      await expect(book.locator(".hu-page-body[data-empty]")).toHaveCSS("display", "flex");
+      await expect(book.locator(".hu-page")).toHaveCSS("flex-direction", "column");
+      await expect(slot(20)).toHaveCount(1);
+      expect(pageBodies).toBe(2);
+      await book.getByRole("button", { name: "创建第一个账本" }).press("Enter");
+      await expect(web.getByRole("dialog", { name: "新建账本" }).getByLabel("账本名称")).toBeFocused();
     } finally {
+      ledger.release();
       notes.release();
       notification.release();
       tasks.release();

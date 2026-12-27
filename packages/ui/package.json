@@ -29,6 +29,7 @@
     "./style-parts/workbench-appearance.css": "./src/styles/style-parts/workbench-appearance.css",
     "./style-parts/workbench-access-layout.css": "./src/styles/style-parts/workbench-access-layout.css",
     "./style-parts/workbench-workspace-frames.css": "./src/styles/style-parts/workbench-workspace-frames.css",
+    "./style-parts/workbench-page-body.css": "./src/styles/style-parts/workbench-page-body.css",
     "./style-parts/workbench-button-base.css": "./src/styles/style-parts/workbench-button-base.css",
     "./style-parts/workbench-module-buttons.css": "./src/styles/style-parts/workbench-module-buttons.css",
     "./style-parts/workbench-button-highlight.css": "./src/styles/style-parts/workbench-button-highlight.css",

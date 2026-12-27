@@ -72,7 +72,7 @@ test("组合框样式由版本、设置和任务共享，健康中心只请求�
   expect(ranks(doc)).toEqual([101]);
   const settings = prepareFeatureSkin("settings", doc);
   const history = prepareFeatureSkin("versioning", doc);
-  expect(ranks(doc)).toEqual([22, 27, 38, 41, 101]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 38, 41, 101]);
   for (const item of links(doc)) item.dispatchEvent(new Event("load"));
   await Promise.all([health, settings, history]);
 });
@@ -144,15 +144,16 @@ test("从首页打开账本时等待卡片操作样式，失败后保留排序�
   for (const link of original) link.dispatchEvent(new Event("load"));
   await home;
   const first = prepareFeatureSkin("ledger", doc);
-  expect(ranks(doc)).toEqual([22, 27, 75, 76, 78]);
-  const [rows, toggle, failed] = links(doc);
+  expect(ranks(doc)).toEqual([20, 22, 27, 75, 76, 78]);
+  const [page, rows, toggle, failed] = links(doc);
+  page!.dispatchEvent(new Event("load"));
   rows!.dispatchEvent(new Event("load"));
   toggle!.dispatchEvent(new Event("load"));
   failed!.dispatchEvent(new Event("error"));
   await expect(first).rejects.toThrow("工作台样式暂不可用");
-  expect(links(doc)).toEqual([rows, toggle, ...original]);
+  expect(links(doc)).toEqual([page, rows, toggle, ...original]);
   const retry = prepareFeatureSkin("ledger", doc);
-  const [, , card, sorting, dashboard] = links(doc);
+  const [, , , card, sorting, dashboard] = links(doc);
   expect(card).not.toBe(failed);
   expect(sorting).toBe(original[0]);
   expect(dashboard).toBe(original[1]);
@@ -188,9 +189,36 @@ test.each(["mail", "automations"] as const)("%s 独立首开即加载时间选�
   const doc = frame();
   enableFeatureSkin(doc);
   const first = prepareFeatureSkin(module, doc);
-  expect(ranks(doc)).toEqual([22, 27]);
+  expect(ranks(doc)).toEqual(module === "mail" ? [20, 22, 27] : [22, 27]);
   for (const sheet of links(doc)) sheet.dispatchEvent(new Event("load"));
   await first;
+});
+
+test("邮件和版本共用页面正文，首次失败只补回原槽位并同时等待重试", async () => {
+  const doc = frame();
+  enableFeatureSkin(doc);
+  const mail = prepareFeatureSkin("mail", doc);
+  expect(ranks(doc)).toEqual([20, 22, 27]);
+  const [failed, rows, toggle] = links(doc);
+  rows!.dispatchEvent(new Event("load"));
+  toggle!.dispatchEvent(new Event("load"));
+  failed!.dispatchEvent(new Event("error"));
+  await expect(mail).rejects.toThrow("工作台样式暂不可用");
+  expect(links(doc)).toEqual([rows, toggle]);
+  const ready: string[] = [];
+  const history = prepareFeatureSkin("versioning", doc).then(() => ready.push("versioning"));
+  expect(ranks(doc)).toEqual([20, 22, 27, 41]);
+  const retry = prepareFeatureSkin("mail", doc).then(() => ready.push("mail"));
+  expect(ranks(doc)).toEqual([20, 22, 27, 41]);
+  const [page, , , suggestions] = links(doc);
+  expect(page).not.toBe(failed);
+  expect(links(doc).slice(1, 3)).toEqual([rows, toggle]);
+  suggestions!.dispatchEvent(new Event("load"));
+  await prepareFeatureSkin("automations", doc);
+  expect(ready).toEqual([]);
+  page!.dispatchEvent(new Event("load"));
+  await Promise.all([retry, history]);
+  expect(ready).toHaveLength(2);
 });
 
 test("仅挂载首页也准备单列拖动和读屏提示，不依赖其他路由先访问", async () => {

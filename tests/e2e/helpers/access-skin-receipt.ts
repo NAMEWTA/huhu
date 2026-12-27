@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 type Saved = { node: HTMLLinkElement; href: string };
 type Witness = Window & { huhuAccessWitness?: Map<number, Saved> };
 const base = [10, 21, 23, 25, 32, 50, 70, 90, 110],
-  workspace = [...base, 20, 26, 31, 35, 40, 55, 60, 77, 80, 100];
+  workspace = [...base, 19, 26, 31, 35, 40, 55, 60, 77, 80, 100];
 const routes = {
   gate: base,
   home: [...workspace, 76, 78],

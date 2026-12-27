@@ -1,5 +1,5 @@
 import { enableFeatureSkin } from "./feature-skin.js";
-import style20 from "@huhu/ui/style-parts/workbench-workspace-frames.css?url";
+import style19 from "@huhu/ui/style-parts/workbench-workspace-frames.css?url";
 import style26 from "@huhu/ui/style-parts/workbench-workspace-motion.css?url";
 import style31 from "@huhu/ui/style-parts/workbench-workspace-page-content.css?url";
 import style35 from "@huhu/ui/style-parts/workbench-workspace-settings.css?url";
@@ -11,7 +11,7 @@ import style80 from "@huhu/ui/style-parts/workbench-workspace-details.css?url";
 import style100 from "@huhu/workbench/style-parts/workbench-workspace-shell.css?url";
 import { ensureRendererStyles, type RendererStyleSlot } from "./renderer-style-slots.js";
 const slots = [
-  [20, style20],
+  [19, style19],
   [26, style26],
   [31, style31],
   [35, style35],

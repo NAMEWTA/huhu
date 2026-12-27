@@ -71,9 +71,9 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
-  expect(work.map((x) => x.slot)).toEqual([20, 26, 31, 35, 40, 55, 60, 77, 80, 100]);
+  expect(work.map((x) => x.slot)).toEqual([19, 26, 31, 35, 40, 55, 60, 77, 80, 100]);
   expect(features.map((x) => x.slot)).toEqual([
-    22, 24, 27, 33, 34, 36, 38, 41, 56, 61, 74, 75, 76, 78, 79, 81, 82, 101,
+    20, 22, 24, 27, 33, 34, 36, 38, 41, 56, 61, 74, 75, 76, 78, 79, 81, 82, 101,
   ]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
@@ -149,7 +149,8 @@ test("首屏布局只装配接入基础规则和工作区实际共享的内容�
     return importList(part.file).map((entry) => path.posix.relative(components, entry));
   };
   expect(layout(a, 10)).toEqual(["global.css layer(components)", "layout-primitives.css"]);
-  expect(layout(w, 20)).toEqual(["tw.css layer(components)", "content-frame.css", "panel-card.css", "page-body.css"]);
+  expect(layout(w, 19)).toEqual(["tw.css layer(components)", "content-frame.css", "panel-card.css"]);
+  expect(layout("packages/workbench-app/src/feature-skin.ts", 20)).toEqual(["page-body.css"]);
 });
 
 test("workspace dividers load after login and resize handles belong to their own component", () => {

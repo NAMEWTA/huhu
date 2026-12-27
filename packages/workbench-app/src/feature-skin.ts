@@ -1,3 +1,4 @@
+import style20 from "@huhu/ui/style-parts/workbench-page-body.css?url";
 import style22 from "@huhu/ui/style-parts/workbench-module-buttons.css?url";
 import style24 from "@huhu/ui/style-parts/workbench-tree-row.css?url";
 import style27 from "@huhu/ui/style-parts/workbench-switch.css?url";
@@ -24,10 +25,10 @@ const hosted = new WeakSet<Document>();
 export function enableFeatureSkin(doc: Document) {
   hosted.add(doc);
 }
+const pageLayout = [20, style20] as const;
 const rows = [22, style22] as const;
 const tree = [24, style24] as const;
 const toggle = [27, style27] as const;
-const rowsWithSwitches = [rows, toggle] as const;
 const resourcePane = [36, style36] as const;
 const systemTools = [38, style38] as const;
 const sorting = [76, style76] as const;
@@ -40,13 +41,13 @@ const slots = {
   home: [sorting, [78, style78]],
   rows: [rows],
   notes: [rows, tree, toggle, resourcePane, sorting, [79, style79]],
-  ledger: [rows, toggle, [75, style75], sorting],
+  ledger: [pageLayout, rows, toggle, [75, style75], sorting],
   reorder: [sorting],
   ssh,
   sshModule: [resourcePane, ...ssh],
   tasks: [rows, toggle, [34, style34], suggestions, [81, style81], fields],
-  mail: rowsWithSwitches,
-  automations: rowsWithSwitches,
+  mail: [pageLayout, rows, toggle],
+  automations: [rows, toggle],
   homecli: [rows, tree, toggle, [33, style33]],
   notifications: [[61, style61]],
   plugins: [toggle, resourcePane, systemTools, sorting, fields, resources],
@@ -55,7 +56,7 @@ const slots = {
   system: [resources],
   gateway: [rows, resources],
   settings: [rows, toggle, systemTools, suggestions, resources],
-  versioning: [rows, suggestions],
+  versioning: [pageLayout, rows, suggestions],
 } as const satisfies Record<string, readonly RendererStyleSlot[]>;
 
 export function prepareFeatureSkin(feature: keyof typeof slots, doc = globalThis.document) {
