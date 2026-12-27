@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
+import { VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { NotesDisplayPreferences } from "../../notes/src/engine/display-preferences.js";
 import { taskSyncValidation } from "../../tasks/src/engine/task-sync-validation.js";
 import { GitRunner } from "../src/engine/git.js";
 import { VaultGit } from "../src/engine/repo.js";
@@ -114,6 +116,57 @@ test("B04 同步确认绑定同名文件字节、手工暂存、单次意图与�
   expect(git(remote, "show", "main:" + file)).toBe("draft3");
   expect(git(a.root, "show", ":" + file)).toBe("draft2");
   await expect(run(current)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+});
+
+test("B07 首次保存和后续改稿均不改变默认同步清单、确认或远端；外部暂存不能被吞掉", async () => {
+  const { a, remote } = await twoVaults();
+  const file = ".huhu/notes/ui-preferences.json";
+  const sibling = file + ".notes";
+  put(a.root, sibling, "ordinary");
+  put(a.root, "visible.md", "content");
+  const preferences = new NotesDisplayPreferences(new VaultFiles(a.root), file);
+  const before = await a.sync.preview();
+  expect(before.push).toEqual(expect.arrayContaining([sibling, "visible.md"]));
+  const first = await preferences.replace("/visible.md", "missing", () => {});
+  const review = await a.sync.preview(undefined, undefined, undefined, { mode: "sync", owner: "desktop" });
+  expect(review.push).toEqual(before.push);
+  expect(review.skipped).toEqual(before.skipped);
+  const second = await preferences.replace("/.agents/skills/fixture/", first.version, () => {});
+  await expect(
+    a.sync.run("sync", undefined, undefined, undefined, {
+      owner: "desktop",
+      id: review.confirmation!.id,
+    }),
+  ).resolves.toMatchObject({ committed: true, pushed: true });
+  const published = git(remote, "rev-parse", "main");
+  const sent = git(remote, "ls-tree", "-r", "--name-only", "-z", "main").split("\0");
+  expect(sent).not.toContain(file);
+  expect(sent).toEqual(expect.arrayContaining([sibling, "visible.md"]));
+  expect(preferences.get()).toEqual(second);
+  git(a.root, "add", "-f", "--", file);
+  const staged = git(a.root, "show", ":" + file);
+  await expect(a.sync.run("sync")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(git(a.root, "show", ":" + file)).toBe(staged);
+  expect(git(remote, "rev-parse", "main")).toBe(published);
+});
+
+test("B07 已跟踪和远端引入的显示偏好不能自动从索引移除、推送或覆盖本地文件", async () => {
+  const { a, b, remote } = await twoVaults();
+  const file = ".huhu/notes/UI-Preferences.json";
+  put(a.root, file, "pre-existing");
+  git(a.root, "add", "-f", "--", file);
+  git(a.root, "commit", "-qm", "external");
+  const head = git(a.root, "rev-parse", "HEAD");
+  put(a.root, file, "local edit");
+  await expect(a.sync.run("sync")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(git(a.root, "rev-parse", "HEAD")).toBe(head);
+  expect(git(a.root, "show", ":" + file)).toBe("pre-existing");
+  expect(readFileSync(path.join(a.root, file), "utf8")).toBe("local edit");
+  expect(git(remote, "for-each-ref", "refs/heads/")).toBe("");
+  git(a.root, "push", "-q", remote, "HEAD:main");
+  await expect(b.sync.run("pull")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(existsSync(path.join(b.root, file))).toBe(false);
+  expect(git(b.root, "for-each-ref", "refs/heads/")).toBe("");
 });
 
 test("B04 保存后台历史不改变同步边界，主机信任记录不会跟随密码推送", async () => {

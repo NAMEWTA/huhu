@@ -260,6 +260,36 @@ describe("数据包", () => {
     importPackage(evilZip({ ".huhu/vault.json": VJ, ".huhu/local/nested/file": "omitted" }), target);
     expect(existsSync(path.join(target, ".huhu/local"))).toBe(false);
   });
+  test("B07 首次和再次保存显示偏好不改变包清单，忽略外来偏好并保留相近文件", async () => {
+    const root = makeVault();
+    const file = ".huhu/notes/ui-preferences.json";
+    const sibling = file + ".notes";
+    const ordinary = "notes/ui-preferences.json";
+    for (const relative of [sibling, ordinary]) {
+      mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
+      writeFileSync(path.join(root, relative), "kept");
+    }
+    const snapshot = async () => {
+      const zip = path.join(tmp(), "portable.zip");
+      const manifest = await exportPackage(root, zip);
+      const names = Object.keys(unzipSync(readFileSync(zip)));
+      expect(names).not.toContain(file);
+      expect(names).toEqual(expect.arrayContaining([sibling, ordinary]));
+      return manifest.files;
+    };
+    const baseline = await snapshot();
+    for (const displayIgnore of ["/notes/", "/.agents/skills/fixture/"]) {
+      const text = JSON.stringify({ displayIgnore });
+      writeFileSync(path.join(root, file), text);
+      expect(await snapshot()).toEqual(baseline);
+      expect(readFileSync(path.join(root, file), "utf8")).toBe(text);
+    }
+    const source = ".huhu/notes/UI-Preferences.json";
+    const target = path.join(tmp(), "restored");
+    importPackage(evilZip({ ".huhu/vault.json": VJ, [source]: "foreign", [sibling]: "keep" }), target);
+    expect(existsSync(path.join(target, source))).toBe(false);
+    expect(readFileSync(path.join(target, sibling), "utf8")).toBe("keep");
+  });
   test("SSH 凭证随库，主机指纹不进入包也不从包恢复", async () => {
     const root = makeVault();
     const trust = ".huhu/ssh/known_hosts";

@@ -4,10 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { credentialSnapshot, ModuleCredentials } from "@huhu/kernel";
-import { Vault } from "@huhu/vault";
+import { Vault, VaultFiles } from "@huhu/vault";
 import { afterEach, assert, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createModuleCredentialHost } from "../../../apps/engine/src/module-credential-host.js";
+import { NotesDisplayPreferences } from "../../notes/src/engine/display-preferences.js";
 import { SyncConflicts } from "../src/engine/conflicts/conflicts.js";
 import { GitRunner } from "../src/engine/git.js";
 import { VaultGit } from "../src/engine/repo.js";
@@ -115,6 +116,49 @@ test("工作台保留外部已暂存状态，工作区、暂存和首次提交�
   });
   expect(readFileSync(path.join(root, ".git/index"))).toEqual(before);
   expect(git(root, "rev-parse", "HEAD")).toBe(id);
+}, 60_000);
+
+test("B07 保存显示规则不改变工作台文件顺序或目录暂存；外部暂存可见、可取消但不能提交", async () => {
+  const { root, repo } = fixture();
+  const rules = ".huhu/notes/ui-preferences.json";
+  const sibling = rules + ".notes";
+  put(root, ".gitignore", "# user rules\n");
+  git(root, "add", ".gitignore");
+  git(root, "commit", "-qm", "initial");
+  put(root, sibling, "ordinary");
+  put(root, "visible.md", "unchanged");
+  const files = async () => (await repo.workbenchStatus()).files.map((entry) => entry.path);
+  const initial = await files();
+  expect(initial).toEqual([sibling, "visible.md"]);
+  const preferences = new NotesDisplayPreferences(new VaultFiles(root), rules);
+  const first = await preferences.replace("/visible.md", "missing", () => {});
+  expect(await files()).toEqual(initial);
+  const next = await preferences.replace("/.agents/skills/fixture/", first.version, () => {});
+  expect(await files()).toEqual(initial);
+  expect(git(root, "status", "--porcelain", "-uall")).toContain("?? " + rules);
+  await expect(repo.stage([rules])).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await repo.stage([".huhu/notes", rules, "visible.md"]);
+  expect(git(root, "diff", "--cached", "--name-only", "-z").split("\0").filter(Boolean)).toEqual(initial);
+  git(root, "add", "-f", "--", rules);
+  const staged = await repo.workbenchStatus();
+  expect(staged.files).toContainEqual({ path: rules, index: "A", worktree: " " });
+  expect(await repo.diff({ staged: true })).not.toContain("fixture");
+  await expect(repo.stagedPreview(rules, staged.workbenchRepository!)).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
+  await expect(repo.commit("must not commit")).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(
+    repo.commitApproved("no omission", initial, staged.workbenchRepository!, () => {}),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
+  await repo.unstageApproved([rules], staged.workbenchRepository!, () => {});
+  const ready = await repo.workbenchStatus();
+  expect(ready.files.map((entry) => entry.path)).toEqual(initial);
+  const { id } = await repo.commitApproved("ordinary only", initial, ready.workbenchRepository!, () => {});
+  expect(git(root, "ls-tree", "-r", "--name-only", id).split("\n")).toEqual([".gitignore", ...initial]);
+  expect(preferences.get()).toEqual(next);
+  expect(readFileSync(path.join(root, ".gitignore"), "utf8")).toBe("# user rules\n");
 }, 60_000);
 
 test("已有仓库手工暂存排除凭据和残件，父目录和混选仍保留普通文件", async () => {

@@ -25,7 +25,13 @@ import {
   MAX_MANIFEST_BYTES,
 } from "./stream-zip.js";
 import { z } from "zod";
-import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, isVaultLocalPath, normalizeRelPath } from "../paths.js";
+import {
+  CREATION_STAGE_PREFIX,
+  isAutomationDatabasePath,
+  isNotesDisplayPreferencesPath,
+  isVaultLocalPath,
+  normalizeRelPath,
+} from "../paths.js";
 import { renameNoReplace } from "../rename.js";
 import { publishDirectory, stagedDirectory } from "./publish-directory.js";
 import { HUHU_DIR, VaultJsonSchema } from "../vault.js";
@@ -81,7 +87,7 @@ const HOMECLI_LOCAL_STATE = new Set([
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
-  if (isVaultLocalPath(relative)) return true;
+  if (isVaultLocalPath(relative) || isNotesDisplayPreferencesPath(relative)) return true;
   const [root, directory, detail] = relative.toLowerCase().split("/");
   if (root !== HUHU_DIR) return false;
   return (

@@ -9,10 +9,18 @@ import {
   planCredentials,
   validateCredentialTree,
 } from "./sync-credentials.js";
-import { resolveInVault } from "@huhu/vault";
+import { isNotesDisplayPreferencesPath, resolveInVault } from "@huhu/vault";
 import { gitCancelled, type GitRunner } from "./git.js";
 import { gitTree, isSafePath, safeTree, type SafeGit } from "./safe-git.js";
 import { classify, matchingExclude } from "./sync-policy.js";
+
+// Never auto-prune an existing tracked preference or let a pull overwrite/delete the local copy.
+function assertNoDisplayPreferences(tree: Awaited<ReturnType<typeof gitTree>>) {
+  for (const file of tree.keys()) {
+    if (isNotesDisplayPreferencesPath(file))
+      throw errors.invalidInput("Git 已跟踪文件显示规则，请先在 Git 中核对本地与远端记录");
+  }
+}
 
 export interface KnowledgeSyncPolicy {
   known(path: string): boolean;
@@ -42,7 +50,13 @@ export class SyncContent {
     const out: string[] = [];
     for (let i = 0; i < parts.length; i++) {
       const e = parts[i] as string;
-      out.push(e.slice(3));
+      const file = e.slice(3);
+      if (isNotesDisplayPreferencesPath(file)) {
+        // Untracked settings do not participate in a reviewed plan, even as a skipped path.
+        if (e.startsWith("??")) continue;
+        throw errors.invalidInput("文件显示规则已进入 Git 暂存区，请先核对并取消暂存");
+      }
+      out.push(file);
       if (e[0] === "R" || e[0] === "C") {
         // 重命名的旧路径也要算作"变更"（它的删除要被提交，否则远端留下旧文件）；复制的来源没有改动
         if (e[0] === "R" && parts[i + 1]) out.push(parts[i + 1] as string);
@@ -55,6 +69,7 @@ export class SyncContent {
   async planIncluded(head: string | null, exclude: readonly string[], policy = this.knowledgeSync?.()) {
     const snapshot = this.safeGit.capture();
     const tree = await gitTree(this.git, head);
+    assertNoDisplayPreferences(tree);
     const previousSafe = safeTree(tree);
     const credentials = await planCredentials(this.root, tree, this.safeGit, exclude);
     const safeRule = [...snapshot.keys()]
@@ -207,11 +222,13 @@ export class SyncContent {
 
   async verifyIncomingKnowledge(tree: string, base: string | null, policy: KnowledgeSyncPolicy | undefined) {
     const after = await gitTree(this.git, tree);
+    assertNoDisplayPreferences(after);
     await validateCredentialTree(this.git, after, this.exclude());
     const credentials = credentialTree(after);
     if (credentials.size) await this.safeGit.verifyCheckout(tree, [...credentials.keys()], "模块凭据");
     if (!base && !policy) return;
     const before = await gitTree(this.git, base);
+    assertNoDisplayPreferences(before);
     assertCredentialRecords(before, credentials);
     if (!policy) return;
     for (const file of new Set([...before.keys(), ...after.keys()])) {
