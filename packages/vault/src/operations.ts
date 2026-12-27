@@ -499,7 +499,7 @@ export class OperationLog {
           }
         } else this.rename(j, i, s.from, hooks.beforeOwnedDirectoryPublish);
         this.publicationHook(j, hooks.afterPublish && ((proof) => hooks.afterPublish?.(i, proof)));
-        j.step(i, { done: true, ...(j.record.steps[i]!.phase === "accepted" && { phase: "confirmed" }) });
+        j.confirm(i, hooks);
         j.hook(hooks.afterStep && (() => hooks.afterStep?.(i)));
       }
       this.checkFreshPublished(j.record);
