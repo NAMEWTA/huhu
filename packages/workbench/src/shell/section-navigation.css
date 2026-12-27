@@ -25,12 +25,6 @@
     width: 244px;
     flex: 0 0 244px;
   }
-  .task-row.done .task-title,
-  .task-item.done .task-title {
-    color: var(--muted);
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
-  }
   @media (max-width: 1180px) {
     .shell-system-layout .hu-resource-pane {
       width: 220px;

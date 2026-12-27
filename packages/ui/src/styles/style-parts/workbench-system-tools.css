@@ -1,6 +1,5 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @import "../components/capabilities-filter.css";
-@import "../components/backup-actions.css";
 @import "../components/capabilities-filter-breakpoints.css";
 @import "../components/system-pane-search.css";

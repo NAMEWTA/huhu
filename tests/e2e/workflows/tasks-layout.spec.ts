@@ -167,6 +167,8 @@ test("接下来、快速收集与完成历史", async () => {
     const doneRow = list.locator(`[data-task-id="${created.id}"]`);
     await expect(list.getByTestId("task-group").first()).toHaveAttribute("data-group", /^done-\d{4}-\d{2}-\d{2}$/);
     await expect(doneRow.getByTestId("task-status")).toHaveAttribute("data-status", "completed");
+    await expect(doneRow.locator(".tasks-row-title")).toHaveCSS("text-decoration-line", "line-through");
+    await expect(workspace.locator(".task-row.done .task-title, .task-item.done .task-title")).toHaveCount(0);
     await doneRow.getByTestId("task-status").click();
     await expect.poll(async () => (await read()).status).toBe("open");
     await page.getByTestId("task-nav-next").click();

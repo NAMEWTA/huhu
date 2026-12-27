@@ -8,9 +8,10 @@ const ui = "packages/ui/src/styles/";
 const shell = "packages/workbench/src/shell/";
 const order = "@layer theme, tokens, base, vendor, components, shell, modules;";
 const read = (file: string) => readFileSync(path.resolve(root, file), "utf8");
-function children(file: string) {
+function children(file: string, direct = false) {
   const targets: string[] = [];
   postcss.parse(read(file)).walkAtRules("import", (rule) => {
+    if (direct && /\blayer\(/.test(rule.params)) return;
     const target = /^"(\.[^"]+)"/.exec(rule.params)?.[1];
     if (target) targets.push(path.posix.join(path.posix.dirname(file), target));
   });
@@ -48,6 +49,13 @@ test("shared UI imports concrete style owners, never the seven former catch-all 
   const dir = ui + "components/";
   expect(readdirSync(path.join(root, dir)).filter((name) => name.endsWith("-etc.css"))).toEqual([]);
   const shared = children(ui + "index.css");
+  // External layer() imports are owned by the entry. Standalone components declare their own order.
+  const direct = children(ui + "index.css", true).filter((file) => file.startsWith(dir));
+  for (const file of direct) {
+    const source = read(file);
+    expect(source.split("\n")[0], file).toBe(order);
+    expect(source.trimEnd().split("\n").length, file).toBeLessThan(400);
+  }
   for (const [name, marker] of [
     ["field-layout", ".hu-field"],
     ["panel-card", ".hu-panel-frame"],
@@ -57,11 +65,8 @@ test("shared UI imports concrete style owners, never the seven former catch-all 
   ] as const) {
     const file = dir + name + ".css";
     expect(existsSync(path.join(root, file)), file).toBe(true);
-    expect(shared).toContain(file);
-    const contents = read(file);
-    expect(contents.split("\n")[0]).toBe(order);
-    expect(contents.split("\n").length).toBeLessThan(400);
-    const ast = postcss.parse(contents);
+    expect(direct).toContain(file);
+    const ast = postcss.parse(read(file));
     const layers: string[] = [];
     ast.walkRules((rule) => {
       if (rule.selectors.includes(marker) && rule.parent?.type === "atrule") layers.push(rule.parent.params);
