@@ -1,5 +1,11 @@
 # A06 知识库三视图统一内联查找、纯文本视图补齐与编辑器稳定性修复验收报告
 
+## 2026-12-28 · 多根编辑器的双链和链接回执
+
+首败包括清单切换泄漏、加载失败仍有跳转及创建、旧补全在原处按回车后插入，以及标题查询跨库和晚到回执改写已停放的文档。五个新增边界断言首次全红，其中标题夹具也缺少响应的 `docName`，已按实际接口修正。独立审查另发现同库刷新会替换请求函数，悬浮面板可在创建完成前自动卸载。`7bd548c7c` 用页面请求来源隔离标题和补全，用编辑器会话与原节点标识创建操作。停放、切库、节点替换和转只读后拒绝回写。同库刷新与悬浮重开不重发。普通相对链接按源笔记目录生成。
+
+Windows 主检出 `90ea9fad0` 加上述差异，逐文件 Vitest 的 `page-list-indexes` 11/11、`wiki-suggestion-scope` 5/5、`host-fetch-scope` 8/8。仓库根直接调用供应商配置时找不到 Lingui 配置，未执行。改从编辑器包执行 `vitest run -c vitest.vendor.config.ts`，原始 Wiki 面板 3 项、Markdown 面板 11 项、按需加载生命周期 4 项全部通过。编辑器主要与上游两个 TS 工程及宿主类型检查通过。固定上游重放 1593 文件集合与字节无差异，684 条补丁登记无缺漏和冗余。仍需同版真实宿主回归。
+
 - **原票**：[06-notes-inline-find-plaintext-and-editor-fixes.md](../tasks/06-notes-inline-find-plaintext-and-editor-fixes.md)
 - **分支与提交链**：
   - 实施分支 `feat/a06-notes-inline-find`（父分支 `feat/workbench-delivery-integration` 基线 `ad6545586804da4573b07026d15b124c1a3150c2`）：`19c186ac780898761d322068baa7f9eec00c31ad`（首版交付）→ 终提交 `aaecedcc5496e06d3443f347777de06e5bb4e2ab`（首审 5 项全闭环）

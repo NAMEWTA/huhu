@@ -1,5 +1,9 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 00:05 · 编辑器真实读写
+
+Windows 独立桌面 `90ea9fad0037da447b07300ece2ac33695afd905`，单 worker 串行复验 `knowledge/editor-s3-properties`、`session-archives`、`editor-s3-parity`、`host-routes` 中的 8 项场景，8 通过，无失败和跳过。包括三种属性时序、焦点与组合输入、档案语言切换、退出及换库时保全慢桥正文和重新读取、切换源码和批注的宿主路由。另行复验知识库新建笔记、自动保存、双链预览和改名改写链接通过。后续双链清单与补全改动需另行验证。
+
 ## 2026-12-27 · 组合输入、布尔属性与双语提示
 
 独立桌面 `99df00d27` 两条新断言首败。仅触发点击时布尔字段改变，正文仍少末字。英文空档案提示为「正文」。`7a59828d4` 在点击捕获阶段同步待写正文，沿用富文本编辑器的语言提示。保存回执与输入法组合的时序通过真实调用验证，先发起 `notes.save`，组合开始后放行，复核旧内容、新字符和编辑器实例。三种属性顺序、B08、空档案语言及宿主路由在 `db68a3d85` 的 Windows 独立桌面通过。对应 Playwright 文件为 `knowledge/editor-s3-parity.spec.ts`、`editor-s3-properties.spec.ts`、`session-archives.spec.ts` 和 `host-routes.spec.ts`。

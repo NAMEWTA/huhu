@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-28 00:31 · 本机定向复验
+
+整合线 `bc65aa2a99b90b18f1cd11224e63eeace966ba11`，Windows 干净分离检出同提交进入串行双构建。主线及发行未动。保留历史提交、标签和 stash，不重建已删目录。当前 [历史用例](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 113 通过、11 失败、2 超时。另有 A17 需核对关闭卡片设置后的焦点。复验这 13 项及 A17，再核对语言、双链和单行溢出。未进入统一候选验收。
+
+`7bd548c7c` 编辑器补全和创建隔离、`5a34970da` 词典、`305b398c0` 提前派遣提示、`9dc0903fe` Wiki 终态回读、`a1d3e144f` 溢出判断、`15d974f05` 分段时间、`99351a754` SSH 和模式选择器。定向 Wiki 31、标签布局 12、派遣 19 项通过。最早派遣时间 3 项通过，另 151 项未选。固定上游重放无差异。受限检索、2000 文件监听和首屏仍超出性能目标，见 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) 和 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。
+
 ## 2026-12-27 23:44 · 历史场景与受限检索
 
 整合线 `bf5bf9e07`，主检出继续修改，两个分离检出用于 Windows 串行复验和同口径对照。见 [历史场景](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 与 [五档检索](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。126 项已覆盖，最近 81 通过、40 失败、5 超时。待复跑 45 项，保留首次失败。E2 检索结果 255/255 符合预期，四档非空可见语料 p95 超标。不得删除权限与实际路径复核。
