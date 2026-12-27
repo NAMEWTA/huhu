@@ -119,14 +119,17 @@ export function FileTree({
 
   const selectedPath = selected && items.get(selected)?.kind === "directory" ? `${selected}/` : selected;
   const pendingFocus = useRef<{ path: string; origin: Element | null } | null>(null);
-  useLayoutEffect(() => {
-    pendingFocus.current = null;
+  const syncSelection = useCallback(() => {
     const next = selectedPath ? model.getItem(selectedPath) : null;
     if (next && !next.isSelected()) next.select();
     for (const path of model.getSelectedPaths()) {
       if (path !== next?.getPath()) model.getItem(path)?.deselect();
     }
-  }, [items, model, selectedPath]);
+  }, [model, selectedPath]);
+  useLayoutEffect(() => {
+    pendingFocus.current = null;
+    syncSelection();
+  }, [items, syncSelection]);
 
   // Pierre scrolls virtual rows into view without taking DOM focus from another pane.
   const focusMountedRow = useCallback(() => {
@@ -137,10 +140,11 @@ export function FileTree({
       pendingFocus.current = null;
       return;
     }
-    const row = host.shadowRoot?.querySelector<HTMLElement>(
-      '[role="treeitem"][aria-selected="true"]:not([data-item-parked="true"])',
+    const rows = host.shadowRoot?.querySelectorAll<HTMLElement>(
+      '[role="treeitem"][data-item-path]:not([data-item-parked="true"])',
     );
-    if (row?.dataset.itemPath !== pending.path) return;
+    const row = Array.from(rows ?? []).find((item) => item.dataset.itemPath === pending.path);
+    if (!row) return;
     pendingFocus.current = null;
     row.focus();
   }, [model]);
@@ -150,11 +154,12 @@ export function FileTree({
       const host = model.getFileTreeContainer();
       if (!host || !selected || !selectedPath) return;
       for (const path of fileTreeAncestors(selected)) directoryHandle(model, path)?.expand();
+      syncSelection();
       pendingFocus.current = { path: selectedPath, origin: host.ownerDocument.activeElement };
       model.scrollToPath(selectedPath);
       focusMountedRow();
     },
-    [focusMountedRow, model, selected, selectedPath],
+    [focusMountedRow, model, selected, selectedPath, syncSelection],
   );
 
   useLayoutEffect(() => {

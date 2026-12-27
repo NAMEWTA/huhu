@@ -145,9 +145,10 @@ export function CommitDetails({
   const focusFile = useRef<(() => void) | null>(null);
   if (!commit)
     return detail?.error ? <p role="alert">读取提交失败。{detail.error}</p> : <p role="status">正在读取提交…</p>;
-  const firstBreak = commit.message.indexOf("\n");
-  const title = firstBreak < 0 ? commit.message : commit.message.slice(0, firstBreak);
-  const body = firstBreak < 0 ? "" : commit.message.slice(firstBreak + 1).replace(/^\r?\n/, "");
+  const message = commit.message.replace(/^(?:[ \t]*\r?\n)+/u, "");
+  const firstBreak = message.indexOf("\n");
+  const title = (firstBreak < 0 ? message : message.slice(0, firstBreak)).trimEnd();
+  const body = firstBreak < 0 ? "" : message.slice(firstBreak + 1).replace(/^\r?\n/u, "");
   return (
     <>
       <h2>{title || "无提交说明"}</h2>

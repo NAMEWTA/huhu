@@ -36,6 +36,66 @@ function fixture() {
 }
 
 describe("真实 Git 提交图谱", () => {
+  test("B01 仓库另设日志编码时，摘要、作者与完整提交消息仍按 UTF-8 读取", async () => {
+    const { root, git, read, close } = fixture();
+    try {
+      const author = "Renée";
+      const subject = "Résumé";
+      const message = "\n\nRésumé\n\ncafé\n\n  déjà vu\n";
+      git("config", "user.name", author);
+      runGraphGit(root, ["commit", "--allow-empty", "--cleanup=verbatim", "-qF", "-"], message);
+      const id = git("rev-parse", "HEAD");
+      git("config", "i18n.logOutputEncoding", "ISO-8859-1");
+      const page = await read({ kind: "history", ref: "*", limit: 1 });
+      const detail = await read({ kind: "commit", id });
+      expect(page).toMatchObject({ commits: [{ id, subject, author }] });
+      expect(detail).toMatchObject({ commit: { id, subject, author, message } });
+      expect(git("config", "i18n.logOutputEncoding")).toBe("ISO-8859-1");
+    } finally {
+      close();
+    }
+  });
+
+  test.each(["commit", "file"] as const)("B02 %s 读取期间撤权或更换项目时不返回旧范围的数据", async (kind) => {
+    const { root, git, run, close } = fixture();
+    try {
+      const path = "note.md";
+      writeFileSync(join(root, path), "文件正文\n");
+      git("add", path);
+      git("commit", "-qm", "标题\n\n提交正文");
+      const id = git("rev-parse", "HEAD");
+      const request: GitHistoryRequest = kind === "commit" ? { kind, id } : { kind, id, path };
+      const read = (change: "stable" | "revoked" | "switched") => {
+        let complete = false;
+        return readGitHistory(
+          async (args, input) => {
+            const result = await run(args, input);
+            if (args.includes(kind === "commit" ? "diff-tree" : "blob")) complete = true;
+            return result;
+          },
+          request,
+          allow,
+          {
+            pager: new GitHistoryPager(),
+            current: async () => {
+              if (complete && change === "revoked") throw new Error("工作区授权已撤销");
+              return { scope: complete && change === "switched" ? "other" : "original", canContinue: false };
+            },
+          },
+        );
+      };
+      await expect(read("stable")).resolves.toMatchObject(
+        kind === "commit"
+          ? { commit: { id, message: "标题\n\n提交正文\n" } }
+          : { after: { kind: "text", text: "文件正文\n" } },
+      );
+      await expect(read("revoked")).rejects.toThrow("工作区授权已撤销");
+      await expect(read("switched")).rejects.toThrow("提交图谱已变化");
+    } finally {
+      close();
+    }
+  });
+
   test("B01 图列表只返回摘要，选中提交才返回含换行和空行的完整消息", async () => {
     const { git, read, close } = fixture();
     try {
