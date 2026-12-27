@@ -56,12 +56,12 @@ test("计划入口只在离场和准入通过后写入一次，撤权会作废�
     expect(await ui.getState().openModule("automations", open("refused"))).toBe(false);
     deny();
     expect(location.href).toBe(original);
-    const permission = Promise.withResolvers<boolean>();
-    const release = registerModuleLeaveGuard(ui, "home", () => permission.promise);
+    let allow!: (allowed: boolean) => void;
+    const release = registerModuleLeaveGuard(ui, "home", () => new Promise<boolean>((resolve) => (allow = resolve)));
     const pending = ui.getState().openModule("automations", open("cancelled"));
     expect(location.href).toBe(original);
     discardPendingOpenRequests(owner, "automations");
-    permission.resolve(true);
+    allow(true);
     expect(await pending).toBe(false);
     release();
     expect(reads).toEqual([]);

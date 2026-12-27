@@ -603,11 +603,14 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
         git(f.vault, "add", "--", note);
         git(f.vault, "commit", "--quiet", "-m", "Local synthetic edit");
         remote.update(note, `remote conflict for ${round}\n`);
+        const { confirmation } = z
+          .object({ confirmation: z.object({ id: z.uuidv4() }) })
+          .parse(await f.callDesktop("sync.preview", { mode: "pull" }));
         const reply = await f.engine().dispatcher.call("desktop", {
           capability: "sync.run",
           requestId: randomUUID(),
           idempotencyKey: randomUUID(),
-          input: { mode: "pull" },
+          input: { mode: "pull", confirmationId: confirmation.id },
         });
         expect(reply).toMatchObject({ ok: false, error: { code: "GIT_CONFLICT" } });
         const listing = z
