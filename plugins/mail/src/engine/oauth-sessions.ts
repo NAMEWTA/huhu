@@ -313,8 +313,8 @@ export function registerMailOAuth(
       const issuers = web ? (origin ? webOAuth?.issuers : undefined) : runtime?.issuers;
       return {
         host,
-        gmail: Boolean(accounts && issuers?.gmail),
-        outlook: Boolean(accounts && issuers?.outlook),
+        gmail: Boolean(accounts && ledger && issuers?.gmail),
+        outlook: Boolean(accounts && ledger && issuers?.outlook),
         ...(origin && { callbackUrl: new URL(callbackPath, origin).href }),
       };
     }),

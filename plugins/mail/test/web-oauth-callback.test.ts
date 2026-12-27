@@ -24,7 +24,9 @@ test("机密 Web 客户端要求 ID 和服务器端密钥，环境值不回到�
   });
 });
 
-test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话", async () => {
+test.each([true, false])("Web OAuth 精确 HTTPS 回调、PKCE 和单次 state，授权回执可用 %s", exerciseWebOAuth);
+
+async function exerciseWebOAuth(receipts: boolean) {
   const origin = "https://workbench.example.test";
   const root = mkdtempSync(path.join(tmpdir(), "huhu-web-oauth-"));
   const provider = await startWebOAuthIssuer();
@@ -70,7 +72,7 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
     accounts,
     undefined,
     lifetime.signal,
-    { ledger: new OperationReceipts(path.join(root, "intents")), vaultInstance: "instance" },
+    receipts ? { ledger: new OperationReceipts(path.join(root, "intents")), vaultInstance: "instance" } : undefined,
     (caller, subject) => viewers.find((viewer) => viewer.caller === caller && viewer.subject === subject) ?? null,
     {
       callbackOrigin: (viewer) => (viewer.sessionId === "http" ? undefined : origin),
@@ -104,6 +106,14 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
       registered.input.parse(input),
     )) as T;
   };
+  if (!receipts) {
+    expect.soft(await call("availability")).toMatchObject({ gmail: false, outlook: false });
+    await expect(call("begin", { provider: "gmail", email: "no-receipt@example.test" })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      details: { reason: "not-configured" },
+    });
+    return;
+  }
   expect(await call("availability", {}, viewers[2])).toMatchObject({ gmail: false });
   await expect(call("begin", { provider: "gmail", email: "http@example.test" }, viewers[2])).rejects.toMatchObject({
     code: "INVALID_INPUT",
@@ -135,4 +145,4 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
   first.abort();
   expect((await callback(late)).status).toBe(400);
   expect(provider.exchanges).toHaveLength(1);
-});
+}
