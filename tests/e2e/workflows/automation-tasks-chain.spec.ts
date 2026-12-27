@@ -303,7 +303,7 @@ test("B12/B13 任务提醒改期断线后核对原请求，同一发生只通知
     await expect(row.locator("time")).toHaveAttribute("datetime", scheduledFor);
     await expect(row.locator("time")).toContainText(local.slice(-5));
     await panel.getByRole("button", { name: "在自动化中查看", exact: true }).click();
-    const selected = page.getByTestId("plan-directory").locator('li[data-plan-id][aria-current="true"]');
+    const selected = page.getByTestId("plan-directory").locator('tr[data-plan-id][data-selected="true"]');
     await expect(selected).toHaveAttribute("data-plan-id", planId);
     await expect(selected.locator("time")).toHaveAttribute("datetime", scheduledFor);
     const next = page.getByTestId("rule-detail").locator(".automations-facts time");
