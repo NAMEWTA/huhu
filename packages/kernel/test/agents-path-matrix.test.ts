@@ -227,7 +227,9 @@ test.each([{ purpose }, { includeProtected: true }])(
     f.policy.active = false;
     const first = await read("vault.list", input);
     assert(first.ok);
-    expect(first.data).toMatchObject({ nextCursor: "0:.agents", total: 2 });
+    expect(first.data).toMatchObject({ entries: [{ path: ".agents" }], nextCursor: "0:.agents" });
+    expect(first.data).not.toHaveProperty("total");
+    expect(first.data).not.toHaveProperty("counts");
     const page = { ...input, cursor: "0:.agents" };
     expect(await read("vault.list", page)).toMatchObject({
       ok: true,
