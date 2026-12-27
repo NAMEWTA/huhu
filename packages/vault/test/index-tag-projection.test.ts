@@ -1,6 +1,22 @@
 import { expect, test } from "vitest";
 import { IndexProjection } from "../src/index/index-projection.js";
 
+test("逐文件与逐笔记统计以单路径调用权限谓词，不传入序号或子树", () => {
+  const projection = taggedNotes();
+  for (const path of [...projection.notes.keys(), "asset.png"]) {
+    projection.tree.set(path, { path, type: "file", size: 1, mtimeMs: 0 });
+  }
+  let granted = false;
+  const visible = (path: string, purpose = "recall", subtree = false) =>
+    purpose === "recall" && !subtree && (path !== "hidden.md" || granted);
+  const count = () => projection.counts(() => false, visible);
+  expect(count()).toEqual({ files: 4, notes: 3 });
+  granted = true;
+  expect(count()).toEqual({ files: 5, notes: 4 });
+  granted = false;
+  expect(count()).toEqual({ files: 4, notes: 3 });
+});
+
 function taggedNotes() {
   const projection = new IndexProjection();
   for (const [path, tags] of [
