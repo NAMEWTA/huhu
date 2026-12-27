@@ -360,7 +360,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     await expect(plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true })).toBeVisible();
     await expect(
       plan
-        .locator("dt")
+        .locator("dl.automations-facts > dt")
         .filter({ hasText: /^执行目标$/u })
         .locator("+ dd"),
     ).toHaveText("测试 Local");

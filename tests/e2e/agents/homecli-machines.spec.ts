@@ -505,7 +505,7 @@ test("自动化中心切换 HC 观察草稿的机器，并恢复、暂停和删�
     const detail = page.getByTestId("rule-detail");
     await expect(
       detail
-        .locator("dt")
+        .locator("dl.automations-facts > dt")
         .filter({ hasText: /^执行目标$/u })
         .locator("+ dd"),
     ).toHaveText("lab");
@@ -1594,12 +1594,19 @@ test("hc03 A7 超时与布局冲突核对原终端，切回 Space 和重新落�
     core.faults.terminalUnavailable = false;
     core.faults.conflictOnLayout = true;
     await recovery.getByRole("button", { name: "核对原启动" }).click();
-    await expect(module.getByText("原终端 box/t3 已核对。可将它保留到工作区。")).toBeVisible();
-    expect(runCount()).toBe(1);
-    const keep = module.getByRole("button", { name: "保留到工作区" });
-    await expect(keep).toBeEnabled();
-    await keep.click();
-    await expect(module.locator('[data-testid="workspace-pane"][data-terminal-address="box/t3"]')).toBeVisible();
+    const placed = module.locator('[data-testid="workspace-pane"][data-terminal-address="box/t3"]');
+    await expect(placed).toBeVisible();
+    await expect(recovery).toBeHidden();
+    const spaces = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
+    const box = spaces.find(({ machineId }) => machineId === "host-box")!;
+    const saved = await desktopCall<WorkspaceView>(page, "homecli.layout.get", {
+      spaceId: box.id,
+      spaceRevision: box.revision,
+    });
+    const session = await placed.getAttribute("data-session-id");
+    expect(session).toBeTruthy();
+    expect(saved.layout.tabs).toMatchObject([{ pane: { sessionId: session } }]);
+    expect(core.terminals.get("box/t3")?.keep).toBe(true);
     expect(runCount()).toBe(1);
     expect(core.terminals.size).toBe(1);
   } finally {
