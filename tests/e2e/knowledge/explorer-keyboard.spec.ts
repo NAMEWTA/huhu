@@ -5,6 +5,7 @@ import { openApp, openOwnedApp, stubSystemTrash } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
+import { call } from "./session-slow-bridge.js";
 
 async function openTree(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -919,10 +920,18 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await expect
       .poll(read)
       .toEqual({ writes: [relative, absolute], reveals: [realpathSync(path.join(vault, nameAt(0)))] });
+    const outside = treeItem(page, nameAt(2));
+    await expect(first).toHaveAttribute("data-item-selected", "true");
+    await expect(outside).not.toHaveAttribute("data-item-selected", "true");
+    await outside.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true }).click();
+    const reveals = [nameAt(0), nameAt(2)].map((name) => realpathSync(path.join(vault, name)));
+    await expect.poll(read).toEqual({ writes: [relative, absolute], reveals });
     const other = treeItem(page, nameAt(1));
+    await expect(other).not.toHaveAttribute("data-item-selected", "true");
     await copyTreePath(page, other, "相对路径");
     const expected = [relative, absolute, nameAt(1)];
-    await expect.poll(read).toMatchObject({ writes: expected });
+    await expect.poll(read).toEqual({ writes: expected, reveals });
     await app.evaluate(({ clipboard }) => {
       (clipboard as typeof clipboard & { b09Fixture: { deny: boolean } }).b09Fixture.deny = true;
     });
@@ -931,21 +940,60 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     });
     await copyTreePath(page, other, "相对路径", true);
     await expect(page.getByText("路径未复制，请确认选区及剪贴板权限后重试。", { exact: true })).toBeVisible();
-    expect((await read()).writes).toEqual(expected);
+    expect(await read()).toEqual({ writes: expected, reveals });
     expect(readFileSync(path.join(vault, directory, "子.md"), "utf8")).toBe("合成子文件");
   } finally {
     await close();
   }
 });
 
-test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位", async () => {
+async function inviteTreeReader(desktop: Page, restricted: string) {
+  const scope = { scopeId: "scope-bninecopy" };
+  await call(
+    desktop,
+    "knowledge.sources.configure",
+    {
+      registration: { kind: "vault", path: restricted },
+      expectedRevision: "r0",
+      scope,
+      permissions: { recall: true, evidence: true },
+    },
+    "b09-copy-origin",
+  );
+  const access = await createWebAccess(desktop, await startLocalHost(desktop), "B09 合成 Web 夹具");
+  let { revision } = await call<{ revision: string }>(desktop, "knowledge.policy.read", {});
+  const grant = async (enabled: boolean) => {
+    const next = await call<{ revision: string }>(desktop, "knowledge.policy.update", {
+      expectedRevision: revision,
+      grants: enabled ? [{ subject: access.id, scope, purposes: ["recall", "evidence"] }] : [],
+    });
+    revision = next.revision;
+  };
+  await grant(true);
+  const resources = { "knowledge.scopes": [scope.scopeId] };
+  const preview = await call<{ revision: number; catalogRevision: string }>(desktop, "gateway.policy.preview", {
+    resources,
+  });
+  await call(desktop, "gateway.policy.update", {
+    resources,
+    expectedRevision: preview.revision,
+    catalogRevision: preview.catalogRevision,
+  });
+  await grant(false);
+  return { link: access.link, grant };
+}
+
+test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位，选区回查中撤权拒绝整批", async () => {
   test.setTimeout(120_000);
   const { page: desktop, vault, close } = await openApp();
   let browser: Browser | undefined;
   try {
-    writeFileSync(path.join(vault, "B09 Web 夹具.md"), "合成正文");
+    const control = "B09 Web 夹具.md";
+    const restricted = "B09 Web 受限.md";
+    writeFileSync(path.join(vault, control), "合成正文");
+    writeFileSync(path.join(vault, restricted), "受限正文");
     await openTree(desktop);
-    const access = await createWebAccess(desktop, await startLocalHost(desktop), "B09 合成 Web 夹具");
+    const access = await inviteTreeReader(desktop, restricted);
     // A real Chromium Web context does not need the desktop host's display.
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1280, height: 840 }, locale: "zh-CN" });
@@ -954,8 +1002,11 @@ test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用
     await stubRendererCopy(web);
     await openModuleFromDrawer(web, "知识库");
     expect(await web.evaluate(() => typeof window.huhuHost)).toBe("undefined");
-    const row = treeItem(web, "B09 Web 夹具.md");
+    const row = treeItem(web, control);
+    const subject = treeItem(web, restricted);
+    const writes = () => web.evaluate(() => (window as unknown as { b09Copy: { writes: string[] } }).b09Copy.writes);
     await expect(row).toBeVisible();
+    await expect(subject).toHaveCount(0);
     await row.click({ button: "right" });
     await expect(web.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true })).toHaveCount(0);
     const copy = web.getByRole("menuitem", { name: "复制路径", exact: true });
@@ -963,10 +1014,94 @@ test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用
     await copy.press("ArrowRight");
     await expect(web.getByRole("menuitem", { name: "完整路径", exact: true })).toHaveCount(0);
     await web.getByRole("menuitem", { name: "相对路径", exact: true }).press("Enter");
-    await expect
-      .poll(() => web.evaluate(() => (window as unknown as { b09Copy: { writes: string[] } }).b09Copy.writes))
-      .toEqual(["B09 Web 夹具.md"]);
+    await expect.poll(writes).toEqual([control]);
     await expect(web.getByText("已复制 1 项相对路径", { exact: true })).toBeVisible();
+
+    const selectBoth = async () => {
+      await row.click();
+      await subject.click({ modifiers: ["ControlOrMeta"] });
+      await expect(row).toHaveAttribute("data-item-selected", "true");
+      await expect(subject).toHaveAttribute("data-item-selected", "true");
+    };
+    await access.grant(true);
+    await expect(subject).toBeVisible();
+    await selectBoth();
+    await treeSettled(web);
+    const copied = web.getByText(/^已复制 \d+ 项相对路径$/);
+    await expect(copied).toHaveCount(0);
+
+    // Hold the real authorized parent listing only. Fresh reads following the
+    // policy change must reach the same Web session while this response waits.
+    const release = Promise.withResolvers<void>();
+    const pattern = "**/api/v1/call";
+    let phase = "waiting";
+    await web.route(pattern, async (route) => {
+      const data = route.request().postDataJSON() as {
+        capability?: string;
+        input?: { dir?: string; purpose?: string };
+      } | null;
+      if (
+        phase !== "waiting" ||
+        data?.capability !== "vault.list" ||
+        data.input?.dir !== "" ||
+        data.input.purpose !== "workbench-files"
+      )
+        return route.continue();
+      phase = "fetching";
+      const response = await route.fetch();
+      expect(await response.json()).toMatchObject({
+        ok: true,
+        data: {
+          entries: expect.arrayContaining([
+            expect.objectContaining({ path: control }),
+            expect.objectContaining({ path: restricted }),
+          ]),
+        },
+      });
+      phase = "held";
+      await release.promise;
+      await route.fulfill({ response });
+      phase = "delivered";
+    });
+    try {
+      await copyTreePath(web, row, "相对路径", true);
+      await expect.poll(() => phase).toBe("held");
+      expect(await writes()).toEqual([control]);
+      await access.grant(false);
+      await expect(subject).toHaveCount(0);
+      await expect(row).toBeVisible();
+      const { entries } = await call<{ entries: { path: string }[] }>(web, "vault.list", {
+        dir: "",
+        includeProtected: false,
+        purpose: "workbench-files",
+      });
+      const paths = entries.map((entry) => entry.path);
+      expect(paths).toContain(control);
+      expect(paths).not.toContain(restricted);
+      release.resolve();
+      await expect.poll(() => phase).toBe("delivered");
+      await expect(web.getByText("路径未复制，请确认选区及剪贴板权限后重试。", { exact: true })).toBeVisible();
+      await expect(copied).toHaveCount(0);
+      await expect(subject).toHaveCount(0);
+      expect(await writes()).toEqual([control]);
+    } finally {
+      release.resolve();
+      await web.unroute(pattern);
+    }
+    await access.grant(true);
+    await expect(subject).toBeVisible();
+    await expect(subject).not.toHaveAttribute("data-item-selected", "true");
+    await expect(copied).toHaveCount(0);
+    expect(await writes()).toEqual([control]);
+    await selectBoth();
+    await copyTreePath(web, row, "相对路径", true);
+    await expect(web.getByText("已复制 2 项相对路径", { exact: true })).toBeVisible();
+    const result = await writes();
+    expect(result).toHaveLength(2);
+    expect(result[0]).toBe(control);
+    expect(result[1]!.split("\n").sort()).toEqual([control, restricted].sort());
+    expect(readFileSync(path.join(vault, control), "utf8")).toBe("合成正文");
+    expect(readFileSync(path.join(vault, restricted), "utf8")).toBe("受限正文");
   } finally {
     await browser?.close();
     await close();
