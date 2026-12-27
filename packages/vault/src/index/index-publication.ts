@@ -144,10 +144,10 @@ export class IndexPublication {
     let failed: Set<string>;
     let committed = false;
     try {
-      // Only the normal, disjoint fresh-creation workload enters the single
-      // synchronous FTS transaction. Rebuild, recovery, withdrawal, repeated
-      // events and mixed change order keep the existing individual path.
-      const newCreations =
+      // A self-write may have published some of these paths while a fresh
+      // batch was being prepared. Protect the remaining creations together
+      // with the rereads. Only a fully verified private batch groups inserts.
+      const creationBatch =
         changes &&
         changes.length >= 32 &&
         !this.source.binding &&
@@ -158,9 +158,10 @@ export class IndexPublication {
         !this.withdrawn.size &&
         !batch.length &&
         ready &&
-        changes.every((c) => c.change === "created" && !c.from && !this.projection.tree.has(c.path)) &&
+        changes.every((c) => c.change === "created" && !c.from) &&
+        changes.some((c) => !this.projection.tree.has(c.path)) &&
         new Set(changes.map((c) => c.path)).size === changes.length;
-      if (changes && newCreations) {
+      if (changes && creationBatch) {
         this.projection.commitCreationBatch(changes, removed, this.source, this.mutations, prepared);
       } else if (changes) {
         this.projection.applyBatch(changes, removed, this.source, this.mutations);
