@@ -42,3 +42,7 @@ Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [分组与确认](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9e665ccdf.json)覆盖部分暂存与漂移，[多行提交](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)单列。只读冲突、成功后的单次刷新仍需实机。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[部分暂存和再暂存](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)检查基线漂移后拒绝旧集合并保留提交说明，重新确认后只提交已核对版本。[分离 HEAD](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)有暂存后继续修改的同名文件，查看历史保持两个版本不变。

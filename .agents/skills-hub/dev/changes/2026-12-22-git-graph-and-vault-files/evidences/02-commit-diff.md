@@ -47,3 +47,7 @@
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [第二父与比较](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)和[只读图谱](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)仅计对应实测。受限旧名、缺父、超限与切文件的迟到响应待补。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[双父与改名](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)通过。[浅克隆缺父、二进制、超限与受限旧名](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)无假删除和受限内容。对已解码的成功响应延迟至少 500 ms，切换到带空格中文文件并观察无回闪，核对原始索引、引用、文件摘要及未跟踪草稿。

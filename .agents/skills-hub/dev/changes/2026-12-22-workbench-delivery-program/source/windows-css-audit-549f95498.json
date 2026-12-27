@@ -1,0 +1,408 @@
+{
+  "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+  "origin": "76eb8143c140edcd6b2420e74937dff6c34211ff",
+  "splitAdded": 48,
+  "surviving": [
+    {
+      "path": "packages/ui/src/styles/components/badge-palette.css",
+      "lines": 19,
+      "sha256": "a90a4f4e83c31b317e1614d316a65299f561a2485c953260a6de7c81d7420dc9"
+    },
+    {
+      "path": "packages/ui/src/styles/components/capabilities-filter-breakpoints.css",
+      "lines": 9,
+      "sha256": "9ca9c17b73054bc34966f709f85560101b3fe6ff0f4ff0650bec100b7f940b34"
+    },
+    {
+      "path": "packages/ui/src/styles/components/capabilities-filter.css",
+      "lines": 7,
+      "sha256": "62f9bfc4f4c3a7cbb31b9ba90fef68b5efca667683540d4ed8aacb68c7b1c99e"
+    },
+    {
+      "path": "packages/ui/src/styles/components/combobox-popup.css",
+      "lines": 46,
+      "sha256": "8588c53499d2760116dc1935debde3c75cce94df9d6e59a3f47e6ed1e9a6b871"
+    },
+    {
+      "path": "packages/ui/src/styles/components/content-frame.css",
+      "lines": 23,
+      "sha256": "74d74a30af3d8aab9ae34d036338789c1003d74e2cf154868613329cb12c2c59"
+    },
+    {
+      "path": "packages/ui/src/styles/components/field-layout.css",
+      "lines": 51,
+      "sha256": "fbecff4d7c15ac6ed16d1fa98fbb4d08e7aacb0d1cb677b3e3441d292af68e2d"
+    },
+    {
+      "path": "packages/ui/src/styles/components/hint-text.css",
+      "lines": 10,
+      "sha256": "b6b667e75d4adbe06cd7ebbc38dbf367e96dd9666397bbead72a309c2519ce8b"
+    },
+    {
+      "path": "packages/ui/src/styles/components/icon-button-affordances.css",
+      "lines": 40,
+      "sha256": "e017454803743d2cab255ffff23fd83dd0cbcb7857c793c73bc9249d41c86035"
+    },
+    {
+      "path": "packages/ui/src/styles/components/icon-button.css",
+      "lines": 41,
+      "sha256": "df58ed6bb35076eb3672c2a600f7240398c89969fdf6db6d6a7e4781f2e9ae2f"
+    },
+    {
+      "path": "packages/ui/src/styles/components/layout-primitives.css",
+      "lines": 24,
+      "sha256": "e1ab8593f35c6f637b340e83319f4cfc19600a2ead398655c5579c8490d4e84c"
+    },
+    {
+      "path": "packages/ui/src/styles/components/markdown-reading-annotations.css",
+      "lines": 21,
+      "sha256": "d817e88ebc32ce003c621ca8ff40bca43d583031093d6a654697bdc748315d44"
+    },
+    {
+      "path": "packages/ui/src/styles/components/native-select.css",
+      "lines": 73,
+      "sha256": "e65fc53a0710299672c7f141dde477b05bfb8fb80181bbfd51b1f1b14ce76013"
+    },
+    {
+      "path": "packages/ui/src/styles/components/page-body.css",
+      "lines": 60,
+      "sha256": "561aa5bb8fb2123ee0323643f9709ae3b0f59a6f0e75a77c2096b9cda08f9286"
+    },
+    {
+      "path": "packages/ui/src/styles/components/panel-card.css",
+      "lines": 85,
+      "sha256": "184fd4ff9fd3e7fb1288100f986194ef5489bbf57e6248935586c56b373ff23a"
+    },
+    {
+      "path": "packages/ui/src/styles/components/resource-list-layout.css",
+      "lines": 29,
+      "sha256": "dbc0df1f4eba5c35eccc77e6676f9070d31406a675893b229bcb7c4b8e5edb04"
+    },
+    {
+      "path": "packages/ui/src/styles/components/resource-pane-breakpoints.css",
+      "lines": 72,
+      "sha256": "6e1e179eb313beb42326ca93eceec36f3087d08a7c071b6df1876c78c61118e5"
+    },
+    {
+      "path": "packages/ui/src/styles/components/symbol-tones.css",
+      "lines": 16,
+      "sha256": "57f40f7d2c6346709f4c1cd979f5c541d730843480ec8c4387272372274d9bb0"
+    },
+    {
+      "path": "packages/ui/src/styles/components/system-pane-search.css",
+      "lines": 9,
+      "sha256": "9b5aca43bc64e877b7bbabf06b81c156466a8f389f95d4874b4f1d7decbaf925"
+    },
+    {
+      "path": "packages/ui/src/styles/components/view-frame.css",
+      "lines": 16,
+      "sha256": "64c6d3e4611a55ac2a787e44308e56cec613274f8b6775b2ab725231e4af000e"
+    },
+    {
+      "path": "packages/workbench/src/command-palette/search-results.css",
+      "lines": 81,
+      "sha256": "beda0956a433e0ba98b230058233eb95c61f40032e872ae91c42570f8fee65b6"
+    },
+    {
+      "path": "packages/workbench/src/command-palette/search-trigger.css",
+      "lines": 12,
+      "sha256": "37526370c5c83e40948accb185553d518601d1f6635b4c76afd2fffd994289f8"
+    },
+    {
+      "path": "packages/workbench/src/launch/workbench-tour.css",
+      "lines": 70,
+      "sha256": "3f84f291f047d5cf5e59b8ec75d1f7039da4d7c0e33861a45df28d5238fafcf5"
+    },
+    {
+      "path": "packages/workbench/src/notifications/notice-preview.css",
+      "lines": 23,
+      "sha256": "a8f89cc4bd43a2341ebb3f43b333c0c5d504f8defea4e87b31c7d461dba895c2"
+    },
+    {
+      "path": "packages/workbench/src/notifications/notification-list.css",
+      "lines": 93,
+      "sha256": "dd4fac0b643c236c2941817bcd096f6c6e0a0b5658a8192fa2e1761fcb3c2428"
+    },
+    {
+      "path": "packages/workbench/src/shell/app-frame.css",
+      "lines": 24,
+      "sha256": "07c35437a4af06179808e2c0be3203075f12272ffa013bf5da49e1a107cc8273"
+    },
+    {
+      "path": "packages/workbench/src/shell/dialog-controls.css",
+      "lines": 25,
+      "sha256": "ad43891608afce37f6c849a8e0ed4e5e91713258dabfc6f28036756df8211323"
+    },
+    {
+      "path": "packages/workbench/src/shell/module-content.css",
+      "lines": 85,
+      "sha256": "2b3274f9c9631151b9c36cc42551a7dd1578db35aa265ef064deeb458ac02631"
+    },
+    {
+      "path": "packages/workbench/src/shell/module-navigation.css",
+      "lines": 117,
+      "sha256": "4f6df779af494922b45580b3947ff7f546b25d72d58fa457725cf6aefab876ee"
+    },
+    {
+      "path": "packages/workbench/src/shell/module-rail.css",
+      "lines": 247,
+      "sha256": "0e029f8aa764ca446b384a8d4acefa47dbccd1d37da5820d8afe75fd71f741e4"
+    },
+    {
+      "path": "packages/workbench/src/shell/navigation-drawer.css",
+      "lines": 54,
+      "sha256": "b3c4fa0b830e07e2ae853b04a171570dd4a4a09fb51337783d8d5f9f16ee9fad"
+    },
+    {
+      "path": "packages/workbench/src/shell/page-surface.css",
+      "lines": 33,
+      "sha256": "87538a5fac85bc844d8f0a5bd0dd750db96e7fac161e105348182259fb8b9865"
+    },
+    {
+      "path": "packages/workbench/src/shell/section-navigation.css",
+      "lines": 34,
+      "sha256": "579436e644d7b51a936fc1ba77ce63be0c87eb16b77251cbd91651681e8463bc"
+    },
+    {
+      "path": "packages/workbench/src/shell/shared-cards.css",
+      "lines": 22,
+      "sha256": "2f9c5484ae45f299c2c5db8857452fe34d33d7eadb3931e3a6e1b2b219947314"
+    },
+    {
+      "path": "packages/workbench/src/shell/shell-bars.css",
+      "lines": 120,
+      "sha256": "34c67555b276bbc2189b56b70d7060fa9edeff9caeab218bc5b88a575da77890"
+    },
+    {
+      "path": "packages/workbench/src/shell/system-resource-pane.css",
+      "lines": 66,
+      "sha256": "8e5aabb21c755c51600bdb0b8773ba22599566d68fa02ef92bec925b3f390297"
+    },
+    {
+      "path": "packages/workbench/src/shell/vault-menu.css",
+      "lines": 54,
+      "sha256": "9e4a3e7f6419dad05849e2d2b31207d8a2a1bf9c72d1368016f3153364836d0c"
+    },
+    {
+      "path": "packages/workbench/src/shell/window-title-bar.css",
+      "lines": 257,
+      "sha256": "ea86d95c922ae7a700e84b056608a5bb0b0f88a6a09004c5126f9faa2cff77e3"
+    },
+    {
+      "path": "packages/workbench/src/shell/workbench-surface.css",
+      "lines": 110,
+      "sha256": "581f2805c69871adceaad62076f665d406fc877d160d8f328b8c7f1dae40a17f"
+    }
+  ],
+  "retiredPaths": [
+    "packages/ui/src/styles/components/backup-actions.css",
+    "packages/ui/src/styles/components/confirmation-description.css",
+    "packages/ui/src/styles/components/module-layout.css",
+    "packages/ui/src/styles/components/session-pane-layout.css",
+    "packages/ui/src/styles/components/vault-import-summary.css",
+    "packages/ui/src/styles/components/vault-open-actions.css",
+    "packages/ui/src/styles/components/vault-resource-picker.css",
+    "packages/ui/src/styles/components/vault-write-notice.css",
+    "packages/ui/src/styles/components/window-center-breakpoints.css",
+    "packages/ui/src/styles/components/window-center.css"
+  ],
+  "duplicatesAt9c14719d1": [
+    {
+      "selector": "packages/ui/src/styles/components/*|@media (max-width: 780px)|.hu-home-content .hu-page-head",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*|@media (max-width: 780px)|.hu-page-head",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*|@media (max-width: 900px)|.hu-page-head",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*||.hu-home-content .hu-page-head",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*||.hu-page-actions",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*||.hu-page-head",
+      "oldCount": 4,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/ui/src/styles/tokens.css||:root",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-card-head",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-card-head h2",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-habit-row",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-home-grid",
+      "oldCount": 3,
+      "retired": "2d6b87e649bc8f33005ee72891552063fa4181af"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-main-body",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-nav-module-description",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-file-list>button small",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-file-list>button strong",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-ownership",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-ownership p",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-system-layout .hu-resource-pane",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@media (max-width: 1080px)|.shell-home-grid",
+      "oldCount": 2,
+      "retired": "2d6b87e649bc8f33005ee72891552063fa4181af"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-property-grid dd",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane",
+      "oldCount": 3,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane .markdown",
+      "oldCount": 3,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane .markdown h1",
+      "oldCount": 3,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane .markdown h2",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@media (max-width: 1050px)|.notes-reading-pane .markdown",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@media (max-width: 620px)|.notes-reading-pane .markdown",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@media (max-width: 900px)|.notes-reading-pane .markdown",
+      "oldCount": 2,
+      "retired": "fc31371d1c299048036a866a276edd4a5411c8c6"
+    }
+  ],
+  "scope": "重复项按历史路径与选择器追溯。断点复验使用真实浏览器与构造 DOM，不能推出每一产品入口都有截图。仅有项目 CSS 实际选择器能使用前缀豁免，不删除第三方运行时的 DOM 类。已删除的样式只涉及备份与旧任务行。",
+  "prefixAudit": {
+    "before": 50,
+    "unnecessary": [
+      "accepted",
+      "amber",
+      "connecting",
+      "cssTransforms",
+      "execution-fault-control",
+      "huhu-drawer-presence",
+      "huhu-live-block-edit",
+      "huhu-live-table",
+      "huhu-live-table-scroll",
+      "huhu-md-semibold",
+      "knowledge-task-detail",
+      "mode-live",
+      "mode-source",
+      "mode-split",
+      "provider-claude",
+      "provider-claude-agent-teams",
+      "provider-codex",
+      "provider-pi",
+      "skipped",
+      "toast",
+      "toggle"
+    ],
+    "retiredWithRules": [
+      "data-backup-actions",
+      "done",
+      "task-item",
+      "task-row",
+      "task-title"
+    ],
+    "after": [
+      "ProseMirror",
+      "added",
+      "animate-spin",
+      "badge-accent",
+      "badge-error",
+      "badge-info",
+      "badge-neutral",
+      "badge-purple",
+      "blue",
+      "brand",
+      "green",
+      "huhu-markdown-reading",
+      "huhu-reading-task",
+      "huhu-toast",
+      "knowledge-container",
+      "markdown",
+      "ok-root",
+      "rail",
+      "removed",
+      "resizing",
+      "row",
+      "tiptap-editor",
+      "violet",
+      "workbench"
+    ],
+    "checkerFixtureSha256": "4998e2ca939cef95bb0c54f50cb5e3a29758e876ef1eafed1636e9b86312244c",
+    "firstLog": "b244bd7f882f744d2ec6d1fd5d57e167ec4b1f10c285de30b403b1f29e393427"
+  }
+}

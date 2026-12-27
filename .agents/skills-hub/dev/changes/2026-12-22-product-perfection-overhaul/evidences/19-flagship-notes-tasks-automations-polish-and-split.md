@@ -89,3 +89,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 部分。大文档、附件与批注 14/14，待办 7/7。自动化首轮 3 过 3 败 1 超时，复验 9 过 1 败 1 超时。保存完成后关闭、历史返回、筛选撤销及任务插件回挂现已定向通过。830360898 单测 49/49，回程实机 6/6。待同版性能与全量。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[编辑器宿主检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-c2dc594a6.json)解决两处 ImportMeta.hot。[终端命令](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)同一版先拒绝、确认无触发无会话，后批准产生新标识、只运行一次，撤销后核对历史。

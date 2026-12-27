@@ -31,3 +31,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实�
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [改名与回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json)通过。带斜线目录遇 MDX 首页返回普通目录，跨模块打开又可能误选大小写相近的相邻目录。[单测反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)。4294ae32e 限定已授权目录和精确首页，歧义不代选，无首页保持目录，任务 3/3、笔记导航 7/7。新双端首页旅程待新构建。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[四个实机场景](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)核对正文和相关资源、改名后重读、返回保草稿、明确缺页的取消与确认创建，包含独立 Web。目录首页及邻近同名的单测见 5156453d2。

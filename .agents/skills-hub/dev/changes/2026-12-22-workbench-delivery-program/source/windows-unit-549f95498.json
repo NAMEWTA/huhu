@@ -1,0 +1,80 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v107-owners",
+      "sha256": "de5c0131968df25ef42d3900e26591db4638624588803003b367de6df3f4df86",
+      "file": "packages/ui/test/access-style-topology.test.ts",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "blob": "0e55d7eacf48aa03af2a0525d0c46a017169ee4c",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v107-structure",
+      "sha256": "dcba3415a17fa2b7682205d89fd6a544be9852a3d343048bfcc05826e64a8815",
+      "file": "packages/ui/test/style-sheet-architecture.test.ts",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "blob": "8b306d8fc3aedbbb3d9a5be1139da335c0b3e5f4",
+      "counts": {
+        "passed": 7
+      }
+    },
+    {
+      "label": "v107-retired",
+      "sha256": "b35cda5e89dc53036878c0f54f1e6d3fb66702f2dc8298b5f315198a532ca17e",
+      "file": "apps/desktop/test/retired-renderer-css.test.ts",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "blob": "12fbd1e73825318bb08fa23149e7eccad42dfbb3",
+      "counts": {
+        "passed": 2
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c107-css",
+      "sha256": "0671506fdec366c084cfd633dff1bfbe6b341aa043367ecb9947204dbeabf5a8",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "command": "node scripts/check-css-classes.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c107-ok",
+      "sha256": "0f4b11e0c41d3ec0baceea300a60c6ce9e076ebebd23e9d9b784fac4b5f8b842",
+      "artifact": "此前 b68c067b7 桌面构建。549f95498 新构建的检查须以其 desk-39 日志为准。",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "command": "pnpm --config.verify-deps-before-run=false check:ok-css",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c107-layer",
+      "sha256": "57b04e237741405fb703481d7131d023e59a9f4d5f01d5f706435d6ed5648a5a",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "command": "node scripts/check-css-layers.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c107-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "command": "node node_modules/oxlint/bin/oxlint packages/ui/test/access-style-topology.test.ts packages/ui/test/style-sheet-architecture.test.ts scripts/check-css-classes.mjs tests/e2e/workflows/tasks-layout.spec.ts tests/e2e/workflows/storage-layout.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c107-size",
+      "sha256": "7c90068b9d8f6c95a550ef24a4057e5e2c69701044ada91aeebd00f3a3527407",
+      "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

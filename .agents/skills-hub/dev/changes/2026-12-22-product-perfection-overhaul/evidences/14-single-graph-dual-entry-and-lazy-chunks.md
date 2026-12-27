@@ -101,3 +101,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `0690ece67` [桌面与 Web 构建](../../2026-12-22-workbench-delivery-program/source/windows-build-0690ece67.json)通过。首屏预算仍未通过，本次启动插桩只对引擎进程，不能代表四路径实取。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[同版构建](../../2026-12-22-workbench-delivery-program/source/windows-build-549f95498.json)首次替换 Web 目录失败，原样复跑两端通过。[隔离桌面七条入口和转场](../../2026-12-22-workbench-delivery-program/source/windows-a14-549f95498.json)记录样式、字体与脚本。恢复首页 CSS 含注入 168230 字节，独立 Web 直达笔记 CSS 476253、JS gzip 1475703，超标。

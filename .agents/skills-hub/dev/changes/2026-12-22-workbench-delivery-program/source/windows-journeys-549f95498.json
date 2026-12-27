@@ -1,0 +1,286 @@
+{
+  "commit": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+  "build": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w107-a16",
+      "stats": {
+        "startTime": "2026-12-27T02:30:47.465Z",
+        "duration": 35877.538,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "6ea64eade4e6ca5c2c978792682cd1c461bd1f139b1d7e70e89ad1f76cc2c555",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/theme-ok-tokens.spec.ts",
+          "specBlob": "d039dd4feada820cb1e0ebaa392550bb3b069c2b",
+          "line": 292,
+          "name": "OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离控件重置",
+          "result": "passed",
+          "ms": 10573,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/css-cascade-ownership.spec.ts",
+          "specBlob": "87d6a653ad5ebaa94084537d3aeaa37207fd4933",
+          "line": 39,
+          "name": "A16 页头、外壳、存储和笔记的样式归属在断点两侧保持一致",
+          "result": "passed",
+          "ms": 687,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-layout.spec.ts",
+          "specBlob": "f111e05098fd997afaa47ff0f2b38a2fe9b68f4d",
+          "line": 49,
+          "name": "四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件",
+          "result": "passed",
+          "ms": 8193,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-layout.spec.ts",
+          "specBlob": "7551b773abe2dfc636e314c9db0969ec3973151e",
+          "line": 101,
+          "name": "接下来、快速收集与完成历史",
+          "result": "passed",
+          "ms": 10036,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ux-motion-foundation.spec.ts",
+          "specBlob": "6a765dbbd3328fc628f9b497efda80d8377beb5a",
+          "line": 164,
+          "name": "UX02 用户开启减动时任务 Toast 保持 80ms 淡变",
+          "result": "passed",
+          "ms": 2927,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w107-b11",
+      "stats": {
+        "startTime": "2026-12-27T02:31:25.000Z",
+        "duration": 39550.577999999994,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "4d82fac7be4389d96026e1f9e758a2ebfac228c4e242eafc826403018df8dc48",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/task-journey.spec.ts",
+          "specBlob": "65f22be553b31792c4654c414269e172bb3b5fab",
+          "line": 2967,
+          "name": "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务",
+          "result": "passed",
+          "ms": 7673,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/task-reference-create.spec.ts",
+          "specBlob": "26269b900b30137edeef9f0adb4f77fac18f49cd",
+          "line": 10,
+          "name": "B11 桌面和独立 Web 从任务正文和相关资源打开同一目录首页，多个首页不代选",
+          "result": "passed",
+          "ms": 11881,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/task-reference-create.spec.ts",
+          "specBlob": "26269b900b30137edeef9f0adb4f77fac18f49cd",
+          "line": 81,
+          "name": "B11 普通明确md引用真缺失经确认新建、取消无写，回任务原正文保留",
+          "result": "passed",
+          "ms": 5267,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/task-web-links-and-reminders.spec.ts",
+          "specBlob": "6ee83e446b57bb1b4e744ec36b1ae17e189db691",
+          "line": 13,
+          "name": "B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整、启停及删除同一提醒",
+          "result": "passed",
+          "ms": 10952,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w107-b07",
+      "stats": {
+        "startTime": "2026-12-27T02:33:30.031Z",
+        "duration": 18895.736,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "c4e2c5dc53275ae0fd6dc2249824a2520c6d16d810e0666bb2d09c2b6906e728",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/journey.spec.ts",
+          "specBlob": "43acfd6508d7a685fc6928bb5a6c6c01cbcb9b46",
+          "line": 300,
+          "name": "A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启后从管理恢复",
+          "result": "passed",
+          "ms": 9494,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/journey.spec.ts",
+          "specBlob": "43acfd6508d7a685fc6928bb5a6c6c01cbcb9b46",
+          "line": 504,
+          "name": "B07 显示规则反选与移动跟随：真实设置保存、取消、暂显、冲突、清空",
+          "result": "failed",
+          "ms": 8290,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w107-b04",
+      "stats": {
+        "startTime": "2026-12-27T02:33:50.642Z",
+        "duration": 128830.553,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "54a180b3d4a71f7aa3cc298f2ac65dc53c70ef35d244d8a089f37405decdff7e",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "d335bad8e04fad40b7d7ad1d66d65e546d2e9117",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "passed",
+          "ms": 63011,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "aa787c5c111ef212df506f678e3a6f6b80635d04",
+          "line": 267,
+          "name": "B03 部分暂存与普通重新暂存后刷新同一路径的已核对差异",
+          "result": "passed",
+          "ms": 7970,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "aa787c5c111ef212df506f678e3a6f6b80635d04",
+          "line": 312,
+          "name": "B04 只推送已提交内容与原按范围同步入口区分",
+          "result": "passed",
+          "ms": 15384,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "aa787c5c111ef212df506f678e3a6f6b80635d04",
+          "line": 511,
+          "name": "B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并仅提交重新确认的内容",
+          "result": "passed",
+          "ms": 18146,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "specBlob": "aa787c5c111ef212df506f678e3a6f6b80635d04",
+          "line": 674,
+          "name": "U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快速返回均不改引用、索引或工作树",
+          "result": "passed",
+          "ms": 22841,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w107-assets",
+      "stats": {
+        "startTime": "2026-12-27T02:36:01.581Z",
+        "duration": 13451.207,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "2c573c05c8c6af29741c83bd3bf80fbdb7bef714ab3a2078dedd1c2030c9b9b8",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/home-route-style-first-use.spec.ts",
+          "specBlob": "38d402873e312f9e4dd59629055b60dd56a03372",
+          "line": 54,
+          "name": "A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体",
+          "result": "passed",
+          "ms": 11467,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w107-graph",
+      "stats": {
+        "startTime": "2026-12-27T02:36:16.665Z",
+        "duration": 15130.499,
+        "expected": 1,
+        "skipped": 1,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "eb65958cce16037b0a7da7870f4f8622e0bb7e6a7fee968a65ee50c83e0d1bd9",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 86,
+          "name": "B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏焦点回退",
+          "result": "passed",
+          "ms": 14256,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 88,
+          "name": "B01 真实项目图 10000 条逐页原始拓扑、深页命中及窄屏回返",
+          "result": "skipped",
+          "ms": 0,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w108-b07",
+      "stats": {
+        "startTime": "2026-12-27T02:36:49.465Z",
+        "duration": 8428.932,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "8b510380ead888f1242e19e6e89afa9334e8c0f865e7434f6dd4fb45e99676be",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/journey.spec.ts",
+          "specBlob": "43acfd6508d7a685fc6928bb5a6c6c01cbcb9b46",
+          "line": 504,
+          "name": "B07 显示规则反选与移动跟随：真实设置保存、取消、暂显、冲突、清空",
+          "result": "failed",
+          "ms": 7548,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

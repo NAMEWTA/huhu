@@ -63,3 +63,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
 
 [样式检查](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json) A/B/C 均 0，1762 类、50 历史豁免，250 份 CSS 有 1 项分层例外，33 项归属，现存及登记重复均 0。需逐条追溯原清单。[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c516846b8.json) Web 健康页 1920×360 在 Home 后仍距顶部 201px，可滚 565px。原断言在 PageDown 首次非零时即发 Home。[原限复跑](../../2026-12-22-workbench-delivery-program/source/windows-outer-scroll-f6c15c09b.json)通过。c00dbd3db 逐键等原生 scrollend，检查最终偏移与焦点，未强制滚动或放宽超时。[复跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6c15c09b.json)使用 c516846b8 构建与 f6c15c09b 测试，两端设置和健康页由 1920×1080 经矮窗、窄屏再恢复，两轮各 16/16，外缘偏差限 1px。每轮 8 个可滚动场景均下移后回到 0。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[逐项核对](../../2026-12-22-workbench-delivery-program/source/windows-css-audit-549f95498.json)确认历史 27 项移除位置与拆分路径。[清理前](../../2026-12-22-workbench-delivery-program/source/windows-journeys-87ba06ff3.json)实际备份出入和完成任务使用现行样式。清理后 [17 项与前缀、层次](../../2026-12-22-workbench-delivery-program/source/windows-unit-549f95498.json)通过，1757 类、24 项使用中的豁免。[清理后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)样式 5/5 含 OK 编辑器和减动 Toast。断点构造 DOM 核对与实际工作台分别计，仍需逐项确认所有历史候选的实际使用。

@@ -55,3 +55,7 @@
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [图谱和窄屏复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)含 390px 工作区起步、切父与双设备。[跨页](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)含 1001 与 10000 规模。仍需分离 HEAD、浅克隆、换库和重连实机。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[1001 条跨页和窄屏](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)通过，万条默认跳过。[显式开启 HUHU_GRAPH_PERF=1](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)通过万条图谱逐页、命中和回返。浅克隆分离 HEAD 缺父与 Esc 回焦通过。

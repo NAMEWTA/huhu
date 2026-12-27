@@ -1,0 +1,100 @@
+{
+  "commit": "07d5913e7d63befb55274d0c4f8d6895f2872c01",
+  "build": "549f954981b602485bf6a2eb809e17f48d4ab8d2",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w109-a19",
+      "stats": {
+        "startTime": "2026-12-27T02:38:00.973Z",
+        "duration": 22855.351,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "17b2fb00681403b691018f28b9bb257d097f5044bde960cc87da623743a7adba",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "2cd0f39b32db8c9248d81108d21e8d81eb6b2af0",
+          "line": 443,
+          "name": "固定终端计划在桌面批准后只启动一次，撤销后保留原回执",
+          "result": "passed",
+          "ms": 5482,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w109-a20",
+      "stats": {
+        "startTime": "2026-12-27T02:38:26.165Z",
+        "duration": 13814.814,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "0f5faf3be5e9399d246512eb3dae9ed2ed584880a9eec4a3ba4da45040b15301",
+      "cases": [
+        {
+          "spec": "tests/e2e/ssh/trust.spec.ts",
+          "specBlob": "ada9d1c9e98005a497b29d4a22f28aefd9ed94b8",
+          "line": 83,
+          "name": "A20 两台回环主机的 SFTP 书签隔离，切换会话和重开资料库后仍定位原目录",
+          "result": "passed",
+          "ms": 12563,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w109-graph",
+      "stats": {
+        "startTime": "2026-12-27T02:38:41.656Z",
+        "duration": 10293.586000000001,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "7cbe49441e36049937eb3772b84377be71caf976cb32401f5cae16b8853713ec",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-edges.spec.ts",
+          "specBlob": "01f650d0d43952be77eed9981b2739bbb6b4cfcc",
+          "line": 106,
+          "name": "B01–03 浅克隆分离 HEAD 保留缺父提示，换文件不回闪且保留暂存和工作区",
+          "result": "passed",
+          "ms": 9316,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w109-deep",
+      "stats": {
+        "startTime": "2026-12-27T02:38:53.890Z",
+        "duration": 65785.897,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "f3eca33f748b6ab530b946adf0dc9c7ca912e6f764ca3632f92011e6bc8699a2",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 88,
+          "name": "B01 真实项目图 10000 条逐页原始拓扑、深页命中及窄屏回返",
+          "result": "passed",
+          "ms": 64835,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

@@ -38,3 +38,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [提醒 33/33](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)。写权或列表权变化时忽略已受理请求导致草稿未结算，新增反例原为 1 过 5 败。88c520f4a 保留当前任务与引擎的请求归属，已成功的草稿清空，列表可用后回读。未知仍以原意图核对，切库不回填。[真实桌面与独立 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) B11/B12 通过，含同一计划改期冲突、保留输入、写次数及重新读回。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[提醒回程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-87ba06ff3.json) 4/4。窄屏空态、长列表、日期嵌套和 Esc 回焦、保存及重开，跨 19 点、午夜与重复时间。配合 b68c067b7 撤权、冲突、断线等 33 项及[独立 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)同计划回读。

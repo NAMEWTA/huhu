@@ -56,3 +56,7 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [大树与规则](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json)对应当时的一万项两百行。外部目录删除传入授权的实际类型，但旧实现只找带尾斜线的目录写法，导致 /out 仍生效且版本未变。移除首行还会使后行字面 BOM 变成文件头。[三个反例与复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)。e4ce76f75 区分文件、链接和目录，保留否定、同前缀、通配和字面行首。纯函数 4/4，服务层筛选 5/5，另 45 项未选。
+
+## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
+
+[首次与重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)均在 journey.spec.ts 第 592 行失败。树已显示 B07-renamed.TMP，偏好仍为 /B07-case.TMP。需同时确认物理改名、规则、隐藏和恢复。
