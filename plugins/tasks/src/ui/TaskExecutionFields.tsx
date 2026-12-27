@@ -60,6 +60,7 @@ export function useTaskExecutionSetup({
     { enabled: agentFields && desktop && isTemporary },
   );
   const [choosing, setChoosing] = useState(false);
+  const [timeSegmentFocused, setTimeSegmentFocused] = useState(false);
   const [pickerError, setPickerError] = useState("");
   const pickerGeneration = useRef(0);
   useLayoutEffect(
@@ -133,6 +134,10 @@ export function useTaskExecutionSetup({
     isTemporary,
     temporary,
     choosing,
+    // React Aria emits every valid prefix of a replacement year. Keep the live draft for
+    // explicit saves, but defer autosave across segments. Clear refocuses the first segment.
+    editingTime: agentFields && timeSegmentFocused && draft.availableAt !== null,
+    setTimeSegmentFocused,
     pickerError,
     directoryIssue,
     missingSpace,
@@ -343,7 +348,16 @@ export function TaskExecutionFields({
           ) : null}
         </div>
       </div>
-      <div className="tasks-execution-pair">
+      <div
+        className="tasks-execution-pair"
+        onFocus={({ currentTarget, target }) =>
+          setup.setTimeSegmentFocused(currentTarget.contains(target) && target.hasAttribute("data-segment"))
+        }
+        onBlur={({ currentTarget, relatedTarget }) => {
+          if (!(relatedTarget instanceof Element && currentTarget.contains(relatedTarget)))
+            setup.setTimeSegmentFocused(false);
+        }}
+      >
         {draft.spaceId && !directoryIssue ? (
           <TaskExecutionTargetField
             field={targetId}

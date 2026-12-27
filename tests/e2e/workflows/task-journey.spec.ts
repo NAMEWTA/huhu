@@ -1,7 +1,7 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
-import { calendarTrigger, chooseLaterOccurrence, fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, chooseLaterOccurrence, expectDate, fillDate } from "../helpers/date-fields.js";
 import {
   _electron as electron,
   chromium,
@@ -971,6 +971,8 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
     await expect(editor.getByRole("alert")).toContainText("此时区没有这个时间");
     expect(await call("tasks.read", { id: task.id })).toMatchObject({ availableAt: null });
     await fillDate(availableAt, "2026-11-01T01:30");
+    await expectDate(availableAt, "2026-11-01T01:30");
+    expect(await call("tasks.read", { id: task.id })).toMatchObject({ availableAt: null });
     await calendarTrigger(availableAt).click();
     const calendar = page.getByRole("dialog", { name: "选择最早派遣时间" });
     await chooseLaterOccurrence(calendar);

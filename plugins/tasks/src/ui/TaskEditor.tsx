@@ -343,8 +343,8 @@ export function TaskEditor({
     else if (savingRef.current) queued.current = true;
   });
   useLayoutEffect(() => {
-    commitSelection();
-  }, [selectionTicket, writer]);
+    if (!execution.editingTime && !unresolved) commitSelection();
+  }, [selectionTicket, writer, execution.editingTime, unresolved]);
   // Keep the registration stable across renders, but sample the live bridge and pending tag.
   const revision = () => {
     const body = editorValue();

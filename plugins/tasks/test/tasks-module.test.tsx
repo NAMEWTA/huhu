@@ -2613,6 +2613,87 @@ test("中文组合期间离焦仅在结束后保存一次，旧回执不覆盖�
   expect(get("task-save-state").textContent).toBe("已保存");
 });
 
+function dispatchTask(availableAt: string | null) {
+  const task = makeTask("dispatch", {
+    type: "agent",
+    execution: { spaceId: "space", provider: "codex", model: null, effort: null, fast: false },
+    availableAt,
+    due: "2099-12-01",
+  });
+  fixture.targets["tasks.dispatch.summaries"] = [
+    {
+      taskId: task.id,
+      inputRevision: task.inputRevision,
+      inputHash: task.inputHash,
+      state: "unsubmitted",
+      occupied: false,
+      occupiedByOtherInput: false,
+    },
+  ];
+  return task;
+}
+
+async function typeDispatchTime(parts: Record<string, string>) {
+  for (const [part, digits] of Object.entries(parts)) {
+    const segment = get("task-available-at").querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
+    await act(() => segment.focus());
+    for (const data of digits)
+      await act(() =>
+        segment.dispatchEvent(
+          new InputEvent("beforeinput", { data, inputType: "insertText", bubbles: true, cancelable: true }),
+        ),
+      );
+  }
+}
+
+test("最早派遣时间从夏令时缺口逐段改成重复时刻，只提交选定的较晚时刻", async () => {
+  fixture.zone = { ...fixture.zone, zone: "America/New_York", lastKnownZone: "America/New_York" };
+  const task = dispatchTask(null);
+  const availableAt = "2026-11-01T06:30:00.000Z";
+  fixture.tasks = [task];
+  fixture.engine.call.mockResolvedValueOnce({ ...task, availableAt, version: "v2" });
+  render();
+  await click(get("task-open"));
+  await typeDispatchTime({ year: "2026", month: "03", day: "08", hour: "02", minute: "30" });
+  await act(() => get("detail-title").focus());
+  expect(get("task-available-at").textContent).toContain("此时区没有这个时间");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await typeDispatchTime({ year: "2026", month: "11", day: "01", hour: "01", minute: "30" });
+  const trigger = button("选择最早派遣时间");
+  await act(() => trigger.focus());
+  await click(trigger);
+  expect(get("task-save-state").textContent).toBe("待处理");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await click(document.querySelector<HTMLElement>('.hu-date-occurrences input[value="later"]')!.closest("label")!);
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.update",
+    expect.objectContaining({ id: task.id, patch: { availableAt } }),
+    expect.objectContaining({ write: true }),
+  );
+  expect(get("task-save-state").textContent).toBe("已保存");
+});
+
+test.each(["移出分段", "直接切换任务"])("最早派遣时间逐段改写后%s只提交完整值", async (finish) => {
+  const task = dispatchTask("2026-11-01T01:30:00.000Z");
+  const availableAt = "2027-11-02T01:30:00.000Z";
+  fixture.tasks = [task, makeTask("next")];
+  fixture.engine.call.mockResolvedValueOnce({ ...task, availableAt, version: "v2" });
+  render();
+  await act(async () => requestOpenTask(task.id));
+  await typeDispatchTime({ year: "2027", day: "02" });
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  if (finish === "移出分段") await act(async () => get("detail-title").focus());
+  else {
+    await act(async () => requestOpenTask("next"));
+    expect(get("task-detail").dataset["detailTaskId"]).toBe("next");
+  }
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.update",
+    expect.objectContaining({ id: task.id, patch: { availableAt } }),
+    expect.objectContaining({ write: true }),
+  );
+});
+
 test("详情不展示排序值，差量保存只提交修改的正文", async () => {
   const original = makeTask("plan", { order: 41, editHash: "base", body: "待办正文" });
   fixture.tasks = [original];
