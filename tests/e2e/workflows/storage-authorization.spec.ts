@@ -204,6 +204,10 @@ test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者�
     const invoke = webCaller(web, access.origin);
     const index = () =>
       call<{ indexing: boolean; indexGeneration: string }>(page, "vault.info", { includeVersions: true });
+    const guest = await storagePage(web);
+    await guest.getByRole("tab", { name: "索引与恢复" }).click();
+    await expect(guest.getByTestId("storage-reindex")).toBeDisabled();
+    await expect(guest.getByTestId("storage-index-clear")).toBeDisabled();
     const before = await index();
     expect(before.indexing).toBe(false);
     await rebuild.click();
@@ -211,11 +215,10 @@ test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者�
     await expect
       .poll(async () => (await call<{ indexing: boolean }>(page, "vault.info", { view: "metadata" })).indexing)
       .toBe(true);
-    const guest = await storagePage(web);
-    await guest.getByRole("tab", { name: "索引与恢复" }).click();
-    const denied = guest.getByTestId("storage-reindex-cancel");
-    await expect(denied).toBeVisible();
-    await expect(denied).toBeDisabled();
+    // Verify the same running job through the guest session too. A control may
+    // be absent until that view receives new data; absence alone proves no denial.
+    expect(await call(web, "vault.info", { view: "metadata" })).toMatchObject({ indexing: true });
+    await expect(guest.getByTestId("storage-reindex-cancel").and(web.locator(":enabled"))).toHaveCount(0);
     const active = await index();
     expect(active.indexing).toBe(true);
     expect(active.indexGeneration).toBeTruthy();

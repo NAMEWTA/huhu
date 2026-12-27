@@ -141,7 +141,9 @@ test("B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整�
       });
       await web.reload();
       await engineReady(web);
-      await openTask();
+      // The URL restores the open task. The list behind the narrow detail pane is inert.
+      await expect(detail).toBeVisible();
+      await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
       await trigger.click();
       const row = panel.locator("[data-plan-id]");
       await expect(row).toHaveCount(1);
