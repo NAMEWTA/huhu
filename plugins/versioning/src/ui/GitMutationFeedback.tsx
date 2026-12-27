@@ -126,7 +126,7 @@ export function GitCommitDialog({ state }: { state: State }) {
             <dd>{confirmation.expected.symbolicRef}</dd>
             <dt>HEAD</dt>
             <dd>
-              <code>{confirmation.expected.head}</code>
+              <code>{confirmation.expected.head ?? "尚无提交"}</code>
             </dd>
             <dt>暂存版本</dt>
             <dd>

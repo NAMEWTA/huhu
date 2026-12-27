@@ -239,10 +239,9 @@ export async function commitWorkbenchIndex(
 ): Promise<string> {
   if (!message.trim()) throw errors.invalidInput("提交说明不能为空");
   if (
-    !expected.head ||
     !expected.symbolicRef?.startsWith("refs/heads/") ||
     !expected.index ||
-    !hex.test(expected.head) ||
+    (expected.head !== null && !hex.test(expected.head)) ||
     !chosen.length ||
     chosen.length > 10000
   )
@@ -271,8 +270,11 @@ export async function commitWorkbenchIndex(
   const commitArgs = ["-c", "user.name=" + identity.name, "-c", "user.email=" + identity.email];
   const settings = await effectiveCommitSettings(git, commitArgs, signal);
   const format = line((await git.run(["rev-parse", "--show-object-format"], gitSignal(signal))).stdout);
-  if ((format !== "sha1" && format !== "sha256") || expected.head.length !== (format === "sha1" ? 40 : 64))
-    throw supported();
+  if (format !== "sha1" && format !== "sha256") throw supported();
+  const oidLength = format === "sha1" ? 40 : 64;
+  if (expected.head !== null && expected.head.length !== oidLength) throw supported();
+  // The all-zero old value requires the locked branch to still be absent.
+  const oldOid = expected.head ?? "0".repeat(oidLength);
   const lockPath = layout.indexPath + ".lock";
   const lock = await open(lockPath, "wx", 0o600).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "EEXIST") throw changed();
@@ -302,7 +304,7 @@ export async function commitWorkbenchIndex(
         (await effectiveCommitSettings(git, commitArgs, signal)) !== settings
       )
         throw changed();
-      if (!equalPaths(await verifiedPaths(git, expected.head!, signal), approved)) throw changed();
+      if (!equalPaths(await verifiedPaths(git, expected.head, signal), approved)) throw changed();
     };
     await readback();
     directory = await mkdtemp(path.join(layout.gitdirPath, "huhu-commit-"));
@@ -334,7 +336,7 @@ export async function commitWorkbenchIndex(
       throw changed();
     const privateObjects = path.join(privateMetadata, "objects");
     if (!folderIdentity(privateObjects)) throw changed();
-    await privateGit.run(["update-ref", "HEAD", expected.head], gitSignal(signal));
+    if (expected.head !== null) await privateGit.run(["update-ref", "HEAD", expected.head], gitSignal(signal));
     const candidateIndex = path.join(privateMetadata, "index");
     await copyFile(layout.indexPath, candidateIndex, constants.COPYFILE_EXCL);
     if ((await workbenchIndexDigest(candidateIndex, signal)) !== expected.index) throw changed();
@@ -362,11 +364,11 @@ export async function commitWorkbenchIndex(
     if (!hex.test(tree)) throw changed();
     await privateGit.run([...args, "commit", "--quiet", "-F", "-"], { input: message, ...gitSignal(signal) });
     const id = line((await privateGit.run(["rev-parse", "HEAD"], gitSignal(signal))).stdout);
-    if (!hex.test(id) || id.length !== expected.head.length || id === expected.head) throw changed();
+    if (!hex.test(id) || id.length !== oidLength || id === oldOid) throw changed();
     if (line((await privateGit.run(["rev-parse", "HEAD^{tree}"], gitSignal(signal))).stdout) !== tree) throw changed();
     if (
       line((await privateGit.run(["rev-list", "--parents", "-n", "1", id], gitSignal(signal))).stdout) !==
-      id + " " + expected.head
+      (expected.head === null ? id : id + " " + expected.head)
     )
       throw changed();
     const label = line(
@@ -384,7 +386,7 @@ export async function commitWorkbenchIndex(
     const expectedRef = path.join(layout.commonPath, expected.symbolicRef + ".lock");
     await publishPreparedHead(
       root,
-      expected.head,
+      oldOid,
       id,
       label,
       privateObjects,
@@ -467,7 +469,7 @@ export async function commitWorkbenchIndex(
   try {
     if (directory) {
       if (!directoryId) throw changed();
-      removeCandidate(directory, directoryId, branch, expected.head.length);
+      removeCandidate(directory, directoryId, branch, oidLength);
     }
   } catch {
     cleanupFailed = true;

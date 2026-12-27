@@ -1,4 +1,4 @@
-import type { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
+import { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
 import type { GitStatus } from "./versioning-location.js";
 
 type GitFile = GitStatus["files"][number];
@@ -21,12 +21,9 @@ export function approvedCommitStatus(status: GitStatus | undefined): CommitAppro
   if (
     !status?.isRepo ||
     !expected?.index ||
-    !expected.head ||
+    !WorkbenchRepositoryBaseline.safeParse(expected).success ||
     !status.branch ||
     expected.symbolicRef !== "refs/heads/" + status.branch ||
-    !/^[0-9a-f]{64}$/u.test(expected.id) ||
-    !/^[0-9a-f]{64}$/u.test(expected.index) ||
-    !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(expected.head) ||
     status.files.some(isUnmerged)
   )
     return null;

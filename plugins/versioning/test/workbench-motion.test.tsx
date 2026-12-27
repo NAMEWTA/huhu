@@ -850,6 +850,55 @@ test("已核对的提交收到版本冲突时，仍在退场动画中的原窗�
   }
 });
 
+test("首次提交只接受明确的空 HEAD 与已核对的分支和暂存内容，确认后按原意图提交一次", async () => {
+  const { expected: original } = commitApprovedFixture();
+  const expected = { ...original, head: null };
+  const status = {
+    isRepo: true,
+    branch: "main",
+    files: [{ path: "历史笔记.md", index: "A", worktree: " " }],
+    workbenchRepository: expected,
+  };
+  data.set("git.status", status);
+  await mount("git/staged");
+  await fill(commitMessage(), "第一次提交");
+  for (const invalid of [
+    { head: undefined },
+    { head: "" },
+    { symbolicRef: null },
+    { symbolicRef: "refs/heads/other" },
+    { index: null },
+  ]) {
+    data.set("git.status", { ...status, workbenchRepository: { ...expected, ...invalid } });
+    await mount("git/staged");
+    expect(button("提交").disabled).toBe(true);
+  }
+  data.set("git.status", status);
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(false);
+  await clickButton(button("提交"));
+  expect(dialog().querySelector('[data-testid="git-commit-pin"]')?.textContent).toContain("尚无提交");
+  expect(dialog().textContent).toContain("历史笔记.md");
+  expect(call).not.toHaveBeenCalled();
+  call.mockResolvedValueOnce({ ...approvedCommitResponse, subject: "第一次提交" });
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: [],
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id },
+    });
+  });
+  await clickButton(button("确认提交", dialog()));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    commitLookup.capability,
+    { message: "第一次提交", paths: ["历史笔记.md"], expected },
+    { write: true, intentKey: commitLookup.intentKey },
+  );
+  expect(readOperation).not.toHaveBeenCalled();
+  expect(commitNotice()).toContain("已创建提交");
+  expect(commitMessage().value).toBe("");
+});
+
 test("整组提交展示并传递已核对的原生路径、HEAD/index、原意图，成功只刷新一次真实结果", async () => {
   const { expected, status } = commitApprovedFixture();
   await mount("git/staged");

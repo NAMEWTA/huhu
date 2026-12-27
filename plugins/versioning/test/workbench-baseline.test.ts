@@ -316,6 +316,55 @@ test("未出生分支只取消批准的新文件暂存，不删工作副本或�
   expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-unstage-"))).toEqual([]);
 }, 60_000);
 
+test.each(["sha1", "sha256"] as const)(
+  "首次批准提交在原生锁内创建 %s 根提交，只写入已核对的暂存内容",
+  async (format) => {
+    vi.stubEnv("GIT_DEFAULT_HASH", format);
+    const f = fixture();
+    f.write("暂存正文\n");
+    f.git("add", "--", "笔记.md");
+    f.write("继续编辑\n");
+    const repo = new VaultGit(f.root);
+    const { branch, workbenchRepository } = await repo.workbenchStatus();
+    const expected = workbenchRepository!;
+    expect(branch).toBe("main");
+    expect(expected).toMatchObject({ head: null, symbolicRef: "refs/heads/main", index: f.digest() });
+    const check = vi.fn(() => {
+      for (const lock of ["index.lock", "HEAD.lock", "refs/heads/main.lock"])
+        expect(existsSync(path.join(f.root, ".git", lock))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "refs/heads/main"))).toBe(false);
+    });
+    const committed = await repo.commitApproved("第一次提交", ["笔记.md"], expected, check);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(committed.subject).toBe("第一次提交");
+    expect(committed.id).toHaveLength(format === "sha1" ? 40 : 64);
+    expect(f.git("rev-list", "--parents", "HEAD")).toBe(committed.id);
+    expect(f.git("show", "HEAD:笔记.md")).toBe("暂存正文");
+    expect(readFileSync(f.file, "utf8")).toBe("继续编辑\n");
+    expect(await repo.workbenchBaseline()).toEqual({ ...expected, head: committed.id });
+    expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-commit-"))).toEqual([]);
+  },
+  60_000,
+);
+
+test("首次批准提交拒绝切换到另一空分支或已被创建的分支", async () => {
+  const f = fixture();
+  f.write("第一次暂存\n");
+  f.git("add", "--", "笔记.md");
+  const otherCommit = f.git("commit-tree", f.git("write-tree"), "-m", "并发提交");
+  const repo = new VaultGit(f.root);
+  const expected = await repo.workbenchBaseline();
+  const check = vi.fn();
+  const submit = () => repo.commitApproved("旧批准", ["笔记.md"], expected, check);
+  f.git("symbolic-ref", "HEAD", "refs/heads/other");
+  await expect(submit()).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  f.git("symbolic-ref", "HEAD", "refs/heads/main");
+  f.git("update-ref", "HEAD", otherCommit);
+  await expect(submit()).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(check).not.toHaveBeenCalled();
+  expect(await repo.workbenchBaseline()).toEqual({ ...expected, head: otherCommit });
+}, 60_000);
+
 const approvedCommitFixture = () => {
   const f = fixture();
   const other = path.join(f.root, "保留.md");

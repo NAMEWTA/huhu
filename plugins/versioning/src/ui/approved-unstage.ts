@@ -73,8 +73,9 @@ function confirmed(target: Target, value: unknown): Target | null {
     "id" in value &&
     typeof value.id === "string" &&
     /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(value.id) &&
-    value.id.length === target.expected?.head?.length &&
-    value.id !== target.expected?.head &&
+    target.expected &&
+    (target.expected.head === null || value.id.length === target.expected.head.length) &&
+    value.id !== (target.expected.head ?? "0".repeat(value.id.length)) &&
     "short" in value &&
     value.short === value.id.slice(0, 7) &&
     "author" in value &&

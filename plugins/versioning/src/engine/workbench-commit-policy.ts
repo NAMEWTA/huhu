@@ -156,15 +156,15 @@ export async function effectiveCommitSettings(git: GitRunner, args: string[], si
   return JSON.stringify([...settings].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-export async function verifiedPaths(git: GitRunner, expectedHead: string, signal?: AbortSignal) {
-  const staged = paths(
-    (
-      await git.run(
-        ["diff", "--cached", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", expectedHead, "--"],
-        gitSignal(signal),
-      )
-    ).stdout,
-  );
+export async function verifiedPaths(git: GitRunner, expectedHead: string | null, signal?: AbortSignal) {
+  // On an unborn branch Git compares the index to the empty tree when no revision is given.
+  const base = expectedHead === null ? [] : [expectedHead];
+  const diff = (mode: "--name-only" | "--raw") =>
+    git.run(
+      ["diff", "--cached", mode, "--no-renames", "--no-ext-diff", "--no-textconv", "-z", ...base, "--"],
+      gitSignal(signal),
+    );
+  const staged = paths((await diff("--name-only")).stdout);
   if (
     !staged.length ||
     staged.length > 10000 ||
@@ -187,20 +187,14 @@ export async function verifiedPaths(git: GitRunner, expectedHead: string, signal
       throw supported();
   }
   // Reject even a staged deletion of an unsupported mode such as a gitlink.
-  const raw = (
-    await git.run(
-      ["diff", "--cached", "--raw", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", expectedHead, "--"],
-      gitSignal(signal),
-    )
-  ).stdout
-    .split("\0")
-    .filter(Boolean);
+  const raw = (await diff("--raw")).stdout.split("\0").filter(Boolean);
   if (raw.length !== staged.length * 2) throw supported();
   for (let i = 0; i < raw.length; i += 2) {
     const [oldMode, newMode] = raw[i]!.split(" ");
     if (
       !oldMode ||
       !newMode ||
+      (expectedHead === null && oldMode !== ":000000") ||
       ![":100644", ":100755", ":000000"].includes(oldMode) ||
       !["100644", "100755", "000000"].includes(newMode) ||
       !staged.includes(raw[i + 1]!)
