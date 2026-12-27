@@ -37,7 +37,9 @@ test("B14 关闭前备份开关在两次独立进程重开后控制切库确认"
   };
   try {
     await open();
-    await verify(false);
+    // A fresh Vault has effective defaults before the first settings file exists.
+    await expect(prompt()).toHaveAttribute("aria-checked", "false");
+    expect((await call<Settings>(page, "settings.get", {})).storage.promptBackupBeforeClose).toBe(false);
     for (const enabled of [true, false]) {
       await prompt().click();
       await verify(enabled);
