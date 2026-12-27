@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { deviceVaultInstance } from "./device-vault-instance.js";
 import { lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -58,6 +59,15 @@ export function createModuleCredentialHost(
 ): ModuleCredentialHost {
   const device = userData && path.isAbsolute(userData) ? deviceState(vault, userData) : undefined;
   return device ? { protection, ...device } : { protection };
+}
+
+/** A dispatch key controls a live process. It is never a portable login. */
+export function homecliDispatchRoots(vault: Vault, host: ModuleCredentialHost) {
+  const base = host.localRoot ? path.dirname(host.localRoot) : vault.runtimeDir;
+  // Without a stable directory identity there is no proof that an old run belongs to this copy.
+  const instance = host.localVaultInstanceId ?? deviceVaultInstance(vault.root, vault.id) ?? randomUUID();
+  const directory = (provider: string) => path.join(base, "homecli", provider + "-dispatch", instance);
+  return { codex: directory("codex"), claude: directory("claude"), pi: directory("pi"), agy: directory("agy") };
 }
 
 function deviceState(vault: Vault, userData: string): DeviceState | undefined {

@@ -147,34 +147,22 @@ export function apply(
   registerWorkspaceWorktrees(api, spaces, refreshExternalOwnership);
   registerWorkbenchChanges(api, spaces);
   const settingsStore = new AgentSettingsStore(path.join(api.vault.stateDir, "homecli", "agents.json"));
-  const detector = new AgentDetector({ settings: () => settingsStore.get() });
+  const settings = () => settingsStore.get();
+  const detector = new AgentDetector({ settings });
   detector.snapshot();
-  const dispatchOptions = resolveCodexOptions(
-    opts.codexDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "codex-dispatch") },
-    () => detector.locate("codex", settingsStore.get())?.path,
-  );
-  const codex = new CodexDispatch(dispatchOptions, () => settingsStore.get());
+  const mid = machineId();
+  const local = (agent: AgentId) => ({
+    root: path.join(api.vault.stateDir, "runtime", mid, "homecli", agent + "-dispatch"),
+  });
+  const locate = (agent: AgentId) => () => detector.locate(agent, settings())?.path;
+  const dispatchOptions = resolveCodexOptions(opts.codexDispatch ?? local("codex"), locate("codex"));
+  const codex = new CodexDispatch(dispatchOptions, settings);
   const claude = new ClaudeDispatch(
-    resolveClaudeOptions(
-      opts.claudeDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "claude-dispatch") },
-      () => detector.locate("claude", settingsStore.get())?.path,
-    ),
-    () => settingsStore.get(),
+    resolveClaudeOptions(opts.claudeDispatch ?? local("claude"), locate("claude")),
+    settings,
   );
-  const pi = new PiDispatch(
-    resolvePiOptions(
-      opts.piDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "pi-dispatch") },
-      () => detector.locate("pi", settingsStore.get())?.path,
-    ),
-    () => settingsStore.get(),
-  );
-  const agy = new AgyDispatch(
-    resolveAgyOptions(
-      opts.agyDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "agy-dispatch") },
-      () => detector.locate("agy", settingsStore.get())?.path,
-    ),
-    () => settingsStore.get(),
-  );
+  const pi = new PiDispatch(resolvePiOptions(opts.piDispatch ?? local("pi"), locate("pi")), settings);
+  const agy = new AgyDispatch(resolveAgyOptions(opts.agyDispatch ?? local("agy"), locate("agy")), settings);
   const injected = new Set((opts.controlledProviders ?? []).map((driver) => driver.provider));
   const defaults = [codex, claude, pi, agy].filter((driver) => !injected.has(driver.provider));
   const drivers = registerControlledProviders([...defaults, ...(opts.controlledProviders ?? [])]);
@@ -210,7 +198,6 @@ export function apply(
     }
     return resolved;
   };
-  const mid = machineId();
   const vaultId = api.vault.vaultId;
   const lifetime = new AbortController();
   const dispatchStore = new AgentDispatchStore(api.vault.stateDir, api.vault.files, { vaultId, machineId: mid });
