@@ -169,6 +169,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
     await expect.poll(() => readFileSync(path.join(vault, rel), "utf8")).toContain("尚未保存的人工草稿");
     const saved = await call<{ text: string }>(page, "notes.read", { path: rel });
     expect(saved.text).toContain(manifest!);
+    expect(saved.text).toContain("铜湾已经关闭。");
     expect(saved.text).toContain("尚未保存的人工草稿");
   } finally {
     await desktop.close();

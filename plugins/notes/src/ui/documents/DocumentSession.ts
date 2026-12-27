@@ -1,4 +1,3 @@
-import type { WikiDraft } from "./WikiDraft.js";
 import { SessionWriter } from "./SessionWriter.js";
 import type { SetTextOrigin } from "@huhu/contracts";
 import {
@@ -28,11 +27,6 @@ export { detectTextFormat, documentKindOf } from "./session-model.js";
  */
 export class DocumentSession extends SessionWriter {
   private readonly wikiPage: boolean;
-  private wikiDraft?: WikiDraft;
-
-  get wiki() {
-    return this.wikiDraft;
-  }
 
   constructor(options: SessionOptions & { wikiPage?: boolean }) {
     super(options);
@@ -90,8 +84,8 @@ export class DocumentSession extends SessionWriter {
           this.wikiPage && !this.wiki ? import("./WikiDraft.js") : undefined,
         ]);
         file = read;
-        draft = local;
         if (policy && canAdopt()) this.wikiDraft ??= new policy.WikiDraft();
+        draft = local && this.wiki?.samePage(file.text, local.text) === false ? null : local;
         if (!canAdopt()) return false;
         if (expectedRevision !== undefined || (!discardEdits && this.loaded && file.text !== this.text)) {
           if (reason === "external" && this.deferExternalCheckWhileComposing(generation, seq)) return false;
@@ -597,9 +591,10 @@ export class DocumentSession extends SessionWriter {
             )
               return;
             // A later successful poll can settle an outstanding read of this exact baseline.
-            if (check && check.seq === this.externalCheckSeq && this.matchesSavedFile(f)) {
+            if (check && check.seq === this.externalCheckSeq) {
               this.externalCheckSeq++;
-              this.wiki?.finish();
+              if (this.matchesSavedFile(f)) this.wiki?.finish();
+              else this.markExternalConflict();
             } else if (f.version !== this.version && f.text !== this.text) this.markExternalConflict();
           })
           .catch(() => undefined);

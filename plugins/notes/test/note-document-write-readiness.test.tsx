@@ -341,14 +341,16 @@ test("Wiki 改名首页依据已读身份交接，保留我的修改沿用新受
   const readKey = key("notes.read", { path: props.path });
   const id = "wiki-12345";
   render(<DocumentSessionConnection />);
-  const base = { path: props.path, version: "v1", text: homeText(id, "first", "原文") };
+  const generated = (fact: string) =>
+    "<!-- huhu:wiki:generated:start -->\n" + fact + "\n<!-- huhu:wiki:generated:end -->\n";
+  const base = { path: props.path, version: "v1", text: homeText(id, "first", generated("旧结论") + "原文") };
   cache.set(readKey, success(base));
   call.mockResolvedValueOnce(base);
   const update = await renderDocument();
   fireEvent.change(editor(), { target: { value: base.text.replace("我的首页", "手工标题") + "与人工草稿" } });
   const eligible = renderHook(() => hasDesktopWikiDraft(useEngine(), props.path));
   expect(eligible.result.current).toBe(true);
-  const current = { ...base, version: "v2", text: homeText(id, "second", "新正文") };
+  const current = { ...base, version: "v2", text: homeText(id, "second", generated("新结论") + "新正文") };
   cache.set(readKey, success(current));
   call.mockResolvedValueOnce(current);
   update();
@@ -360,6 +362,8 @@ test("Wiki 改名首页依据已读身份交接，保留我的修改沿用新受
   const saved = writes()[0];
   expect(saved).toMatchObject({ expectedVersion: "v2", text: expect.stringContaining("手工标题") });
   expect(saved.text).toContain("原文与人工草稿");
+  expect(saved.text).toContain("新结论");
+  expect(saved.text).not.toContain("旧结论");
   expect(saved.text).toContain("generatorVersion: second");
   expect(saved.text).not.toContain("generatorVersion: first");
 });
@@ -380,6 +384,70 @@ test("Wiki 改名首页不能以用户刚输入的属性冒认，原路径换页
   await act(async () => {
     expect(await session().flush()).toBe(false);
   });
+  expect(writes()).toEqual([]);
+  call.mockResolvedValueOnce(other);
+  await expect(session().keepDraft()).rejects.toThrow(/知识页/);
+  expect(call.mock.calls.filter(([name]) => name === "notes.draft.save")).toEqual([]);
+  call.mockResolvedValueOnce(other);
+  await act(async () => {
+    expect(await session().discardEditsAndReload()).toBe(true);
+  });
+});
+
+test("Wiki 同一路径换页后退出不能用旧稿覆盖新稿，恢复同一页后仍能保稿", async () => {
+  props.path = wikiHome;
+  const readKey = key("notes.read", { path: props.path });
+  const base = { path: props.path, version: "v1", text: homeText("wiki-12345", "first", "原正文") };
+  const other = { ...base, version: "v2", text: homeText("wiki-54321", "second", "另一页") };
+  cache.set(readKey, success(base));
+  call.mockResolvedValueOnce(base);
+  await renderDocument();
+  fireEvent.change(editor(), { target: { value: base.text + "人工稿" } });
+  const saves = () => call.mock.calls.filter(([name]) => name === "notes.draft.save");
+  call.mockResolvedValueOnce(other);
+  await expect(session().flushForExit()).rejects.toThrow(/知识页/);
+  expect(saves()).toEqual([]);
+  expect(session().getSnapshot().hasUnsaved).toBe(true);
+  call.mockResolvedValueOnce(base);
+  await expect(session().flushForExit()).resolves.toBe("draft");
+  expect(saves()).toHaveLength(1);
+  call.mockResolvedValueOnce(base);
+});
+
+test("Wiki 重新打开同路径的另一页时不提供旧稿恢复或删除", async () => {
+  props.path = wikiHome;
+  const base = { path: props.path, version: "v2", text: homeText("wiki-54321", "second", "另一页") };
+  cache.set(key("notes.read", { path: props.path }), success(base));
+  draft = {
+    text: homeText("wiki-12345", "first", "人工稿"),
+    baseVersion: "v1",
+    savedAt: "2026-06-01T02:00:00Z",
+    version: "d1",
+  };
+  call.mockResolvedValueOnce(base);
+  await renderDocument();
+  expect(session().getSnapshot().draft).toBeNull();
+  expect(editor().value).toBe(base.text);
+  expect(call.mock.calls.filter(([name]) => name === "notes.draft.discard")).toEqual([]);
+});
+
+test("Wiki 异版轮询读到与在编文本相同的内容时结束挂起核对", async () => {
+  props.path = wikiEntity;
+  const original = { path: props.path, text: "原文", version: "v1" };
+  cache.set(key("notes.read", { path: props.path }), success(original));
+  await renderDocument();
+  vi.useFakeTimers();
+  fireEvent.change(editor(), { target: { value: "同步的新稿" } });
+  const delayed = Promise.withResolvers<typeof original>();
+  call.mockReturnValueOnce(delayed.promise);
+  session().notifyExternalChange();
+  call.mockResolvedValueOnce({ ...original, text: "同步的新稿", version: "v2" });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2550);
+  });
+  expect(session().checkingWikiChange).toBe(false);
+  expect(session().getSnapshot().state).toBe("conflict");
+  await act(async () => delayed.resolve(original));
   expect(writes()).toEqual([]);
 });
 

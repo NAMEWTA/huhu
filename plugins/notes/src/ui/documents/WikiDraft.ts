@@ -1,5 +1,6 @@
 import { managedKnowledgePropertyKeys, WikiFrontmatterSchema } from "@huhu/contracts";
-import { parseFrontmatter, patchFrontmatter } from "@huhu/vault/frontmatter";
+import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
+import { parseFrontmatter, patchFrontmatter, replaceBody } from "@huhu/vault/frontmatter";
 
 function properties(text: string | null) {
   if (!text) return;
@@ -37,6 +38,12 @@ export class WikiDraft {
     return !before || properties(current)?.huhu.id === before.huhu.id;
   }
 
+  async confirmDraft(baseline: string | null, read: () => Promise<{ text: string }>) {
+    const id = properties(baseline)?.huhu.id;
+    if (id && properties((await read()).text)?.huhu.id !== id)
+      throw new Error("原路径已替换为另一篇知识页，草稿仍保留在会话中");
+  }
+
   /** An explicit choice keeps the author's text, title, aliases and tags.
    * Only the engine may replace generated properties. Keep them at the revision being saved against.
    */
@@ -56,6 +63,23 @@ export class WikiDraft {
         throw new Error("草稿中的受管属性有改动，请先检查差异");
       changes[key] = published[key];
     }
-    return patchFrontmatter(draft, changes);
+    const patched = patchFrontmatter(draft, changes);
+    const original = generatedBlocks(baseline!);
+    const authored = generatedBlocks(draft);
+    const fresh = generatedBlocks(current);
+    // Compiler output the author never edited must follow the new references.
+    // An explicit edit of the generated section stays a manual override.
+    if (
+      !original ||
+      !authored ||
+      !fresh ||
+      authored.generated !== original.generated ||
+      original.generated === fresh.generated
+    )
+      return patched;
+    return replaceBody(
+      patched,
+      authored.before + GeneratedStart + "\n" + fresh.generated + "\n" + GeneratedEnd + authored.after,
+    );
   }
 }

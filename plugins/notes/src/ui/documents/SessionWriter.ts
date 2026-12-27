@@ -9,9 +9,16 @@ import {
   type ActiveFileWrite,
   type SubmitFieldUpdate,
 } from "./session-model.js";
+import type { WikiDraft } from "./WikiDraft.js";
 import { SessionState } from "./SessionState.js";
 
 export abstract class SessionWriter extends SessionState {
+  protected wikiDraft?: WikiDraft;
+
+  get wiki() {
+    return this.wikiDraft;
+  }
+
   // ---- 保存（串行）----
   protected captureSave(): SaveSnapshot {
     return {
@@ -435,6 +442,13 @@ export abstract class SessionWriter extends SessionState {
           this.browserCheckpoint = { content, version };
           this.draftVersionForBuffer = version;
           return true;
+        }
+        if (this.wiki) {
+          await this.wiki.confirmDraft(this.savedText, () =>
+            this.request<NoteFile>("notes.read", { path: this.id.path }),
+          );
+          if (!this.isBaselineCurrent(generation) || !this.hasUnsavedText()) return false;
+          if (!this.wiki.samePage(this.savedText, this.text)) throw new Error("草稿中的知识页身份有改动，请先检查差异");
         }
         const saved = await this.request<{ version?: string }>(
           "notes.draft.save",
