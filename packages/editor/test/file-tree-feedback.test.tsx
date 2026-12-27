@@ -47,19 +47,21 @@ const newEntry = (path: string): HostFsEntry => ({
 });
 
 function renderTree(query: QueryClient, children: ReactNode) {
-  return render(
-    <QueryClientProvider client={query}>
-      <TooltipProvider>
-        <HostConfigProvider>
-          <DocumentProvider>
-            <PageListProvider>
-              <SidebarProvider>{children}</SidebarProvider>
-            </PageListProvider>
-          </DocumentProvider>
-        </HostConfigProvider>
-      </TooltipProvider>
-    </QueryClientProvider>,
-  );
+  return render(children, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={query}>
+        <TooltipProvider>
+          <HostConfigProvider>
+            <DocumentProvider>
+              <PageListProvider>
+                <SidebarProvider>{children}</SidebarProvider>
+              </PageListProvider>
+            </DocumentProvider>
+          </HostConfigProvider>
+        </TooltipProvider>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 function inlineFolderTree(entries: HostFsEntry[]) {
@@ -95,14 +97,15 @@ function inlineFolderTree(entries: HostFsEntry[]) {
     await waitFor(() => expect(input()).toBeInstanceOf(HTMLInputElement));
     return input()!;
   };
-  const view = renderTree(
-    query,
+  const content = (visibleFilePaths: ReadonlySet<string> | null) => (
     <>
-      <FileTree ref={tree} requestSystemDelete={onDelete} />
+      <FileTree ref={tree} requestSystemDelete={onDelete} visibleFilePaths={visibleFilePaths} />
       <Toaster />
-    </>,
+    </>
   );
+  const view = renderTree(query, content(null));
   return {
+    showOnly: (...paths: string[]) => view.rerender(content(new Set(paths))),
     entries,
     createFolder,
     onDelete,
@@ -161,6 +164,58 @@ test("文件夹行内创建只在提交时写一次，取消、切走和文件�
     expect(onDelete).toHaveBeenCalledOnce();
   } finally {
     close();
+  }
+});
+
+test("新建目录避开当前标签隐藏的同名文件，写入失败恢复最新标签", async () => {
+  const { createFolder, showOnly, begin, root, close } = inlineFolderTree([
+    newEntry(path),
+    newEntry("New Folder"),
+    newEntry("second.md"),
+  ]);
+  const hasRow = (name: string) => !!root()?.querySelector(`[data-item-path="${name}"]`);
+  try {
+    await waitFor(() => expect(hasRow("New Folder")).toBe(true));
+    showOnly(path);
+    await waitFor(() => expect(hasRow("New Folder")).toBe(false));
+    const field = await begin();
+    expect(field.value).toBe("New Folder 2");
+    const gate = Promise.withResolvers<{ path: string }>();
+    createFolder.mockImplementationOnce(() => gate.promise);
+    fireEvent.input(field, { target: { value: "候选" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(createFolder).toHaveBeenCalledExactlyOnceWith({ path: "候选" }));
+    showOnly("second.md");
+    await waitFor(() => expect(hasRow("second.md")).toBe(true));
+    gate.reject(new Error("目录创建被拒"));
+    await screen.findByText("目录创建被拒");
+    expect(hasRow("second.md")).toBe(true);
+    expect(hasRow(path)).toBe(false);
+    expect(hasRow("候选/")).toBe(false);
+  } finally {
+    close();
+  }
+});
+
+test("空目录给首个文件夹命名时拦截外部拖入，取消后仍能再次命名", async () => {
+  const { begin, input, writes, close } = inlineFolderTree([]);
+  // jsdom does not provide DragEvent. Keep the native capture path through the shadow root.
+  if (!globalThis.DragEvent) vi.stubGlobal("DragEvent", class extends MouseEvent {});
+  try {
+    await waitFor(() => expect(document.querySelector(".file-tree-empty-text")).not.toBeNull());
+    const field = await begin();
+    const dataTransfer = { types: ["Files"], files: [new File(["content"], "sample.txt")], dropEffect: "copy" };
+    expect(fireEvent.dragOver(field, { dataTransfer })).toBe(false);
+    expect(dataTransfer.dropEffect).toBe("none");
+    expect(fireEvent.drop(field, { dataTransfer })).toBe(false);
+    fireEvent.keyDown(field, { key: "Escape" });
+    await waitFor(() => expect(input()).toBeNull());
+    const again = await begin();
+    expect(again.value).toBe("New Folder");
+    expect(writes).toEqual([]);
+  } finally {
+    close();
+    vi.unstubAllGlobals();
   }
 });
 
