@@ -174,13 +174,29 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     expect(snapshot()).toEqual(before);
 
     const change = gitPage.getByTestId("git-change").filter({ hasText: file });
+    const stagedRow = gitPage.getByTestId("git-staged").filter({ hasText: file });
     const diff = gitPage.getByRole("region", { name: "文件差异 " + file, exact: true });
-    await change.getByRole("button", { name: "暂存", exact: true }).click();
-    await expect(page.getByText("已暂存 1 个文件", { exact: true })).toBeVisible();
-    await expect(change).toHaveCount(0);
-    expect(git("diff", "--cached", "--name-only")).toBe(file);
-    expect(git("rev-parse", ":" + file)).toBe(stagedBlob);
+    const stageFile = async () => {
+      await change.getByRole("button", { name: "暂存", exact: true }).click();
+      await expect(page.getByText("已暂存 1 个文件", { exact: true })).toBeVisible();
+      await expect(change).toHaveCount(0);
+      expect(git("diff", "--cached", "--name-only")).toBe(file);
+      expect(git("rev-parse", ":" + file)).toBe(stagedBlob);
+      expect(git("rev-parse", "HEAD")).toBe(ids.head);
+    };
+    await stageFile();
+    await gitPage.getByRole("button", { name: "暂存区", exact: true }).click();
+    await stagedRow.getByRole("button", { name: "取消暂存", exact: true }).click();
+    await expect(gitPage.getByTestId("git-unstage-receipt")).toHaveText("已取消暂存 1 个文件");
+    await expect(stagedRow).toHaveCount(0);
     expect(git("rev-parse", "HEAD")).toBe(ids.head);
+    expect(git("diff", "--cached", "--name-only")).toBe("");
+    expect(git("rev-parse", ":" + file)).toBe(git("rev-parse", ids.head + ":" + file));
+    expect(readFileSync(source, "utf8")).toBe(staged + "\n");
+    expect(readFileSync(join(vault, draft), "utf8")).toBe(before.draft);
+    expect(peer.refs()).toBe("");
+    await gitPage.getByRole("button", { name: "工作区", exact: true }).click();
+    await stageFile();
 
     // A later save by another editor must survive approval of the earlier blob.
     writeFileSync(source, working + "\n");
@@ -189,7 +205,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await expect(diff).toContainText(staged);
     await expect(diff).toContainText(working);
     await gitPage.getByRole("button", { name: "暂存区", exact: true }).click();
-    await gitPage.getByTestId("git-staged").filter({ hasText: file }).locator("button[aria-pressed]").click();
+    await stagedRow.locator("button[aria-pressed]").click();
     await expect(diff).toContainText("根文件");
     await expect(diff).toContainText(staged);
     await expect(diff).not.toContainText(working);
@@ -260,7 +276,11 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await call(page, "sync.update", { exclude });
 
     await graph.getByTestId("graph-open-sync").click();
-    await expect(page.getByTestId("sync-page")).toBeVisible();
+    const syncPage = page.getByTestId("sync-page");
+    const syncMessage = syncPage.getByTestId("sync-message");
+    const start = syncPage.getByTestId("sync-run");
+    const review = syncPage.getByTestId("sync-confirmation");
+    await expect(syncPage).toBeVisible();
     await page.getByTestId("sync-push-head").click();
     const push = page.getByTestId("push-head-preview");
     await expect(push).toContainText(peer.remote);
@@ -272,7 +292,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     for (const id of history) await expect(push.locator(`li[title="${id}"]`)).toHaveCount(1);
     expect(peer.refs()).toBe("");
     await page.getByTestId("push-head-confirm").click();
-    await expect(page.getByTestId("sync-message")).toContainText("远端已回读 " + committed.slice(0, 12));
+    await expect(syncMessage).toContainText("远端已回读 " + committed.slice(0, 12));
     const sent = committed + " refs/heads/main";
     expect(peer.refs()).toBe(sent);
     expect(peer.git("rev-list", "--all").split(/\r?\n/).sort()).toEqual(history);
@@ -281,6 +301,71 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     expect(peer.git("ls-tree", "main", "--", draft)).toBe("");
     expect(peer.git("rev-list", "--objects", "--all")).not.toMatch(/ \.huhu\/(?:ledger|mcp|mcp-portable)\//);
     expect(preserved()).toEqual(approved);
+
+    // A22 commits every included change. The editor saves the approved version again,
+    // and the temporary rules keep the Vault's generated metadata out of this one-file sync.
+    const saveRules = async (current: string[], next: string[]) => {
+      await syncPage.getByRole("button", { name: "同步设置", exact: true }).click();
+      const settings = page.getByTestId("sync-settings");
+      const rules = settings.getByTestId("sync-exclude");
+      await expect(rules).toHaveValue(current.join("\n"));
+      await rules.fill(next.join("\n"));
+      await settings.getByTestId("sync-save").click();
+      await expect(settings.getByTestId("sync-message")).toHaveText("已保存");
+      await expect
+        .poll(() => call(page, "sync.get", {}))
+        .toMatchObject({
+          remote: peer.remote,
+          branch: "main",
+          mode: "off",
+          exclude: next,
+        });
+      await page.getByRole("button", { name: "版本历史" }).first().click();
+      await page.getByTestId("versioning-nav-sync").click();
+      await expect(syncPage).toBeVisible();
+    };
+    const documentRules = [...exclude, "/.huhu/", "/.agents/"];
+    await saveRules(exclude, documentRules);
+    writeFileSync(source, staged + "\n");
+    const draftBlob = git("hash-object", draft);
+    const pending = preserved();
+    await start.click();
+    await expect(review).toContainText("提交到本地", { timeout: 30_000 });
+    await expect(review).toContainText(peer.remote);
+    await expect(review).toContainText("当前无需合入远端更改");
+    const outgoing = syncPage.getByTestId("sync-preview-result").getByRole("tree", { name: "待推送", exact: true });
+    await expect(outgoing.getByRole("treeitem")).toHaveCount(1);
+    await expect(outgoing.getByRole("treeitem", { name: draft, exact: true })).toBeVisible();
+    expect(preserved()).toEqual(pending);
+    expect(peer.refs()).toBe(sent);
+    await syncPage.getByTestId("sync-confirm").click();
+    await expect(syncMessage).toContainText("同步完成 · 已在本地提交", { timeout: 30_000 });
+    await expect(syncMessage).toContainText("已推送");
+    const synced = git("rev-parse", "HEAD");
+    expect(git("log", "-1", "--format=%P")).toBe(committed);
+    expect(git("diff", "--name-only", committed, synced)).toBe(draft);
+    expect(git("rev-parse", "HEAD:" + draft)).toBe(draftBlob);
+    expect(git("rev-parse", ":" + draft)).toBe(draftBlob);
+    expect(git("rev-parse", ":" + file)).toBe(stagedBlob);
+    expect(git("diff", "--cached", "--name-only")).toBe("");
+    expect(peer.refs()).toBe(synced + " refs/heads/main");
+    expect(peer.git("rev-parse", "main:" + draft)).toBe(draftBlob);
+    expect(peer.git("show", "main:" + file)).toBe(staged);
+    expect(peer.git("rev-list", "--all").split(/\r?\n/).sort()).toEqual([...history, synced].sort());
+    expect(await call(page, "sync.scope.receipt", {})).toBeNull();
+    expect(readFileSync(source, "utf8")).toBe(staged + "\n");
+    expect(readFileSync(join(vault, draft), "utf8")).toBe(before.draft);
+    await saveRules(documentRules, exclude);
+    writeFileSync(source, approved.working);
+    const beforeScope = preserved();
+    expect(beforeScope).toMatchObject({
+      head: synced,
+      config: approved.config,
+      working: approved.working,
+      draft: approved.draft,
+      book: approved.book,
+      mcp: approved.mcp,
+    });
 
     const scope = page.getByTestId("sync-scope-draft");
     const openDefaultScope = async () => {
@@ -317,27 +402,25 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
       mode: "off",
       exclude,
     });
-    expect(peer.refs()).toBe(sent);
-    expect(preserved()).toEqual(approved);
+    expect(peer.refs()).toBe(synced + " refs/heads/main");
+    expect(preserved()).toEqual(beforeScope);
 
     // Ordinary sync commits local work before attempting its merge. Cancellation
     // must preserve this new local commit and leave the other side untouched.
     const theirs = "另一端改名后的正文";
-    const competing = peer.edit(committed, file, theirs);
-    const start = page.getByTestId("sync-run");
-    const review = page.getByTestId("sync-confirmation");
+    const competing = peer.edit(synced, file, theirs);
     await start.click();
     await expect(review).toContainText("提交到本地", { timeout: 30000 });
     await expect(review).toContainText("合入本地");
     await expect(review).toContainText(peer.remote);
     await page.getByTestId("sync-cancel").click();
     await expect(start).toBeFocused();
-    expect(preserved()).toEqual(approved);
+    expect(preserved()).toEqual(beforeScope);
     expect(peer.refs()).toBe(competing + " refs/heads/main");
     await start.click();
     await page.getByTestId("sync-confirm").click({ timeout: 30000 });
     await expect(page.getByTestId("sync-conflict-banner")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("sync-message")).toContainText(git("rev-parse", "HEAD").trim());
+    await expect(syncMessage).toContainText(git("rev-parse", "HEAD").trim());
     await page.getByTestId("sync-resolve").click();
     const conflict = page.getByTestId("conflict-view");
     await conflict.getByText("共同祖先", { exact: true }).click();
@@ -346,8 +429,11 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await expect(conflict.getByTestId("block-theirs")).toContainText(theirs);
     const paused = preserved();
     expect(peer.refs()).toBe(competing + " refs/heads/main");
-    expect(git("log", "-1", "--format=%P")).toBe(committed);
+    expect(git("log", "-1", "--format=%P")).toBe(synced);
     expect(git("show", "HEAD:" + file)).toBe(working);
+    expect(git("show", ":" + file)).toBe(working);
+    expect(git("rev-parse", "HEAD:" + draft)).toBe(draftBlob);
+    expect(git("rev-parse", ":" + draft)).toBe(draftBlob);
     const privatePaths = [".huhu/ledger", ".huhu/mcp", ".huhu/mcp-portable"];
     expect(git("ls-tree", "-r", "--name-only", "HEAD", "--", ...privatePaths)).toBe("");
     expect(paused.working).toBe(approved.working);
@@ -360,6 +446,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     expect(preserved()).toEqual(paused);
     expect(peer.refs()).toBe(competing + " refs/heads/main");
     expect(peer.git("show", "main:" + file)).toBe(theirs);
+    expect(peer.git("rev-parse", "main:" + draft)).toBe(draftBlob);
     expect(await call(page, "sync.scope.receipt", {})).toBeNull();
   } finally {
     try {
