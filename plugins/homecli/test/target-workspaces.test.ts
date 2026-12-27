@@ -5,7 +5,7 @@ import path from "node:path";
 import { HerdrCore } from "@huhu/herdr-client";
 import { exportPackage, importPackage, machineId, Vault } from "@huhu/vault";
 import type { CapabilityDefinition, HuhuApi } from "@huhu/kernel";
-import { expect, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { HcMachines } from "../src/engine/hc-machines.js";
 import { identifyCore, launchLabels, type LaunchReceipt } from "../src/engine/launch-binding.js";
 import { createTerminalBridge, hasRemoteTerminalControl } from "../src/engine/terminal-bridge.js";
@@ -21,7 +21,17 @@ import {
   workspacePackageSnapshot,
 } from "../src/engine/workspace-package.js";
 import { leaves, sessionPlacement, type SpaceLayout } from "../src/shared/workspace-layout.js";
-import { startHcTargetWorkspaces } from "./fixtures/hc-target-workspaces.js";
+import { seedTargetRepositories, startHcTargetWorkspaces } from "./fixtures/hc-target-workspaces.js";
+
+// Only share the immutable seed. Each machine gets a private checkout, index, refs and object database per test.
+let repositorySeed: string;
+beforeAll(async () => {
+  repositorySeed = await mkdtemp(path.join(tmpdir(), "huhu-target-seed-"));
+  seedTargetRepositories(repositorySeed);
+});
+afterAll(async () => {
+  if (repositorySeed) await rm(repositorySeed, { recursive: true, force: true });
+});
 
 const requestId = (digit: number) => `hc-terminal-${String(digit).padStart(32, "0")}`;
 const catalog = (root: string) => path.join(root, ".huhu", "homecli", "spaces");
@@ -68,7 +78,7 @@ function capabilityFixture(files: Vault["files"], root: string, vaultId = "fixtu
 async function workspaceFixture() {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-target-vault-"));
   const vault = await Vault.open(root, { create: true });
-  const fake = await startHcTargetWorkspaces();
+  const fake = await startHcTargetWorkspaces(undefined, repositorySeed);
   const deviceId = machineId();
   const core = new HerdrCore({
     bin: process.execPath,
@@ -401,6 +411,57 @@ test("同一启动请求并发和布局冲突取回原回执，保留检出和�
     expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(2);
   } finally {
     await fixture.close();
+  }
+});
+
+test("补放只保存一次布局，保留结果未知按原代次和权限回读、重试，丢回执不重发", async () => {
+  const { workspaces, core, machines, box, fake, close } = await workspaceFixture();
+  try {
+    createTerminalBridge({ core, machines, sessions: { list: () => [] } as never });
+    const input = scope(box);
+    const id = requestId(104);
+    fake.faults.conflictOnLayout = true;
+    const launch = await workspaces.launch({
+      ...input,
+      id,
+      baseVersion: 0,
+      provider: "shell",
+      target: { kind: "tab" },
+    });
+    const terminal = fake.terminals.get(launch.terminal.address)!;
+    terminal.keep = false;
+    const placement = {
+      ...input,
+      sessionId: id,
+      baseVersion: launch.workspace.version,
+      generation: launch.receipt.processGeneration,
+      placementId: id,
+    };
+    const before = fake.calls.length;
+    const writes = (method: string) => fake.calls.slice(before).filter((call) => call.method === method);
+    fake.faults.keep = "ignored";
+    await expect(workspaces.place(placement)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
+    const saved = await workspaces.layout(input);
+    expect(sessionPlacement(saved.layout, id)).toEqual({ tab: `tab-${id}`, leaf: `pane-${id}` });
+    expect((await workspaces.terminals(input)).terminals).toMatchObject([{ id, keep: false }]);
+    await expect(workspaces.place({ ...placement, generation: "replaced" })).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    await expect(workspaces.place({ ...placement, controlId: "unverified" })).rejects.toMatchObject({
+      code: "PERMISSION_DENIED",
+    });
+    expect(writes("terminal.keep")).toHaveLength(1);
+    fake.faults.keep = "lost-reply";
+    await expect(workspaces.place(placement)).resolves.toEqual(saved);
+    expect((await workspaces.terminals(input)).terminals).toMatchObject([
+      { id, keep: true, generation: placement.generation },
+    ]);
+    await expect(workspaces.place(placement)).resolves.toEqual(saved);
+    expect(writes("terminal.keep")).toHaveLength(2);
+    expect(writes("doc.set")).toHaveLength(1);
+    expect(writes("terminal.run")).toHaveLength(0);
+  } finally {
+    await close();
   }
 });
 

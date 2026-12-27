@@ -4010,7 +4010,7 @@ test("目标机历史筛选单个程序时只读取选中的提供方", async ()
         space={{ ...space, machineId: target.machineId, id: target.spaceId, revision }}
         machine="开发机"
         connected
-        onTerminal={() => {}}
+        onTerminal={async () => {}}
       />,
       "full",
     );

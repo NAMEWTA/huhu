@@ -12,14 +12,13 @@ import {
 import { FolderOpen, Plus } from "lucide-react";
 import { DialogPresence, Button, EmptyState, TabStrip, stripTabId } from "@huhu/ui";
 import { type TerminalControl } from "@huhu/ui/terminal";
-import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
-import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
+import { createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
+import type { TargetPaneTerminal } from "../shared/machines.js";
 import {
   leaves,
   movePane,
   replacePane,
   sessionPlacement,
-  type ManagedLaunchReceipt,
   type PaneDrop,
   type PaneLeaf,
   type SpaceLayout,
@@ -28,8 +27,15 @@ import {
 } from "../shared/workspace-layout.js";
 import { emptyAgentSettings } from "../shared/index.js";
 import type { Worktree } from "../engine/project-worktrees.js";
-import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchOptions } from "./LaunchMenu.js";
+import { LaunchMenu, type LaunchFormSelection, type LaunchDestination, type LaunchScope } from "./LaunchMenu.js";
+import {
+  confirmedRecovery,
+  resolveTargetLaunch,
+  type TargetLaunchRecovery,
+  type TerminalInventory,
+} from "./target-launch.js";
 import { CheckoutLaunch } from "./WorkspaceWorktrees.js";
+import { TargetLaunchNotice } from "./TargetLaunchNotice.js";
 import { SessionMarker } from "./SessionMarker.js";
 import type { Activity } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
@@ -52,16 +58,6 @@ import {
   type CloseSelection,
 } from "./workspace-close.js";
 
-type Scope = { spaceId: string; spaceRevision: number };
-export type TargetLaunchRequest = Scope &
-  LaunchDestination & {
-    baseVersion: number;
-    id: string;
-    provider: string;
-    name?: string;
-    template?: string;
-    options: LaunchOptions;
-  };
 type LaunchForm = LaunchDestination & {
   trigger: HTMLElement | null;
   baseVersion: number;
@@ -70,7 +66,6 @@ type LaunchForm = LaunchDestination & {
   template?: string | undefined;
 };
 type TerminalStatus = TargetPaneTerminal;
-type TerminalInventory = { ready: boolean; terminals: TerminalStatus[] };
 
 function openLink(url: string) {
   const external = host()?.openExternal;
@@ -111,9 +106,9 @@ export function TargetWorkspaceCanvas({
   onClosing,
   activities,
 }: {
-  scope: Scope;
+  scope: LaunchScope;
   view: WorkspaceView;
-  onView(view: WorkspaceView): void;
+  onView(view: WorkspaceView): Promise<WorkspaceView>;
   busy: boolean;
   beginWrite(): ((confirmed: boolean) => void) | undefined;
   onNotice(message: string | null): void;
@@ -127,8 +122,8 @@ export function TargetWorkspaceCanvas({
   requestedLaunch?: { name?: string } | undefined;
   clearRequestedLaunch(): void;
   launchButton: RefObject<HTMLButtonElement | null>;
-  recoveries: TargetLaunchRequest[];
-  onRecovery(input: TargetLaunchRequest, keep: boolean): void;
+  recoveries: TargetLaunchRecovery[];
+  onRecovery(input: TargetLaunchRecovery, keep: boolean): void;
   connected: boolean;
   connectionName?: string | undefined;
   onPaneFocus?(sessionId: string): void;
@@ -308,7 +303,7 @@ export function TargetWorkspaceCanvas({
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
       try {
-        onView(await engine.call<WorkspaceView>("homecli.layout.get", scope));
+        await onView(await engine.call<WorkspaceView>("homecli.layout.get", scope));
       } catch {
         /* Keep the last accepted layout. */
       }
@@ -317,9 +312,9 @@ export function TargetWorkspaceCanvas({
     }
   }
 
-  function focusTerminal(workspace: WorkspaceView, id: string) {
-    onView(workspace);
-    const location = locatePane(workspace.layout, id);
+  async function focusTerminal(workspace: WorkspaceView, id: string) {
+    const current = await onView(workspace);
+    const location = locatePane(current.layout, id);
     if (!location) return;
     select(location.tab);
     setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
@@ -341,13 +336,13 @@ export function TargetWorkspaceCanvas({
       resolvedRequest.current = requestedSession.request;
       void perform(async () => {
         const saved = await place(requestedSession.id);
-        if (resolvedRequest.current === requestedSession.request) focusTerminal(saved, requestedSession.id);
-        else onView(saved);
+        if (resolvedRequest.current === requestedSession.request) await focusTerminal(saved, requestedSession.id);
+        else await onView(saved);
       });
     }
   }, [requestedSession, editable, view.layout]);
 
-  function place(id: string, generation?: string, baseVersion = view.version) {
+  function place(id: string, generation?: string, baseVersion = view.version, placementId = createRequestId()) {
     return engine.call<WorkspaceView>(
       "homecli.layout.place",
       {
@@ -356,7 +351,7 @@ export function TargetWorkspaceCanvas({
         sessionId: id,
         generation: generation ?? terminals[id]?.generation,
         controlId: controls[id]?.id,
-        placementId: createRequestId(),
+        placementId,
       },
       { write: true },
     );
@@ -413,44 +408,44 @@ export function TargetWorkspaceCanvas({
     });
   }
 
-  function launch(request: TargetLaunchRequest) {
+  useEffect(() => {
+    if (busy || !verified) return;
+    for (const item of recoveries)
+      if (item.spaceRevision === spaceRevision && confirmedRecovery(item, view, terminals[item.id]))
+        onRecovery(item, false);
+  }, [busy, verified, recoveries, spaceRevision, terminals, view, onRecovery]);
+
+  function launch(request: TargetLaunchRecovery) {
     if (!editable) return;
+    if (request.spaceId !== spaceId || request.spaceRevision !== spaceRevision) {
+      setError("Space 已变化，请重新选择。");
+      return;
+    }
     void perform(async () => {
       setLauncher(undefined);
-      onRecovery(request, true);
       const { id } = request;
-      try {
-        const result = await engine.call<{
-          terminal: MachineTerminalView;
-          receipt: ManagedLaunchReceipt;
-          workspace: WorkspaceView;
-          live: boolean;
-        }>("homecli.workspaces.launch", request, { write: true });
+      const result = await resolveTargetLaunch(engine, request, onRecovery, onView, place);
+      if (!result) {
+        setNotice("原终端已退出。");
         onRecovery(request, false);
-        const terminal = {
-          ...result.terminal,
-          cwd: result.receipt.checkoutRoot,
-          generation: result.receipt.processGeneration,
-          provider: request.provider,
-        };
-        setTerminals((items) => ({ ...items, [id]: { ...terminal, connection: result.live ? "live" : "ended" } }));
-        focusTerminal(result.workspace, id);
-        if (!sessionPlacement(result.workspace.layout, id)) {
-          // 补入原终端以本次回读为准。原启动请求的版本和标识保持不变。
-          if (result.live) focusTerminal(await place(id, terminal.generation, result.workspace.version), id);
-          else setNotice("原终端已退出。");
-        }
-      } catch (error) {
-        if (error instanceof CapabilityError && error.code !== "RUN_UNKNOWN" && error.code !== "INTERNAL")
-          onRecovery(request, false);
-        throw error;
+        return;
       }
+      const terminal = {
+        ...result.terminal,
+        cwd: result.receipt.checkoutRoot,
+        generation: result.receipt.processGeneration,
+        provider: request.provider,
+      };
+      setTerminals((items) => ({ ...items, [id]: { ...terminal, connection: result.live ? "live" : "ended" } }));
+      await focusTerminal(result.workspace, id);
+      if (!result.live && !sessionPlacement(result.workspace.layout, id)) setNotice("原终端已退出。");
+      onRecovery(request, false);
     });
   }
 
   function save(layout: SpaceLayout, baseVersion = view.version, after?: () => void) {
     void perform(async () => {
-      onView(
+      await onView(
         await engine.call<WorkspaceView>("homecli.layout.save", { ...scope, baseVersion, layout }, { write: true }),
       );
       after?.();
@@ -530,8 +525,8 @@ export function TargetWorkspaceCanvas({
         closeKey,
         inspect,
       );
-      onView(saved);
-      const next = closeDestination(view.layout, saved.layout, tab?.id, active?.id);
+      const current = await onView(saved);
+      const next = closeDestination(view.layout, current.layout, tab?.id, active?.id);
       rememberSpaceFocus(
         engine.vaultId,
         spaceId,
@@ -577,15 +572,16 @@ export function TargetWorkspaceCanvas({
       {notice && <p role="status">{notice}</p>}
       {!busy &&
         recoveries.map((recovery) => (
-          <div key={recovery.id} className="hu-callout" data-testid="workspace-launch-recovery">
-            <p role="status">
-              启动结果待核对 · {recovery.name ?? recovery.template ?? recovery.provider} ·{" "}
-              {recovery.checkoutRoot ?? rootDirectory}
-            </p>
-            <Button disabled={!editable} onClick={() => launch(recovery)}>
-              核对原启动
-            </Button>
-          </div>
+          <TargetLaunchNotice
+            key={recovery.id}
+            recovery={recovery}
+            placed={!!sessionPlacement(view.layout, recovery.id)}
+            changed={recovery.spaceRevision !== spaceRevision}
+            rootDirectory={rootDirectory}
+            editable={editable}
+            onRetry={() => launch(recovery)}
+            onDismiss={() => onRecovery(recovery, false)}
+          />
         ))}
       {tabTools.dialog}
       {pending && (

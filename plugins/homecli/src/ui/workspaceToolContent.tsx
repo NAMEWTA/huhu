@@ -1,5 +1,7 @@
 import { Button } from "@huhu/ui";
-import { createRequestId, queryKey } from "@huhu/workbench";
+import { createRequestId } from "@huhu/workbench";
+import { sessionPlacement } from "../shared/workspace-layout.js";
+import { rememberTargetWorkspace } from "./workspaceConfiguration.js";
 import { HistoryPanel } from "./history/HistoryPanel.js";
 import { WorkspaceFilesPanel } from "./WorkspaceFilesPanel.js";
 import { WorkspaceWorktrees } from "./WorkspaceWorktrees.js";
@@ -136,12 +138,10 @@ export function workspaceToolContent(
         connected={remoteOnline}
         view={home.targetReady === remote.id ? targetView.data : undefined}
         activeLeaf={panes.paneContext?.leaf}
-        onTerminal={(saved, id, owner) => {
-          home.qc.setQueryData(
-            queryKey(home.engine.vaultId, "homecli.layout.get", { spaceId: owner.id, spaceRevision: owner.revision }),
-            saved,
-          );
-          if (focus.currentToolKey.current !== toolKey) return;
+        onTerminal={async (saved, id, owner) => {
+          const current = await rememberTargetWorkspace(home.qc, home.engine.vaultId, saved, owner.revision);
+          // 较新的布局可能已关闭此标签，不能用迟到的聚焦请求把它重新放回去。
+          if (focus.currentToolKey.current !== toolKey || !sessionPlacement(current.layout, id)) return;
           if (owner.id !== remote.id) home.selectTarget(owner);
           home.setCheckoutSelection(undefined);
           home.setRemoteFocus({ id, request: createRequestId() });

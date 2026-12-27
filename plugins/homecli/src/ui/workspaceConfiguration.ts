@@ -7,6 +7,20 @@ import { sessionsInSpace } from "./workspace-session-presentation.js";
 import type { HomecliState } from "./useHomecliState.js";
 import type { WorkspaceCatalog } from "./useWorkspaceCatalog.js";
 
+export async function rememberTargetWorkspace(
+  qc: HomecliState["qc"],
+  vaultId: string,
+  saved: WorkspaceView,
+  spaceRevision: number | undefined,
+) {
+  const key = queryKey(vaultId, "homecli.layout.get", { spaceId: saved.spaceId, spaceRevision });
+  await qc.cancelQueries({ queryKey: key, exact: true });
+  return (
+    qc.setQueryData<WorkspaceView>(key, (current) => (current && current.version > saved.version ? current : saved)) ??
+    saved
+  );
+}
+
 export function workspaceConfiguration(home: HomecliState, catalog: WorkspaceCatalog) {
   const { engine, qc, navigation, spaceForm, spaceDelete, deletePreview, liveTerminal, savingSpace } = home;
   const { refresh, remoteSpaces, targetView, toolSpace } = catalog;
@@ -66,12 +80,6 @@ export function workspaceConfiguration(home: HomecliState, catalog: WorkspaceCat
 
   function isTargetSpace(item: Space) {
     return (remoteSpaces.data ?? []).some(({ id }) => id === item.id);
-  }
-
-  async function rememberTargetWorkspace(saved: WorkspaceView, spaceRevision: number | undefined) {
-    const key = queryKey(engine.vaultId, "homecli.layout.get", { spaceId: saved.spaceId, spaceRevision });
-    await qc.cancelQueries({ queryKey: key, exact: true });
-    qc.setQueryData<WorkspaceView>(key, (current) => (current && current.version > saved.version ? current : saved));
   }
 
   const formMachine = spaceForm?.machine && catalog.hosts.data?.machines.find(({ id }) => id === spaceForm.machine?.id);
@@ -263,7 +271,6 @@ export function workspaceConfiguration(home: HomecliState, catalog: WorkspaceCat
   return {
     setSpaceVisibility,
     isTargetSpace,
-    rememberTargetWorkspace,
     formMachine,
     saveSpaceConfiguration,
     confirmSpaceDelete,

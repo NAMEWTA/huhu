@@ -38,6 +38,17 @@ function relayLost(machine: string): (bytes: Buffer) => boolean {
 }
 
 type RemoteTerminal = Awaited<ReturnType<HcMachines["terminal"]>>;
+
+/** Ignore inventory rows that no longer identify the bound process. */
+export function verifiedTerminalRow<T>(terminal: RemoteTerminal, row: T | undefined) {
+  if (!row) return undefined;
+  try {
+    terminal.verifyTerminal(row);
+    return row;
+  } catch {
+    return undefined;
+  }
+}
 const remoteControl = new WeakMap<
   HcMachines,
   (terminal: RemoteTerminal, controlId: string | undefined, allowUnclaimed: boolean) => boolean

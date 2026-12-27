@@ -14,7 +14,7 @@ import type { WorkspaceFocus } from "./useWorkspaceFocus.js";
 import type { WorkspaceLaunch } from "./useWorkspaceLaunch.js";
 import type { PaneChanges } from "./usePaneChanges.js";
 import type { LiveSessionActions } from "./useLiveSessionActions.js";
-import type { WorkspaceConfiguration } from "./workspaceConfiguration.js";
+import { rememberTargetWorkspace, type WorkspaceConfiguration } from "./workspaceConfiguration.js";
 
 export function workspaceCommands(
   home: HomecliState,
@@ -64,7 +64,9 @@ export function workspaceCommands(
               { write: true },
             ),
           undefined,
-          (view) => configuration.rememberTargetWorkspace(view, remote.revision),
+          async (view) => {
+            await rememberTargetWorkspace(home.qc, engine.vaultId, view, remote.revision);
+          },
         );
       } else void changes.edit(current, saved);
     } catch {

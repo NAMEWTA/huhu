@@ -18,7 +18,7 @@ export function TargetHistory({
     view?: WorkspaceView | undefined;
     activeLeaf?: string | undefined;
     connected: boolean;
-    onTerminal(view: WorkspaceView, id: string, owner: Space): void;
+    onTerminal(view: WorkspaceView, id: string, owner: Space): Promise<void>;
   }) {
   const engine = useEngine();
   const requests = useRef(new Map<string, string>());
@@ -45,7 +45,7 @@ export function TargetHistory({
     );
     if (result.workspace.spaceId !== owner.space.id) throw new Error("目标工作区不匹配。");
     requests.current.delete(key);
-    onTerminal(result.workspace, result.terminal.id, owner.space);
+    await onTerminal(result.workspace, result.terminal.id, owner.space);
   }
   function planLaunch(row: Row, action: HistoryAction, leaf = activeLeaf) {
     if (!view?.writable || view.spaceId !== context.space.id) return null;

@@ -68,7 +68,13 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
   const terminals = new Map<string, Terminal>();
   const machines = new Map<string, Machine>();
   const documents = new Map<string, { version: number; value: unknown }>();
-  const faults = { loseRunReply: false, conflictOnLayout: false, terminalUnavailable: false, connectFailure: false };
+  const faults = {
+    loseRunReply: false,
+    conflictOnLayout: false,
+    terminalUnavailable: false,
+    connectFailure: false,
+    keep: "ok" as "ok" | "ignored" | "lost-reply",
+  };
   const sockets = new Set<Socket>();
   const relayed = new Map<Socket, string>();
   const input: Buffer[] = [];
@@ -236,8 +242,11 @@ export async function startHcMachineCore(respond?: (rpc: Rpc) => FixtureReply | 
           if (method === "terminal.kill") {
             record.state = "finished";
             record.finished_ms = record.created_ms + 1;
-          } else if (method === "terminal.keep") record.keep = params.keep === true;
-          else
+          } else if (method === "terminal.keep") {
+            if (faults.keep === "ignored") return reply({ ...record, keep: true });
+            record.keep = params.keep === true;
+            if (faults.keep === "lost-reply") return fail("unavailable", "terminal.keep response timed out");
+          } else
             for (const [key, value] of Object.entries(params.labels as Record<string, string>)) {
               if (value) record.labels[key] = value;
               else delete record.labels[key];

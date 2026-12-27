@@ -15,9 +15,15 @@ import {
 } from "../shared/workspace-layout.js";
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch } from "../shared/space.js";
-import { interruptTerminal, launchHash, processBinding, type Terminal } from "./launch-binding.js";
+import {
+  interruptTerminal,
+  launchHash,
+  processBinding,
+  retainPlacedTerminal,
+  type Terminal,
+} from "./launch-binding.js";
 import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machines.js";
-import { hasRemoteTerminalControl } from "./terminal-bridge.js";
+import { hasRemoteTerminalControl, verifiedTerminalRow } from "./terminal-bridge.js";
 import {
   affectedChildren,
   childImpact,
@@ -76,6 +82,12 @@ type TargetLaunchResult = NonNullable<Awaited<ReturnType<HcMachines["recoverWork
 type CloseRequest = LayoutBasis & z.infer<typeof closePreview>;
 type RemoteRow = Terminal & { status?: { state?: string; app?: string }; status_ms?: number };
 const terminalIdLabel = "huhu.hc-terminal";
+
+function layoutIds(layout: SpaceLayout) {
+  return new Set(
+    layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))),
+  );
+}
 
 export function readAcceptedTargetLayout(files: VaultFiles, device: string, document: string) {
   const entry = files.read(cachedPath(device, document));
@@ -140,9 +152,7 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
     const document = this.docKey(space);
     const view = await this.layout(input, signal);
     if (!view.writable) throw errors.invalidInput("原机器或会话状态待核对，请重连后再删除");
-    const ids = new Set(
-      view.layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))),
-    );
+    const ids = layoutIds(view.layout);
     const inventory = await this.inventory(target.binding.client, signal);
     const rows = [...inventory.values()].filter(({ address }) => address.startsWith(`${target.binding.machine.name}/`));
     const siblings = this.spaces
@@ -259,11 +269,9 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
       if (current.value) await this.remember(document, current.version, current.value);
       throw errors.versionConflict(String(current.version));
     }
-    const existing = new Set(current.value?.tabs.flatMap(({ pane }) => leaves(pane)).map(({ sessionId }) => sessionId));
+    const existing = layoutIds(current.value ?? { tabs: [] });
     if (launched) existing.add(launched);
-    const sessions = next.tabs
-      .flatMap(({ pane }) => leaves(pane))
-      .flatMap(({ sessionId }) => (sessionId ? [sessionId] : []));
+    const sessions = [...layoutIds(next)];
     if (sessions.some((id) => !existing.has(id))) throw errors.invalidInput("只能放置本工作区已核对的终端");
     try {
       const result = z
@@ -467,26 +475,11 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
     return new Map(terminals.map((row) => [row.address, row]));
   }
 
-  private verifiedRow(terminal: TerminalFacts, row: RemoteRow | undefined) {
-    if (!row) return undefined;
-    try {
-      terminal.verifyTerminal(row);
-      return row;
-    } catch {
-      return undefined;
-    }
-  }
-
   async terminals(input: TargetSelection, signal?: AbortSignal) {
     const space = this.spaces.remote(input.spaceId, input.spaceRevision);
-    const ids = (layout: SpaceLayout) => [
-      ...new Set(
-        layout.tabs.flatMap(({ pane }) => leaves(pane).flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))),
-      ),
-    ];
     const cached = () => ({
       ready: false,
-      terminals: ids(this.cachedLayout(space).layout).map((id) =>
+      terminals: [...layoutIds(this.cachedLayout(space).layout)].map((id) =>
         this.machines.cachedWorkspacePane(id, space.machineId, space.coreId),
       ),
     });
@@ -497,7 +490,7 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
       if (!current.value) return { ready: true, terminals: [] };
       const inventory = await this.inventory(client, signal);
       const rows = await Promise.all(
-        ids(current.value).map(async (id) => {
+        [...layoutIds(current.value)].map(async (id) => {
           const { pane, terminal } = await this.machines.reviewWorkspacePane(id, target.binding, inventory, signal);
           const row = terminal ? inventory.get(terminal.address) : undefined;
           const status = row?.status?.state;
@@ -514,6 +507,7 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
           const provider = row?.status?.app || (executable && agentById(executable)?.id);
           return {
             ...pane,
+            ...(typeof terminal?.keep === "boolean" && { keep: terminal.keep }),
             ...(attention && { attention }),
             ...(provider && { provider }),
             ...(terminal?.cwd && { cwd: terminal.cwd }),
@@ -570,7 +564,10 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
         );
       });
       const verified =
-        terminal && state === "running" && !blocked && this.verifiedRow(terminal, index.get(address))?.state === "live";
+        terminal &&
+        state === "running" &&
+        !blocked &&
+        verifiedTerminalRow(terminal, index.get(address))?.state === "live";
       const stop =
         terminal && verified && ownership === "task"
           ? this.taskStop?.(id, terminal.identity.processGeneration, space.id)
@@ -659,7 +656,7 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
           if (
             terminal.state !== "live" ||
             terminal.identity.processGeneration !== root.terminal.identity.processGeneration ||
-            this.verifiedRow(terminal, inventory.get(terminal.view.address))?.state !== "live" ||
+            verifiedTerminalRow(terminal, inventory.get(terminal.view.address))?.state !== "live" ||
             !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact)) ||
             !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id], true)
           )
@@ -731,7 +728,7 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
       const terminal = await this.workspaceTerminal(space, id.data, signal).catch(() => undefined);
       signal?.throwIfAborted();
       if (terminal?.state === "live" && terminal.view.address === candidate.address) {
-        const row = this.verifiedRow(terminal, candidate);
+        const row = verifiedTerminalRow(terminal, candidate);
         if (row)
           result.push({
             ...terminal.view,
@@ -752,8 +749,12 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
     const existing = sessionPlacement(current.layout, input.sessionId);
     if (input.generation && terminal.identity.processGeneration !== input.generation)
       throw errors.versionConflict("远端进程代次已变化");
-    if (existing) return current;
-    if (current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
+    if (
+      existing &&
+      (!input.generation || terminal.identity.controlled || existing.leaf !== `pane-${input.placementId}`)
+    )
+      return current;
+    if (!existing && current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
     if (terminal.identity.controlled && !terminal.identity.external) {
       if (!this.taskStop?.(input.sessionId, terminal.identity.processGeneration, space.id))
         throw errors.permissionDenied("无法核实任务进程");
@@ -766,6 +767,7 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
       facts.verifyTerminal(actual);
       if (
         facts.state !== "live" ||
+        actual.state !== "live" ||
         facts.identity.processGeneration !== terminal.identity.processGeneration ||
         !hasRemoteTerminalControl(this.machines, facts, input.controlId, true)
       )
@@ -776,15 +778,13 @@ export class TargetWorkspaces extends TargetWorkspaceFiles {
     const record = this.machines.matchingLaunch(input.sessionId, space.coreId, space.machineId, actual);
     if (record?.spaceId !== space.id || (actual.labels?.[parkedLabel] && actual.labels[parkedLabel] !== document))
       throw errors.permissionDenied("终端属于其他工作区");
-    const next = placeSession(current.layout, { kind: "tab" }, input.sessionId, input.placementId)?.layout;
-    if (!next || !SpaceLayoutSchema.safeParse(next).success) throw errors.versionConflict(String(current.version));
-    const workspace = await this.publishLayout(input, current.version, next, signal, input.sessionId);
-    try {
-      const verified = await verify();
-      await client.call("terminal.keep", { terminal: verified.address, keep: true }, signal);
-    } catch {
-      throw new HuhuError("RUN_UNKNOWN", "布局已保存，可从工作区或 Agents 核对原终端的保留状态。");
+    let workspace = current;
+    if (!existing) {
+      const next = placeSession(current.layout, { kind: "tab" }, input.sessionId, input.placementId)?.layout;
+      if (!next || !SpaceLayoutSchema.safeParse(next).success) throw errors.versionConflict(String(current.version));
+      workspace = await this.publishLayout(input, current.version, next, signal, input.sessionId);
     }
+    await retainPlacedTerminal(client, verify, signal);
     return workspace;
   }
 }

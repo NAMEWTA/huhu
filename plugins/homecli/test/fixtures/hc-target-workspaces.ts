@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gitHistoryEnvironment } from "@huhu/contracts/git-history";
-import { graphGitOverrides } from "../../../../packages/ui/test/commit-graph-fixture.js";
+import { graphGitOverrides, runGraphGit } from "../../../../packages/ui/test/commit-graph-fixture.js";
 import { fixtureHcTemplates, startHcMachineCore } from "./hc-machine-core.js";
 
 const shared = "/srv/app";
@@ -24,7 +24,23 @@ function execResult(code: number | null, stdout: string, stderr = "") {
   };
 }
 
-export async function startHcTargetWorkspaces(projectRoot = shared) {
+export function seedTargetRepositories(base: string) {
+  for (const id of hostIds) {
+    const root = path.join(base, id, "app");
+    mkdirSync(root, { recursive: true });
+    mkdirSync(path.join(base, id, "temp"));
+    writeFileSync(path.join(root, "readme.txt"), `${id} content\n`);
+    writeFileSync(path.join(root, "staged.txt"), "original\n");
+    runGraphGit(root, ["init", "-b", "main", "--template="]);
+    runGraphGit(root, ["config", "user.name", "Fixture"]);
+    runGraphGit(root, ["config", "user.email", "fixture@example.invalid"]);
+    runGraphGit(root, ["add", "--", "readme.txt", "staged.txt"]);
+    runGraphGit(root, ["commit", "-m", "initial"]);
+    runGraphGit(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  }
+}
+
+export async function startHcTargetWorkspaces(projectRoot = shared, seed?: string) {
   const base = realpathSync(await mkdtemp(path.join(tmpdir(), "huhu-target-machine-")));
   const hostname = (id: string) => path.join(base, id);
   const temp = (id: string) => path.join(hostname(id), "temp");
@@ -45,18 +61,8 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
     return result.stdout;
   };
   try {
-    for (const id of hostIds) {
-      mkdirSync(path.join(hostname(id), "app"), { recursive: true });
-      mkdirSync(temp(id));
-      write(id, "app/readme.txt", `${id} content\n`);
-      write(id, "app/staged.txt", "original\n");
-      runGit(id, ["init", "-b", "main", "--template="]);
-      runGit(id, ["config", "user.name", "Fixture"]);
-      runGit(id, ["config", "user.email", "fixture@example.invalid"]);
-      runGit(id, ["add", "--", "readme.txt", "staged.txt"]);
-      runGit(id, ["commit", "-m", "initial"]);
-      runGit(id, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
-    }
+    if (seed) cpSync(seed, base, { recursive: true, errorOnExist: true, force: false });
+    else seedTargetRepositories(base);
     const fake = await startHcMachineCore(({ method, params }) => {
       if (method === "terminal.read") {
         const address = String(params.terminal);

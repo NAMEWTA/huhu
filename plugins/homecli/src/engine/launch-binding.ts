@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { HuhuError } from "@huhu/contracts";
 import { canonicalJson } from "@huhu/kernel";
 import type { HerdrClient } from "@huhu/herdr-client";
 
@@ -14,6 +15,7 @@ interface CoreIdentity {
 
 export interface Terminal {
   address: string;
+  keep?: boolean;
   argv?: string[];
   cwd?: string;
   labels?: Record<string, string>;
@@ -26,6 +28,23 @@ export interface Terminal {
   reason?: string | null;
   exit_code?: number | null;
   finished_ms?: number | null;
+}
+
+/** A layout commit alone does not confirm retention. A lost keep reply can be reconciled by the same process. */
+export async function retainPlacedTerminal(client: HerdrClient, verify: () => Promise<Terminal>, signal?: AbortSignal) {
+  try {
+    const terminal = await verify();
+    if (terminal.keep === true) return;
+    try {
+      await client.call("terminal.keep", { terminal: terminal.address, keep: true }, signal);
+    } catch {
+      signal?.throwIfAborted();
+    }
+    if ((await verify()).keep === true) return;
+  } catch {
+    // The layout was already saved. An unverified replacement must never receive a second write here.
+  }
+  throw new HuhuError("RUN_UNKNOWN", "布局已保存，原终端的保留状态仍待核对。", { details: { outcome: "unknown" } });
 }
 
 export interface ProcessBinding {

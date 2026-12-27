@@ -11,7 +11,7 @@ import type { AgentSelection } from "./WorkbenchAgentTree.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import type { WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
 import type { PaneContext } from "./pane-tools.js";
-import type { TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
+import type { TargetLaunchRecovery } from "./target-launch.js";
 import type { MachineStatus } from "../shared/machines.js";
 import type { Space } from "../shared/space.js";
 import type { WorkspaceSession as Session } from "./WorkspaceCanvas.js";
@@ -90,7 +90,7 @@ export function useHomecliState({ onNavigate, registerLeaveGuard, active: worksp
   const [menu, setMenu] = useState<LaunchIntent | null>(null);
   const pendingLaunchFocus = useRef<LaunchIntent | null>(null);
   const [recoveries, setRecoveries] = useState<Record<string, LaunchRecovery | null>>({});
-  const [targetRecoveries, setTargetRecoveries] = useState<TargetLaunchRequest[]>([]);
+  const [targetRecoveries, setTargetRecoveries] = useState<TargetLaunchRecovery[]>([]);
   const [targetLaunch, setTargetLaunch] = useState<{ spaceId: string; name?: string }>();
   const [targetReady, setTargetReady] = useState<string>();
   const headingLaunch = useRef<HTMLButtonElement>(null);

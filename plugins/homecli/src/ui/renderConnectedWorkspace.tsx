@@ -1,11 +1,11 @@
 import { Button } from "@huhu/ui";
-import { createRequestId, queryKey } from "@huhu/workbench";
+import { createRequestId } from "@huhu/workbench";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { worktreeForDirectory } from "./WorkspaceWorktrees.js";
 import { TargetWorkspaceCanvas } from "./TargetWorkspaceCanvas.js";
 import { agentActivity } from "../shared/workbench-agents.js";
 import { WorkspaceSessionLinks } from "./WorkspaceChrome.js";
-import type { WorkspaceView } from "../shared/workspace-layout.js";
+import { rememberTargetWorkspace } from "./workspaceConfiguration.js";
 import { LiveWorkspaceTerminal } from "./LiveWorkspaceTerminal.js";
 import type { HomecliState } from "./useHomecliState.js";
 import type { WorkspaceCatalog } from "./useWorkspaceCatalog.js";
@@ -185,12 +185,7 @@ export function renderConnectedWorkspace(
               ),
             )
           }
-          onView={(next) =>
-            home.qc.setQueryData<WorkspaceView>(
-              queryKey(engine.vaultId, "homecli.layout.get", catalog.scope),
-              (current) => (current && current.version > next.version ? current : next),
-            )
-          }
+          onView={(next) => rememberTargetWorkspace(home.qc, engine.vaultId, next, remote.revision)}
           busy={busy}
           beginWrite={() => (home.writeReceipt.current ? undefined : beginWrite())}
           onNotice={home.setNotice}
