@@ -52,18 +52,11 @@
     border-collapse: collapse;
     border-spacing: 0;
   }
-  /* 仅已注册的 Noto 固定列头与可打印 ASCII 名称共用常规匹配。
-     分片失败或名称可能混用系统字体时，保留原生字重。 */
+  /* 列头单元格用粗体，排序和文件名按钮的字重由 Button 自身处理。 */
   @supports (font-variation-settings: "wght" 500) {
     :root[data-ui-noto-variable] .ssh-file-table[data-file-virtual] thead th {
       font-weight: 400;
       font-variation-settings: "wght" 700;
-    }
-
-    :root[data-ui-noto-variable] .ssh-file-table[data-file-virtual] thead button.hu-btn,
-    :root[data-ui-noto-variable] .ssh-file-table[data-file-virtual] button.hu-btn[data-file-ascii] {
-      font-weight: 400;
-      font-variation-settings: "wght" 500;
     }
   }
 

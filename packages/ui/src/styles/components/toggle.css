@@ -8,6 +8,10 @@
   border-radius: var(--radius-control);
   background: transparent;
 }
+.hu-switch[data-prominent] {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
 .hu-switch::before,
 .hu-switch > span {
   position: absolute;

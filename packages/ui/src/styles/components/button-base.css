@@ -41,6 +41,14 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+/* Share regular face matching without changing the rendered button weight.
+   Missing font shards and mixed-script labels keep normal font matching. */
+@supports (font-variation-settings: "wght" 500) {
+  :root[data-ui-noto-variable] .hu-btn[data-variable-weight] {
+    font-weight: 400;
+    font-variation-settings: "wght" 500;
+  }
+}
 .hu-btn:is([data-control-size="compact"], [data-control-size="micro"]) {
   gap: 5px;
   padding: 2px 8px;

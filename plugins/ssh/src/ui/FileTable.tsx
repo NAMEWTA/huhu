@@ -360,6 +360,7 @@ export function FileTable({
                 <FileTableColumnHeader
                   key={key}
                   column={key}
+                  virtual={virtual.enabled}
                   label={label}
                   direction={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
                   compact={compact}

@@ -48,6 +48,7 @@ export * from "./components/controls.js";
 export * from "./components/feedback.js";
 export * from "./components/clipboard.js";
 export * from "./components/motion.js";
+export { ProgressRing } from "./components/ProgressRing.js";
 export * from "./components/CrossfadeSwitch.js";
 export * from "./components/SlideDrawer.js";
 export * from "./components/CollapsibleRow.js";

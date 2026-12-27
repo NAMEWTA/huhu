@@ -99,6 +99,8 @@ export interface ButtonProps extends ActionProps {
     | "footer-action"
     | "footer-link";
   rowAppearance?: "inset" | "navigation-link" | "search";
+  /** Only opt in for labels covered by the registered variable UI font. */
+  variableWeight?: boolean;
   active?: boolean;
   loading?: boolean;
   icon?: LucideIcon;
@@ -114,6 +116,7 @@ export function Button({
   onClick,
   layout,
   rowAppearance,
+  variableWeight,
   active,
   className: _className,
   style: _style,
@@ -129,6 +132,7 @@ export function Button({
       className={`hu-btn${tone}${layout === "tab-overflow" ? " hu-tabstrip-more" : ""}`}
       data-button-layout={layout}
       data-row-appearance={rowAppearance}
+      data-variable-weight={variableWeight || undefined}
       data-highlighted={active || undefined}
       data-control-size={controlSize}
       disabled={disabled || loading}
@@ -312,18 +316,13 @@ export function Field({
 
 export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "blue" | "violet";
 
-export function Badge({
-  tone = "neutral",
-  children,
-  "data-testid": testId,
-}: {
-  tone?: BadgeTone;
-  children: ReactNode;
-  "data-testid"?: string;
-}) {
+type BadgeProps = { tone?: BadgeTone; children: ReactNode; truncate?: boolean; "data-testid"?: string };
+export function Badge({ tone = "neutral", children, truncate, "data-testid": testId }: BadgeProps) {
+  const clipped = truncate && typeof children === "string";
+  const className = `hu-badge hu-badge-${tone}${clipped ? " hu-badge-truncate" : ""}`;
   return (
-    <span className={`hu-badge hu-badge-${tone}`} {...(testId ? { "data-testid": testId } : {})}>
-      {children}
+    <span className={className} data-testid={testId || undefined}>
+      {clipped ? <span title={children}>{children}</span> : children}
     </span>
   );
 }

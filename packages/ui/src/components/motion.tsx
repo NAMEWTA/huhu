@@ -36,6 +36,16 @@ export function moveSelectionMarker(mark: HTMLElement, delta: number, nearby: bo
   );
 }
 
+/** The lock icon shackle moves only after the owner confirms a state change. */
+export function animateLockShackle(shackle: SVGPathElement, locked: boolean) {
+  const lifted = { transform: "translateY(-2px) rotate(-25deg)" };
+  const rest = { transform: "none" };
+  return shackle.animate(locked ? [lifted, rest] : [rest, lifted, rest], {
+    duration: locked ? MOTION_TOKENS.enter : MOTION_TOKENS.move,
+    easing: MOTION_TOKENS.easeOut,
+  });
+}
+
 export function springEasing(curve: "snappy" | "smooth" | "settle"): string {
   if (typeof CSS === "undefined" || !CSS.supports?.("animation-timing-function", "linear(0, 1)"))
     return MOTION_TOKENS.easeOut;
