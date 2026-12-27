@@ -64,6 +64,9 @@
       grid-template-columns: minmax(0, 1fr);
       inline-size: 44px;
     }
+    .notes-toolbar-mode-select > .hu-select {
+      min-block-size: var(--control-icon-h);
+    }
     .notes-inspector-nav {
       overflow-x: auto;
     }

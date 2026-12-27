@@ -175,11 +175,14 @@
     font-weight: 500;
   }
 
-  .ssh-terminal-pane .hu-terminal-wrap:has(.hu-terminal-search[data-search-open="false"]) {
+  /* The phone controls occupy the row above the terminal. Keep search inside
+     the terminal there so the paste and modifier keys remain reachable. */
+  .ssh-terminal-pane:not(:has(.hu-terminal-mobile-controls))
+    .hu-terminal-wrap:has(.hu-terminal-search[data-search-open="false"]) {
     overflow: visible;
   }
 
-  .ssh-terminal-pane .hu-terminal-search[data-search-open="false"] {
+  .ssh-terminal-pane:not(:has(.hu-terminal-mobile-controls)) .hu-terminal-search[data-search-open="false"] {
     position: absolute;
     inset-block: auto calc(100% + 4px);
     inset-inline-end: 8px;
@@ -189,7 +192,9 @@
 
   /* Only the search trigger belongs on the SSH title bar. Keep the observer
      notice below it, clear of both the shell actions and the TUI input row. */
-  .ssh-terminal-pane .hu-terminal-search[data-search-open="false"] > .hu-terminal-overlay {
+  .ssh-terminal-pane:not(:has(.hu-terminal-mobile-controls))
+    .hu-terminal-search[data-search-open="false"]
+    > .hu-terminal-overlay {
     translate: 0 calc(100% + var(--space-2));
   }
 
