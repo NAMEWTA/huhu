@@ -26,9 +26,11 @@ export type PreparedCreationProjection = {
   sourceTree: Map<string, TreeEntry>;
   sourceNotes: Map<string, NoteMeta>;
   sourceFailures: Set<string>;
+  sourceRevision: number;
   revision: number;
   tree: Map<string, TreeEntry>;
   notes: Map<string, NoteMeta>;
+  failedPaths: Set<string>;
 };
 
 /** Only the one current VaultIndex can supply these live operations. The
@@ -196,6 +198,18 @@ export class IndexProjection {
     return failed;
   }
 
+  // A rejected private observation must reread the files, but that reread
+  // still belongs to the same FTS transaction. Keep its structural writes
+  // private even if a later insert or the commit itself throws.
+  private copyForCreation() {
+    const next = new IndexProjection();
+    next.tree = new Map(this.tree);
+    next.notes = new Map(this.notes);
+    next.failedPaths = new Set(this.failedPaths);
+    next.revision = this.revision;
+    return next;
+  }
+
   commitCreationBatch(
     changes: Changes,
     removed: Set<string>,
@@ -203,56 +217,32 @@ export class IndexProjection {
     live: ProjectionMutationPort,
     prepared?: PreparedCreationProjection,
   ) {
-    const admitted =
+    const next =
       prepared &&
       prepared.sourceTree === this.tree &&
       prepared.sourceNotes === this.notes &&
       prepared.sourceFailures === this.failedPaths &&
-      prepared.revision === this.revision &&
+      prepared.sourceRevision === this.revision &&
       !this.failedPaths.size &&
       prepared.rows.length === changes.length &&
       prepared.rows.every((row, i) => row.doc.path === changes[i]!.path)
         ? prepared
-        : undefined;
-    // Prepare complete replacement map values before the FTS transaction.
-    // No allocation/parsing or user callback follows the committed FTS
-    // other than the same original separate durable cache bookkeeping.
-    let next:
-      | { tree: Map<string, TreeEntry>; notes: Map<string, NoteMeta>; failures: Set<string>; revision: number }
-      | undefined;
-    if (admitted) {
-      const { tree, notes } = admitted;
-      const failures = new Set<string>(); // the admitted failed-path set is still exactly empty
-      let revision = this.revision;
-      for (const row of admitted.rows) {
-        const relative = row.doc.path;
-        revision += this.updateTreePath(relative, row.stat, tree);
-        notes.delete(relative);
-        if (row.note) notes.set(relative, row.note);
-        failures.delete(relative);
-      }
-      next = { tree, notes, failures, revision };
-    }
+        : this.copyForCreation();
     live.search().commitCreationBatch(
       () => {
-        if (admitted) {
-          for (const row of admitted.rows) live.search().upsert(row.doc, row.source);
-        } else this.applyBatch(changes, removed, reader, live);
+        if ("rows" in next) {
+          for (const row of next.rows) live.search().upsert(row.doc, row.source);
+        } else next.applyBatch(changes, removed, reader, live);
         return undefined;
       },
-      admitted ? changes : undefined,
+      "rows" in next ? changes : undefined,
     );
-    // A rejected FTS commit leaves the previous complete live maps; the
-    // FTS connection's existing quarantine prevents partial search. The
-    // successful case swaps only prepared fields, with no intervening await.
-    if (next) {
-      this.tree = next.tree;
-      this.notes = next.notes;
-      this.failedPaths = next.failures;
-      this.revision = next.revision;
-      this.sortedPaths = undefined;
-    }
-    // The checked empty refresh has no additional paths to apply.
+    // No allocation, callbacks or yields between the FTS commit and the swap.
+    this.tree = next.tree;
+    this.notes = next.notes;
+    this.failedPaths = next.failedPaths;
+    this.revision = next.revision;
+    this.sortedPaths = undefined;
   }
 
   entry(path: string, rootUnavailable: () => boolean): TreeEntry | undefined {

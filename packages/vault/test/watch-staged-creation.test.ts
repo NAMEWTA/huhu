@@ -1,9 +1,10 @@
 import { lstatSync, mkdirSync, mkdtempDisposableSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, StatementSync } from "node:sqlite";
 import { expect, test, vi } from "vitest";
 import { searchFileKey, SearchIndex, Vault, VaultIndex, type FileChange, type SearchDoc } from "../src/index.js";
+import { IndexWatchPreparation } from "../src/index/index-watch-preparation.js";
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 const original = { path: "seed.md", title: "seed", kind: "note", body: "batchcommon originalmarker\n", tags: "" };
@@ -246,6 +247,102 @@ test("真实FTS写入中途失败回滚磁盘词表、从不暴露半批树和�
     expect(index.entries("new").filter(({ type }) => type === "file")).toHaveLength(docs.length);
   } finally {
     failing.mockRestore();
+    await index.close();
+    await vault.close();
+  }
+});
+
+test("监听批次回退重读时第二行写入失败，先前写入的目录、标签和反链也不发布", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-fallback-rollback-"));
+  const { index, vault, prepare } = await fixture(dir.path);
+  const revision = index.treeRevision;
+  const entries = index.entries();
+  const fallback = vi.spyOn(index, "applyChanges");
+  const actual = StatementSync.prototype.run;
+  const failure = new Error("second fallback FTS insert failed");
+  let inserted = 0;
+  const run = vi.spyOn(StatementSync.prototype, "run").mockImplementation(function (
+    this: StatementSync,
+    ...args: unknown[]
+  ) {
+    const inserting = this.sourceSQL.startsWith("INSERT INTO docs(");
+    if (inserting && inserted === 1) throw failure;
+    const result = Reflect.apply(actual, this, args) as ReturnType<typeof actual>;
+    if (inserting) inserted++;
+    return result;
+  });
+  try {
+    let current = true;
+    const before = vi.fn();
+    const pending = prepare(changes, () => current, before);
+    if (!pending) throw new Error("普通新建批次没有接纳私有准备");
+    current = false;
+    await expect(pending).rejects.toBe(failure);
+    run.mockRestore();
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(changes);
+    expect(before).toHaveBeenCalledOnce();
+    expect(inserted).toBe(1);
+    expect(cacheRows(dir.path)).toEqual([original.path]);
+    expect(index.searchIncomplete).toBe(true);
+    expect(index.query("batchcommon").hits).toEqual([]);
+    expect(() => index.query("batchcommon", { allow: () => true })).toThrow();
+    expect(index.entries()).toEqual(entries);
+    expect(index.treeRevision).toBe(revision);
+    expect(index.tagsOf(docs[0]!.path)).toEqual([]);
+    expect(index.backlinks(original.path)).toEqual([]);
+    expect(await index.reindex()).toBe(true);
+    expect(index.tagsOf(docs[0]!.path)).toEqual(["private-stage"]);
+    expect(index.backlinks(original.path)).toHaveLength(docs.length);
+    expect(cacheRows(dir.path)).toHaveLength(docs.length + 1);
+  } finally {
+    run.mockRestore();
+    fallback.mockRestore();
+    await index.close();
+    await vault.close();
+  }
+});
+
+test("新建目录和笔记在最终物理核验前已加入私有副本，公开树和磁盘仍是旧代次", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-private-additions-"));
+  const { index, vault, prepare } = await fixture(dir.path);
+  const revision = index.treeRevision;
+  const paths = docs.map((doc) => doc.path);
+  const stagedFiles: string[] = [];
+  const stagedNotes: string[] = [];
+  const stage = IndexWatchPreparation.prototype.stageCreationProjection;
+  const probe = vi.spyOn(IndexWatchPreparation.prototype, "stageCreationProjection").mockImplementation(async function (
+    this: IndexWatchPreparation,
+    ...args
+  ) {
+    const result = await stage.apply(this, args);
+    if (result) {
+      for (const key of result.tree.keys()) if (key !== original.path) stagedFiles.push(key);
+      for (const key of result.notes.keys()) if (key !== original.path) stagedNotes.push(key);
+    }
+    return result;
+  });
+  try {
+    const before = vi.fn(() => {
+      expect(index.entries("new")).toEqual([]);
+      expect(index.treeRevision).toBe(revision);
+      expect(index.tagsOf(paths[0]!)).toEqual([]);
+      expect(index.backlinks(original.path)).toEqual([]);
+      expect(cacheRows(dir.path)).toEqual([original.path]);
+    });
+    const pending = prepare(changes, () => true, before);
+    if (!pending) throw new Error("普通新建批次没有接纳私有准备");
+    await pending;
+    expect(probe).toHaveBeenCalledOnce();
+    expect(before).toHaveBeenCalledOnce();
+    expect(index.treeRevision).toBe(revision + paths.length + 1);
+    expect(index.entry("new")?.type).toBe("dir");
+    expect(index.tagsOf(paths[0]!)).toEqual(["private-stage"]);
+    expect(index.backlinks(original.path)).toHaveLength(paths.length);
+    expect(cacheRows(dir.path)).toEqual([original.path, ...paths].sort());
+    expect(stagedFiles.sort()).toEqual(["new", ...paths]);
+    expect(stagedNotes).toEqual(paths);
+  } finally {
+    probe.mockRestore();
     await index.close();
     await vault.close();
   }

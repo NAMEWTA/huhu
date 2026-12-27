@@ -71,12 +71,9 @@ export class IndexWatchPreparation {
     return current() ? prepared : undefined;
   }
 
-  /** Clone only the existing in-memory structural maps privately. The original
-   * generation/epoch fence remains authoritative across every yield. Existing
-   * map values are shallow-copied exactly as in the former synchronous clone;
-   * no path, file identity, disk result, authorization or row bytes are saved
-   * in this work. Final per-file confirmation and allocation of all added
-   * entries still happen in their original atomically published transaction. */
+  /** Build the complete private tree and notes in bounded turns. Every
+   * yield rechecks the live owner. Each new entry still needs a fresh
+   * physical confirmation before the batch can be published. */
   async stageCreationProjection(
     rows: StagedCreation[],
     current: () => boolean,
@@ -85,41 +82,53 @@ export class IndexWatchPreparation {
     const sourceTree = this.projection.tree;
     const sourceNotes = this.projection.notes;
     const sourceFailures = this.projection.failedPaths;
-    const revision = this.projection.revision;
+    const sourceRevision = this.projection.revision;
     const same = () =>
       current() &&
       this.projection.tree === sourceTree &&
       this.projection.notes === sourceNotes &&
       this.projection.failedPaths === sourceFailures &&
       sourceFailures.size === 0 &&
-      this.projection.revision === revision &&
+      this.projection.revision === sourceRevision &&
       healthy();
     if (!same()) return;
     const tree = new Map<string, TreeEntry>();
     const notes = new Map<string, NoteMeta>();
+    let revision = sourceRevision;
     let copied = 0;
     let started = performance.now();
     const full = () => ++copied >= WATCH_STAGE_PROJECTION_ROWS || performance.now() - started >= WATCH_STAGE_BUDGET_MS;
+    const pause = async () => {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      copied = 0;
+      started = performance.now();
+    };
     for (const [key, entry] of sourceTree) {
       tree.set(key, entry);
       if (full()) {
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        await pause();
         if (!same()) return;
-        copied = 0;
-        started = performance.now();
       }
     }
     for (const [key, note] of sourceNotes) {
       notes.set(key, note);
       if (full()) {
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        await pause();
         if (!same()) return;
-        copied = 0;
-        started = performance.now();
+      }
+    }
+    for (const { doc, stat, note } of rows) {
+      revision += this.projection.updateTreePath(doc.path, stat, tree);
+      notes.delete(doc.path);
+      if (note) notes.set(doc.path, note);
+      if (full()) {
+        await pause();
+        if (!same()) return;
       }
     }
     if (!same()) return;
-    return { rows, sourceTree, sourceNotes, sourceFailures, revision, tree, notes };
+    const failedPaths = new Set<string>();
+    return { rows, sourceTree, sourceNotes, sourceFailures, sourceRevision, revision, tree, notes, failedPaths };
   }
 
   /** Confirm precisely the original file → root → directory entry → source
@@ -155,8 +164,9 @@ export class IndexWatchPreparation {
       }
       if (!stat || !regular(stat) || stat.size > WATCH_STAGE_MAX_BYTES) return false;
       const key = this.reader.confirmedSourceKey(row.doc.path, row.source, { realRelative, stat, dynamic: false });
-      if (key !== row.source.fileKey) return false;
-      row.stat = stat;
+      // The private tree was populated from these two fields before this
+      // final observation. A mismatch discards it and rereads the whole batch.
+      if (key !== row.source.fileKey || stat.size !== row.stat.size || stat.mtimeMs !== row.stat.mtimeMs) return false;
     }
     return true;
   }
