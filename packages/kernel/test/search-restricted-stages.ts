@@ -1,24 +1,47 @@
 // Loaded before the fixture only for the diagnostic process. All calls delegate
 // to the original implementation. Timers are inclusive, not additive.
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import { DatabaseSync, StatementSync } from "node:sqlite";
+import type { SearchAccess } from "@huhu/vault";
 import { vi } from "vitest";
 import type { fixture } from "./search-restricted-fixture.js";
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 const timer = () => ({ calls: 0, ms: 0 });
-function time<T>(target: ReturnType<typeof timer>, fn: () => T) {
+type Timer = ReturnType<typeof timer>;
+function record(target: Timer, elapsed: number) {
+  target.ms += elapsed;
+  target.calls++;
+}
+function time<T>(target: Timer, fn: () => T, subset?: Timer) {
   const start = performance.now();
   try {
     return fn();
   } finally {
-    target.ms += performance.now() - start;
-    target.calls++;
+    const elapsed = performance.now() - start;
+    record(target, elapsed);
+    if (subset) record(subset, elapsed);
   }
 }
 
+const pass = () => ({
+  identity: timer(),
+  fileRealpath: timer(),
+  rootRealpath: timer(),
+  identityLstat: timer(),
+  confirmSource: timer(),
+  confirmWithDigest: timer(),
+  digest: timer(),
+  weakDigest: timer(),
+});
+type Pass = ReturnType<typeof pass>;
+
 export function counters() {
   return {
+    screening: pass(),
+    executionCheck: pass(),
+    returnCheck: pass(),
     guards: timer(),
     actors: new Set<string>(),
     project: timer(),
@@ -54,20 +77,76 @@ export function counters() {
 type Stats = ReturnType<typeof counters>;
 let active: Stats | undefined;
 let auditFile: string | undefined;
+// Only live on synchronous stacks. A dynamic rule's I/O, a source re-read
+// and the separate projection of returned hits must not inflate alias counts.
+let identity: Pass | undefined;
+let aliasRoot: string | undefined;
+let source: { pass: Pass; access: SearchAccess; hashed: boolean } | undefined;
 
 export function observeFiles() {
+  vi.doMock("../src/knowledge-path-aliases.js", async (original) => {
+    const { createKnowledgePathAliases: create } = await original<typeof import("../src/knowledge-path-aliases.js")>();
+    return {
+      createKnowledgePathAliases(...args: Parameters<typeof create>) {
+        const resolve = create(...args);
+        return (...params: Parameters<typeof resolve>) => {
+          const previous = aliasRoot;
+          aliasRoot = params[3] ? args[0] : undefined;
+          try {
+            return resolve(...params);
+          } finally {
+            aliasRoot = previous;
+          }
+        };
+      },
+    };
+  });
+  vi.doMock("node:crypto", () => ({
+    ...crypto,
+    createHash(...args: Parameters<typeof crypto.createHash>) {
+      const check = source;
+      if (!check || args[0] !== "sha256") return crypto.createHash(...args);
+      const start = performance.now();
+      const hash = crypto.createHash(...args);
+      const digest = hash.digest;
+      hash.digest = function (this: typeof hash, ...fields: unknown[]) {
+        const result = Reflect.apply(digest, this, fields);
+        const elapsed = performance.now() - start;
+        check.hashed = true;
+        record(check.pass.digest, elapsed);
+        // Mirror confirmedSourceKey's weak-identity predicate only after
+        // observing a real digest. Dynamic checks always have their own cause.
+        const { dynamic, stat } = check.access;
+        const weak =
+          stat.dev === 0n ||
+          stat.ino === 0n ||
+          stat.birthtimeNs <= 0n ||
+          stat.ctimeNs <= 0n ||
+          stat.ctimeNs % 1000000n === 0n;
+        if (!dynamic && weak) record(check.pass.weakDigest, elapsed);
+        return result;
+      } as typeof digest;
+      return hash;
+    },
+  }));
   vi.doMock("node:fs", () => ({
     ...fs,
     realpathSync: Object.assign(
       (...args: Parameters<typeof fs.realpathSync>) =>
         active ? time(active.realpath, () => fs.realpathSync(...args)) : fs.realpathSync(...args),
       {
-        native: (...args: Parameters<typeof fs.realpathSync.native>) =>
-          active ? time(active.realpath, () => fs.realpathSync.native(...args)) : fs.realpathSync.native(...args),
+        native: (...args: Parameters<typeof fs.realpathSync.native>) => {
+          if (!active) return fs.realpathSync.native(...args);
+          const part =
+            aliasRoot === undefined ? undefined : identity?.[args[0] === aliasRoot ? "rootRealpath" : "fileRealpath"];
+          return time(active.realpath, () => fs.realpathSync.native(...args), part);
+        },
       },
     ),
     lstatSync(...args: Parameters<typeof fs.lstatSync>) {
-      return active ? time(active.lstat, () => fs.lstatSync(...args)) : fs.lstatSync(...args);
+      if (!active) return fs.lstatSync(...args);
+      const part = aliasRoot === undefined ? undefined : identity?.identityLstat;
+      return time(active.lstat, () => fs.lstatSync(...args), part);
     },
     appendFileSync(...args: Parameters<typeof fs.appendFileSync>) {
       if (!active || args[0] !== auditFile) return fs.appendFileSync(...args);
@@ -87,6 +166,11 @@ export function observeFiles() {
       return time(active.rewrite, () => fs.writeFileSync(...args));
     },
   }));
+  return () => {
+    vi.doUnmock("node:fs");
+    vi.doUnmock("node:crypto");
+    vi.doUnmock("../src/knowledge-path-aliases.js");
+  };
 }
 
 const bytes = (values: unknown[]) =>
@@ -143,7 +227,8 @@ export async function observe<T>(f: Fixture, stats: Stats, aliases: Map<string, 
   const { gate, audit, index, config } = f;
   const { guard, project } = gate;
   const { add } = audit;
-  const { query } = index;
+  const { query, confirmedSearchFileKey } = index;
+  const confirmations = new WeakMap<SearchAccess, Pass>();
   const previous = config.state;
   const paths = previous.paths.map((rule) => {
     const check = rule.current;
@@ -161,6 +246,15 @@ export async function observe<T>(f: Fixture, stats: Stats, aliases: Map<string, 
   }
   gate.guard = (...args) => {
     const [actor] = args;
+    // The handler binds verifyVisibility only after ranking. DispatchResults
+    // supplies executing=true and false for the two independent checks. This
+    // also captures pre-query screening when the first pass yields.
+    const phase =
+      "verifyVisibility" in actor && typeof actor.verifyVisibility === "function"
+        ? args[1]
+          ? stats.executionCheck
+          : stats.returnCheck
+        : stats.screening;
     stats.actors.add(JSON.stringify([actor.caller, actor.subject]));
     const snapshot = time(stats.guards, () => guard.apply(gate, args));
     const groupSnapshot = snapshot as typeof snapshot & { searchParentDenied?: (parent: string) => boolean };
@@ -178,16 +272,42 @@ export async function observe<T>(f: Fixture, stats: Stats, aliases: Map<string, 
     const { allowPath, searchIdentity } = snapshot;
     snapshot.allowPath = (...params) => time(stats.projectionPaths, () => allowPath.apply(snapshot, params));
     snapshot.searchIdentity = (...params) => {
-      const access = time(stats[aliases.get(params[0]) ?? "same"], () => searchIdentity.apply(snapshot, params));
-      if (access) stats.allowed++;
-      else stats.denied++;
-      return access;
+      const previous = identity;
+      identity = phase;
+      try {
+        const bucket = stats[aliases.get(params[0]) ?? "same"];
+        const access = time(bucket, () => searchIdentity.apply(snapshot, params), phase.identity);
+        if (access) {
+          stats.allowed++;
+          confirmations.set(access, phase);
+        } else stats.denied++;
+        return access;
+      } finally {
+        identity = previous;
+      }
     };
     return snapshot;
   };
   gate.project = (...args) => time(stats.project, () => project.apply(gate, args));
   audit.add = (record) => time(stats.audit, () => add.call(audit, record));
   index.query = (...args) => time(stats.index, () => query.apply(index, args));
+  index.confirmedSearchFileKey = (path, access) => {
+    const phase = confirmations.get(access);
+    if (!phase) return confirmedSearchFileKey.call(index, path, access);
+    confirmations.delete(access);
+    const previous = source;
+    const check = { pass: phase, access, hashed: false };
+    source = check;
+    const start = performance.now();
+    try {
+      return confirmedSearchFileKey.call(index, path, access);
+    } finally {
+      const elapsed = performance.now() - start;
+      source = previous;
+      record(phase.confirmSource, elapsed);
+      if (check.hashed) record(phase.confirmWithDigest, elapsed);
+    }
+  };
   let restore: (() => void) | undefined;
   try {
     restore = observeSql(stats);
@@ -201,6 +321,6 @@ export async function observe<T>(f: Fixture, stats: Stats, aliases: Map<string, 
     config.state = previous;
     Object.assign(gate, { guard, project });
     audit.add = add;
-    index.query = query;
+    Object.assign(index, { query, confirmedSearchFileKey });
   }
 }

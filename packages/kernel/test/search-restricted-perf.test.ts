@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { test, vi } from "vitest";
+import { test } from "vitest";
 import type { Entry, fixture } from "./search-restricted-fixture.js";
 import type { Alias } from "./search-restricted-stages.js";
 
@@ -100,12 +100,15 @@ test.skipIf(!mode)(
       "packages/vault/src/index/search.ts",
       "packages/vault/src/index/search-tokenizer.ts",
       "packages/vault/src/index/vault-index.ts",
+      "packages/vault/src/index/index-file-source.ts",
       "packages/kernel/src/dispatcher.ts",
       "packages/kernel/src/dispatch-results.ts",
       "packages/kernel/src/gateway-audit.ts",
       "packages/kernel/src/knowledge-access.ts",
       "packages/kernel/src/knowledge-binding.ts",
+      "packages/kernel/src/knowledge-path-aliases.ts",
       "packages/kernel/src/knowledge-search-policy.ts",
+      "packages/kernel/src/search-path-syntax.ts",
       "packages/kernel/src/capabilities/vault.ts",
       "packages/kernel/test/search-restricted-fixture.ts",
       "packages/kernel/test/search-restricted-stages.ts",
@@ -125,12 +128,18 @@ test.skipIf(!mode)(
         "performance.now ms. Prefix relative to each schedule. Dispatcher start to returned excludes verification and disk readback.",
       scope:
         "In-process. Nested diagnostic timers overlap. UTF-8 text bytes, Linux process write_bytes delta, no cache eviction.",
+      ...(mode === "stages" && {
+        passes:
+          "screening covers identities before ranking, including work outside index.query. executionCheck and returnCheck cover bound visibility checks. Each timer sums synchronous calls, excluding time between visits.",
+        subsets:
+          "fileRealpath, rootRealpath and identityLstat cover alias resolution inside identity. confirmWithDigest includes the full source check with a completed SHA-256. digest measures createHash through digest. weakDigest covers only non-dynamic weak identities.",
+      }),
       plan: { size: 10000, seedRecords: 498, limit: 5, prefixRps: [8, 24], seconds: 4, warmups: 1, samples: 5 },
     };
     fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify(manifest, null, 2));
     const probe = mode === "stages" ? await import("./search-restricted-stages.js") : undefined;
+    const restoreFiles = probe?.observeFiles();
     try {
-      probe?.observeFiles();
       const { fixture, policy, rates, verifiedRule, expected, verify, wide, rare } =
         await import("./search-restricted-fixture.js");
       using workspace = fs.mkdtempDisposableSync(path.join(tmpdir(), "huhu-restricted-perf-"));
@@ -301,6 +310,16 @@ test.skipIf(!mode)(
                     assert.equal(stats.allowed, 3 * visible.length);
                     assert.equal(stats.deniedByParentCoverage, parentCoverage);
                     assert.equal(stats.denied, 3 * (f.docs.length - visible.length) - parentCoverage);
+                    for (const pass of [stats.screening, stats.executionCheck, stats.returnCheck]) {
+                      assert.equal(pass.identity.calls, f.docs.length - parentCoverage / 3);
+                      assert.equal(pass.confirmSource.calls, visible.length);
+                      assert(pass.fileRealpath.calls >= visible.length);
+                      assert(pass.rootRealpath.calls >= visible.length);
+                      assert(pass.identityLstat.calls >= visible.length);
+                      assert.equal(pass.digest.calls, pass.confirmWithDigest.calls);
+                      assert(pass.weakDigest.calls <= pass.digest.calls);
+                      if (scenario.verified) assert(pass.digest.calls >= 100);
+                    }
                     assert(stats.realpath.calls >= stats.allowed * 2);
                     if (!visible.length) assert.equal(stats.realpath.calls, 0);
                     if (scenario.links) assert(stats.early.calls > 0);
@@ -321,7 +340,7 @@ test.skipIf(!mode)(
       record({ completed: false, error: String(error) });
       throw error;
     } finally {
-      if (probe) vi.doUnmock("node:fs");
+      restoreFiles?.();
     }
   },
   900_000,
