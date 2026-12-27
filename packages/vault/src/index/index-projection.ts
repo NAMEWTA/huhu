@@ -313,7 +313,11 @@ export class IndexProjection {
     if (rootUnavailable()) return { files: 0, notes: 0 };
     let files = 0;
     for (const e of this.tree.values()) if (e.type === "file" && (!allow || allow(e.path))) files++;
-    const notes = allow ? [...this.notes.keys()].filter(allow).length : this.notes.size;
+    let notes = this.notes.size;
+    if (allow) {
+      notes = 0;
+      for (const path of this.notes.keys()) if (allow(path)) notes++;
+    }
     return rootUnavailable() ? { files: 0, notes: 0 } : { files, notes };
   }
 }
