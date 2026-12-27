@@ -68,13 +68,21 @@ export interface DateCalendarControl {
   onClosed?(): void;
 }
 
-function useCalendarOpen(control: DateCalendarControl | undefined) {
+function useCalendarOpen(editable: boolean, control?: DateCalendarControl) {
   const [open, setOpen] = useState(false);
   const controlled = control !== undefined;
+  const requested = control?.open ?? open;
+  const change = control?.onOpenChange ?? setOpen;
   useLayoutEffect(() => {
     if (controlled) setOpen(false);
-  }, [controlled]);
-  return { isOpen: control?.open ?? open, onOpenChange: control?.onOpenChange ?? setOpen };
+    if (!editable && requested) change(false);
+  }, [controlled, editable, requested, change]);
+  return {
+    isOpen: editable && requested,
+    onOpenChange(next: boolean) {
+      if (editable || !next) change(next);
+    },
+  };
 }
 
 function locale() {
@@ -109,13 +117,14 @@ function Segments({ slot }: { slot?: "start" | "end" }) {
   );
 }
 
-function CalendarTrigger({ label }: { label: string }) {
+function CalendarTrigger({ label, disabled }: { label: string; disabled: boolean }) {
   const id = useId();
   return (
     <Button
       id={id}
       aria-label={label}
       aria-labelledby={id}
+      isDisabled={disabled}
       data-control-hit-box=""
       className="hu-date-icon"
       data-date-trigger=""
@@ -229,11 +238,12 @@ export function CalendarDateField({
   calendar,
   ...props
 }: CalendarDateFieldProps) {
-  const calendarOpen = useCalendarOpen(calendar);
+  const editable = !disabled && !readOnly;
+  const calendarOpen = useCalendarOpen(editable, calendar);
   const language = locale();
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
-  const canClear = clearable && !disabled && !readOnly;
+  const canClear = clearable && editable;
   const currentDay = today(timeZone ?? getLocalTimeZone());
   return (
     <I18nProvider locale={language}>
@@ -250,7 +260,9 @@ export function CalendarDateField({
         isDisabled={disabled ?? false}
         isReadOnly={readOnly ?? false}
         isRequired={required ?? false}
-        onChange={(next) => onChange?.(next?.toString() ?? null)}
+        onChange={(next) => {
+          if (editable) onChange?.(next?.toString() ?? null);
+        }}
       >
         {({ state, isOpen }) => (
           <>
@@ -260,7 +272,7 @@ export function CalendarDateField({
               {canClear && state.value && (
                 <ClearDate label={labels.clearField} anchor={anchor} onClear={() => state.setValue(null)} />
               )}
-              <CalendarTrigger label={labels.open} />
+              <CalendarTrigger label={labels.open} disabled={!editable} />
             </Group>
             <FieldError className="hu-field-error" />
             <CalendarPopover
@@ -288,7 +300,12 @@ export function CalendarDateField({
                     {labels.clear}
                   </Button>
                 )}
-                <Button data-control-hit-box="" className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
+                <Button
+                  data-control-hit-box=""
+                  className="hu-btn"
+                  isDisabled={!editable}
+                  onPress={() => state.setDateValue(currentDay)}
+                >
                   {labels.today}
                 </Button>
               </div>
@@ -322,7 +339,6 @@ export function DateTimeField({
   calendar,
   ...props
 }: DateTimeFieldProps) {
-  const calendarOpen = useCalendarOpen(calendar);
   const language = "zh-CN";
   const labels = {
     ...dateLabels(language, label),
@@ -335,6 +351,8 @@ export function DateTimeField({
   const anchor = useRef<HTMLDivElement>(null);
   const requestedZone = field.kind === "local-date-time" ? field.zone : timeZone;
   const zone = isValidVaultTimeZone(requestedZone) ? requestedZone : null;
+  const canEdit = !!zone && !disabled && !readOnly;
+  const calendarOpen = useCalendarOpen(canEdit, calendar);
   const [lastZone, setLastZone] = useState(zone);
   if (zone && zone !== lastZone) setLastZone(zone);
   // A temporary settings refresh must not clear the draft or enable writes in a stale zone.
@@ -342,9 +360,9 @@ export function DateTimeField({
   const source = JSON.stringify(field);
   const [draft, setDraft] = useState<{ source: string; wall: CalendarDateTime } | null>(null);
   const invalidInstant = field.kind === "instant" && !!field.value && !isAbsoluteInstant(field.value);
-  const editable =
+  const sourceField =
     field.kind === "instant" && (invalidInstant || field.value === "") ? { ...field, value: null } : field;
-  const saved = displayZone ? readHostDateTime(editable, displayZone) : null;
+  const saved = displayZone ? readHostDateTime(sourceField, displayZone) : null;
   const pending = draft?.source === source ? draft.wall : null;
   if (draft && !pending) setDraft(null);
   const wall = pending ?? saved?.wall ?? null;
@@ -359,11 +377,11 @@ export function DateTimeField({
   const unresolved = !zone || !!error;
   useLayoutEffect(() => onUnresolvedChange?.(unresolved), [onUnresolvedChange, unresolved]);
   const currentDay = today(displayZone ?? "UTC");
-  const canClear = clearable && !disabled && !readOnly && !!zone;
+  const canClear = clearable && canEdit;
 
   function commit(next: CalendarDateTime | null, choice?: Occurrence) {
-    if (!zone || disabled || readOnly) return;
-    const updated = writeHostDateTime(editable, next, zone, choice);
+    if (!canEdit || !zone) return;
+    const updated = writeHostDateTime(sourceField, next, zone, choice);
     setDraft(next && !updated ? { source, wall: next } : null);
     if (updated && updated !== field) onChange(updated);
   }
@@ -394,7 +412,7 @@ export function DateTimeField({
             <Group ref={anchor} className="hu-date-box">
               <Segments />
               {canClear && wall && <ClearDate label={labels.clearField} anchor={anchor} onClear={() => commit(null)} />}
-              <CalendarTrigger label={labels.open} />
+              <CalendarTrigger label={labels.open} disabled={!canEdit} />
             </Group>
             {(!zone || (overlap && occurrence)) && (
               <Text slot="description" className="hu-date-description">
@@ -407,7 +425,7 @@ export function DateTimeField({
             <CalendarPopover
               anchor={anchor}
               control={calendar}
-              open={isOpen && !!zone}
+              open={isOpen}
               onOpenChange={(next) => state.setOpen(next)}
               label={labels.open}
             >
@@ -431,7 +449,7 @@ export function DateTimeField({
                       ? ("day" in state.timeValue ? toTime(state.timeValue) : state.timeValue).toString().slice(0, 5)
                       : null
                   }
-                  disabled={!!disabled || !!readOnly || !zone}
+                  disabled={!canEdit}
                   onChange={(next) => state.setTimeValue(parseTime(next))}
                 />
               </div>
@@ -461,7 +479,12 @@ export function DateTimeField({
                     {labels.clear}
                   </Button>
                 )}
-                <Button data-control-hit-box="" className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
+                <Button
+                  data-control-hit-box=""
+                  className="hu-btn"
+                  isDisabled={!canEdit}
+                  onPress={() => state.setDateValue(currentDay)}
+                >
                   {labels.today}
                 </Button>
                 <Button
@@ -502,8 +525,8 @@ export function ClockField({
   const language = "zh-CN";
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
   const editable = !disabled && !readOnly;
+  const { isOpen: open, onOpenChange: setOpen } = useCalendarOpen(editable);
   const labels = dateLabels(language, label);
   return (
     <I18nProvider locale={language}>
@@ -517,7 +540,9 @@ export function ClockField({
         isDisabled={disabled ?? false}
         isReadOnly={readOnly ?? false}
         isRequired={required ?? false}
-        onChange={(next: Time | null) => onChange(next?.toString().slice(0, 5) ?? null)}
+        onChange={(next: Time | null) => {
+          if (editable) onChange(next?.toString().slice(0, 5) ?? null);
+        }}
       >
         {showLabel && <Label className="hu-field-label">{label}</Label>}
         <div className="hu-date-box">
@@ -530,7 +555,7 @@ export function ClockField({
             slot={null}
             aria-label={labels.open}
             aria-haspopup="dialog"
-            aria-expanded={open && editable}
+            aria-expanded={open}
             isDisabled={!editable}
             data-control-hit-box=""
             className="hu-date-icon"
@@ -548,7 +573,7 @@ export function ClockField({
         anchor={trigger.current}
         returnFocus={trigger.current}
         align="end"
-        open={open && editable}
+        open={open}
         onOpenChange={setOpen}
       >
         <TimeArc
@@ -597,16 +622,19 @@ export function CalendarDateRangeField({
   const labels = dateLabels(language, label);
   const anchor = useRef<HTMLDivElement>(null);
   const selected = value && { start: readHostDate(value.from)!, end: readHostDate(value.to)! };
+  const editable = !disabled && !readOnly;
+  const calendarOpen = useCalendarOpen(editable);
   const currentDay = today(timeZone ?? getLocalTimeZone());
 
   function update(range: { start: CalendarDate; end: CalendarDate } | null) {
-    onChange(range && { from: range.start.toString(), to: range.end.toString() });
+    if (editable) onChange(range && { from: range.start.toString(), to: range.end.toString() });
   }
 
   return (
     <I18nProvider locale={language}>
       <AriaDateRangePicker
         {...props}
+        {...calendarOpen}
         {...(showLabel ? {} : { "aria-label": label })}
         className="hu-date-control"
         value={selected}
@@ -624,7 +652,7 @@ export function CalendarDateRangeField({
               <Segments slot="start" />
               <span aria-hidden>–</span>
               <Segments slot="end" />
-              <CalendarTrigger label={labels.open} />
+              <CalendarTrigger label={labels.open} disabled={!editable} />
             </Group>
             <FieldError className="hu-field-error" />
             {/* 双月弹层远宽于触发器，向右展开（start 对齐），不向左压住侧栏；空间不足时翻转并限界。 */}
@@ -643,6 +671,7 @@ export function CalendarDateRangeField({
                         key={preset.label}
                         data-control-hit-box=""
                         className="hu-btn hu-btn-ghost"
+                        isDisabled={!editable}
                         onPress={() => {
                           onChange(preset.value);
                           state.setOpen(false);
@@ -671,7 +700,7 @@ export function CalendarDateRangeField({
                 </RangeCalendar>
               </div>
               <div className="hu-date-actions">
-                {clearable && !disabled && !readOnly && (
+                {clearable && editable && (
                   <Button
                     data-control-hit-box=""
                     className="hu-btn"
@@ -687,6 +716,7 @@ export function CalendarDateRangeField({
                 <Button
                   data-control-hit-box=""
                   className="hu-btn"
+                  isDisabled={!editable}
                   onPress={() => {
                     state.setValue({ start: currentDay, end: currentDay });
                     state.setOpen(false);

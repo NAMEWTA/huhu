@@ -67,6 +67,10 @@ export function TaskReminderPlans({
   const scrollArea = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A form opened during settings refresh has no editable wall time yet.
+  useLayoutEffect(() => {
+    if (draft?.zone === null && zone) setDraft((current) => (current?.zone === null ? { ...current, zone } : current));
+  }, [draft?.zone, zone]);
   const [remove, setRemove] = useState<Reminder | null>(null);
   const [expired, setExpired] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
@@ -93,17 +97,16 @@ export function TaskReminderPlans({
   const count = block ? "暂不可用" : plans.rows ? plans.rows.length + " 个计划" : "正在读取…";
   const current = draft?.original && plans.rows?.find((row) => row.planId === draft.original?.planId);
   const conflict = draft?.original && plans.rows && current?.revision !== draft.original.revision;
-  const dstLaterRepeat = !!draft && draft.rule !== "once" && isLaterDstOverlap(draft.at, zone);
-  const saveAllowed =
-    !!draft &&
-    !!plans.rows &&
-    !!zone &&
-    zone === draft.zone &&
-    !unresolved &&
-    !dstLaterRepeat &&
-    futureReminderTime(draft.at) &&
-    !conflict &&
-    can(draft.original ? "update" : "createUser");
+  const draftLocked =
+    busy ||
+    !!pending ||
+    !draft ||
+    !plans.rows ||
+    !zone ||
+    zone !== draft.zone ||
+    !can(draft.original ? "update" : "createUser");
+  const dstLaterRepeat = !!draft && draft.rule !== "once" && isLaterDstOverlap(draft.at, draft.zone);
+  const saveAllowed = !draftLocked && !unresolved && !dstLaterRepeat && futureReminderTime(draft.at) && !conflict;
   function back(target?: ReminderFocus) {
     setFocusTarget(
       target ??
@@ -306,11 +309,11 @@ export function TaskReminderPlans({
                   showLabel
                   required
                   field={{ kind: "instant", value: pending?.scheduledFor ?? draft.at }}
-                  timeZone={zone}
-                  disabled={busy || !!pending || !zone}
+                  timeZone={draft.zone}
+                  disabled={draftLocked}
                   onUnresolvedChange={setUnresolved}
                   onChange={(next) => {
-                    if (next.kind === "instant") {
+                    if (!draftLocked && next.kind === "instant") {
                       setExpired(false);
                       setDraft({ ...draft, at: next.value });
                       write.clearError();
@@ -320,8 +323,10 @@ export function TaskReminderPlans({
                 <Select
                   aria-label="重复规则"
                   value={draft.rule}
-                  disabled={busy || !!pending}
-                  onChange={(e) => setDraft({ ...draft, rule: e.target.value as Rule })}
+                  disabled={draftLocked}
+                  onChange={(e) => {
+                    if (!draftLocked) setDraft({ ...draft, rule: e.target.value as Rule });
+                  }}
                 >
                   {Object.entries(labels).map(([value, label]) => (
                     <option key={value} value={value}>
@@ -333,11 +338,15 @@ export function TaskReminderPlans({
                   <p role="alert">
                     {current ? "排期已变化：" + current.scheduleSummary : "计划已移除"}
                     {current && (
-                      <Button onClick={() => setDraft({ ...draft, original: current })}>核对后保留我的修改</Button>
+                      <Button disabled={draftLocked} onClick={() => setDraft({ ...draft, original: current })}>
+                        核对后保留我的修改
+                      </Button>
                     )}
                   </p>
                 )}
-                {draft.zone !== zone && <p role="alert">资料库时区已变化，请返回后重新核对。</p>}
+                {zone && draft.zone !== zone && (
+                  <p role="alert">资料库时区已变化。恢复原时区后可继续编辑，或返回列表重新填写。</p>
+                )}
                 {!pending && dstLaterRepeat && (
                   <p role="alert">
                     重复提醒按该日历时刻的首次出现排期，夏令时重叠的较晚一次请选择「一次性」或改选其他时刻。

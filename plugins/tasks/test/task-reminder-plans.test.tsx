@@ -16,6 +16,7 @@ import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({
+  zone: "Asia/Taipei" as string | null,
   plans: new Map<string, PlanSummary>(),
   planListState: "ready" as "ready" | "loading" | "failed",
   capabilities: [] as { name: string }[],
@@ -67,7 +68,7 @@ vi.mock("@huhu/workbench", async (original) => ({
       : {}),
     refetch: fixture.refetch,
   }),
-  useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
+  useWorkbenchTimeZone: () => ({ zone: fixture.zone, lastKnownZone: fixture.zone ?? "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
   useModuleIcons: () => ({ automations: true }),
   localExitRequest: () => ({ signal: new AbortController().signal, waitForUser: (p: Promise<boolean>) => p }),
@@ -154,6 +155,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-02T00:00:00Z"));
   fixture.engine = { vaultId: "test-vault", call: fixture.call };
+  fixture.zone = "Asia/Taipei";
   HTMLDialogElement.prototype.showModal ??= function () {
     this.open = true;
   };
@@ -240,6 +242,66 @@ test("每周提醒按资料库日期决定星期，每日不附带星期", () =>
     startOn: "2026-12-18",
   });
 });
+test.each(["只读", "撤销创建", "撤销改期", "更换时区", "时区暂缺"])(
+  "B13 %s 后冻结未保存的提醒，恢复原权限与时区后继续编辑",
+  async (change) => {
+    const original = planFor("existing", "2026-12-17T01:30:00.000Z");
+    const updating = change === "撤销改期";
+    if (updating) fixture.plans.set(original.planId, original);
+    const capabilities = fixture.capabilities;
+    fixture.intent.mockReturnValue("draft-intent");
+    fixture.call.mockResolvedValue({ outcome: "completed", plan: original });
+    await render();
+    if (updating) {
+      await click(row(original.planId).querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]')!);
+      await fillPart("day", "18");
+    } else {
+      await click(button("添加提醒"));
+      await fillSchedule("18");
+    }
+    const save = () => button(updating ? "应用更改" : "保存提醒");
+    const clock = () => panel().querySelector<HTMLButtonElement>("[data-date-trigger]")!;
+    const rule = () => panel().querySelector<HTMLSelectElement>('select[aria-label="重复规则"]')!;
+    const value = (part: string) => panel().querySelector(`[data-segment="${part}"]`)?.getAttribute("aria-valuenow");
+    expect(save().disabled).toBe(false);
+    if (change === "更换时区") fixture.zone = "America/New_York";
+    if (change === "时区暂缺") fixture.zone = null;
+    if (change.startsWith("撤销"))
+      fixture.capabilities = capabilities.filter(({ name }) => !name.endsWith(updating ? ".update" : ".createUser"));
+    await render(change !== "只读");
+    expect(clock().disabled).toBe(true);
+    expect(rule().disabled).toBe(true);
+    expect(save().disabled).toBe(true);
+    expect([value("day"), value("hour"), value("minute")]).toEqual(["18", "9", "30"]);
+    await fillPart("minute", "45");
+    await act(() => {
+      rule().value = "weekly";
+      rule().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(save());
+    expect(fixture.call).not.toHaveBeenCalled();
+    fixture.zone = "Asia/Taipei";
+    fixture.capabilities = capabilities;
+    await render();
+    expect(clock().disabled).toBe(false);
+    expect(rule().disabled).toBe(false);
+    expect(rule().value).toBe("once");
+    expect([value("day"), value("hour"), value("minute")]).toEqual(["18", "9", "30"]);
+    await fillPart("minute", "31");
+    await click(save());
+    expect(fixture.call).toHaveBeenCalledOnce();
+    const at = "2026-12-18T01:31:00.000Z";
+    expect(fixture.call.mock.calls[0]!.slice(0, 2)).toMatchObject(
+      updating
+        ? [
+            "automations.plans.update",
+            { planId: original.planId, expectedRevision: original.revision, patch: { "trigger.at": at } },
+          ]
+        : ["automations.plans.createUser", { trigger: { kind: "once", at } }],
+    );
+  },
+);
+
 test("2099 年新建成功返回同一浮层，可再次添加", async () => {
   vi.setSystemTime(new Date("2099-04-10T04:00:00Z"));
   fixture.intent.mockReturnValue("2099-intent");
