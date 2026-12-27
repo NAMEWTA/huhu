@@ -66,7 +66,40 @@ async function target(control: Locator, label: string, evidence: Evidence) {
       { message: label },
     )
     .toBe(true);
-  await expect(control, label).toBeInViewport({ ratio: 0.99 });
+  const visibility = await control.evaluate(
+    (node) =>
+      new Promise<{ ratio: number; snapped: boolean; top: number; observedTop: number; visibleTop: number }>(
+        (resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            if (!entry) return;
+            observer.disconnect();
+            const { boundingClientRect: observed, intersectionRect: visible } = entry;
+            const rect = node.getBoundingClientRect();
+            // Chromium can snap the shadow tree row to a whole pixel while the
+            // clip still starts at the exact fractional top of its container.
+            const snapped =
+              node.getAttribute("role") === "treeitem" &&
+              rect.top === node.parentElement!.getBoundingClientRect().top &&
+              rect.top === visible.top &&
+              observed.top === Math.round(rect.top) &&
+              visible.top > observed.top &&
+              visible.top - observed.top <= 0.5 &&
+              visible.width === observed.width &&
+              visible.bottom === observed.bottom;
+            resolve({
+              ratio: entry.intersectionRatio,
+              snapped,
+              top: rect.top,
+              observedTop: observed.top,
+              visibleTop: visible.top,
+            });
+          });
+          observer.observe(node);
+        },
+      ),
+  );
+  evidence[label + "可见"] = visibility;
+  if (!visibility.snapped) await expect(control, label).toBeInViewport({ ratio: 0.99 });
   return control;
 }
 
