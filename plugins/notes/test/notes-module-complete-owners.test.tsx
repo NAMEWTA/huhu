@@ -127,6 +127,39 @@ test("architecture: Inspector intent, comments and headings are independently ow
   expect(source().text).toContain("registerFlush={registerFlush}");
 });
 
+test("新建笔记等待弹窗关闭，聚焦成功后停止观察，取消等待不抢焦点", async () => {
+  const { focusCreatedNote } = await import("../src/ui/notes-dialog-actions.js");
+  const root = document.createElement("div");
+  root.innerHTML =
+    '<dialog open></dialog><section data-testid="markdown-editor"><div class="ProseMirror" tabindex="0" contenteditable="true"></div></section>';
+  document.body.append(root);
+  const modal = root.querySelector("dialog")!;
+  const editor = root.querySelector<HTMLElement>(".ProseMirror")!;
+  const onFocused = vi.fn();
+  try {
+    const cancel = focusCreatedNote(root, onFocused);
+    expect(onFocused).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(editor);
+    cancel?.();
+    modal.removeAttribute("open");
+    await Promise.resolve();
+    expect(document.activeElement).not.toBe(editor);
+    modal.setAttribute("open", "");
+    focusCreatedNote(root, onFocused);
+    expect(onFocused).not.toHaveBeenCalled();
+    modal.removeAttribute("open");
+    await Promise.resolve();
+    expect(document.activeElement).toBe(editor);
+    editor.blur();
+    root.append(document.createElement("span"));
+    await Promise.resolve();
+    expect(document.activeElement).not.toBe(editor);
+    expect(onFocused).toHaveBeenCalledOnce();
+  } finally {
+    root.remove();
+  }
+});
+
 test("architecture: NotesModule meets its hard cap while retaining the one document and move authority", () => {
   owns("notesDialogActions", "notes-dialog-actions");
   const root = source().text;

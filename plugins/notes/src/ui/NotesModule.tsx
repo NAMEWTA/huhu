@@ -42,7 +42,7 @@ import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
 import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
-import { notesDialogActions } from "./notes-dialog-actions.js";
+import { focusCreatedNote, notesDialogActions } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
@@ -234,29 +234,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     const target = newNote.current;
     const root = notesRoot.current;
     if (!active || !root || !target || target.path !== selected || knowledgeView !== "files") return;
-    let observer: MutationObserver | undefined;
-    const focus = () => {
-      const editor = root.querySelector<HTMLElement>(
-        '[data-testid="markdown-editor"] :is(.ProseMirror, .cm-content)[contenteditable="true"]',
-      );
-      if (!editor || editor.closest("[hidden], [inert]")) return false;
-      // 原生模态框在退场动画结束前仍使正文不可聚焦，即使祖先没有 inert 属性。
-      if (root.querySelector("dialog[open]")) return false;
-      editor.focus();
-      if (editor.ownerDocument.activeElement !== editor) return false;
+    return focusCreatedNote(root, () => {
       newNote.current = null;
-      observer?.disconnect();
-      return true;
-    };
-    if (focus()) return;
-    observer = new MutationObserver(focus);
-    observer.observe(root, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["contenteditable", "hidden", "inert", "open"],
     });
-    return () => observer?.disconnect();
   }, [active, knowledgeView, selected]);
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;

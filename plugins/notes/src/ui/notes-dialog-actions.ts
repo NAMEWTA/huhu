@@ -6,6 +6,33 @@ import type { NoteRef } from "./NoteExplorer.js";
 import type { DialogState } from "./NotesModule.js";
 import type { NotesModuleDialogs } from "./NotesModuleDialogs.js";
 
+/** 仅在新笔记已选中时等待正文和模态框交接。切走时调用返回值取消等待。 */
+export function focusCreatedNote(root: HTMLElement, onFocused: () => void) {
+  let observer: MutationObserver | undefined;
+  const focus = () => {
+    const editor = root.querySelector<HTMLElement>(
+      '[data-testid="markdown-editor"] :is(.ProseMirror, .cm-content)[contenteditable="true"]',
+    );
+    if (!editor || editor.closest("[hidden], [inert]")) return false;
+    // 原生模态框在退场动画结束前仍使正文不可聚焦，即使祖先没有 inert 属性。
+    if (root.querySelector("dialog[open]")) return false;
+    editor.focus();
+    if (editor.ownerDocument.activeElement !== editor) return false;
+    onFocused();
+    observer?.disconnect();
+    return true;
+  };
+  if (focus()) return;
+  observer = new MutationObserver(focus);
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["contenteditable", "hidden", "inert", "open"],
+  });
+  return () => observer?.disconnect();
+}
+
 type DialogActions = Pick<
   ComponentProps<typeof NotesModuleDialogs>,
   "onCreateNote" | "onCreateFolder" | "onRename" | "onVersion" | "onMove" | "onRemoved"
