@@ -74,15 +74,23 @@ export function TaskReminderPlans({
   const [expired, setExpired] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
 
-  const owner = useMemo(() => Symbol(), [engine, task.id, listed, writable]);
-  const active = useRef<symbol | undefined>(undefined);
+  // 权限变化不改变已发请求的归属。列表撤权时先结算草稿，等可读后再回查。
+  const owner = useMemo(() => Symbol(), [engine, task.id]);
+  const active = useRef<{ owner: symbol; listed: boolean } | undefined>(undefined);
+  const [readback, setReadback] = useState<{ owner: symbol; saved: boolean }>();
   useLayoutEffect(() => {
-    active.current = listed ? owner : undefined;
+    active.current = { owner, listed };
     if (!listed) setRemove(null);
     return () => {
       active.current = undefined;
     };
   }, [owner, listed]);
+  useLayoutEffect(() => {
+    if (!listed || readback?.owner !== owner) return;
+    setReadback(undefined);
+    if (readback.saved) onSaved?.();
+    void plans.reload();
+  }, [listed, owner, readback, onSaved, plans.reload]);
   const recoverOp = mutation.original?.capability.slice("automations.plans.".length);
   const block = caps.error?.message ?? (has("list") === false ? "自动化计划不可用" : plans.error);
   const count = block ? "暂不可用" : plans.rows ? plans.rows.length + " 个计划" : "正在读取…";
@@ -160,11 +168,10 @@ export function TaskReminderPlans({
     setDraft(value);
     write.clearError();
   }
-  async function refresh(target?: ReminderFocus) {
-    if (active.current !== owner) return;
-    back(target);
-    onSaved?.();
-    await plans.reload();
+  function settle(saved: boolean, target?: ReminderFocus) {
+    if (active.current?.owner !== owner) return;
+    if (saved || remove) back(target);
+    setReadback({ owner, saved });
   }
   function mutationFocus(op: string, input: Record<string, unknown>): ReminderFocus | undefined {
     if (typeof input.planId !== "string") return undefined;
@@ -179,12 +186,8 @@ export function TaskReminderPlans({
     if (busy || !can(op) || !plans.rows) return;
     const target = mutationFocus(op, input);
     const result = await mutation.submit("automations.plans." + op, input);
-    if (active.current !== owner) return;
-    if (result?.outcome === "completed") await refresh(target);
-    else if (result?.outcome === "not-accepted") {
-      if (remove) back();
-      await plans.reload();
-    }
+    if (result?.outcome === "completed") settle(true, target);
+    else if (result?.outcome === "not-accepted") settle(false);
   }
   async function save() {
     if (busy || !writable || !draft || (pending && !can("createUser"))) return;
@@ -198,7 +201,7 @@ export function TaskReminderPlans({
         engine.call.bind(engine),
         pending ? null : draft.at ? { taskId: task.id, scheduledFor: draft.at } : null,
       );
-      if (result) await refresh();
+      if (result) settle(true);
       return;
     }
     if (!saveAllowed || !draft.at || !zone) return;
@@ -264,7 +267,8 @@ export function TaskReminderPlans({
                 icon={ArrowUpRight}
                 onClick={() =>
                   leaveTaskDetail(engine, () => {
-                    if (selected && active.current === owner) writeAutomationPlanLink(engine.vaultId, selected.planId);
+                    if (selected && active.current?.owner === owner && active.current.listed)
+                      writeAutomationPlanLink(engine.vaultId, selected.planId);
                     onNavigate("automations");
                   })
                 }

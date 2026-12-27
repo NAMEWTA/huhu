@@ -750,3 +750,127 @@ test.each(["unmounted", "revoked"] as const)("提醒写入回执迟到后不再�
   expect(fixture.call).toHaveBeenCalledOnce();
   expect(fixture.refetch).not.toHaveBeenCalled();
 });
+
+test.each(["写权限恢复前", "写权限恢复后", "列表权限恢复前"])(
+  "B12 %s单次提醒成功，只回读一次并退出草稿",
+  async (when) => {
+    const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+    const saved = planFor("saved", "2026-12-18T01:30:00.000Z");
+    fixture.intent.mockReturnValueOnce("in-flight");
+    fixture.call.mockReturnValueOnce(response.promise);
+    await render();
+    await click(button("添加提醒"));
+    await fillSchedule("18");
+    await click(button("保存提醒"));
+    const capabilities = fixture.capabilities;
+    if (when === "列表权限恢复前") fixture.capabilities = [];
+    await render(false);
+    if (when === "写权限恢复后") {
+      await render();
+      expect(button("核对原提醒").disabled).toBe(true);
+    }
+    fixture.plans.set(saved.planId, saved);
+    await act(async () => response.resolve({ outcome: "completed", plan: saved }));
+    if (when === "列表权限恢复前") {
+      expect(fixture.refetch).not.toHaveBeenCalled();
+      expect(row(saved.planId)).toBeNull();
+    }
+    fixture.capabilities = capabilities;
+    await render();
+    expect(fixture.refetch).toHaveBeenCalledOnce();
+    expect(row(saved.planId)).toBeTruthy();
+    expect(button("保存提醒")).toBeUndefined();
+    expect(button("添加提醒").disabled).toBe(false);
+    expect(fixture.call).toHaveBeenCalledOnce();
+    expect(fixture.intent).toHaveBeenCalledOnce();
+  },
+);
+
+test("B12 切换资料库后旧请求成功，不回读或清空同名任务的新草稿", async () => {
+  const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.intent.mockReturnValueOnce("old-vault");
+  fixture.call.mockReturnValueOnce(response.promise);
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒"));
+  await render(true, "reduced", null);
+  const otherCall = vi.fn();
+  fixture.engine = { vaultId: "other-vault", call: otherCall };
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("19");
+  await act(async () => response.resolve({ outcome: "completed", plan: planFor("held", "2026-12-18T01:30:00.000Z") }));
+  expect(fixture.refetch).not.toHaveBeenCalled();
+  expect(button("保存提醒").disabled).toBe(false);
+  expect(panel().querySelector('[data-segment="day"]')?.getAttribute("aria-valuenow")).toBe("19");
+  expect(otherCall).not.toHaveBeenCalled();
+});
+
+test("B12 失权时改期回执丢失，恢复后手动核对原意图，核对在途再失权仍能结算", async () => {
+  const original = planFor("update", "2026-12-17T01:30:00.000Z");
+  const saved = { ...original, revision: "rev-2", nextAt: "2026-12-18T01:30:00.000Z" };
+  const first = deferred<never>();
+  const retry = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.plans.set(original.planId, original);
+  fixture.call.mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise);
+  await render();
+  await click(row(original.planId).querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]')!);
+  await fillPart("day", "18");
+  await click(button("应用更改"));
+  await render(false);
+  await act(async () => first.reject(new Error("响应中断")));
+  expect(button("核对原请求").disabled).toBe(true);
+  await render();
+  expect(fixture.call).toHaveBeenCalledOnce();
+  await click(button("核对原请求"));
+  expect(fixture.call.mock.calls[1]).toEqual(fixture.call.mock.calls[0]);
+  await render(false);
+  await render();
+  fixture.plans.set(saved.planId, saved);
+  await act(async () => retry.resolve({ outcome: "completed", plan: saved }));
+  expect(fixture.refetch).toHaveBeenCalledOnce();
+  expect(row(saved.planId).dataset["planRevision"]).toBe(saved.revision);
+  expect(button("应用更改")).toBeUndefined();
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+});
+
+test("B12 另一端改期后原修订被拒，保留输入，确认新修订后才允许写入", async () => {
+  const original = planFor("shared", "2026-12-17T01:30:00.000Z");
+  const other = { ...original, revision: "rev-2", nextAt: "2026-12-19T01:30:00.000Z", scheduleSummary: "19 日" };
+  const mine = { ...original, revision: "rev-3", nextAt: "2026-12-18T01:30:00.000Z" };
+  const response = deferred<unknown>();
+  fixture.plans.set(original.planId, original);
+  fixture.call.mockReturnValueOnce(response.promise).mockImplementationOnce(async () => {
+    fixture.plans.set(mine.planId, mine);
+    return { outcome: "completed", plan: mine };
+  });
+  await render();
+  await click(row(original.planId).querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]')!);
+  await fillPart("day", "18");
+  await click(button("应用更改"));
+  await render(false);
+  fixture.plans.set(other.planId, other);
+  await act(async () =>
+    response.resolve({
+      outcome: "not-accepted",
+      error: { kind: "revision-conflict", currentRevision: other.revision },
+    }),
+  );
+  await render();
+  expect(fixture.refetch).toHaveBeenCalledOnce();
+  expect(panel().textContent).toContain("排期已变化：" + other.scheduleSummary);
+  expect(button("应用更改").disabled).toBe(true);
+  expect(fixture.call).toHaveBeenCalledOnce();
+  await click(button("核对后保留我的修改"));
+  expect(fixture.call).toHaveBeenCalledOnce();
+  await click(button("应用更改"));
+  expect(fixture.call.mock.calls.map(([, input]) => input)).toMatchObject(
+    [original, other].map(({ planId, revision }) => ({
+      planId,
+      expectedRevision: revision,
+      patch: { "trigger.at": mine.nextAt },
+    })),
+  );
+  expect(row(mine.planId).dataset["planRevision"]).toBe(mine.revision);
+});

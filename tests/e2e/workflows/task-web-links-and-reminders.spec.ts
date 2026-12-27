@@ -1,4 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { rename, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -99,8 +100,33 @@ test("B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整�
       await button("编辑提醒").click();
       await expectDate(field, "2099-04-25T19:03");
       await fillDate(field, "2099-04-26T08:21");
+      const updates: unknown[] = [];
+      web.on("request", (request) => {
+        if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+        const body = request.postDataJSON();
+        if (body?.capability === "automations.plans.update") updates.push(body.input);
+      });
+      const desktopTime = "2099-04-27T03:12:00.000Z";
+      const revised = await call<{ outcome: "completed"; plan: PlanRef }>(desktop.page, "automations.plans.update", {
+        planId,
+        intentId: randomUUID(),
+        expectedRevision: records[0]!.revision,
+        patch: { "trigger.at": desktopTime },
+      });
+      expect(revised.outcome).toBe("completed");
+      await expect(button("核对后保留我的修改")).toBeVisible({ timeout: 30_000 });
+      await expect(button("应用更改")).toBeDisabled();
+      await expectDate(field, "2099-04-26T08:21");
+      expect(await read()).toMatchObject({
+        revision: revised.plan.revision,
+        policy: { fieldValues: { "trigger.at": { safeValue: desktopTime } } },
+      });
+      await button("核对后保留我的修改").click();
+      await expect(button("应用更改")).toBeEnabled();
+      expect(updates).toHaveLength(0);
       await button("应用更改").click();
       await expect(panel.locator("[data-plan-id]")).toHaveAttribute("data-plan-id", planId);
+      expect(updates).toMatchObject([{ planId, expectedRevision: revised.plan.revision }]);
       expect(await read()).toMatchObject({
         policy: { fieldValues: { "trigger.at": { safeValue: "2099-04-26T00:21:00.000Z" } } },
       });
