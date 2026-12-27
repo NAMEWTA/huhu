@@ -58,11 +58,7 @@ for (const switching of [false, true]) {
       const source = await holdBridgeTimers(body(page));
       await page.keyboard.insertText("首笔");
       await expect.poll(source).toContain("首笔");
-      // 慢桥夹具也延迟了同一事务内安排的自动保存。先保存首笔，再单独考察离开时的排空。
-      await page.getByTestId("archive-save").click();
       await expect.poll(() => readFileSync(path.join(vault, index), "utf8")).toContain("首笔");
-      await body(page).click();
-      await page.keyboard.press("ControlOrMeta+End");
       await page.keyboard.insertText(tail);
       await expect(body(page)).toContainText(tail);
       expect(await source()).not.toContain(tail);

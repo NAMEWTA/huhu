@@ -15,6 +15,8 @@ export async function holdBridgeTimers(prose: Locator) {
       .document;
     if (!doc) throw new Error("未挂载协作编辑器");
     const emit = doc.emit.bind(doc);
+    const initial = doc.getText("source").toString();
+    let firstWritten = false;
     let inside = false;
     doc.emit = (event, args) => {
       if (inside || event !== "afterAllTransactions") return emit(event, args);
@@ -25,10 +27,13 @@ export async function holdBridgeTimers(prose: Locator) {
       inside = true;
       // 只影响当前 Y.Doc 内的实际桥调度。首笔测成慢结算，后续计时器等显式 flush。
       performance.now = () => (elapsed += 50);
-      browser.setTimeout = (callback, ms, ...inputs) =>
-        timeout(callback, ms !== undefined && ms >= 100 && ms <= 1500 ? 60_000 : ms, ...inputs);
+      // 首笔的自动保存也可能在本次事务内安排。它必须按原时限真正写盘。
+      if (firstWritten)
+        browser.setTimeout = (callback, ms, ...inputs) =>
+          timeout(callback, ms !== undefined && ms >= 100 && ms <= 1500 ? 60_000 : ms, ...inputs);
       try {
         emit(event, args);
+        firstWritten ||= doc.getText("source").toString() !== initial;
       } finally {
         performance.now = now;
         browser.setTimeout = timeout;
