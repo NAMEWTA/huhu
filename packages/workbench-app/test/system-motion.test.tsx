@@ -595,6 +595,14 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   await render("mcp");
   expect(container.querySelector('[data-testid="gateway-module"]')).toBeNull();
   expect(container.textContent).toContain("允许外部工具访问的 SSH 主机");
+  const policyNotice = "请在桌面工作台更改授权。";
+  expect(container.textContent).not.toContain(policyNotice);
+  fixtures.data.set("gateway.get", { ...gateway, canManageToolPolicy: false });
+  await render("mcp");
+  expect(container.textContent).toContain(policyNotice);
+  fixtures.data.set("gateway.get", gateway);
+  await render("mcp");
+  expect(container.textContent).not.toContain(policyNotice);
   await selectMcpTab("工具目录");
   await selectMcpTab("资源");
   expect(container.querySelector('[data-pane="resource"][data-layer="active"]')).not.toBeNull();

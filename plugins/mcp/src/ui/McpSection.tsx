@@ -292,6 +292,9 @@ export function McpSection({
               </Button>
             </div>
           </section>
+          {page === "policy" && grantPanels.length > 0 && toolPolicyRestriction && (
+            <Banner>{toolPolicyRestriction}</Banner>
+          )}
           {grantPanels.map(({ id, component: Panel }) => (
             <Panel
               key={id}
