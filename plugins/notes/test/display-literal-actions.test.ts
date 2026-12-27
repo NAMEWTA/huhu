@@ -46,6 +46,26 @@ test("移动精确锚定字面前缀，保留目录、反选含义、原后缀�
   ).toBe(false);
 });
 
+test("B07 目录字面项按实际类型移除，不误删文件同名的目录限定规则", () => {
+  const dir = { path: "out", kind: "dir" } as const;
+  const text = "/out\n/out/\n!/out/keep.md\n/out-2\n/out/*\n# /out\n";
+  expect(changeDisplayIgnoreLiterals(text, [], [dir])).toBe("!/out/keep.md\n/out-2\n/out/*\n# /out\n");
+  expect(changeDisplayIgnoreLiterals("/out\n", [dir], [])).toBe("/out\n");
+  expect(changeDisplayIgnoreLiterals("/out/\n/out", [], [{ path: "out", kind: "file" }])).toBe("/out/");
+  expect(changeDisplayIgnoreLiterals("/out/\n/out", [], [{ path: "out", kind: "symlink" }])).toBe("/out/");
+});
+
+test("B07 移除多项后保留后续行首的字面 BOM，包括与原首行相同的文本", () => {
+  const removed = [{ path: "a.md", kind: "file" }] as const;
+  for (const text of ["/a.md\n/a.md\n\uFEFF保留.md", "\uFEFF/a.md\n\uFEFF/a.md"]) {
+    const kept = changeDisplayIgnoreLiterals(text, [], removed);
+    expect(kept).toBe("\n" + text.split("\n").at(-1));
+    for (const name of ["保留.md", "\uFEFF保留.md"]) {
+      expect(compileDisplayIgnore(kept).isHidden(name, "file")).toBe(compileDisplayIgnore(text).isHidden(name, "file"));
+    }
+  }
+});
+
 test("单项与目录的可逆转义及逐项增删不破坏其他有序原文", () => {
   for (const path of ["项目/说明.md", "a/b c", "a/#note", "a/!draft", "a/x[y]", "a/x*y", "path/😀 "]) {
     for (const kind of ["file", "dir"] as const)

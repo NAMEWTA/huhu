@@ -72,13 +72,22 @@ export function changeDisplayIgnoreLiterals(
   const lines = text === "" ? [] : text.split("\n");
   const terminal = text.endsWith("\n");
   if (terminal) lines.pop();
+  let firstRemoved = false;
   const kept = lines.filter((line, index) => {
     const item = parseDisplayLiteral(line, index === 0);
     if (!item || item.negative) return true;
-    const k = key(item.path, item.directory);
-    additions.delete(k);
-    return !removals.has(k);
+    // An anchored literal without a final slash also selects a real directory.
+    // A directory-only rule must survive removal of a file or symlink at that path.
+    const directory = key(item.path, true);
+    const either = key(item.path, false);
+    additions.delete(directory);
+    if (!item.directory) additions.delete(either);
+    const remove = removals.has(directory) || (!item.directory && removals.has(either));
+    if (index === 0) firstRemoved = remove;
+    return !remove;
   });
+  // Preserve a later literal BOM instead of moving it to byte zero as the file marker.
+  if (firstRemoved && kept[0]?.startsWith("\uFEFF")) kept.unshift("");
   kept.push(...additions.values());
   let next = kept.join("\n");
   if (terminal && kept.length) next += "\n";
