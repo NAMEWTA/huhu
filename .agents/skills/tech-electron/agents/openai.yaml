@@ -1,0 +1,4 @@
+interface:
+  display_name: "Electron 与跨平台桌面专项"
+  short_description: "排查 Electron 窗口与 IPC 生命周期、三端兼容、原生模块打包、macOS/Windows/Linux 系统集成与发布更新通道"
+  default_prompt: "使用 $tech-electron 对照目标操作系统、实际打包产物与窗口事件序，排查当前桌面应用的生命周期、平台兼容、打包或发布问题。"

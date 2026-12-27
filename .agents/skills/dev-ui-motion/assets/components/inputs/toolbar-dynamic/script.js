@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountToolbarDynamic(node, {show = false} = {}) {
+function mountToolbarDynamic(node, {show = false, onChange} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -53,22 +53,43 @@ function mountToolbarDynamic(node, {show = false} = {}) {
   }
   on(launch,'click',()=>setOpen(true));
   on(one('.long button'),'click',()=>setOpen(false));
-  on(node,'keydown',e=>{
-    if (e.key==='Escape' && !e.isComposing && !long.hidden) {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    }
+  let composing = false;
+  let lastValue = input.value;
+  function notifyChange() {
+    if (input.value === lastValue) return;
+    lastValue = input.value;
+    onChange?.(lastValue);
+  }
+  on(input, 'compositionstart', () => { composing = true; });
+  on(input, 'compositionend', () => {
+    composing = false;
+    // 部分浏览器在选词结束前发出最后一次 input。
+    notifyChange();
   });
-  on(document,'pointerdown',e=>{
-    if (!long.hidden && !e.composedPath().includes(node)) setOpen(false,false);
+  on(input, 'input', event => {
+    if (!composing && !event.isComposing) notifyChange();
   });
+  on(node, 'keydown', event => {
+    if (event.key !== 'Escape' || long.hidden) return;
+    // 避免原生搜索框在取消选词时顺带清空草稿。
+    event.preventDefault();
+    event.stopPropagation();
+    if (!composing && !event.isComposing) setOpen(false);
+  });
+  function dismiss() {
+    if (!long.hidden && !composing) setOpen(false, false);
+  }
+  function outside(event) {
+    if (!event.composedPath().includes(node)) dismiss();
+  }
+  on(document, 'pointerdown', outside);
+  on(document, 'focusin', outside);
   function play() { setOpen(long.hidden,false); }
 
   setTempo(show);
   on(reduce, 'change', motionChanged);
   return {
-    setOpen, setTempo, replay() { play(); },
+    setOpen, setTempo, dismiss, replay() { play(); },
     destroy() {
       life.abort();
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
@@ -90,7 +111,7 @@ function mountDemo(root, params) {
     demo.setTempo(slow);
   };
   if (params.has('replay')) demo.replay();
-  return { ...demo, dismiss() { demo.setOpen(false, false); }, destroy() { replay.onclick = tempo.onclick = null; demo.destroy(); } };
+  return { ...demo, destroy() { replay.onclick = tempo.onclick = null; demo.destroy(); } };
 }
 
 {

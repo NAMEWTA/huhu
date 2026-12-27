@@ -38,9 +38,6 @@ function mountTilt(node, {show = false, rotationFactor = 15, reverse = false} = 
     const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms * speed());
     timers.add(timer);
   }
-  on(node, 'pointerdown', stopReplay);
-  on(node, 'keydown', stopReplay);
-  on(node, 'click', stopReplay);
   function setTempo(value) {
     show = !!value;
     node.style.setProperty('--mp-rate', show ? '1.55' : '1');
@@ -54,33 +51,96 @@ function mountTilt(node, {show = false, rotationFactor = 15, reverse = false} = 
   }
 
   const card = one('.paper'), region = one('button');
-  function turn(x,y) {
-    const a = reduce.matches ? 0 : rotationFactor*(reverse ? -1 : 1);
-    card.style.transform = 'rotateX('+y*a+'deg) rotateY('+(-x*a)+'deg)';
+  let rx = 0, ry = 0, vrx = 0, vry = 0, trx = 0, try_ = 0, frame = null, last = 0;
+
+  function render() {
+    if (rx === 0 && ry === 0 && trx === 0 && try_ === 0 && frame == null) {
+      card.style.transform = '';
+    } else {
+      card.style.transform = 'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
+    }
   }
-  on(region,'pointermove',e=>{
+  function step(now) {
+    const dt = Math.min(.032, Math.max(0, (now - last) / 1000)) / speed();
+    last = now;
+    vrx += (260 * (trx - rx) - 22 * vrx) * dt;
+    vry += (260 * (try_ - ry) - 22 * vry) * dt;
+    rx += vrx * dt;
+    ry += vry * dt;
+    if (Math.hypot(rx - trx, ry - try_, vrx, vry) < .05) {
+      rx = trx; ry = try_;
+      vrx = vry = 0;
+      frame = null;
+    } else {
+      frame = requestAnimationFrame(step);
+    }
+    render();
+  }
+  function setSheen(nx, ny, visible) {
+    card.style.setProperty('--gx', (50 + nx * 42).toFixed(1) + '%');
+    card.style.setProperty('--gy', (50 + ny * 42).toFixed(1) + '%');
+    card.style.setProperty('--sheen-o', visible && !reduce.matches ? '1' : '0');
+  }
+  function turn(x, y, instantKick = false) {
+    const nx = Math.max(-1, Math.min(1, x));
+    const ny = Math.max(-1, Math.min(1, y));
+    if (reduce.matches) {
+      cancelAnimationFrame(frame);
+      frame = null;
+      rx = ry = vrx = vry = trx = try_ = 0;
+      setSheen(0, 0, false);
+      render();
+      return;
+    }
+    const a = rotationFactor * (reverse ? -1 : 1);
+    trx = ny * a;
+    try_ = -nx * a;
+    setSheen(nx, ny, nx !== 0 || ny !== 0);
+    if (instantKick && frame == null && rx === 0 && ry === 0) {
+      rx = trx * .28;
+      ry = try_ * .28;
+      render();
+    }
+    if (frame == null) {
+      last = performance.now();
+      frame = requestAnimationFrame(step);
+    }
+  }
+  function reset() {
+    turn(0, 0);
+    setSheen(0, 0, false);
+  }
+  function hardReset() {
+    cancelAnimationFrame(frame);
+    frame = null;
+    rx = ry = vrx = vry = trx = try_ = 0;
+    setSheen(0, 0, false);
+    render();
+  }
+
+  on(region, 'pointermove', e => {
+    if (e.pointerType === 'touch') return;
     stopReplay();
     const r = region.getBoundingClientRect();
-    turn(2*(e.clientX-r.left)/r.width-1,2*(e.clientY-r.top)/r.height-1);
+    turn(2 * (e.clientX - r.left) / r.width - 1, 2 * (e.clientY - r.top) / r.height - 1, true);
   });
-  function reset() { turn(0,0); }
-  for (const type of ['pointercancel','pointerleave','blur']) on(region,type,reset);
-  function changeMotion() { reset(); }
+  for (const type of ['pointercancel', 'pointerleave', 'blur']) on(region, type, () => { stopReplay(); reset(); });
+  on(region, 'keydown', e => { if (e.key === 'Escape') { stopReplay(); reset(); } });
+  function changeMotion() { hardReset(); }
   function play() {
     stopReplay();
     if (reduce.matches) return;
-    turn(-1,-.6);
-    later(340,()=>turn(.85,.7));
-    later(740,reset);
+    turn(-1, -.6, true);
+    later(340, () => turn(.85, .7));
+    later(740, reset);
   }
-  on(region,'click',play);
-  on(region,'pointerdown',reset);
-  cleanup(reset);
+  on(region, 'click', play);
+  cleanup(hardReset);
 
   setTempo(show);
   on(reduce, 'change', motionChanged);
   return {
-    setTempo, replay() { stopReplay(); play(); },
+    setTempo, replay() { play(); },
     destroy() {
       life.abort();
       stopReplay();

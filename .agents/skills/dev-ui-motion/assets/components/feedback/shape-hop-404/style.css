@@ -5,7 +5,7 @@
   box-sizing: border-box;
   width: var(--sh-width, 152px);
   font: inherit;
-  aspect-ratio: 5.2 / 2.2;
+  aspect-ratio: 5.2 / 2.55;
   background: none;
   border: 0;
   padding: 0;
@@ -17,7 +17,7 @@
 .sh-mark span {
   position: absolute;
   left: 0;
-  top: 27.27%;
+  top: 43.14%;
   width: 19.23%;
   aspect-ratio: 1;
   background: var(--sh-green, #63bf94);
@@ -26,14 +26,24 @@
 }
 .sh-mark span:nth-child(2) { background: var(--sh-blue, #69bfea); border-radius: 19% }
 .sh-mark span:nth-child(3) { background: var(--sh-orange, #f66928); border-radius: 6% }
-.sh-mark span:nth-child(4) { background: var(--sh-sand, #e2dbc5); border-radius: 16% 16% 50% 50% }
+.sh-mark span:nth-child(4) {
+  background: var(--sh-sand, #d8ceaf);
+  box-shadow: inset 0 0 0 1px rgb(11 11 11 / 8%);
+  border-radius: 16% 16% 50% 50%;
+}
+@media (forced-colors: active) {
+  .sh-mark span { border: 2px solid CanvasText; box-sizing: border-box; box-shadow: none }
+}
 /* @end */
 /* @part missing-page */
 .sh-message {
+  container-type: inline-size;
+  width: 100%;
+  box-sizing: border-box;
   --sh-width: 4.29em;
   text-align: center;
   color: #0b0b0b;
-  font: 500 clamp(23px, 3.4cqw, 117px)/1.1 "Segoe UI", system-ui, sans-serif;
+  font: 500 clamp(22px, 4.5cqw, 56px)/1.1 "Segoe UI", system-ui, sans-serif;
   padding: .55em 0;
 }
 .sh-message .sh-mark { margin: 0 auto .17em }
@@ -47,13 +57,23 @@
   cursor: pointer;
   border: none;
   border-radius: 999px;
+  touch-action: manipulation;
+  transition: background-color .16s, transform .14s;
 }
 .sh-home:hover { background: #313131 }
+.sh-home:active { transform: scale(.96) }
 .sh-home:focus-visible { outline: 2px solid #216bb4; outline-offset: 4px }
+@media (prefers-reduced-motion: reduce) {
+  .sh-home { transition: none }
+  .sh-home:active { transform: none }
+}
+@media (forced-colors: active) {
+  .sh-home { border: 2px solid ButtonText }
+}
 /* @end */
 
 body { margin: 0; background: #f9f9f9 }
-.sh-demo { min-height: 100cqh; display: grid; place-items: center; overflow: hidden; background: #f9f9f9 }
+.sh-demo { min-height: 100cqh; display: grid; place-items: center; grid-template-columns: 100%; overflow: hidden; background: #f9f9f9 }
 .sh-demo:has(+ .sh-tools:not([hidden])) { min-height: calc(100cqh - 56px) }
 .sh-tools:not([hidden]) { display: flex; height: 56px; gap: 10px; justify-content: center; align-items: start; background: #f9f9f9 }
 .sh-tools button {
@@ -61,7 +81,6 @@ body { margin: 0; background: #f9f9f9 }
   background: #fff9; color: #191919; cursor: pointer;
 }
 .sh-tools button:is(:hover,[aria-pressed=true]) { background: #15203b; color: white }
-.sh-demo { grid-template-columns: 100% }
 .sh-demo .sh-message { transform: translateY(-.25em) }
 @media (max-width: 440px) {
   .sh-message { font-size: clamp(18px,6cqw,23px) }

@@ -38,6 +38,13 @@ function mountDisclosure(node, {show = false} = {}) {
   }
 
   const button = one('button'), panel = one('.fold');
+  if (button && panel) {
+    if (!panel.id) {
+      mountDisclosure._uid = (mountDisclosure._uid || 0) + 1;
+      panel.id = 'mp-disclosure-' + mountDisclosure._uid;
+    }
+    button.setAttribute('aria-controls', panel.id);
+  }
   function set(open) {
     button.setAttribute('aria-expanded',String(open));
     panel.inert = !open;

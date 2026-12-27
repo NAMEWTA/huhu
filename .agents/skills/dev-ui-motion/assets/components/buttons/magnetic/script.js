@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountMagnetic(node, {show = false, intensity = .6, range = 100} = {}) {
+function mountMagnetic(node, {show = false, intensity = .6, range} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,7 +40,6 @@ function mountMagnetic(node, {show = false, intensity = .6, range = 100} = {}) {
   }
   on(node, 'pointerdown', stopReplay);
   on(node, 'keydown', stopReplay);
-  on(node, 'click', stopReplay);
   function setTempo(value) {
     show = !!value;
     node.style.setProperty('--mp-rate', show ? '1.55' : '1');
@@ -53,56 +52,71 @@ function mountMagnetic(node, {show = false, intensity = .6, range = 100} = {}) {
     changeMotion();
   }
 
-  const button = one('button'), face = one('span');
-  let x = 0, y = 0, vx = 0, vy = 0, targetX = 0, targetY = 0, frame, last;
+  const button = one('button'), face = one('.face') || one('span'), inner = one('.inner');
+  const label = one('b');
+  let x = 0, y = 0, vx = 0, vy = 0, targetX = 0, targetY = 0, frame = null, last = 0;
+  function getRange() {
+    if (typeof range === 'number') return range;
+    const box = button.getBoundingClientRect();
+    return Math.max(80, Math.max(box.width, box.height) * .9);
+  }
   function step(now) {
-    const dt = Math.min(.032,Math.max(0,(now-last)/1000))/speed();
+    const dt = Math.min(.032, Math.max(0, (now - last) / 1000)) / speed();
     last = now;
-    vx += (26.7*(targetX-x)-4.1*vx)/.2*dt;
-    vy += (26.7*(targetY-y)-4.1*vy)/.2*dt;
-    x += vx*dt;
-    y += vy*dt;
-    if (Math.hypot(x-targetX,y-targetY,vx,vy)<.05) {
+    vx += (26.7 * (targetX - x) - 4.1 * vx) / .2 * dt;
+    vy += (26.7 * (targetY - y) - 4.1 * vy) / .2 * dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (Math.hypot(x - targetX, y - targetY, vx, vy) < .05) {
       x = targetX; y = targetY;
       vx = vy = 0;
       frame = null;
     } else frame = requestAnimationFrame(step);
-    face.style.transform = 'translate('+x+'px,'+y+'px)';
+    face.style.transform = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)';
+    if (inner) inner.style.transform = 'translate3d(' + (x * .22).toFixed(2) + 'px,' + (y * .22).toFixed(2) + 'px,0)';
   }
-  function attract(dx,dy) {
+  function attract(dx, dy) {
     if (reduce.matches) return;
-    const factor = intensity*Math.max(0,1-Math.hypot(dx,dy)/range);
-    targetX = dx*factor;
-    targetY = dy*factor;
-    if (frame==null) {
+    const r = getRange();
+    const factor = intensity * Math.max(0, 1 - Math.hypot(dx, dy) / r);
+    targetX = dx * factor;
+    targetY = dy * factor;
+    if (frame == null) {
       last = performance.now();
       frame = requestAnimationFrame(step);
     }
   }
-  on(button,'pointermove',e=>{
+  on(node, 'pointermove', e => {
+    if (e.pointerType === 'touch') return;
     stopReplay();
     const box = button.getBoundingClientRect();
-    attract(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
+    attract(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2);
   });
-  for (const type of ['pointercancel','pointerleave','pointerup']) on(button,type,()=>attract(0,0));
-  on(button,'click',()=>{
-    const saved = button.getAttribute('aria-pressed')!=='true';
-    button.setAttribute('aria-pressed',String(saved));
-    one('b').textContent = saved ? '已收藏' : '收藏';
-    attract(0,0);
+  on(node, 'pointerleave', () => attract(0, 0));
+  on(node, 'pointercancel', () => attract(0, 0));
+  on(node, 'pointerup', e => {
+    if (e.pointerType !== 'mouse') attract(0, 0);
+  });
+  on(button, 'click', () => {
+    stopReplay();
+    const saved = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(saved));
+    if (label) label.textContent = saved ? '已收藏' : '收藏';
   });
   function changeMotion() {
     cancelAnimationFrame(frame);
     frame = null;
     x = y = targetX = targetY = vx = vy = 0;
     face.style.transform = '';
+    if (inner) inner.style.transform = '';
   }
   cleanup(changeMotion);
   function play() {
     if (reduce.matches) return;
-    attract(45,-22);
-    later(440,()=>attract(-45,15));
-    later(900,()=>attract(0,0));
+    const span = getRange() * .42;
+    attract(span, -span * .48);
+    later(440, () => attract(-span, span * .34));
+    later(900, () => attract(0, 0));
   }
 
   setTempo(show);

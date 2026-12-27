@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>三步打勾进度条</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="hs-stage">
+    <div class="hs-slot">
+      <!-- @part step-track -->
+      <div class="hs" data-half="step-track">
+        <div class="hs-steps" role="group" aria-label="已完成步骤">
+          <button type="button"><span>1</span></button>
+          <button type="button"><span>2</span></button>
+          <button type="button"><span>3</span></button>
+        </div>
+      </div>
+      <!-- @end -->
+    </div>
+    <div class="hs-tools">
+      <button type="button" data-replay>↻ 重播</button>
+      <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    </div>
+  </main>
+</body>
+</html>

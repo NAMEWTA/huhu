@@ -1,0 +1,47 @@
+/* @part dash-ring */
+.mx[data-mx="dash-ring"]:not([hidden]) { display:inline-block; vertical-align:middle; width:var(--ring-size,1em); aspect-ratio:1; color:inherit }
+.mx[data-mx="dash-ring"] svg { display:block; width:100%; height:100% }
+/* @end */
+.mx-stage { --ring-size: clamp(48px,16vmin,96px); color:#e3ebff }
+.mx-stage [data-toggle] { position:absolute; bottom:20%; border:0; color:inherit; background:#ffffff12; border-radius:2em; padding:.6em 1.2em; cursor:pointer }
+html, body { margin: 0; height: 100%; background: #0c0d10 }
+.mx-stage {
+  color-scheme: dark;
+  position: relative;
+  min-height: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  container-type: size;
+  background: radial-gradient(circle at 50% 38%, #1c1e26 0%, #101116 64%, #090a0d 100%);
+  color: #f4f4f7;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.mx-card { display: grid; place-items: center; width: 100%; height: 100% }
+.mx-tools {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+.mx-tools[hidden] { display: none }
+.mx-tools button {
+  font: 500 12px/1.2 system-ui, sans-serif;
+  color: #d7d9e0;
+  background: #1a1c22e6;
+  border: 1px solid #ffffff1f;
+  border-radius: 99px;
+  padding: 7px 13px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.mx-tools button:hover { background: #262933; border-color: #ffffff38; color: #fff }
+.mx-tools button[aria-pressed=true] { background: #2f3342; border-color: #8cc2ff80; color: #fff }
+.mx-tools button:focus-visible { outline: 2px solid #8cc2ff; outline-offset: 2px }
+@media (prefers-reduced-motion: reduce) {
+  .mx-tools [data-replay] { display: none }
+}

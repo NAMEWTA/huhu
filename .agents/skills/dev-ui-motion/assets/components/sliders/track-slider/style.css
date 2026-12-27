@@ -1,0 +1,95 @@
+/* @part track-slider */
+.mx[data-mx="track-slider"] {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: min(100%, 248px);
+  aspect-ratio: 144 / 90;
+  color: var(--mx-ink, #f8f8fa);
+  background: var(--mx-surface, #171719);
+  font: 600 16px/1.15 "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  border-radius: clamp(12px, 5cqw, 18px);
+  border: 1px solid var(--mx-border, #ffffff18);
+  box-shadow: 0 18px 40px #00000054, inset 0 1px 0 #ffffff10;
+  container-type: inline-size;
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.mx[data-mx="track-slider"]:hover { border-color: var(--mx-border-hover, #ffffff2c) }
+.mx[data-mx="track-slider"] > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.mx[data-mx="track-slider"] > :is(button,input) {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: inherit;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease-out;
+}
+.mx[data-mx="track-slider"] > :focus-visible { outline: 2px solid var(--mx-focus, #8cc2ff); outline-offset: 2px }
+.mx[data-mx="track-slider"] > button:active { background: #ffffff0c }
+.mx[data-mx="track-slider"] > button[aria-disabled=true] { cursor: default }
+.mx[data-mx="track-slider"] > button[aria-busy=true] { cursor: progress }
+.mx[data-mx=track-slider] > input { margin-inline: 13%; touch-action: pan-y }
+.mx[data-mx=track-slider] ::-webkit-slider-thumb { appearance: none; width: 13cqw; height: 26cqw }
+.mx[data-mx=track-slider] ::-moz-range-thumb { opacity: 0; width: 13cqw; height: 26cqw }
+@media (prefers-reduced-motion: reduce) {
+  .mx[data-mx="track-slider"], .mx[data-mx="track-slider"] > :is(button,input) { transition: none }
+}
+@media (forced-colors: active) {
+  .mx[data-mx="track-slider"] { border: 2px solid ButtonBorder; background: Canvas; color: CanvasText; box-shadow: none }
+  .mx[data-mx="track-slider"] > :focus-visible { outline: 2px solid Highlight }
+}
+/* @end */
+
+.mx-card > .mx[data-mx] { width: min(82cqw, 128cqh, 248px) }
+html, body { margin: 0; height: 100%; background: #0c0d10 }
+.mx-stage {
+  color-scheme: dark;
+  position: relative;
+  min-height: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  container-type: size;
+  background: radial-gradient(circle at 50% 38%, #1c1e26 0%, #101116 64%, #090a0d 100%);
+  color: #f4f4f7;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.mx-card { display: grid; place-items: center; width: 100%; height: 100% }
+.mx-tools {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+.mx-tools[hidden] { display: none }
+.mx-tools button {
+  font: 500 12px/1.2 system-ui, sans-serif;
+  color: #d7d9e0;
+  background: #1a1c22e6;
+  border: 1px solid #ffffff1f;
+  border-radius: 99px;
+  padding: 7px 13px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.mx-tools button:hover { background: #262933; border-color: #ffffff38; color: #fff }
+.mx-tools button[aria-pressed=true] { background: #2f3342; border-color: #8cc2ff80; color: #fff }
+.mx-tools button:focus-visible { outline: 2px solid #8cc2ff; outline-offset: 2px }
+@media (prefers-reduced-motion: reduce) {
+  .mx-tools [data-replay] { display: none }
+}

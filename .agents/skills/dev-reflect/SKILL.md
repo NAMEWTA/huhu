@@ -11,6 +11,6 @@ description: 复盘当前或指定开发会话，按本项目积累可复用经�
 
 核对纠错时选择的防护和实际验证结果。复盘中新发现的错误、漏评或失效的防护，带证据交 `dev-guardrails` 做 Shift Left 评估。已有结论仍有效时直接复用。
 
-需要保存的项目经验交 `dev-archive` 更新 `.agents/skills-hub/dev/` 下对应的持久化文件。高频约束与导航放在适用的 `AGENTS.md`，通用方法归负责该方法的 Skill。稳定个人惯例交给 `dev-personalize`。
+需要保存的项目经验交 `dev-archive` 更新 `.agents/skills-hub/dev/` 下对应的持久化文件。高频约束与导航放在适用的 `AGENTS.md`，项目事故的原因与影响可交 `dev-postmortem`。本次开发授权只覆盖项目中的约定和已获授权的项目专用技能。通用方法如需改进，给出脱敏建议，由维护者另行在源仓处理。稳定个人惯例交给 `dev-personalize`。
 
 复盘可在任务进行中完成，随后回到原任务。归档负责人调用时直接向其返回发现，不另起归档，也不要求每个 Change 保存复盘。

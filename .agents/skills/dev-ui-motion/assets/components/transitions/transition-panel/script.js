@@ -22,15 +22,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountTransitionPanel(node, {show = false} = {}) {
+function mountTransitionPanel(node, {show = false, index: initialIndex = 0, onChange} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const one = selector => node.querySelector(selector);
   const all = selector => Array.from(node.querySelectorAll(selector));
+  const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   const speed = () => show ? 1.55 : 1;
-  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,.85,.28,1)') {
+  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,1,.36,1)') {
     if (reduce.matches) return;
-    return el.animate(frames, {duration:ms*speed(), delay:delay*speed(), easing, fill:'backwards'});
+    return el.animate(frames, {duration:ms * speed(), delay:delay * speed(), easing, fill:'backwards'});
   }
   function setTempo(value) {
     show = !!value;
@@ -42,25 +44,76 @@ function mountTransitionPanel(node, {show = false} = {}) {
     }
   }
 
-  const tabs = all('button'), panels = all('section');
-  let active = 0;
+  const header = one('header');
+  const tabs = all('header button');
+  const directPanels = all(':scope > div > section');
+  const panels = directPanels.length ? directPanels : all('section');
+  let indicator = header?.querySelector('.indicator');
+  if (header && !indicator) {
+    indicator = document.createElement('i');
+    indicator.className = 'indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    header.append(indicator);
+  }
+
+  let active = -1;
+  function placeIndicator(instant = false) {
+    const tab = tabs[active];
+    if (!indicator || !tab) return;
+    if (instant) indicator.style.transition = 'none';
+    indicator.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
+    if (instant) {
+      indicator.getBoundingClientRect();
+      indicator.style.transition = '';
+    }
+  }
   function select(index) {
     if (!panels[index]) return;
     const previous = active;
+    const initialized = previous >= 0;
     active = index;
-    const d = Math.sign(index-previous)*28;
-    tabs.forEach((b,i)=>{
-      b.setAttribute('aria-pressed',String(i===index));
-      panels[i].inert = i!==index;
-      panels[i].getAnimations().forEach(a=>a.cancel());
+    const dir = initialized ? Math.sign(index - previous) : 0;
+    tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    panels.forEach((panel, i) => {
+      panel.inert = i !== index;
+      panel.getAnimations().forEach(a => a.cancel());
     });
-    if (!d) return;
-    tween(panels[previous],[{visibility:'visible',opacity:1},{visibility:'visible',opacity:0,transform:'translateX('+(-d)+'px)'}],160);
-    tween(panels[index],[{opacity:0,transform:'translateX('+d+'px)'},{opacity:1,transform:'none'}],260,70);
+    placeIndicator(!initialized);
+    if (initialized && dir) {
+      tween(panels[previous], [
+        {visibility:'visible', opacity:1, transform:'translateX(0) scale(1)'},
+        {visibility:'visible', opacity:0, transform:`translateX(${-dir * 1.5}em) scale(.985)`}
+      ], 170, 0, 'cubic-bezier(.4,0,1,1)');
+      tween(panels[index], [
+        {opacity:0, transform:`translateX(${dir * 1.5}em) scale(.985)`},
+        {opacity:1, transform:'none'}
+      ], 280, 55, 'cubic-bezier(.22,1,.36,1)');
+      onChange?.(index, previous);
+    }
   }
-  tabs.forEach((b,i)=>on(b,'click',()=>select(i)));
-  select(0);
-  function play() { select((active+1)%tabs.length); }
+
+  tabs.forEach((b, i) => on(b, 'click', () => select(i)));
+  if (header) {
+    on(header, 'keydown', e => {
+      const current = tabs.indexOf(e.target);
+      if (current === -1) return;
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (current + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      if (next === -1) return;
+      e.preventDefault();
+      tabs[next].focus();
+      select(next);
+    });
+    const observer = new ResizeObserver(() => placeIndicator(true));
+    observer.observe(header);
+    cleanup(() => observer.disconnect());
+  }
+
+  select(panels[initialIndex] ? initialIndex : 0);
+  function play() { select((active + 1) % tabs.length); }
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

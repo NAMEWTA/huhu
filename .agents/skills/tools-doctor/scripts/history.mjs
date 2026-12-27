@@ -37,6 +37,7 @@ export const history = {
     "d30401264f7280a07ae252f9f0cd5874bbc8f67a3e1297b27b574a6d6f0b3c58": "v0.1.5"
   },
   "home.md": {
+    "ba1e2a61590d2b353f223fce66afd63dd49b24a0205ef722b8a0c01fcd40e873": "v0.1.89",
     "46ff8f74f3f57ae2c1ce698751c8ed5fdc3fbfc8e64962cf2204f5dce16cc90c": "v0.1.83",
     "24727db73cec172f2691dbbe52a6dacc3b9b595bb472c99c9febc0fd3a0edf4c": "v0.1.57",
     "deb3646fbec76d67f5fce4bb3ca565ce796a1f112f9fe66ec69ac0e6a7eac8ed": "v0.1.49",
@@ -88,6 +89,7 @@ export const history = {
     "8cc0fff65ff2eebd5109f3a8beb92c0139b7485257be43bf71669aa2edba1d5f": "v0.1.5"
   },
   "tools.md": {
+    "08fe5fe5369ca845704ad013e4859863646ce106905979f5cbad6eb8cbe04ae3": "v0.1.89",
     "26b9600ce24d80a8b34acc172e6497518a8e3bf16dbde406bc902407c93ce916": "v0.1.83",
     "86c70f81c937063d86f63d44467c820202d85a73644a1b5ce11253923fdc86be": "v0.1.68",
     "dee1f5f7fe166cccb462caa1cf003285fbd328d3ce0dbd819b9ad28ec7907645": "v0.1.64",

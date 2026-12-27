@@ -16,7 +16,7 @@
 
 ## 接入文件传输
 
-替换文件名和格式说明。sizeMB 是总量，默认 2400，按 1000 MB 换算为 1 GB。传入 `run(signal, report)`，返回代表本次上传的 Promise。传输中用 `report(已传MB, 每秒MB)` 更新进度和估算剩余时间。速度未知时省略第二个参数。报告总量只进入 Finalizing，Promise 成功后才出现勾。拒绝时按 Retry 重试。再次点击百分比、用空格或回车激活按钮、在按钮上按 Esc 都能中止。将 signal 传给底层请求以实际取消传输。已取消或已卸载的请求迟到时不更新画面。
+替换文件名和 `.mu-head span` 说明文字；不传 `subtitle` 时保留宿主已有副标题，也可通过 `subtitle` 和 `labels`（如 `upload`、`cancel`、`ready`、`uploaded`、`retry`）覆盖文案。sizeMB 是总量，默认 2400，按 1000 MB 换算为 1 GB。传入 `run(signal, report)`，返回代表本次上传的 Promise。传输中用 `report(已传MB, 每秒MB)` 更新进度和估算剩余时间。速度未知时省略第二个参数。报告总量只进入 Finalizing，Promise 成功后才出现勾。拒绝时按 Retry 重试。悬停或聚焦上传百分比时显示取消提示，再次点击百分比、用空格或回车激活按钮、在按钮上按 Esc 都能中止。将 signal 传给底层请求以实际取消传输。已取消或已卸载的请求迟到时不更新画面。强制颜色模式下自动回退为系统高亮进度条与边框。
 
 没有 run 时按样本插值做本地模拟。实用节奏约 2.36 秒传完，演示节奏 6.2 秒。通过 `data-tempo="show"` 选择后者。传入 run 后只用节奏控制完成动画。手动操作保留成功结果，点 Uploaded 可再次上传。调用 `task.replay()` 播放约 10 秒的演示，最后回到 Ready。回放不调用 run，真实请求未结束时忽略回放。独立页支持 `?embed`、`?show`、`?replay`。
 

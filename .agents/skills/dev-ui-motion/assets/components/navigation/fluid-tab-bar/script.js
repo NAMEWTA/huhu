@@ -27,6 +27,15 @@ function mountLiquidPill(canvas) {
     return [origin-r,origin-l,h,origin-c,s];
   }
   let last = shape(0,0,1), start = last;
+  let accents = ['#f5ffac','#ceff58','#dbff99'];
+  function readTokens() {
+    const style = getComputedStyle(canvas);
+    accents = [
+      style.getPropertyValue('--ft-accent-a').trim() || '#f5ffac',
+      style.getPropertyValue('--ft-accent-b').trim() || '#ceff58',
+      style.getPropertyValue('--ft-accent-c').trim() || '#dbff99'
+    ];
+  }
   // 对圆和圆角矩形的半高平方做平滑并集。间距增大时自然断开为两条轮廓。
   function half(x) {
     const [l,r,h,c,s] = last;
@@ -44,16 +53,21 @@ function mountLiquidPill(canvas) {
     ctx.beginPath();
     ctx.roundRect(-5,-109,902,218,109);
     ctx.clip();
-    const [l,r] = last;
+    const [l,r,h,c,s] = last;
     const fill = ctx.createLinearGradient(l,0,r,0);
-    fill.addColorStop(0,'#f5ffac');
-    fill.addColorStop(.56,'#ceff58');
-    fill.addColorStop(1,'#dbff99');
+    fill.addColorStop(0,accents[0]);
+    fill.addColorStop(.56,accents[1]);
+    fill.addColorStop(1,accents[2]);
     const shine = ctx.createLinearGradient(0,-104,0,104);
     shine.addColorStop(0,'#fffef5d9');
     shine.addColorStop(.26,'#ffffee00');
     shine.addColorStop(.72,'#fcffce00');
     shine.addColorStop(1,'#83c4087d');
+    const k = s > 0 ? Math.min(6000, s*s*1.6) : 0;
+    const pad = s > 0 ? Math.ceil(Math.sqrt(h*h + k/4) - h) + 2 : 2;
+    const tailSpan = s > 0 ? Math.ceil(Math.sqrt(s*s + k/4)) + 2 : 0;
+    const minX = Math.max(-6, Math.floor(s > 0 ? Math.min(l - pad, c - tailSpan) : l - pad));
+    const maxX = Math.min(898, Math.ceil(s > 0 ? Math.max(r + pad, c + tailSpan) : r + pad));
     ctx.beginPath();
     let edge = [];
     function close() {
@@ -62,7 +76,7 @@ function mountLiquidPill(canvas) {
       ctx.closePath();
       edge = [];
     }
-    for (let x=-6;x<=898;x++) {
+    for (let x=minX;x<=maxX;x++) {
       const y = half(x);
       if (y>0) {
         const height = Math.sqrt(y);
@@ -79,7 +93,8 @@ function mountLiquidPill(canvas) {
     ctx.restore();
   }
   function resize() {
-    canvas.width = Math.max(1,Math.round(canvas.clientWidth*devicePixelRatio));
+    readTokens();
+    canvas.width = Math.max(1,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio || 1)));
     canvas.height = Math.ceil(canvas.width*238/922);
     paint();
   }
@@ -87,12 +102,13 @@ function mountLiquidPill(canvas) {
   observer.observe(canvas);
   resize();
   return {
-    begin() { start = last; },
+    begin() { readTokens(); start = last; },
     draw(from,to,progress) {
       const t = Math.max(0,Math.min(1,progress)), target = shape(from,to,t);
       const blend = 1-(1-Math.min(1,t/.36))**3;
       const origin = shape(from,to,0);
       last = target.map((v,i) => v+(start[i]-origin[i])*(1-blend));
+      last[4] = Math.max(0, Math.min(last[2], last[4]));
       paint();
     },
     covers(x) { return half(x)>0; },
@@ -108,12 +124,14 @@ function mountFluidTabs(node,{index=0,onChange}={}) {
   const icons = buttons.map(b=>b.querySelector('svg'));
   const pill = mountLiquidPill(node.querySelector('.ft-ink'));
   const events = new AbortController(), reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const forced = matchMedia('(forced-colors: active)');
   const listen = (el,name,fn) => el.addEventListener(name,fn,{signal:events.signal});
   const valid = i => Number.isInteger(i) && i>=0 && i<3;
   let current = valid(index) ? index : 0;
   let weights = buttons.map((_,i)=>Number(i===current)), words = weights.slice();
-  let widths, frame, timer, motion;
+  let widths, frame, timer, motion, destroyed = false;
   function measure() {
+    if (destroyed) return;
     const unit = node.getBoundingClientRect().width/922;
     if (!unit) return;
     widths = labels.map(span=>span.getBoundingClientRect().width/unit);
@@ -127,7 +145,7 @@ function mountFluidTabs(node,{index=0,onChange}={}) {
       const x = (w-(text+32)*visible)/2;
       button.style.left = (left+15)/9.22+'%';
       button.style.width = w/9.22+'%';
-      button.style.color = pill.covers(left+x) ? '#000' : '';
+      button.style.color = !forced.matches && pill.covers(left+x) ? 'var(--ft-active-ink, #000)' : '';
       button.style.setProperty('--rim',1-weights[i]);
       icons[i].style.left = (x-21)/9.22+'cqw';
       const label = labels[i];
@@ -208,8 +226,10 @@ function mountFluidTabs(node,{index=0,onChange}={}) {
     });
   });
   listen(reduced,'change',()=>{ stop(); settle(current); });
+  listen(forced,'change',()=>{ stop(); settle(current); });
   const observer = new ResizeObserver(measure);
   observer.observe(node);
+  document.fonts?.ready.then(measure);
   settle(current);
   measure();
   return {
@@ -233,6 +253,7 @@ function mountFluidTabs(node,{index=0,onChange}={}) {
       queue(0);
     },
     destroy() {
+      destroyed = true;
       stop();
       cancelAnimationFrame(frame);
       events.abort();

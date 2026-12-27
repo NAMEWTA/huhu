@@ -1,4 +1,4 @@
 interface:
   display_name: "归档与项目记忆"
-  short_description: "同步子系统契约和知识索引，结合项目经验核对交付与归档"
-  default_prompt: "请用 $dev-archive 按当前目的处理。仅维护知识时更新命中的正文和分层索引，返回原任务。归档时结合项目反思，逐项核对交付证据和位置，只移动已结束的 Change。"
+  short_description: "检查知识链接，维护契约、错误经验和索引，核对交付与归档"
+  default_prompt: "请用 $dev-archive 按当前目的处理。只读核查时指出断链和待复核项。维护知识时按机制归并已核实的经验，同步正文和分层索引，返回原任务。归档时结合项目反思，逐项核对交付证据和位置，只移动已结束的 Change。"

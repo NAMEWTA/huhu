@@ -7,8 +7,7 @@
 - [按实际环境发布](environments.md)
 - [项目与共享服务部署](project-deployment.md)
 - [凭据、备份与恢复](secrets-recovery.md)
-- PR 交付调用 `dev-pr`。
-- 工作树审计与清理调用 `dev-worktree`。
+- PR 交付和工作树清理由代码负责人处理，交回部署所需的版本和结果。
 
 ## 产物模板
 

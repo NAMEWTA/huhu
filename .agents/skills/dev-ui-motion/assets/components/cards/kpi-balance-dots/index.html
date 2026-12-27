@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>余额点阵峰群卡</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="kbdot-demo">
+    <div class="kbdot-stage">
+      <!-- @part kpi-balance-dots -->
+      <section class="kbdot-board" data-theme="dark" lang="en" aria-label="余额点阵峰群卡">
+        <header class="kbdot-top">
+          <div class="kbdot-title">
+            <strong>Balance</strong>
+          </div>
+          <div class="kbdot-controls">
+            <div class="kbdot-seg" role="group" aria-label="Metric series">
+              <button type="button" data-metric="total" aria-pressed="true"><i class="kbdot-dot kbdot-dot-orange" aria-hidden="true"></i>Total</button>
+              <button type="button" data-metric="impact" aria-pressed="false"><i class="kbdot-dot kbdot-dot-green" aria-hidden="true"></i>Impact</button>
+            </div>
+            <button type="button" class="kbdot-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <article class="kbdot-card" data-kpi="balance">
+          <div class="kbdot-card-head">
+            <span class="kbdot-label">Balance overview</span>
+            <em class="kbdot-delta kbdot-up" data-delta>↑ 8.2%</em>
+          </div>
+          <div class="kbdot-val" data-val>$24,580</div>
+          <div class="kbdot-sub" data-sub aria-live="polite">Total balance · Focus peak</div>
+          <div class="kbdot-viz-box" data-dots-box tabindex="0" role="slider" aria-label="Balance peak buckets" aria-valuemin="1" aria-valuemax="18" aria-valuenow="11" aria-valuetext="Focus peak buckets 10 to 14">
+            <canvas class="kbdot-mini-dots" aria-hidden="true"></canvas>
+          </div>
+        </article>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="kbdot-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

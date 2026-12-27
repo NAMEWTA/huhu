@@ -41,33 +41,54 @@ function mountTextRoll(node, {show = false, duration = 500, stagger = 100} = {})
 
   const button = one('button');
   const text = button.getAttribute('aria-label') || button.textContent;
-  button.setAttribute('aria-label',text);
-  const row = chars(text).map(ch=>{
+  button.setAttribute('aria-label', text);
+  const row = chars(text).map(ch => {
     const span = document.createElement('span');
+    span.setAttribute('aria-hidden', 'true');
     const glyph = document.createElement('i');
     glyph.textContent = ch;
     span.append(glyph, glyph.cloneNode(true));
     return span;
   });
   button.replaceChildren(...row);
+
+  let runId = 0;
   function play() {
+    runId++;
+    const currentRun = runId;
     for (const effect of button.getAnimations({subtree:true})) effect.cancel();
     if (reduce.matches) return;
-    row.forEach((pair,i)=>{
-      const timing = {duration:duration*speed(), delay:i*stagger*speed(),easing:'ease-in',fill:'forwards'};
-      pair.firstChild.animate({transform:['rotateX(0deg)','rotateX(90deg)']},timing);
-      pair.lastChild.animate({transform:['rotateX(90deg)','rotateX(0deg)']},{...timing,delay:timing.delay+200*speed()});
+    const rate = speed();
+    const anims = [];
+    const overlap = duration * 0.36 * rate;
+    row.forEach((pair, i) => {
+      const baseDelay = i * stagger * rate;
+      anims.push(
+        pair.firstChild.animate(
+          {transform:['rotateX(0deg)', 'rotateX(90deg)']},
+          {duration:duration * rate, delay:baseDelay, easing:'cubic-bezier(.55,0,.85,.35)', fill:'forwards'}
+        ),
+        pair.lastChild.animate(
+          {transform:['rotateX(90deg)', 'rotateX(0deg)']},
+          {duration:duration * rate, delay:baseDelay + overlap, easing:'cubic-bezier(.22,1,.36,1)', fill:'forwards'}
+        )
+      );
     });
+    Promise.all(anims.map(a => a.finished)).then(() => {
+      if (runId !== currentRun) return;
+      for (const a of anims) a.cancel();
+    }).catch(() => {});
   }
-  on(button,'pointerenter',e=>{ if (e.pointerType==='mouse') play(); });
-  on(button,'focus',()=>{ if (button.matches(':focus-visible')) play(); });
-  on(button,'click',play);
+  on(button, 'pointerenter', e => { if (e.pointerType === 'mouse') play(); });
+  on(button, 'focus', () => { if (button.matches(':focus-visible')) play(); });
+  on(button, 'click', play);
 
   setTempo(show);
   on(reduce, 'change', motionChanged);
   return {
     setTempo, replay() { play(); },
     destroy() {
+      runId++;
       life.abort();
       for (const effect of node.getAnimations({subtree:true})) effect.cancel();
     }

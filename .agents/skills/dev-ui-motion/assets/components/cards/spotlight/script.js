@@ -27,11 +27,8 @@ function mountSpotlight(node, {show = false, size = 200} = {}) {
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
+  const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   const speed = () => show ? 1.55 : 1;
-  function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,.85,.28,1)') {
-    if (reduce.matches) return;
-    return el.animate(frames, {duration:ms*speed(), delay:delay*speed(), easing, fill:'backwards'});
-  }
   function setTempo(value) {
     show = !!value;
     node.style.setProperty('--mp-rate', show ? '1.55' : '1');
@@ -43,36 +40,140 @@ function mountSpotlight(node, {show = false, size = 200} = {}) {
     changeMotion();
   }
 
-  const button = one('button'), light = one('i');
-  node.style.setProperty('--diameter',size+'px');
-  let sweep;
-  function center() {
-    sweep?.cancel();
-    light.style.left = '50%';
-    light.style.top = '50%';
+  const button = one('button');
+  const light = one('.glow') || one('i');
+  const rimLight = one('.rim i');
+  node.style.setProperty('--diameter', size + 'px');
+  let x = 0, y = 0, tx = 0, ty = 0, placed = false;
+  let frame = null, sweepFrame = null, last = 0;
+
+  function place(px, py) {
+    x = px; y = py; placed = true;
+    const t = 'translate3d(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px,0)';
+    light.style.transform = t;
+    if (rimLight) rimLight.style.transform = t;
+  }
+  function setSweepOpacity(val) {
+    light.style.opacity = val;
+    if (rimLight) rimLight.style.opacity = val;
+  }
+  function stopLerp() {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+  function stopSweep() {
+    if (sweepFrame != null) {
+      cancelAnimationFrame(sweepFrame);
+      sweepFrame = null;
+      button.classList.remove('sweeping');
+      setSweepOpacity('');
+    }
+  }
+  function getCenter() {
+    const box = button.getBoundingClientRect();
+    return [box.width / 2, box.height / 2];
+  }
+  function step(now) {
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)) / speed();
+    last = now;
+    const k = 1 - Math.exp(-16 * dt);
+    const nx = x + (tx - x) * k;
+    const ny = y + (ty - y) * k;
+    if (Math.hypot(tx - nx, ty - ny) < .25) {
+      place(tx, ty);
+      frame = null;
+    } else {
+      place(nx, ny);
+      frame = requestAnimationFrame(step);
+    }
+  }
+  function follow(nx, ny, snap = false) {
+    tx = nx; ty = ny;
+    if (snap || reduce.matches || !placed) {
+      stopLerp();
+      place(nx, ny);
+      return;
+    }
+    if (frame == null) {
+      last = performance.now();
+      frame = requestAnimationFrame(step);
+    }
+  }
+  function placeCenter(snap = false) {
+    const [cx, cy] = getCenter();
+    follow(cx, cy, snap);
+  }
+  function leave() {
+    stopSweep();
     button.classList.remove('lit');
   }
   function move(e) {
-    if (reduce.matches || button.getAttribute('aria-pressed')==='true') return;
-    sweep?.cancel();
+    if (reduce.matches || button.getAttribute('aria-pressed') === 'true') return;
+    stopSweep();
     const box = button.getBoundingClientRect();
-    light.style.left = (e.clientX-box.left)+'px';
-    light.style.top = (e.clientY-box.top)+'px';
+    const nx = e.clientX - box.left;
+    const ny = e.clientY - box.top;
+    const fresh = !button.classList.contains('lit');
     button.classList.add('lit');
-  }
-  on(button,'pointermove',move);
-  on(button,'pointerleave',center);
-  on(button,'pointercancel',center);
-  on(button,'click',()=>{
-    center();
-    button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));
-  });
-  function changeMotion() { center(); }
-  function play() {
-    center();
-    sweep = tween(light,[{left:'12%',opacity:0},{left:'50%',opacity:1},{left:'88%',opacity:0}],1250,0,'ease-in-out');
+    follow(nx, ny, fresh);
   }
 
+  on(button, 'pointermove', move);
+  on(button, 'pointerleave', leave);
+  on(button, 'pointercancel', leave);
+  on(button, 'focus', () => { if (!placed) placeCenter(true); });
+  on(button, 'click', () => {
+    stopSweep();
+    const pinned = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(pinned));
+    if (pinned) {
+      button.classList.remove('lit');
+      placeCenter(reduce.matches);
+    } else {
+      button.classList.remove('lit');
+    }
+  });
+
+  const resize = new ResizeObserver(() => {
+    if (!placed || button.getAttribute('aria-pressed') === 'true') placeCenter(true);
+  });
+  resize.observe(button);
+  cleanup(() => {
+    resize.disconnect();
+    stopLerp();
+    stopSweep();
+  });
+
+  function changeMotion() {
+    stopLerp();
+    stopSweep();
+    button.classList.remove('lit');
+    placeCenter(true);
+  }
+  function play() {
+    stopLerp();
+    stopSweep();
+    button.classList.remove('lit');
+    if (reduce.matches) { placeCenter(true); return; }
+    const box = button.getBoundingClientRect();
+    if (!box.width) return;
+    const start = performance.now();
+    const duration = 1250 * speed();
+    button.classList.add('sweeping');
+    function tick(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      const eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const px = box.width * (.12 + .76 * eased);
+      const py = box.height * (.52 - .12 * Math.sin(Math.PI * eased));
+      place(px, py);
+      setSweepOpacity(Math.sin(Math.PI * t).toFixed(3));
+      if (t < 1) sweepFrame = requestAnimationFrame(tick);
+      else { sweepFrame = null; button.classList.remove('sweeping'); setSweepOpacity(''); }
+    }
+    sweepFrame = requestAnimationFrame(tick);
+  }
+
+  placeCenter(true);
   setTempo(show);
   on(reduce, 'change', motionChanged);
   return {

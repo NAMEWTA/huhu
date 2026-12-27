@@ -7,25 +7,27 @@ body:has(.mp-tools:not([hidden])) .mp-stage { bottom:56px; }
 /* @part progressive-blur */
 .mp-progressive-blur {
   position:relative;
+  width:min(21em,88cqw);
   color:#202127;
   font:400 clamp(10px,min(3.6cqw,5.35cqh),24px)/1.45 system-ui, "Microsoft YaHei", sans-serif;
   &, & * { box-sizing:border-box; }
-  & button, & input { color:inherit; font:inherit; }
-  & button { display:inline-flex; align-items:center; justify-content:center; border:0; background:none; padding:0; cursor:pointer; }
-  & button:disabled { cursor:default; }
+  & input { color:inherit; font:inherit; }
   & :focus-visible { outline:2px solid #4689ff; outline-offset:3px; }
   & svg { display:block; flex:none; }
-  & svg:not(.art) { width:1.25em; height:1.25em; }
-  width:min(21em,88cqw);
-  & figure { margin:0; position:relative; overflow:hidden; border-radius:1em; }
+  & figure { margin:0; position:relative; overflow:hidden; border-radius:1em; box-shadow:0 .75em 2em #0d1f331c, 0 .15em .45em #0d1f3310; }
+  & figure::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px #ffffff38; pointer-events:none; }
   & .art { width:100%; height:12em; }
   & figure div, & i { position:absolute; inset:0; pointer-events:none; }
   & figcaption { position:absolute; inset:auto 0 0; padding:2em 1.1em .9em; color:white; background:linear-gradient(transparent,#091728ac); font-weight:650; font-size:1.24em; }
   & small { display:block; font-size:.56em; letter-spacing:.13em; margin-top:.5em; font-weight:440; }
-  & label { display:flex; align-items:center; gap:1.2em; font-size:.85em; padding-top:1em; }
-  & input { flex:1; margin:0; accent-color:#254a66; }
+  & label { display:flex; align-items:center; gap:.85em; font-size:.85em; padding-top:.95em; color:#384656; }
+  & input { flex:1; margin:0; accent-color:#254a66; cursor:pointer; }
+  & output {
+    min-width:3.2em; text-align:center; font-variant-numeric:tabular-nums; font-size:.88em; font-weight:560;
+    color:#21394f; background:#ffffffd6; border:1px solid #1e3a541a; border-radius:.5em; padding:.14em .45em;
+  }
 }
 @media (prefers-reduced-motion:reduce) {
-  .mp-progressive-blur, .mp-progressive-blur * { animation:none !important; transition:none !important; }
+  .mp-progressive-blur, .mp-progressive-blur *, .mp-progressive-blur::before, .mp-progressive-blur::after, .mp-progressive-blur *::before, .mp-progressive-blur *::after { animation:none !important; transition:none !important; }
 }
 /* @end */

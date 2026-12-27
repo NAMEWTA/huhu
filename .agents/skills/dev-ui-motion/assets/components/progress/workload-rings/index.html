@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>看板负载进度环</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="wr-demo">
+    <div class="wr-stage">
+      <!-- @part workload-rings -->
+      <section class="wr-board" data-theme="dark" lang="en" aria-label="Kanban workload progress rings">
+        <header class="wr-head">
+          <div class="wr-brand">
+            <strong>Sprint Workload</strong>
+            <span class="wr-total-pill" data-total-pill>10 tasks</span>
+          </div>
+          <div class="wr-actions">
+            <div class="wr-seg" role="group" aria-label="Period">
+              <button type="button" data-period="all" aria-pressed="true">All time</button>
+              <button type="button" data-period="q4" aria-pressed="false">Q4</button>
+            </div>
+            <button type="button" class="wr-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <div class="wr-grid" role="group" aria-label="Workflow stages">
+          <button type="button" class="wr-card" data-stage="backlog" aria-pressed="false">
+            <span class="wr-ring-box" aria-hidden="true">
+              <svg viewBox="0 0 40 40" class="wr-ring-svg">
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-bg"/>
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-arc" style="--wr-pct:28;--wr-col:#94a3b8"/>
+              </svg>
+              <span class="wr-ring-num" data-count>2</span>
+            </span>
+            <span class="wr-meta">
+              <strong data-name>Backlog</strong>
+              <span data-due>Due 12 Nov</span>
+            </span>
+            <span class="wr-chips" aria-hidden="true">
+              <i style="background:#38bdf8">M</i>
+              <i style="background:#a78bfa">J</i>
+            </span>
+          </button>
+
+          <button type="button" class="wr-card" data-stage="waiting" aria-pressed="false">
+            <span class="wr-ring-box" aria-hidden="true">
+              <svg viewBox="0 0 40 40" class="wr-ring-svg">
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-bg"/>
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-arc" style="--wr-pct:45;--wr-col:#fb923c"/>
+              </svg>
+              <span class="wr-ring-num" data-count>1</span>
+            </span>
+            <span class="wr-meta">
+              <strong data-name>Not started</strong>
+              <span data-due>Due 14 Nov</span>
+            </span>
+            <span class="wr-chips" aria-hidden="true">
+              <i style="background:#fb923c">K</i>
+            </span>
+          </button>
+
+          <button type="button" class="wr-card" data-stage="active" aria-pressed="true">
+            <span class="wr-ring-box" aria-hidden="true">
+              <svg viewBox="0 0 40 40" class="wr-ring-svg">
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-bg"/>
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-arc" style="--wr-pct:68;--wr-col:#3b82f6"/>
+              </svg>
+              <span class="wr-ring-num" data-count>3</span>
+            </span>
+            <span class="wr-meta">
+              <strong data-name>Working on</strong>
+              <span data-due>Due 12 Nov</span>
+            </span>
+            <span class="wr-chips" aria-hidden="true">
+              <i style="background:#3b82f6">P</i>
+              <i style="background:#34d399">M</i>
+            </span>
+          </button>
+
+          <button type="button" class="wr-card" data-stage="done" aria-pressed="false">
+            <span class="wr-ring-box" aria-hidden="true">
+              <svg viewBox="0 0 40 40" class="wr-ring-svg">
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-bg"/>
+                <circle cx="20" cy="20" r="15.5" class="wr-ring-arc" style="--wr-pct:92;--wr-col:#22c55e"/>
+              </svg>
+              <span class="wr-ring-num" data-count>4</span>
+            </span>
+            <span class="wr-meta">
+              <strong data-name>Completed</strong>
+              <span data-due>Due 12 Nov</span>
+            </span>
+            <span class="wr-chips" aria-hidden="true">
+              <i style="background:#22c55e">A</i>
+              <i style="background:#f472b6">S</i>
+            </span>
+          </button>
+        </div>
+
+        <div class="wr-detail" data-detail aria-live="polite">
+          <div class="wr-detail-left">
+            <i class="wr-detail-dot" data-detail-dot aria-hidden="true"></i>
+            <strong data-detail-title>Working on</strong>
+            <span class="wr-detail-note" data-detail-note>3 tasks · P &amp; M leading · Due 12 Nov</span>
+          </div>
+          <div class="wr-detail-right">
+            <span class="wr-detail-bar" aria-hidden="true"><i data-detail-fill style="--wr-fill:68%;--wr-col:#3b82f6"></i></span>
+            <strong class="wr-detail-pct" data-detail-pct>68%</strong>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="wr-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

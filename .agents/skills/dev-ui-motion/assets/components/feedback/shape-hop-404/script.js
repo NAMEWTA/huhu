@@ -1,5 +1,5 @@
 /* @part shape-hop */
-function mountShapeHop(node) {
+function mountShapeHop(node, { locked: initialLocked = false, autoplay = true, onToggle } = {}) {
   const tiles = [...node.children];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
@@ -7,16 +7,18 @@ function mountShapeHop(node) {
   const corners = ['50% 50% 16% 16%', '19%', '6%', '16% 16% 50% 50%'];
   const animations = new Map();
   const timers = new Set();
+  const clamp = v => Math.min(1, Math.max(0, v));
   let order, locked = false, hovering = false;
 
   // 坐标用单块边长作单位。变换顺序保证旋转不改变落点。
-  function pose(i, slot, grid = false, lift = 0) {
+  function pose(i, slot, grid = false, lift = 0, squash = 0) {
     const x = grid ? 2.1 + (i === 1 || i === 2 ? -.425 : .425) : 1.4 * slot;
-    const y = grid ? (i < 2 ? -.425 : .425) : -lift * .91;
+    const y = grid ? (i < 2 ? -.425 : .425) : -lift * .91 + squash * .06;
     const turn = (i === 2 && !grid ? 45 : 0) + lift * (i === 2 ? -9 : 9);
     const scale = grid ? .75 : i === 2 ? .74 : 1;
+    const scaleStr = squash ? 'scale('+(scale*(1+squash*.07)).toFixed(4)+','+(scale*(1-squash*.08)).toFixed(4)+')' : 'scale('+scale+')';
     return {
-      transform: 'translate('+x*100+'%,'+y*100+'%) rotate('+turn+'deg) scale('+scale+')',
+      transform: 'translate('+(x*100).toFixed(3)+'%,'+(y*100).toFixed(3)+'%) rotate('+turn.toFixed(2)+'deg) '+scaleStr,
       borderRadius: grid ? (i === 0 ? '17% 50% 17% 17%' : '17%') : corners[i]
     };
   }
@@ -26,7 +28,7 @@ function mountShapeHop(node) {
     const old = animations.get(el);
     if (old) {
       // 反向时取当前帧，避免从上一个目标位置重新起跳。
-      if (old.playState === 'running') old.commitStyles();
+      if (old.playState === 'running') { try { old.commitStyles(); } catch {} }
       old.cancel();
       animations.delete(el);
     }
@@ -48,8 +50,20 @@ function mountShapeHop(node) {
   function hop(slot, duration) {
     const a = order[slot], b = order[slot + 1];
     tiles.forEach((el, i) => { el.style.zIndex = i === a ? 1 : 0; });
-    move(a, [.12, .5, .88, 1].map((x,j) => pose(a, slot+x, false, [.73,1,.73,0][j])), duration);
-    move(b, [pose(b, slot+.8, false, -.08), pose(b,slot), pose(b,slot)], duration);
+    const steps = 12;
+    const arcFrames = [], swapFrames = [];
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      const easedX = t * t * (3 - 2 * t);
+      arcFrames.push(pose(a, slot + easedX, false, 4 * t * (1 - t)));
+      const s = clamp((t - .08) / .68);
+      const slide = s * s * (3 - 2 * s);
+      const duck = -.08 * Math.sin(s * Math.PI);
+      const cushion = t > .76 && k < steps ? Math.sin(((t - .76) / .24) * Math.PI) : 0;
+      swapFrames.push(pose(b, slot + 1 - slide, false, duck, cushion));
+    }
+    move(a, arcFrames, duration);
+    move(b, swapFrames, duration);
     [order[slot], order[slot+1]] = [b,a];
   }
   function later(ms, fn) {
@@ -72,18 +86,25 @@ function mountShapeHop(node) {
     stop();
     const slow = node.dataset.tempo === 'show';
     place(unpacked, grid, slow ? 350 : 205);
-    if (!grid && !reduced.matches) later(slow ? 510 : 320, () => jumpFrom(0));
+    if (!grid && autoplay && !reduced.matches) later(slow ? 510 : 320, () => jumpFrom(0));
   }
-  function lock(on) {
-    locked = on;
-    node.setAttribute('aria-pressed', String(on));
+  function lock(on, notify = false) {
+    const next = Boolean(on);
+    const changed = locked !== next;
+    locked = next;
+    node.setAttribute('aria-pressed', String(next));
+    if (notify && changed) onToggle?.(next);
+  }
+  function setLocked(on) {
+    lock(on, false);
+    cluster(locked);
   }
   function reset() {
     stop();
     lock(false);
     hovering = false;
     place(first, false, 0);
-    if (!reduced.matches) later(155, () => jumpFrom(1));
+    if (autoplay && !reduced.matches) later(155, () => jumpFrom(1));
   }
   function replay() {
     reset();
@@ -118,18 +139,19 @@ function mountShapeHop(node) {
     if (hovering && !locked) cluster(false);
     hovering = false;
   });
-  listen('click', () => { lock(!locked); cluster(locked); });
+  listen('click', () => { lock(!locked, true); cluster(locked); });
   listen('keydown', e => {
     if (e.key === 'Escape' && (locked || node.hasAttribute('data-playing') || node.dataset.layout === 'grid')) {
       e.preventDefault();
-      lock(false);
+      lock(false, locked);
       cluster(false);
     }
   });
   reduced.addEventListener('change', () => cluster(locked || hovering), {signal:events.signal});
-  reset();
+  if (initialLocked) { lock(true, false); place(unpacked, true, 0); }
+  else reset();
   return {
-    replay, reset,
+    replay, reset, setLocked,
     destroy() {
       stop();
       events.abort();

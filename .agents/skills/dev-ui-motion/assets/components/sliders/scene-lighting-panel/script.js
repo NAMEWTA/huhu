@@ -8,51 +8,95 @@ function mountLightRange(node, { width, height, project, unit, paint }, onInput)
   const events = new AbortController();
   const { signal } = events;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let pointer = null, start, settle, state = [0,0,0];
+  const forced = matchMedia('(forced-colors: active)');
+  const span = Math.max(1, +input.max - +input.min);
+  let pointer = null, start, settle = 0, state = [0,0,0], visualValue = null;
+  let lastValue = input.valueAsNumber, lastTime = 0, lastFrame = 0, glowLevel = 0, waveAmp = 0, phase = 0;
   canvas.width = 0;
 
   function render() {
-    const value = input.valueAsNumber;
-    const text = value + unit;
+    const snapped = input.valueAsNumber;
+    const drawn = visualValue ?? snapped;
+    const text = snapped + unit;
     if (label.textContent !== text) label.textContent = text;
     if (input.getAttribute('aria-valuetext') !== text) input.setAttribute('aria-valuetext',text);
     if (!canvas.width) return;
     ctx.clearRect(0,0,width,height);
-    paint(ctx,value,...state);
+    paint(ctx,drawn,...state);
   }
-  function draw(value, glow = 0, wave = 0, phase = 0) {
+  function draw(value, glow = 0, wave = 0, nextPhase = 0) {
     cancelAnimationFrame(settle);
-    input.valueAsNumber = value;
-    state = [glow,wave,phase];
+    settle = 0;
+    const clamped = Math.min(+input.max, Math.max(+input.min, value));
+    input.valueAsNumber = clamped;
+    visualValue = clamped;
+    lastValue = input.valueAsNumber;
+    glowLevel = glow;
+    waveAmp = wave;
+    phase = nextPhase;
+    state = [glow,wave,nextPhase];
     render();
   }
   const observer = new ResizeObserver(([entry]) => {
-    const scale = Math.min(2,window.devicePixelRatio);
+    const scale = Math.min(2,window.devicePixelRatio || 1);
     canvas.width = Math.max(1,Math.round(entry.contentRect.width*scale));
     canvas.height = Math.max(1,Math.round(entry.contentRect.height*scale));
     ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
     render();
   });
   observer.observe(node);
-  // 真实输入立即决定液面位置，只给余波和反光留收束时间。
-  function illuminate() {
-    cancelAnimationFrame(settle);
-    const startTime = performance.now();
-    function tick(now) {
-      const t = reduced.matches ? 1 : Math.min(1,Math.max(0,now-startTime)/270);
-      const glow = pointer !== null ? 1 : 1-t;
-      state = [glow,.65*(1-t)*Math.sin(Math.PI*t),now/110];
+  // 真实输入立即决定液面位置，液波振幅随实际拖动速度响应并自然衰减。
+  function tick(now) {
+    const dt = Math.min(.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    if (reduced.matches) {
+      glowLevel = waveAmp = 0;
+      state = [0,0,phase];
+      settle = 0;
       render();
-      if (t < 1) settle = requestAnimationFrame(tick);
+      return;
     }
-    tick(startTime);
+    waveAmp *= Math.exp(-dt * 6.5);
+    if (pointer !== null) glowLevel = 1;
+    else glowLevel = Math.max(0, glowLevel - dt / .27);
+    phase += dt * 9;
+    state = [glowLevel, waveAmp, phase];
+    render();
+    if (pointer !== null || glowLevel > .005 || waveAmp > .005) {
+      settle = requestAnimationFrame(tick);
+    } else {
+      glowLevel = waveAmp = 0;
+      state = [0,0,phase];
+      settle = 0;
+      render();
+    }
+  }
+  function excite(impulse = 0) {
+    const now = performance.now();
+    if (reduced.matches) {
+      cancelAnimationFrame(settle);
+      settle = 0;
+      glowLevel = waveAmp = 0;
+      state = [0,0,phase];
+      render();
+      return;
+    }
+    glowLevel = 1;
+    if (impulse > 0) waveAmp = Math.min(1, Math.max(waveAmp, impulse));
+    state = [glowLevel, waveAmp, phase];
+    render();
+    if (!settle) {
+      lastFrame = now;
+      settle = requestAnimationFrame(tick);
+    }
   }
   function move(event) {
     if (pointer !== event.pointerId) return;
+    const prev = input.value;
     const box = node.getBoundingClientRect();
     const fraction = project((event.clientX-box.left)/box.width,(event.clientY-box.top)/box.height);
     input.valueAsNumber = +input.min + fraction*(input.max-input.min);
-    input.dispatchEvent(new Event('input',{ bubbles:true }));
+    if (input.value !== prev) input.dispatchEvent(new Event('input',{ bubbles:true }));
   }
   function release(event) {
     if (pointer === null || (event && event.pointerId !== pointer)) return;
@@ -60,32 +104,45 @@ function mountLightRange(node, { width, height, project, unit, paint }, onInput)
     pointer = null;
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id);
     if (event) {
-      illuminate();
+      if (!settle && !reduced.matches) {
+        lastFrame = performance.now();
+        settle = requestAnimationFrame(tick);
+      }
       if (start !== input.value) input.dispatchEvent(new Event('change',{ bubbles:true }));
     }
   }
   input.addEventListener('pointerdown', event => {
-    if (input.disabled || event.button !== 0 || pointer !== null) return;
+    if (forced.matches || input.disabled || event.button !== 0 || pointer !== null) return;
     event.preventDefault();
     input.focus({ preventScroll:true });
     pointer = event.pointerId;
     input.setPointerCapture(pointer);
     start = input.value;
+    lastValue = input.valueAsNumber;
+    lastTime = performance.now();
+    excite(0);
     move(event);
   },{ signal });
   input.addEventListener('pointermove',move,{ signal });
   // Chrome 仍可能在 pointer 处理之后按原生轨道重算触点，覆盖带端距的投影。
-  input.addEventListener('touchstart',event=>event.preventDefault(),{ passive:false,signal });
+  input.addEventListener('touchstart',event=>{ if (!forced.matches) event.preventDefault(); },{ passive:false,signal });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) input.addEventListener(type,release,{ signal });
   input.addEventListener('input',() => {
-    onInput?.(input.valueAsNumber);
-    illuminate();
+    const now = performance.now();
+    const next = input.valueAsNumber;
+    const dt = Math.max(8, now - (lastTime || now - 16)) / 1000;
+    const velocity = Math.abs(next - lastValue) / span / dt;
+    lastValue = next;
+    lastTime = now;
+    visualValue = null;
+    onInput?.(next);
+    excite(Math.min(1, velocity * .45 + (pointer === null ? .32 : .08)));
   },{ signal });
-  reduced.addEventListener('change',() => { if (reduced.matches) illuminate(); },{ signal });
+  reduced.addEventListener('change',() => { if (reduced.matches) excite(0); },{ signal });
   render();
   return {
     input, draw, release,
-    destroy() { release(); cancelAnimationFrame(settle); events.abort(); observer.disconnect(); }
+    destroy() { release(); cancelAnimationFrame(settle); settle = 0; events.abort(); observer.disconnect(); }
   };
 }
 /* @end */
@@ -207,14 +264,24 @@ function mountKelvinArc(node, onInput) {
     ['#ff795500','#ff8e60','#ffdb7a','#ffa9be','#b577ff','#9269ff00'].forEach((c,i)=>spectrum.addColorStop(i/5,c));
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = spectrum;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(130,88);
     ctx.quadraticCurveTo(510,16,890,88);
-    for (const [width,blur,alpha] of [[32,19,.26],[13,7,.48],[5,2,.68],[2,0,1]]) {
-      ctx.lineWidth = width;
-      ctx.globalAlpha = alpha;
-      ctx.filter = blur ? 'blur('+blur*track.width/1020+'px)' : 'none';
-      ctx.stroke();
+    if (typeof ctx.filter === 'string') {
+      for (const [width,blur,alpha] of [[32,19,.26],[13,7,.48],[5,2,.68],[2,0,1]]) {
+        ctx.lineWidth = width;
+        ctx.globalAlpha = alpha;
+        ctx.filter = blur ? 'blur('+blur*track.width/1020+'px)' : 'none';
+        ctx.stroke();
+      }
+      ctx.filter = 'none';
+    } else {
+      for (const [width,alpha] of [[54,.06],[38,.11],[24,.18],[13,.30],[6,.52],[2,1]]) {
+        ctx.lineWidth = width;
+        ctx.globalAlpha = alpha;
+        ctx.stroke();
+      }
     }
   }
   return mountLightRange(node,{
@@ -249,7 +316,13 @@ function mountKelvinArc(node, onInput) {
 /* @end */
 
 /* @part scene-switch */
-function mountLighting(root) {
+function mountLighting(root, {
+  rooms = ['Studio','Office','Loft'],
+  presets = [[25,70,40,85,15,3200],[75,46,24,32,94,5400],[18,18,10,5,25,2450]],
+  initialScene = 0,
+  onChange,
+  onSave
+} = {}) {
   const find = selector => root.querySelector(selector);
   const power = find('.lc-power'), room = find('.lc-room'), save = find('.lc-save');
   const plus = find('.lc-plus'), more = find('.lc-more'), options = find('.lc-options');
@@ -257,8 +330,9 @@ function mountLighting(root) {
   const lights = [...root.querySelectorAll('.lc-fader')].map(node => mountLightFader(node,manual));
   const kelvin = mountKelvinArc(find('.lc-kelvin'),manual);
   const ranges = [...lights,kelvin];
-  const rooms = ['Studio','Office','Loft'];
-  const presets = [[25,70,40,85,15,3200],[75,46,24,32,94,5400],[18,18,10,5,25,2450]];
+  const roomList = Array.isArray(rooms) && rooms.length ? rooms : ['Studio','Office','Loft'];
+  const presetList = Array.isArray(presets) && presets.length ? presets : [[25,70,40,85,15,3200]];
+  const startScene = Number.isInteger(initialScene) && presetList[initialScene] ? initialScene : 0;
   const saved = new Map();
   const events = new AbortController();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -266,9 +340,22 @@ function mountLighting(root) {
   const current = () => ranges.map(control => control.input.valueAsNumber);
   const key = () => locationIndex+'-'+scene;
   const listen = (el,type,fn,capture=false) => el.addEventListener(type,fn,{ capture,signal:events.signal });
-  let scene = 0, locationIndex = 0, enabled = true, goal = presets[0];
+  let scene = startScene, locationIndex = 0, enabled = true, goal = presetList[startScene];
   let frame, feedback;
 
+  function emitChange() {
+    if (!onChange || root.hasAttribute('data-playing')) return;
+    const count = lights.length;
+    onChange({
+      room: roomList[locationIndex],
+      roomIndex: locationIndex,
+      scene,
+      power: enabled,
+      levels: enabled ? goal.slice(0, count) : goal.slice(0, count).map(() => 0),
+      goal: goal.slice(0, count),
+      kelvin: goal[count]
+    });
+  }
   function animate(el,frames,duration) {
     if (!reduced.matches) el.animate(frames,{duration,easing:'ease-out'});
   }
@@ -286,8 +373,8 @@ function mountLighting(root) {
   function changeRoom(index) {
     locationIndex = index;
     const text = room.querySelector('span');
-    if (text.textContent === rooms[index]) return;
-    text.textContent = rooms[index];
+    if (text.textContent === roomList[index]) return;
+    text.textContent = roomList[index];
     animate(text,[{opacity:0,transform:'translateY(70%)'},{opacity:1,transform:'none'}],320);
     animate(room.lastElementChild,[{rotate:'0deg'},{rotate:'90deg'},{rotate:'0deg'}],600);
   }
@@ -325,8 +412,10 @@ function mountLighting(root) {
     const moving = frame != null;
     stop();
     const values = current();
-    goal = enabled ? values : [...goal.slice(0,5),values[5]];
-    if (moving) draw(enabled ? values : [0,0,0,0,0,values[5]]);
+    const count = lights.length;
+    goal = enabled ? values : [...goal.slice(0,count),values[count]];
+    if (moving) draw(enabled ? values : [...Array(count).fill(0),values[count]]);
+    emitChange();
   }
   // 从当下亮度接管，目标另存。关灯尚未结束时再次开灯也能恢复。
   function transition(target, reverse = false) {
@@ -342,7 +431,7 @@ function mountLighting(root) {
       if (progress >= 1) { frame = null; draw(target); return; }
       const waves = [];
       const values = before.map((v,i) => {
-        const offset = i === 5 ? 0 : delay*(reverse ? 4-i : i);
+        const offset = i === lights.length ? 0 : delay*(reverse ? lights.length-1-i : i);
         const t = Math.max(0,Math.min(1,(elapsed-offset)/duration));
         const delta = target[i]-v;
         const ripple = Math.sin(t*Math.PI);
@@ -358,15 +447,17 @@ function mountLighting(root) {
   function recall(index) {
     select(index);
     setPower(true);
-    goal = saved.get(key()) ?? presets[index];
+    goal = saved.get(key()) ?? presetList[index] ?? presetList[0];
     transition(goal,index === 2);
     flash(scenes[index]);
+    emitChange();
   }
   function adjust(delta) {
     if (!enabled) return;
-    goal = goal.map((v,i) => i === 5 ? v : Math.max(0,Math.min(100,v+delta)));
+    goal = goal.map((v,i) => i === lights.length ? v : Math.max(0,Math.min(100,v+delta)));
     transition(goal);
     flash(delta > 0 ? plus : more);
+    emitChange();
   }
   listen(root,'pointerdown',event => {
     takeOver();
@@ -384,13 +475,17 @@ function mountLighting(root) {
   scenes.forEach((button,i) => listen(button,'click',()=>recall(i)));
   listen(power,'click',() => {
     setPower(!enabled);
-    transition(enabled ? goal : [0,0,0,0,0,goal[5]],enabled);
+    const count = lights.length;
+    transition(enabled ? goal : [...Array(count).fill(0),goal[count]],enabled);
     flash(power);
+    emitChange();
   });
   listen(room,'click',() => {
-    changeRoom((locationIndex+1)%rooms.length);
-    goal = saved.get(key()) ?? presets[scene];
-    transition(enabled ? goal : [0,0,0,0,0,goal[5]]);
+    changeRoom((locationIndex+1)%roomList.length);
+    goal = saved.get(key()) ?? presetList[scene] ?? presetList[0];
+    const count = lights.length;
+    transition(enabled ? goal : [...Array(count).fill(0),goal[count]]);
+    emitChange();
   });
   listen(plus,'click',()=>adjust(5));
   listen(more,'click',()=>menu(options.hidden));
@@ -409,23 +504,25 @@ function mountLighting(root) {
     clearTimeout(feedback);
     showSaved(true);
     flash(save);
+    onSave?.({ room: roomList[locationIndex], roomIndex: locationIndex, scene, values: goal.slice() });
     feedback = setTimeout(()=>showSaved(false),1100);
   });
   listen(reduced,'change',() => {
     if (!reduced.matches) return;
     if (root.hasAttribute('data-playing')) replay();
-    else { stop(); draw(enabled ? goal : [0,0,0,0,0,goal[5]]); }
+    else { stop(); const count = lights.length; draw(enabled ? goal : [...Array(count).fill(0),goal[count]]); }
     root.getAnimations({subtree:true}).forEach(animation => animation.cancel());
   });
 
   // 秒、从左到右的五路百分比、开尔文。保留两次 Read 的不同色温与回弹。
+  const demoPresets = [[25,70,40,85,15,3200],[75,46,24,32,94,5400],[18,18,10,5,25,2450]];
   const path = [
-    [0,...presets[0]], [.25,...presets[0]],
+    [0,...demoPresets[0]], [.25,...demoPresets[0]],
     [.5,34,69,40,85,15,3400], [.75,49,63,38,84,15,3900],
     [1,65,55,33,72,22,4500], [1.25,77,48,28,56,44,5100],
     [1.5,75,45,24,38,69,5500], [1.75,75,46,24,30,93,5450],
     [2,75,46,24,32,96,5400], [2.25,75,46,24,32,93,5400],
-    [2.5,...presets[1]], [2.75,...presets[1]],
+    [2.5,...demoPresets[1]], [2.75,...demoPresets[1]],
     [3,75,46,24,31,83,5100], [3.25,75,45,23,25,63,4450],
     [3.5,70,40,19,17,40,3650], [3.75,53,31,15,8,23,2900],
     [4,28,21,12,5,24,2350], [4.13,11,13,10,5,25,2350],
@@ -444,19 +541,19 @@ function mountLighting(root) {
     [10.25,48,55,27,35,94,5100], [10.5,31,62,32,48,83,4350],
     [10.75,23,70,37,65,60,3600], [11,25,71,41,82,34,3100],
     [11.25,25,70,40,87,13,3150], [11.5,25,70,40,84,14,3250],
-    [11.75,...presets[0]], [12,...presets[0]]
+    [11.75,...demoPresets[0]], [12,...demoPresets[0]]
   ];
   function replay() {
     ranges.forEach(control => control.release());
-    replayEnd();
+    replayEnd(0);
     root.getAnimations({subtree:true}).forEach(animation => animation.cancel());
     if (reduced.matches) return;
     root.setAttribute('data-playing','');
     const choose = i => { select(i); flash(scenes[i]); };
     const toggle = on => { setPower(on); flash(power); };
     const cues = [
-      [.25,()=>choose(1)], [2.43,()=>changeRoom(1)], [2.75,()=>choose(2)],
-      [3.88,()=>{ goal=presets[2]; toggle(false); }], [4.8,()=>changeRoom(2)],
+      [.25,()=>choose(1)], [2.43,()=>changeRoom(1 % roomList.length)], [2.75,()=>choose(2)],
+      [3.88,()=>{ goal=demoPresets[2]; toggle(false); }], [4.8,()=>changeRoom(2 % roomList.length)],
       [5,()=>toggle(true)], [5.18,()=>choose(0)], [7.68,()=>choose(1)],
       [8.48,()=>{ showSaved(true); flash(save); }], [9.48,()=>changeRoom(0)],
       [9.62,()=>showSaved(false)], [9.73,()=>choose(0)]
@@ -464,7 +561,7 @@ function mountLighting(root) {
     const start = performance.now();
     function play(now) {
       const time = Math.max(0,(now-start)/1000);
-      if (time >= 12) { replayEnd(); return; }
+      if (time >= 12) { replayEnd(0); return; }
       while (cues.length && time >= cues[0][0]) cues.shift()[1]();
       const i = path.findIndex(row => row[0]>time);
       const a = path[i-1], b = path[i];
@@ -482,16 +579,16 @@ function mountLighting(root) {
     }
     frame = requestAnimationFrame(play);
   }
-  function replayEnd() {
+  function replayEnd(targetScene = startScene) {
     stop();
     menu(false);
     changeRoom(0);
-    select(0);
+    select(targetScene);
     setPower(true);
-    goal = presets[0];
+    goal = presetList[targetScene] ?? presetList[0];
     draw(goal);
   }
-  replayEnd();
+  replayEnd(startScene);
   return {
     replay,
     destroy() {

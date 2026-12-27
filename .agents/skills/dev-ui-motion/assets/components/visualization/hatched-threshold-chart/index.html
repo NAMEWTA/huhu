@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>斜纹阈值柱状图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="ht-demo">
+    <div class="ht-stage">
+      <!-- @part hatched-threshold-chart -->
+      <section class="ht-board" data-theme="dark" lang="en" aria-label="Hatched threshold conversion bar chart">
+        <header class="ht-head">
+          <div class="ht-brand">
+            <strong>Conversion Target</strong>
+            <span class="ht-met-pill" data-met-pill aria-live="polite">1 of 4 above 76%</span>
+          </div>
+          <div class="ht-actions">
+            <div class="ht-seg" role="group" aria-label="Period">
+              <button type="button" data-period="all" aria-pressed="true">All time</button>
+              <button type="button" data-period="q4" aria-pressed="false">Q4</button>
+            </div>
+            <button type="button" class="ht-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <div class="ht-card">
+          <div class="ht-card-head">
+            <div class="ht-card-title">
+              <strong>Category Rate</strong>
+              <span class="ht-muted">Drag orange line or click a bar</span>
+            </div>
+            <div class="ht-overall"><strong data-overall>76%</strong><span>threshold</span></div>
+          </div>
+
+          <div class="ht-chart-grid">
+            <div class="ht-yaxis" aria-hidden="true">
+              <span>100%</span>
+              <span>75%</span>
+              <span>50%</span>
+              <span>25%</span>
+              <span>0%</span>
+            </div>
+            <div class="ht-plot-box" data-plot>
+              <div class="ht-gridlines" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <div class="ht-bars-tracks" data-tracks></div>
+              <div class="ht-thresh" role="slider" tabindex="0" aria-label="Conversion target threshold" aria-valuemin="20" aria-valuemax="95" aria-valuenow="76" aria-valuetext="76%" style="--ht-thresh:76%">
+                <span class="ht-thresh-tag" data-thresh-tag>76%</span>
+                <span class="ht-thresh-line" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="ht-corner-spacer" aria-hidden="true"></div>
+            <div class="ht-xlabels" data-xlabels aria-hidden="true"></div>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="ht-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

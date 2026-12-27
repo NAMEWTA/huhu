@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>归档纸片落箱回弹</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="hs-stage">
+    <div class="hs-slot">
+      <!-- @part archive-drop -->
+      <div class="hs" data-half="archive-drop">
+        <button class="hs-hit" type="button">
+          <svg viewBox="0 0 90 95" stroke-width="3" aria-hidden="true">
+            <g class="hs-document">
+              <rect x="23" y="16" width="44" height="29" rx="4" fill="white" stroke-width="2"/>
+              <path d="M31 26h28" stroke="var(--hs-orange)"/><path d="M31 35h17" stroke="#aaa"/>
+            </g>
+            <g class="hs-box"><rect x="15" y="52" width="60" height="31" rx="5" fill="#f2ede5"/>
+              <path d="M37 65h16"/><rect x="11" y="41" width="68" height="13" rx="4" fill="var(--hs-orange)"/>
+            </g>
+          </svg>
+        </button><span role="status" class="hs-caption"></span>
+      </div>
+      <!-- @end -->
+    </div>
+    <div class="hs-tools">
+      <button type="button" data-replay>↻ 重播</button>
+      <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    </div>
+  </main>
+</body>
+</html>

@@ -48,7 +48,13 @@ body { margin: 0 }
   box-shadow: 1.3cqw 2.2cqw 4.5cqw #0006, 0 1cqw 1.4cqw #0003
 }
 .pp-thumb::before, .pp-thumb::after { content: ""; position: absolute; border-radius: inherit }
-.pp-thumb::before { inset: -1cqw; background: inherit; filter: blur(2.8cqw); opacity: .88 }
+.pp-thumb::before {
+  inset: -1cqw; border-radius: 50%;
+  background: conic-gradient(var(--pp-rim), var(--pp-rim) 37deg,
+    transparent 104deg 256deg, var(--pp-rim) 323deg);
+  transform: rotate(var(--pp-angle)); will-change: transform;
+  filter: blur(2.8cqw); opacity: .88
+}
 .pp-thumb::after {
   --top: color-mix(in srgb, #565c72, #fcfbfa var(--pp-light));
   --bottom: color-mix(in srgb, #3c425a, #fdfcfb var(--pp-light));

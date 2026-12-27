@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountAnimatedBackground(node, {show = false, enableHover = true} = {}) {
+function mountAnimatedBackground(node, {show = false, enableHover = true, initialIndex = 0, onChange = () => {}} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,30 +40,66 @@ function mountAnimatedBackground(node, {show = false, enableHover = true} = {}) 
   }
 
   const buttons = all('button'), plate = one('i');
-  let index;
-  function move(i) {
+  let index = -1, destination, stretch;
+  function move(i, instant = false) {
     const b = buttons[i];
-    plate.style.width = b.offsetWidth+'px';
-    plate.style.transform = 'translateX('+b.offsetLeft+'px)';
+    if (!b || !plate) return;
+    if (instant || destination !== b) {
+      const scale = getComputedStyle(plate).scale;
+      stretch?.cancel();
+      if (!instant && !reduce.matches) {
+        stretch = plate.animate([
+          { scale: scale === 'none' ? '1 1' : scale },
+          { scale: '1.12 1', offset: .43 },
+          { scale: '1 1' }
+        ], { duration: show ? 434 : 280, easing: 'ease-in-out' });
+      }
+      destination = b;
+    }
+    if (instant) plate.style.transition = 'none';
+    plate.style.width = b.offsetWidth + 'px';
+    plate.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+    if (instant) {
+      plate.getBoundingClientRect();
+      plate.style.transition = '';
+    }
   }
-  function select(i) {
+  function select(i, notify = true, instant = false) {
     if (!buttons[i]) return;
+    const changed = index !== i;
     index = i;
-    buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
-    move(i);
+    buttons.forEach((b, n) => b.setAttribute('aria-pressed', String(i === n)));
+    move(i, instant);
+    if (notify && changed) onChange(i);
   }
-  buttons.forEach((b,i)=>{
-    on(b,'click',()=>select(i));
-    on(b,'pointerenter',e=>{ if (enableHover && e.pointerType==='mouse') move(i); });
-    on(b,'focus',()=>{ if (enableHover) move(i); });
+  buttons.forEach((b, i) => {
+    on(b, 'click', () => select(i));
+    on(b, 'pointerenter', e => { if (enableHover && e.pointerType === 'mouse') move(i); });
+    on(b, 'focus', () => { if (enableHover) move(i); });
+    on(b, 'keydown', e => {
+      const next = {
+        ArrowLeft: (i - 1 + buttons.length) % buttons.length,
+        ArrowRight: (i + 1) % buttons.length,
+        Home: 0,
+        End: buttons.length - 1
+      }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      buttons[next].focus();
+      select(next);
+    });
   });
-  on(node,'pointerleave',()=>move(index));
-  on(node,'focusout',()=>move(index));
-  const observer = new ResizeObserver(()=>move(index));
+  on(node, 'pointerleave', () => move(index));
+  on(node, 'focusout', e => {
+    if (!node.contains(e.relatedTarget)) move(index);
+  });
+  const observer = new ResizeObserver(() => move(index, true));
   observer.observe(node);
-  cleanup(()=>observer.disconnect());
-  select(0);
-  function play() { select(index===0?buttons.length-1:0); }
+  buttons.forEach(button => observer.observe(button));
+  cleanup(() => observer.disconnect());
+  const startIdx = Math.max(0, Math.min(buttons.length - 1, initialIndex));
+  select(startIdx, false, true);
+  function play() { select(index === 0 ? buttons.length - 1 : 0, false); }
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

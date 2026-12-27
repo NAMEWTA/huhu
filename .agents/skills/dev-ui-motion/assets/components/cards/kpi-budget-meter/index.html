@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>预算光点进度条</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="kbud-demo">
+    <div class="kbud-stage">
+      <!-- @part kpi-budget-meter -->
+      <section class="kbud-board" data-theme="dark" lang="en" aria-label="预算光点进度条">
+        <header class="kbud-top">
+          <div class="kbud-title">
+            <strong>Budget</strong>
+          </div>
+          <div class="kbud-controls">
+            <div class="kbud-seg" role="group" aria-label="Metric series">
+              <button type="button" data-metric="total" aria-pressed="true"><i class="kbud-dot kbud-dot-orange" aria-hidden="true"></i>Total</button>
+              <button type="button" data-metric="impact" aria-pressed="false"><i class="kbud-dot kbud-dot-green" aria-hidden="true"></i>Impact</button>
+            </div>
+            <button type="button" class="kbud-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <article class="kbud-card" data-kpi="spending">
+          <div class="kbud-card-head">
+            <span class="kbud-label">Spending</span>
+            <em class="kbud-delta kbud-neutral" data-pct>61%</em>
+          </div>
+          <div class="kbud-val" data-val>$3,920</div>
+          <div class="kbud-sub" data-sub aria-live="polite">of $6,450 income spent</div>
+          <div class="kbud-glow-wrap" data-spend-box tabindex="0" role="button" aria-pressed="false" aria-label="Spending ratio against budget target">
+            <div class="kbud-glow-track">
+              <div class="kbud-glow-fill" style="--kbud-ratio:61%"></div>
+              <span class="kbud-glow-target" style="--kbud-target:75%" aria-hidden="true"></span>
+            </div>
+            <div class="kbud-glow-scale" aria-hidden="true">
+              <span>$0</span>
+              <span data-cap-label>75% target</span>
+              <span data-max-label>$6.4K</span>
+            </div>
+          </div>
+        </article>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="kbud-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>引线分段占比条</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="lp-demo">
+    <div class="lp-stage">
+      <!-- @part leader-proportion-bar -->
+      <section class="lp-board" data-theme="dark" lang="en" aria-label="Segmented proportion bar with vertical leader lines">
+        <header class="lp-head">
+          <div class="lp-brand">
+            <strong>Consultation Mix</strong>
+            <span class="lp-total-pill" data-mix-total>200 consults</span>
+          </div>
+          <div class="lp-actions">
+            <div class="lp-seg-ctrl" role="group" aria-label="Period">
+              <button type="button" data-period="all" aria-pressed="true">All time</button>
+              <button type="button" data-period="q4" aria-pressed="false">Q4</button>
+            </div>
+            <button type="button" class="lp-theme-btn" aria-pressed="true" aria-label="Switch light or dark theme">Dark</button>
+          </div>
+        </header>
+
+        <div class="lp-card" data-mix-card>
+          <div class="lp-card-head">
+            <div class="lp-readout" data-readout aria-live="polite">
+              <i class="lp-readout-dot" data-readout-dot aria-hidden="true"></i>
+              <strong data-readout-title>Channel Allocation</strong>
+              <span data-readout-sub>Hover or focus any segment</span>
+            </div>
+            <span class="lp-util" data-util>90% booked</span>
+          </div>
+
+          <div class="lp-chart">
+            <div class="lp-leaders" data-mix-leaders aria-hidden="true"></div>
+            <div class="lp-track" data-mix-track role="group" aria-label="Consultation mix segments"></div>
+          </div>
+
+          <div class="lp-legend" data-mix-legend role="group" aria-label="Consultation mix legend"></div>
+        </div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="lp-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

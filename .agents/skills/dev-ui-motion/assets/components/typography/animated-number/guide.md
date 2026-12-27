@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | animated-number | 弹簧数值 AnimatedNumber | - | 对提取的 .mp-animated-number 调用 const demo = mountAnimatedNumber(node)。卸载调用 demo.destroy()。 |
 
-调用 `demo.set(12580)`。用阻尼弹簧的位移和速度从上次绘制处接管，实用版不改变数字节点的数量。试快速交替加减，再传入负整数。货币小数请更换格式函数。
+调用 `demo.set(12580)`，支持 `{ value, stiffness, damping, format, min, max }` 选项且可仅保留 `<output>` 单独复用。用阻尼弹簧的位移和速度从上次绘制处接管，不改变数字节点数量。试快速交替加减，再传入负整数。货币小数请更换格式函数。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。

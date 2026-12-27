@@ -3,6 +3,7 @@
 实施中维护知识按主题查阅，维护后返回。归档按[收尾方法](change-closure.md)结合 `dev-reflect` 的项目经验。
 
 - [逐层查找和更新知识入口](knowledge.md#agents-与导航)。
+- [按范围只读核对知识链接与索引](knowledge-links.md)。
 - [子系统现行契约](subsystem-reference.md)及[模板](../assets/subsystem.md)。
 - [现役笔记的维护](active-notes.md)。
 - `dev-writing`（面向 Agent 的文档写作）。

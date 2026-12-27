@@ -22,11 +22,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountAnimatedGroup(node, {show = false, stagger = 100} = {}) {
+function mountAnimatedGroup(node, {show = false, preset = 'slide', stagger = 100, itemSelector = 'figure'} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const all = selector => Array.from(node.querySelectorAll(selector));
+  const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   const speed = () => show ? 1.55 : 1;
   function tween(el, frames, ms, delay = 0, easing = 'cubic-bezier(.22,.85,.28,1)') {
     if (reduce.matches) return;
@@ -42,19 +43,47 @@ function mountAnimatedGroup(node, {show = false, stagger = 100} = {}) {
     }
   }
 
-  let mode = 'slide';
+  const presets = {
+    slide: {
+      frames: [{opacity:0, transform:'translateY(1.25em)'}, {opacity:1, transform:'none'}],
+      duration: 430,
+      easing: 'cubic-bezier(.22,.94,.32,1)',
+      origin: ''
+    },
+    flip: {
+      frames: [{opacity:0, transform:'rotateX(-88deg)'}, {opacity:1, transform:'none'}],
+      duration: 480,
+      easing: 'cubic-bezier(.2,.88,.3,1)',
+      origin: 'top center'
+    },
+    bounce: {
+      frames: [
+        {opacity:0, transform:'translateY(-2.4em) scale(.94)', offset:0},
+        {opacity:1, transform:'translateY(.32em) scale(1.015)', offset:.58},
+        {opacity:1, transform:'translateY(-.12em) scale(.996)', offset:.8},
+        {opacity:1, transform:'none', offset:1}
+      ],
+      duration: 560,
+      easing: 'cubic-bezier(.22,.61,.36,1)',
+      origin: ''
+    }
+  };
+  const triggers = all('[data-mode]');
+  let mode = Object.hasOwn(presets, preset) ? preset : 'slide';
   function reveal(kind) {
+    if (!Object.hasOwn(presets, kind)) return;
     mode = kind;
-    const start = {slide:'translateY(20px)',flip:'rotateX(-90deg)',bounce:'translateY(-50px)'}[kind];
-    all('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===kind)));
-    all('figure').forEach((el,i)=>{
-      el.getAnimations().forEach(a=>a.cancel());
-      tween(el,[{opacity:0,transform:start},{opacity:1,transform:'none'}],430,i*stagger,
-        kind==='bounce'?'cubic-bezier(.25,1.65,.45,1)':'cubic-bezier(.23,.94,.32,1)');
+    const config = presets[kind];
+    triggers.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === kind)));
+    all(itemSelector).forEach((el, i) => {
+      el.getAnimations().forEach(a => a.cancel());
+      el.style.transformOrigin = config.origin;
+      tween(el, config.frames, config.duration, i * stagger, config.easing);
     });
   }
   function play() { reveal(mode); }
-  all('button').forEach(b=>on(b,'click',()=>reveal(b.dataset.mode)));
+  triggers.forEach(b => on(b, 'click', () => reveal(b.dataset.mode)));
+  cleanup(() => { all(itemSelector).forEach(el => { el.style.transformOrigin = ''; }); });
   play();
 
   setTempo(show);

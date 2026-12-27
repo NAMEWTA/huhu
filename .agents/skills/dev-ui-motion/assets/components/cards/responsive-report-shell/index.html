@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>三端容器响应报表台</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="rr-demo">
+    <div class="rr-stage">
+      <!-- @part responsive-report -->
+      <!-- @part device-drag-frame -->
+      <section class="rr-canvas" lang="en" aria-label="Container-query responsive report dashboard">
+        <button type="button" class="rr-sim" aria-expanded="false">Preview sizes</button>
+        <div class="rr-device-bar">
+          <div class="rr-presets" role="group" aria-label="Viewport width presets">
+            <button type="button" data-preset="desktop" aria-pressed="true">Desktop</button>
+            <button type="button" data-preset="tablet" aria-pressed="false">Tablet</button>
+            <button type="button" data-preset="mobile" aria-pressed="false">Mobile</button>
+          </div>
+          <span class="rr-meter" data-size-readout aria-live="polite">Desktop · 740px</span>
+        </div>
+
+        <div class="rr-frame-host" data-frame-host>
+          <div class="rr-frame-slot" data-frame-slot style="--rr-w:740px;--rr-h:332px;--rr-scale:1">
+            <div class="rr-frame" data-frame>
+              <span class="rr-corner rr-tl" aria-hidden="true"></span>
+              <span class="rr-corner rr-tr" aria-hidden="true"></span>
+              <span class="rr-corner rr-bl" aria-hidden="true"></span>
+              <span class="rr-corner rr-br" aria-hidden="true"></span>
+              <button type="button" class="rr-handle" role="slider" aria-label="Drag container width across desktop, tablet and mobile" aria-valuemin="300" aria-valuemax="780" aria-valuenow="740" aria-valuetext="Desktop 740px" data-handle>
+                <span class="rr-handle-pill" aria-hidden="true">↔</span>
+              </button>
+      <!-- @end -->
+
+              <div class="rr-app" data-app>
+                <aside class="rr-sidebar" aria-label="Workspace navigation">
+                  <div class="rr-brand">
+                    <span class="rr-logo" aria-hidden="true">M</span>
+                    <strong>maydin.co</strong>
+                  </div>
+                  <nav class="rr-nav">
+                    <span>Overview</span>
+                    <span>Projects</span>
+                    <span>Analytics</span>
+                    <span class="rr-nav-on" aria-current="page">Reports</span>
+                    <span>Payments</span>
+                    <span>Team</span>
+                  </nav>
+                  <div class="rr-storage">
+                    <div><span>Storage</span><strong>1.2K</strong></div>
+                    <div class="rr-st-bar"><i></i></div>
+                  </div>
+                </aside>
+
+                <div class="rr-main">
+                  <header class="rr-topbar">
+                    <div class="rr-crumb">
+                      <span class="rr-mob-logo" aria-hidden="true">M</span>
+                      <span class="rr-crumb-dim">Workspace /</span>
+                      <strong>Reports</strong>
+                    </div>
+                    <div class="rr-top-btns">
+                      <span class="rr-ghost-btn">Export</span>
+                      <span class="rr-dark-btn">+ New</span>
+                    </div>
+                  </header>
+
+                  <div class="rr-content">
+                    <div class="rr-heading">
+                      <h2>Reports</h2>
+                      <span data-count-sub>7 matching reports · Oct 2026</span>
+                    </div>
+
+                    <!-- @part filter-chip-bar -->
+                    <div class="rr-filters" data-filters>
+                      <div class="rr-status-tabs" role="tablist" aria-label="Filter by status">
+                        <button type="button" role="tab" tabindex="0" data-status="all" aria-selected="true">All <em data-c-all>7</em></button>
+                        <button type="button" role="tab" tabindex="-1" data-status="paid" aria-selected="false">Paid <em data-c-paid>3</em></button>
+                        <button type="button" role="tab" tabindex="-1" data-status="pending" aria-selected="false">Pending <em data-c-pending>3</em></button>
+                        <button type="button" role="tab" tabindex="-1" data-status="overdue" aria-selected="false">Overdue <em data-c-overdue>1</em></button>
+                      </div>
+                      <div class="rr-chips" data-chips>
+                        <button type="button" class="rr-chip" data-chip="min1k" aria-pressed="true">Amount &gt; $1,000 <i aria-hidden="true">×</i></button>
+                        <button type="button" class="rr-chip" data-chip="q3" aria-pressed="false">Only Q3 / Payouts <i aria-hidden="true">+</i></button>
+                        <button type="button" class="rr-clear" data-clear hidden>Reset</button>
+                      </div>
+                    </div>
+                    <!-- @end -->
+
+                    <!-- @part adaptive-report-table -->
+                    <div class="rr-table-wrap" tabindex="0" role="region" aria-label="Financial reports table">
+                      <table class="rr-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Report</th>
+                            <th scope="col" class="rr-col-client">Client</th>
+                            <th scope="col" class="rr-col-cat">Category</th>
+                            <th scope="col" class="rr-col-date">Date</th>
+                            <th scope="col" class="rr-col-status">Status</th>
+                            <th scope="col" class="rr-col-amt">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody data-tbody></tbody>
+                      </table>
+                    </div>
+                    <!-- @end -->
+                  </div>
+
+                  <nav class="rr-bottom-nav" aria-label="Mobile navigation">
+                    <span>Overview</span>
+                    <span class="rr-bnav-on" aria-current="page">Reports</span>
+                    <span>Chat</span>
+                    <span>More</span>
+                  </nav>
+                </div>
+              </div>
+
+      <!-- @part device-drag-frame -->
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- @end -->
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="rr-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播拖拽</button>
+  </footer>
+</body>
+</html>

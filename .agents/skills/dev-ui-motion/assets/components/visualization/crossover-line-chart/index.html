@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>竞品超越多折线图</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="clc-demo">
+    <div class="clc-stage">
+      <!-- @part crossover-line-chart -->
+      <section class="clc-card" lang="en" aria-label="Competitor visibility crossover multi-line chart">
+        <header class="clc-head">
+          <div class="clc-title-group">
+            <div class="clc-title-row">
+              <strong>Search visibility</strong>
+              <span class="clc-milestone" data-milestone data-reached="false">You passed Bridge Street</span>
+            </div>
+            <span class="clc-meta">Share of clicks across 20 tracked keywords</span>
+          </div>
+          <div class="clc-seg" role="group" aria-label="Channel">
+            <button type="button" data-ch="google" aria-pressed="true">Search</button>
+            <button type="button" data-ch="ai" aria-pressed="false">AI answers</button>
+          </div>
+        </header>
+
+        <div class="clc-wrap" tabindex="0" role="slider" aria-label="Scrub competitor visibility by week" aria-valuemin="1" aria-valuemax="12" aria-valuenow="12" aria-valuetext="Week of Nov 24: You 26%">
+          <svg class="clc-svg" viewBox="0 0 476 194" aria-hidden="true"></svg>
+          <div class="clc-tip" hidden data-line-tip>
+            <div class="clc-tip-week" data-tip-week>Week of Nov 24</div>
+            <div class="clc-tip-list" data-tip-list></div>
+          </div>
+        </div>
+
+        <div class="clc-legend" data-legend role="group" aria-label="Highlight competitor series"></div>
+      </section>
+      <!-- @end -->
+    </div>
+  </main>
+  <footer class="clc-tools">
+    <button type="button" data-tempo aria-pressed="false">实用节奏</button>
+    <button type="button" data-replay>重播演示</button>
+  </footer>
+</body>
+</html>

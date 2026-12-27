@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | transition-panel | 内容面板换场 TransitionPanel | - | 对提取的 .mp-transition-panel 调用 const demo = mountTransitionPanel(node)。卸载调用 demo.destroy()。 |
 
-调用 `demo.select(1)` 选择章节。快速反向时先清除旧动画。将内容放在同一个网格区域，较短的章节不会拉动标题。
+调用 `demo.select(1)` 选择章节，支持左右方向键切换及 `onChange` 回调。快速反向时先清除旧动画。将内容放在同一个网格区域，较短的章节不会拉动标题。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。

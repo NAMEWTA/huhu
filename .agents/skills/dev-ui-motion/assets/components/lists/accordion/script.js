@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-function mountAccordion(node, {show = false, onChange = () => {}} = {}) {
+function mountAccordion(node, {show = false, allowMultiple = false, initialIndex = 0, onChange = () => {}} = {}) {
   const life = new AbortController();
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,27 +37,89 @@ function mountAccordion(node, {show = false, onChange = () => {}} = {}) {
     }
   }
 
-  const buttons = all('button');
+  const buttons = all('section > button');
+  mountAccordion._uid = (mountAccordion._uid || 0) + 1;
+  const uid = 'mp-acc-' + mountAccordion._uid;
+  const panels = buttons.map((b, i) => {
+    const panel = b.nextElementSibling;
+    if (!b.id) b.id = uid + '-btn-' + i;
+    if (panel) {
+      if (!panel.id) panel.id = uid + '-panel-' + i;
+      b.setAttribute('aria-controls', panel.id);
+      panel.setAttribute('role', 'region');
+      panel.setAttribute('aria-labelledby', b.id);
+    }
+    return panel;
+  });
+
+  const openSet = new Set();
   let index = -1;
-  function select(i) {
-    index = i;
-    buttons.forEach((b,n)=>{
-      b.setAttribute('aria-expanded',String(n===i));
-      b.nextElementSibling.inert = n!==i;
+  function sync() {
+    buttons.forEach((b, n) => {
+      const open = openSet.has(n);
+      b.setAttribute('aria-expanded', String(open));
+      if (panels[n]) panels[n].inert = !open;
     });
-    onChange(i);
   }
-  buttons.forEach((b,i)=>{
-    on(b,'click',()=>select(index===i?-1:i));
-    on(b,'keydown',e=>{
-      const n = {Home:0,End:buttons.length-1,ArrowUp:i-1,ArrowDown:i+1}[e.key];
-      if (n==null) return;
+  function select(i, notify = true) {
+    if (allowMultiple) {
+      if (i < 0) openSet.clear();
+      else if (i < buttons.length) {
+        if (openSet.has(i)) openSet.delete(i);
+        else openSet.add(i);
+        index = i;
+      }
+      sync();
+      if (notify) onChange([...openSet].sort((a, b) => a - b));
+      return;
+    }
+    openSet.clear();
+    if (i >= 0 && i < buttons.length) {
+      openSet.add(i);
+      index = i;
+    } else {
+      index = -1;
+    }
+    sync();
+    if (notify) onChange(index);
+  }
+  buttons.forEach((b, i) => {
+    on(b, 'click', () => select(allowMultiple ? i : (openSet.has(i) ? -1 : i)));
+    on(b, 'keydown', e => {
+      const n = {Home:0, End:buttons.length - 1, ArrowUp:i - 1, ArrowDown:i + 1}[e.key];
+      if (n == null) return;
       e.preventDefault();
-      buttons[(n+buttons.length)%buttons.length].focus();
+      buttons[(n + buttons.length) % buttons.length].focus();
     });
   });
-  select(0);
-  function play() { select((index+1)%buttons.length); }
+
+  if (Array.isArray(initialIndex)) {
+    for (const idx of initialIndex) {
+      if (idx >= 0 && idx < buttons.length) {
+        openSet.add(idx);
+        index = idx;
+        if (!allowMultiple) break;
+      }
+    }
+  } else if (typeof initialIndex === 'number' && initialIndex >= 0 && initialIndex < buttons.length) {
+    openSet.add(initialIndex);
+    index = initialIndex;
+  }
+  sync();
+
+  function play() {
+    if (!buttons.length) return;
+    const next = (index + 1) % buttons.length;
+    if (allowMultiple) {
+      openSet.clear();
+      openSet.add(next);
+      index = next;
+      sync();
+      onChange([next]);
+    } else {
+      select(next);
+    }
+  }
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

@@ -1,0 +1,167 @@
+/* @part mirror-cashflow-chart */
+.mcc-card {
+  --mcc-dur: 460ms;
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, var(--mcc-width, 570px));
+  padding: 2.9cqw 3.3cqw 2.4cqw;
+  border-radius: 3.1cqw;
+  background: #ffffff;
+  color: #191c22;
+  box-shadow: inset 0 0 0 1px #10182814, 0 18px 42px #0f172a16;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqw;
+  font: 400 14px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+.mcc-card * { box-sizing: border-box }
+.mcc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5cqw;
+}
+.mcc-title-group { min-width: 0; display: flex; flex-direction: column; gap: .55cqw }
+.mcc-title-row { display: flex; align-items: center; gap: 1.2cqw; flex-wrap: wrap }
+.mcc-title-row strong { font-size: max(12.5px, 2.95cqw); font-weight: 700; letter-spacing: -.02em }
+.mcc-net-pill {
+  font-size: max(8.5px, 1.85cqw);
+  font-weight: 650;
+  padding: .28cqw 1.15cqw;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #15803d;
+  background: #dcfce7;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.mcc-net-pill[data-sign="neg"] { color: #b91c1c; background: #fee2e2 }
+.mcc-net-pill[data-sign="flat"] { color: #4b5563; background: #f3f4f6 }
+.mcc-legend {
+  display: flex;
+  align-items: center;
+  gap: 2.2cqw;
+  font-size: max(9px, 1.9cqw);
+  color: #6b7280;
+}
+.mcc-legend span { display: inline-flex; align-items: center; gap: .7cqw }
+.mcc-dot-in, .mcc-dot-out {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  flex: none;
+}
+.mcc-dot-in { background: #e85d35 }
+.mcc-dot-out { background: #3b6fd8 }
+.mcc-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: #eef0f4;
+  flex: none;
+}
+.mcc-seg button {
+  border: 0;
+  background: transparent;
+  color: #646c7a;
+  font: 550 max(9.5px, 1.95cqw)/1.2 system-ui, sans-serif;
+  padding: .62cqw 1.55cqw;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.mcc-seg button:hover { color: #191c22 }
+.mcc-seg button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #191c22;
+  box-shadow: 0 1px 3px #0f172a1a;
+}
+.mcc-seg button:focus-visible { outline: 2px solid #e85d35; outline-offset: 2px }
+.mcc-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 476 / 198;
+  cursor: crosshair;
+  outline: none;
+  border-radius: 1.5cqw;
+  touch-action: pan-y;
+}
+.mcc-wrap:focus-visible { outline: 2px solid #e85d35; outline-offset: 2px }
+.mcc-svg { display: block; width: 100%; height: 100%; overflow: visible }
+.mcc-bar { transition: opacity 140ms ease }
+.mcc-tip {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  z-index: 6;
+  pointer-events: none;
+  min-width: max(128px, 27cqw);
+  padding: 1.3cqw 1.7cqw;
+  border-radius: 1.7cqw;
+  background: #fffffffa;
+  color: #191c22;
+  box-shadow: 0 10px 26px #0f172a20, inset 0 0 0 1px #10182818;
+  font-size: max(9px, 1.9cqw);
+  line-height: 1.44;
+  font-variant-numeric: tabular-nums;
+  transition: transform 85ms ease-out;
+}
+.mcc-tip[hidden] { display: none }
+.mcc-tip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.2cqw;
+  margin-bottom: .45cqw;
+}
+.mcc-tip-net {
+  font-size: max(8px, 1.75cqw);
+  font-weight: 700;
+  padding: .18cqw .95cqw;
+  border-radius: 999px;
+  color: #15803d;
+  background: #dcfce7;
+}
+.mcc-tip-net[data-sign="neg"] { color: #b91c1c; background: #fee2e2 }
+.mcc-tip-net[data-sign="flat"] { color: #4b5563; background: #f3f4f6 }
+.mcc-tip-row { display: flex; align-items: center; gap: .85cqw; color: #4b5563 }
+.mcc-tip-row strong { margin-left: auto; color: #191c22; font-weight: 650 }
+@media (prefers-reduced-motion: reduce) {
+  .mcc-bar, .mcc-tip, .mcc-net-pill, .mcc-seg button { transition: none }
+}
+@media (forced-colors: active) {
+  .mcc-card, .mcc-tip { background: Canvas; color: CanvasText; border: 1px solid ButtonBorder; box-shadow: none }
+  .mcc-seg { border: 1px solid ButtonBorder; background: Canvas }
+  .mcc-seg button[aria-pressed="true"] { background: Highlight; color: HighlightText }
+  .mcc-net-pill, .mcc-tip-net { border: 1px solid ButtonBorder; background: Canvas; color: CanvasText }
+  .mcc-wrap:focus-visible, .mcc-seg button:focus-visible { outline: 2px solid Highlight }
+}
+/* @end */
+
+html, body { margin: 0; height: 100%; background: #edeff3 }
+.mcc-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  height: 100%;
+  padding: clamp(8px, 2.2vmin, 20px);
+  box-sizing: border-box;
+  container-type: size;
+  background: radial-gradient(circle at 22% 10%, #ffffff, #ebeef3 78%);
+}
+.mcc-demo:has(+ .mcc-tools:not([hidden])) { height: calc(100% - 52px); min-height: calc(100% - 52px) }
+.mcc-stage { width: 100%; display: grid; place-items: center; --mcc-width: min(96cqw, 144cqh, 590px) }
+.mcc-tools:not([hidden]) { display: flex; justify-content: center; align-items: start; gap: 10px; height: 52px }
+.mcc-tools button {
+  font: 13px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  color: #1f2937;
+  padding: 8px 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+}
+.mcc-tools button:is(:hover, [aria-pressed="true"]) { background: #191c22; color: #ffffff; border-color: #191c22 }

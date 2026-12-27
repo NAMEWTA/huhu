@@ -1,0 +1,198 @@
+/* @part granularity-spline-chart */
+.gsc-card {
+  --gsc-dur: 460ms;
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, var(--gsc-width, 560px));
+  padding: 3cqw 3.4cqw 2.5cqw;
+  border-radius: 3.2cqw;
+  background: #ffffff;
+  color: #191c22;
+  box-shadow: inset 0 0 0 1px #10182814, 0 18px 42px #0f172a16;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  font: 400 14px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+.gsc-card * { box-sizing: border-box }
+.gsc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5cqw;
+}
+.gsc-title-group { min-width: 0; display: flex; flex-direction: column; gap: .6cqw }
+.gsc-title-group strong { font-size: max(12.5px, 2.95cqw); font-weight: 700; letter-spacing: -.02em }
+.gsc-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2.2cqw;
+  font-size: max(9px, 1.9cqw);
+  color: #6b7280;
+}
+.gsc-legend span { display: inline-flex; align-items: center; gap: .75cqw }
+.gsc-sim-leg { transition: opacity 220ms ease }
+.gsc-dot-coral, .gsc-dot-gray {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  flex: none;
+}
+.gsc-dot-coral { background: #e85d35 }
+.gsc-dot-gray { background: #cbd5e1 }
+.gsc-pop-wrap { position: relative; flex: none }
+.gsc-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .9cqw;
+  padding: .68cqw 1.55cqw;
+  border-radius: 1.4cqw;
+  border: 1px solid #dfe3ea;
+  background: #ffffff;
+  color: #272b33;
+  font: 550 max(9.5px, 1.95cqw)/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.gsc-chip-btn:hover { border-color: #aeb6c4; background: #f9fafb }
+.gsc-chip-btn:focus-visible { outline: 2px solid #e85d35; outline-offset: 2px }
+.gsc-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 25;
+  min-width: 178px;
+  padding: 6px;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 14px 36px #0f172a24, inset 0 0 0 1px #10182816;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gsc-menu[hidden] { display: none }
+.gsc-menu-label {
+  padding: 4px 8px 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  color: #9ca3af;
+}
+.gsc-menu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font: 500 11.5px/1.25 system-ui, sans-serif;
+  color: #191c22;
+  transition: background-color 140ms ease;
+}
+.gsc-menu button:hover { background: #f3f4f6 }
+.gsc-menu button[aria-checked="true"] {
+  background: #fff3ee;
+  color: #c2410c;
+  font-weight: 650;
+}
+.gsc-menu button:focus-visible { outline: 2px solid #e85d35; outline-offset: -2px }
+.gsc-menu button em {
+  font-style: normal;
+  font-size: 10px;
+  color: #9ca3af;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.gsc-menu button[aria-checked="true"] em { color: #d96b43 }
+.gsc-switch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 9px 4px;
+  margin-top: 4px;
+  border-top: 1px solid #eef0f4;
+  font-size: 11px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+}
+.gsc-switch-row input { accent-color: #e85d35; cursor: pointer }
+.gsc-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 460 / 198;
+  cursor: crosshair;
+  outline: none;
+  border-radius: 1.6cqw;
+  touch-action: pan-y;
+}
+.gsc-wrap:focus-visible { outline: 2px solid #e85d35; outline-offset: 2px }
+.gsc-svg { display: block; width: 100%; height: 100%; overflow: visible }
+.gsc-sim-line { transition: opacity 220ms ease }
+.gsc-tip {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  z-index: 6;
+  pointer-events: none;
+  min-width: max(124px, 26cqw);
+  padding: 1.3cqw 1.7cqw;
+  border-radius: 1.7cqw;
+  background: #fffffffa;
+  color: #191c22;
+  box-shadow: 0 10px 26px #0f172a20, inset 0 0 0 1px #10182818;
+  font-size: max(9px, 1.95cqw);
+  line-height: 1.44;
+  font-variant-numeric: tabular-nums;
+  transition: transform 85ms ease-out;
+}
+.gsc-tip[hidden] { display: none }
+.gsc-tip-head { font-weight: 650; margin-bottom: .4cqw }
+.gsc-tip-row { display: flex; align-items: center; gap: .85cqw; color: #4b5563 }
+.gsc-tip-row strong { margin-left: auto; color: #191c22; font-weight: 650 }
+.gsc-tip-muted { color: #9ca3af }
+.gsc-tip-muted[hidden] { display: none }
+@media (prefers-reduced-motion: reduce) {
+  .gsc-sim-line, .gsc-sim-leg, .gsc-tip, .gsc-chip-btn, .gsc-menu button { transition: none }
+}
+@media (forced-colors: active) {
+  .gsc-card, .gsc-menu, .gsc-tip { background: Canvas; color: CanvasText; border: 1px solid ButtonBorder; box-shadow: none }
+  .gsc-menu button[aria-checked="true"] { background: Highlight; color: HighlightText }
+  .gsc-chip-btn:focus-visible, .gsc-wrap:focus-visible, .gsc-menu button:focus-visible { outline: 2px solid Highlight }
+}
+/* @end */
+
+html, body { margin: 0; height: 100%; background: #edeff3 }
+.gsc-demo {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  height: 100%;
+  padding: clamp(8px, 2.2vmin, 20px);
+  box-sizing: border-box;
+  container-type: size;
+  background: radial-gradient(circle at 22% 10%, #ffffff, #ebeef3 78%);
+}
+.gsc-demo:has(+ .gsc-tools:not([hidden])) { height: calc(100% - 52px); min-height: calc(100% - 52px) }
+.gsc-stage { width: 100%; display: grid; place-items: center; --gsc-width: min(96cqw, 144cqh, 580px) }
+.gsc-tools:not([hidden]) { display: flex; justify-content: center; align-items: start; gap: 10px; height: 52px }
+.gsc-tools button {
+  font: 13px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  color: #1f2937;
+  padding: 8px 15px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+}
+.gsc-tools button:is(:hover, [aria-pressed="true"]) { background: #191c22; color: #ffffff; border-color: #191c22 }

@@ -12,7 +12,7 @@
 
 ## 只读盘点
 
-可在任意目录用 Node.js 22.14+ 运行本包的[盘点脚本](../scripts/inspect.mjs)。第一个参数必须是已核实的项目根绝对路径，后面逐个给已确认的领域名，可选 `dev`、`home`、`ops`、`system`、`tools`、`offices`、`learning`。已安装 `offices-poster` 或已有海报资料时才检查 `offices`。例中替换两处绝对路径。若目标只安装本技能，传 `tools` 即可。
+可在任意目录用 Node.js 22.14+ 运行本包的[盘点脚本](../scripts/inspect.mjs)。第一个参数必须是已核实的项目根绝对路径，后面逐个给已确认的领域名，可选 `dev`、`home`、`ops`、`system`、`tools`、`offices`、`learning`、`tech`。`tech` 单独传入时只盘点统一入口，不查技术专项目录。已安装 `offices-poster` 或已有海报资料时才检查 `offices`。例中替换两处绝对路径。若目标只安装本技能，传 `tools` 即可。
 
 ```sh
 node "/当前包/scripts/inspect.mjs" "/目标项目" tools dev

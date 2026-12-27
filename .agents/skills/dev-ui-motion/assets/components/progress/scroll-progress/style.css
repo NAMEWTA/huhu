@@ -10,17 +10,13 @@ body:has(.mp-tools:not([hidden])) .mp-stage { bottom:56px; }
   color:#202127;
   font:400 clamp(10px,min(3.6cqw,5.35cqh),24px)/1.45 system-ui, "Microsoft YaHei", sans-serif;
   &, & * { box-sizing:border-box; }
-  & button, & input { color:inherit; font:inherit; }
-  & button { display:inline-flex; align-items:center; justify-content:center; border:0; background:none; padding:0; cursor:pointer; }
-  & button:disabled { cursor:default; }
   & :focus-visible { outline:2px solid #4689ff; outline-offset:3px; }
   & svg { display:block; flex:none; }
-  & svg:not(.art) { width:1.25em; height:1.25em; }
-  width:min(23em,92cqw); padding:1.3em; border-radius:1.25em; background:white; box-shadow:0 .6em 2.2em #191b2610; padding:0; overflow:hidden; width:min(21em,88cqw);
+  width:min(21em,88cqw); padding:0; border-radius:1.25em; background:white; box-shadow:0 .6em 2.2em #191b2610; overflow:hidden;
   & header { display:flex; justify-content:space-between; padding:1em 1.4em; font-size:.87em; }
   & output { font-variant-numeric:tabular-nums; color:#086458; }
-  & .line { background:#e7eeeb; height:.23em; }
-  & i { display:block; height:100%; background:#188272; transform-origin:left center; transform:scaleX(0); transition:transform calc(.15s * var(--mp-rate)) ease-out; }
+  & .line { background:#e7eeeb; height:.24em; overflow:hidden; }
+  & i { display:block; height:100%; background:linear-gradient(90deg,#1a9280,#147566); border-radius:0 999px 999px 0; transform-origin:left center; transform:scaleX(0); }
   & article { height:11.5em; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; outline-offset:-3px; }
   & article div { padding:1.25em 1.4em; }
   & small { color:#467369; font-size:.78em; }

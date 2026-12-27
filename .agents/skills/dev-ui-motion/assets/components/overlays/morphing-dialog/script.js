@@ -27,7 +27,6 @@ function mountMorphingDialog(node, {show = false} = {}) {
   const on = (el, type, fn) => el.addEventListener(type, fn, {signal:life.signal});
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const one = selector => node.querySelector(selector);
-  const all = selector => Array.from(node.querySelectorAll(selector));
   const cleanup = fn => life.signal.addEventListener('abort', fn, {once:true});
   function setTempo(value) {
     show = !!value;
@@ -39,38 +38,45 @@ function mountMorphingDialog(node, {show = false} = {}) {
     }
   }
 
+  const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
   const launch = one('.launch'), panel = one('[role=dialog]');
   const close = one('.close');
-  function setOpen(open,focus = true) {
-    node.classList.toggle('open',open);
-    launch.setAttribute('aria-expanded',String(open));
+  panel.setAttribute('aria-modal', 'true');
+  function focusables() {
+    return Array.from(panel.querySelectorAll(FOCUSABLE)).filter(el => !el.hidden && !el.closest('[hidden],[inert]'));
+  }
+  function setOpen(open, focus = true) {
+    node.classList.toggle('open', open);
+    launch.setAttribute('aria-expanded', String(open));
     launch.inert = open;
     panel.inert = !open;
-    if (focus) (open ? close : launch).focus({preventScroll:true});
+    if (focus) (open ? (close || focusables()[0] || panel) : launch).focus({preventScroll:true});
   }
-  on(launch,'click',()=>setOpen(true));
-  on(close,'click',()=>setOpen(false));
-  on(node,'click',e=>{
-    if (e.target===node && !panel.inert) setOpen(false);
+  on(launch, 'click', () => setOpen(true));
+  if (close) on(close, 'click', () => setOpen(false));
+  on(node, 'click', e => {
+    if (e.target === node && !panel.inert) setOpen(false);
   });
-  on(node,'keydown',e=>{
+  on(node, 'keydown', e => {
     if (panel.inert) return;
-    if (e.key==='Escape') {
+    if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       setOpen(false);
     }
-    if (e.key==='Tab') {
-      const actions = all('[role=dialog] button');
-      const index = actions.indexOf(e.target);
-      const delta = e.shiftKey ? -1 : 1;
+    if (e.key === 'Tab') {
+      const items = focusables();
       e.preventDefault();
-      actions[(index+delta+actions.length)%actions.length].focus();
+      if (!items.length) return;
+      const index = items.indexOf(document.activeElement);
+      const delta = e.shiftKey ? -1 : 1;
+      const next = index === -1 ? (e.shiftKey ? items.length - 1 : 0) : (index + delta + items.length) % items.length;
+      items[next].focus();
     }
   });
-  function play() { setOpen(panel.inert,false); }
-  setOpen(false,false);
-  cleanup(()=>setOpen(false,false));
+  function play() { setOpen(panel.inert, false); }
+  setOpen(false, false);
+  cleanup(() => setOpen(false, false));
 
   setTempo(show);
   on(reduce, 'change', motionChanged);

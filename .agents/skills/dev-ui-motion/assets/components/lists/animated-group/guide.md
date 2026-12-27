@@ -12,6 +12,6 @@
 | --- | --- | --- | --- |
 | animated-group | 分组错峰入场 AnimatedGroup | - | 对提取的 .mp-animated-group 调用 const demo = mountAnimatedGroup(node)。卸载调用 demo.destroy()。 |
 
-`demo.reveal('flip')` 播放翻折，`slide` 和 `bounce` 对应上移与弹跳。相邻项默认错开 100ms。弹跳由上方 50px 落入，翻折从负 90° 起步。
+`demo.reveal('flip')` 播放翻折，`slide` 和 `bounce` 对应上移与弹跳。支持 `{ preset, stagger, itemSelector }` 选项，相邻项默认错开 100ms；翻折以顶部边缘为轴，弹跳采用多段阻尼回弹曲线。
 
 外层提供有宽高的容器并设置 `container-type: size`，也可改为项目字号。用 `demo.replay()` 试播，`demo.setTempo(true)` 放慢节奏。系统偏好减少动效时核对同一内容和操作结果。
