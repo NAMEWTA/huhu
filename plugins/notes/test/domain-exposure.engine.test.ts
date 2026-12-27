@@ -14,7 +14,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CapabilityResultSchema, SystemDeletionResult } from "@huhu/contracts";
+import { CapabilityResultSchema, DisplayRulePreferences, SystemDeletionResult } from "@huhu/contracts";
+import { NOTES_DISPLAY_PREFERENCES_PATH } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { run } from "../../../apps/cli/src/main.js";
@@ -145,9 +146,9 @@ async function fixture(entry: Entry, refuseTrash = false) {
       .parse(await response.json());
     return CapabilityResultSchema.parse(JSON.parse(result.contents[0]!.text));
   };
-  const restart = async () => {
+  const restart = async (options: { readOnly?: boolean } = {}) => {
     await engine.shutdown();
-    engine = await boot({ vaultPath: root, moveToSystemTrash });
+    engine = await boot({ vaultPath: root, moveToSystemTrash, ...options });
     work.set(root, engine);
     if (session) {
       expect((await mcpRequest(endpoint(), gateway.token, mcpRpc("tools/list"), session.handle)).status).toBe(404);
@@ -193,6 +194,22 @@ async function fixture(entry: Entry, refuseTrash = false) {
   };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+async function seedDisplayRules(f: Fixture) {
+  const initial = DisplayRulePreferences.parse(await f.callDesktop("notes.hidden.get"));
+  const displayIgnore = `# 仅工作台可见\n*.tmp\n/${NOTES_DISPLAY_PREFERENCES_PATH}\n`;
+  const saved = DisplayRulePreferences.parse(
+    await f.callDesktop("notes.hidden.set", { kind: "displayRules", expectedVersion: initial.version, displayIgnore }),
+  );
+  expect(saved.displayIgnore).toBe(displayIgnore);
+  const bytes = f.get(NOTES_DISPLAY_PREFERENCES_PATH);
+  expect(JSON.parse(bytes)).toEqual({ displayIgnore });
+  const assertUnchanged = async () => {
+    expect(await f.callDesktop("notes.hidden.get")).toEqual(saved);
+    expect(f.get(NOTES_DISPLAY_PREFERENCES_PATH)).toBe(bytes);
+  };
+  return { expectedVersion: saved.version, displayIgnore, assertUnchanged };
+}
 
 function businessState(root: string): Record<string, string> {
   const state: Record<string, string> = {};
@@ -787,6 +804,54 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     expect(f.exists(rel)).toBe(false);
   });
 
+  test(
+    "B07 外部仅能增删授权字面项，伪造整份规则、越界与混合未授权路径均不改原文和版本",
+    { timeout: 45_000 },
+    async () => {
+      const f = await fixture(entry);
+      const allowed = { path: "public.md", kind: "file" };
+      f.put(allowed.path, "# Public");
+      const { expectedVersion, displayIgnore, assertUnchanged } = await seedDisplayRules(f);
+      await f.choose("notes.hidden.get", true);
+      await f.choose("notes.hidden.set", true);
+      const read = async () => {
+        const reply = await f.invoke("notes.hidden.get", {});
+        if (!reply?.ok) throw new Error(JSON.stringify(reply));
+        return reply.data;
+      };
+      expect(await read()).toEqual({ kind: "literalPaths", version: expectedVersion, paths: [] });
+      const change = { kind: "literalPaths", expectedVersion, add: [allowed], remove: [] };
+      for (const { input, code } of [
+        {
+          input: { kind: "displayRules", expectedVersion, displayIgnore: "**/*.md" },
+          code: "PERMISSION_DENIED",
+        },
+        {
+          input: { ...change, add: [allowed, { path: "../outside.md", kind: "file" }] },
+          code: "PATH_OUTSIDE_VAULT",
+        },
+        {
+          input: { ...change, remove: [{ path: NOTES_DISPLAY_PREFERENCES_PATH, kind: "file" }] },
+          code: "PERMISSION_DENIED",
+        },
+      ]) {
+        expect(await f.invoke("notes.hidden.set", input, randomUUID()), JSON.stringify(input)).toMatchObject({
+          ok: false,
+          error: { code },
+        });
+        await assertUnchanged();
+      }
+
+      const accepted = await f.invoke("notes.hidden.set", change, randomUUID());
+      const current = DisplayRulePreferences.parse(await f.callDesktop("notes.hidden.get"));
+      expect(current.version).not.toBe(expectedVersion);
+      expect(current.displayIgnore).toBe(`${displayIgnore}/public.md\n`);
+      expect(accepted).toMatchObject({ ok: true, data: { kind: "literalPaths", version: current.version } });
+      expect(await read()).toEqual({ kind: "literalPaths", version: current.version, paths: [allowed] });
+      expect(f.get(allowed.path)).toBe("# Public");
+    },
+  );
+
   test("guarded object paths and stale external versions remain untouched", { timeout: 45_000 }, async () => {
     const f = await fixture(entry);
     f.put("Automations/Original.txt", Buffer.from([0x63, 0x61, 0x66, 0xe9]));
@@ -891,6 +956,18 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     });
     expect(businessState(f.root)).toEqual(beforeCopy);
   });
+});
+
+test("B07 只读重开后可读显示规则，拒绝当前版本写入且原文和版本不变", { timeout: 45_000 }, async () => {
+  const f = await fixture("cli");
+  const { expectedVersion, assertUnchanged } = await seedDisplayRules(f);
+  await f.restart({ readOnly: true });
+  expect(f.engine().vault.readOnly).toBe(true);
+  await assertUnchanged();
+  await expect(
+    f.callDesktop("notes.hidden.set", { kind: "displayRules", expectedVersion, displayIgnore: "" }),
+  ).rejects.toThrow(/READ_ONLY_VAULT/);
+  await assertUnchanged();
 });
 
 test("disabled domain plugins retain static declarations and existing choices", async () => {
