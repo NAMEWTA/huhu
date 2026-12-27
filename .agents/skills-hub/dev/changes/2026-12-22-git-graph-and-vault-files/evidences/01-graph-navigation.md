@@ -83,3 +83,7 @@
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
 [34a815b94 桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-34a815b94.json) 1001 条跨页重验通过。见[视口与缩放命中](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-34a815b94.json)。本次未启用万条开关。
+
+## 2026-12-27 · 16:49 · 深目录保存与图谱外观首测
+
+[4051bdf42 本机构建与检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4051bdf42.json)通过，含桌面编辑器样式、Web、根 tsconfig 工程、lint、格式和行数。1897e6f70 增加八个受邀 Web 组合。[首跑失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4051bdf42.json)在首个浅色场景，预期颜色 #ffffff，生产构建的自定义属性序列化为等值 #fff。按实际色值修正后重验，不能据此确认余下场景。

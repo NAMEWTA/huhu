@@ -1,0 +1,56 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c198-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "4051bdf4273a93a11347676288e2d5e3b2ffd182",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/helpers/workbench-appearance-matrix.ts tests/e2e/workflows/versioning-graph-appearance.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c198-format",
+      "sha256": "d2ad9e0ef035bbcfc5e25a51b1799ebdb203f400b517d1cfdf172ad544c13c8d",
+      "commit": "4051bdf4273a93a11347676288e2d5e3b2ffd182",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/helpers/workbench-appearance-matrix.ts tests/e2e/workflows/versioning-graph-appearance.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c198-size",
+      "sha256": "c28bd2615236a76cd4cd3fc9e435228be17aef9ad013374824c5be4feda974e2",
+      "commit": "4051bdf4273a93a11347676288e2d5e3b2ffd182",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c198-ts",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "4051bdf4273a93a11347676288e2d5e3b2ffd182",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-198",
+      "sha256": "bb1531e07f9b0b72b52ca904e5ee2b1b59a53e914a697d8e0744fd0694455fc5",
+      "commit": "4051bdf4273a93a11347676288e2d5e3b2ffd182",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-198",
+      "sha256": "f91ae13ad2d689ce78c36cba8410562a3514461d9ad2dbb9e02225d4afaace05",
+      "commit": "4051bdf4273a93a11347676288e2d5e3b2ffd182",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

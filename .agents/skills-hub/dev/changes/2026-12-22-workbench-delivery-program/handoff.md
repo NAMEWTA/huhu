@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-27 16:49 · 深目录保存与图谱外观首测
+
+整合线 `4051bdf42`。[400 项来源](source/delivery-branches-20261226.tsv)含直接第二父 373 项和经其祖先合入 27 项，尚未推主线。72e459533 [原深目录长文](source/windows-l3-typing-72e459533.json)20/20，API 与磁盘完成回读，最长心跳间隔仍为 15.64 秒。A12 其余性能预算不变。桌面与 Web 构建通过。图谱八组外观首测遇 CSS 等值缩写，继续按正式颜色复验。
+
 ## 2026-12-27 16:41 · A01 长文同条件回读与 A23 四分片清点
 
 整合线 `eaf77a8f0`。Windows [基线](source/windows-e2-hot-ops-81ed9dc1d.json)补齐旧端长文，[三次对照](source/windows-l3-typing-eaf77a8f0.json)仅两级目录同时按时通过。输入 p95 旧 4.5、新 7.1 ms，保留深目录回读超时。A01 只确认采样。[分片清点](source/windows-discovery-eaf77a8f0.json)覆盖 263 文件 1606 项，未执行全套。16:33 远端 101 分支、23 标签，main 两端仍为 e39ebed98，未触发 Actions。

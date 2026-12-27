@@ -1,0 +1,20 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v197-red",
+      "sha256": "80c5163d937b259d74c853c61490e55e4b18893ce14c8421962a2d3a0a678ee3",
+      "file": "packages/kernel/test/index-snapshot-responsiveness.test.ts",
+      "commit": "90167904585117cb8972eef9c598122d047ccd32",
+      "blob": "4772d1ec64f7c78dc4c4f68d3e4fa9e745b793cb",
+      "testRef": "ae70210699a7a668b647019f27890b32af53681d",
+      "scope": "只叠加新测试，文件名改为 boundary-v197-red.test.ts，尚未格式化。",
+      "counts": {
+        "failed": 4
+      }
+    }
+  ],
+  "gates": []
+}

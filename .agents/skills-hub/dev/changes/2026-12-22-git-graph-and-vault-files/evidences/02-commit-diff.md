@@ -67,3 +67,7 @@
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
 [B02 反例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0db7c17f5.json)中同一路径同时出现在保留的隐藏目录树和活动列表，标题选择器不唯一。[过滤到可访问的列表项](../../2026-12-22-workbench-delivery-program/source/windows-unit-e189c9fad.json)后[真实窗口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-00ae2c7c5.json)通过。双向受限改名四端点、统计排除、中文空格路径同名文件、空内容、仅换行以及末尾换行逐字核对，HEAD、引用、索引原件和工作文件保持不变。 [首轮静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-0db7c17f5.json)。
+
+## 2026-12-27 · 16:49 · 深目录保存与图谱外观首测
+
+[4051bdf42 本机构建与检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4051bdf42.json)通过，含桌面编辑器样式、Web、根 tsconfig 工程、lint、格式和行数。1897e6f70 增加八个受邀 Web 组合。[首跑失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4051bdf42.json)在首个浅色场景，预期颜色 #ffffff，生产构建的自定义属性序列化为等值 #fff。按实际色值修正后重验，不能据此确认余下场景。

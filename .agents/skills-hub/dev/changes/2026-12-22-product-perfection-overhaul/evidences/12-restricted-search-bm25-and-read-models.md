@@ -145,3 +145,9 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 独立复核了 [外部插件 29 过 1 跳](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json)（等长、同 mtime 换包重信和在途撤权）及 [Vault 故障矩阵 36/36](../../2026-12-22-workbench-delivery-program/source/windows-unit-61173f04f.json)（写前真实 junction 替换拒绝）。[受限检索四文件 44/44](../../2026-12-22-workbench-delivery-program/source/windows-unit-2cd52c811.json)。仍保留 L3 五档热查超标、取消与全进程 RSS 差距。没有将不同构建的功能检查记作性能通过。
+
+## 2026-12-27 · 16:49 · 深目录保存与图谱外观首测
+
+[首轮反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-72e459533.json)在 901679045 上只加测试，4 项全部失败。ae7021069 经 72e459533 合入。Web 大树首筛按时间及行数分批，恢复前复核信号、能力与授权戳。交付前读当前条目，补查动态拒绝和新行，保留两轮同步逐行投影、真实路径和正文检查。独立审查指出同戳恢复授权时可能丢掉前半段，已加入对应测试。大树中断、撤权、外部删除、动态恢复及投影、搜索语法[共 7 项通过](../../2026-12-22-workbench-delivery-program/source/windows-unit-72e459533.json)。内核类型、lint、格式与行数通过。
+
+[原深目录同输入对照](../../2026-12-22-workbench-delivery-program/source/windows-l3-typing-72e459533.json)和[修后长文实测](../../2026-12-22-workbench-delivery-program/source/windows-e2-new197-72e459533.json)。Windows 独立桌面 10000 篇、2000 任务、50000 字节，原驱动、保留原期限。eaf77a8f0 超时未确认 20 次，72e459533 按时确认 20/20，p95 6.4 ms。保存后 28093.31 ms 内核对 API 与磁盘，修订已变。最长引擎心跳间隔仍有 15638.47 ms。首筛分片未解决同步交付耗时，也未证明五档搜索或两千文件监听达标。
