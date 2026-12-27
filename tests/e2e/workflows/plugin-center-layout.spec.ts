@@ -192,6 +192,9 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     await toggle.press("Space");
     await expect(toggle).toBeChecked();
     await expect.poll(railOrder).toEqual(initial);
+    // Discovery can finish after the rail updates. A change in available actions closes an open menu.
+    await expect(toggle).toBeEnabled();
+    await expect(page.locator(".hu-drop-actions [data-quick-action]")).toHaveText(order);
     await page.locator('[data-shell-rail-item][data-module-id="home"]').click();
     await trigger.click();
     await expect(menu.getByRole("button")).toHaveText(order);

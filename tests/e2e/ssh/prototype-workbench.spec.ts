@@ -235,7 +235,12 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
       expect(box.y + box.height).toBeLessThanOrEqual(output!.y);
     }
 
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(580, 800));
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setMinimumSize(320, 568);
+      win.setContentSize(580, 800);
+    });
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(580);
     const panelToggle = module.getByRole("button", { name: "切换文件面板", exact: true });
     await expect(panelToggle).toHaveAttribute("aria-expanded", "false");
     await panelToggle.click();
