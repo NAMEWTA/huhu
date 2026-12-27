@@ -11,7 +11,8 @@ import {
   useQueryClient,
 } from "@huhu/workbench";
 import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
-import { isKnowledgeWikiPath, KNOWLEDGE_ROOTS } from "@huhu/contracts";
+import { KNOWLEDGE_ROOTS } from "@huhu/contracts";
+import { isWikiDraftPage } from "../../shared/wiki-page-path.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { agentsSessionEngine } from "./agents-session-engine.js";
@@ -31,16 +32,8 @@ type Read<T> = { status: "pending" | "success" | "error"; data: T | undefined } 
 type Client = ReturnType<typeof useEngine>;
 type Queries = ReturnType<typeof useQueryClient>;
 
-// Wiki 编译器允许编辑集合首页和分类页。规范、使用说明、受管记忆和普通同名目录不参与交接。
 export function desktopWikiPage(engine: Client, path: string): boolean {
-  if (!isKnowledgeWikiPath(path) || engine.endpoint.host.kind !== "desktop") return false;
-  const relative = path.slice(KNOWLEDGE_ROOTS.wiki.length + 1);
-  const [collection, category, name, ...rest] = relative.split("/");
-  if (!collection || !/^wiki-[a-f0-9]{24}$/.test(collection) || rest.length) return false;
-  if (!category || (name && !["entities", "topics", "relations", "metrics", "open_questions"].includes(category)))
-    return false;
-  const filename = name ?? category;
-  return /\.md$/i.test(filename) && !/^(?:mem-|(?:MEMORY|USAGE|_schema)\.md$)/i.test(filename);
+  return engine.endpoint.host.kind === "desktop" && isWikiDraftPage(path);
 }
 
 export function hasDesktopWikiDraft(engine: Client, path: string): boolean {
@@ -52,9 +45,7 @@ export function hasDesktopWikiDraft(engine: Client, path: string): boolean {
   const relative = path.slice(KNOWLEDGE_ROOTS.wiki.length + 1);
   // A home page can move within its collection. Use the confirmed file, never the edited buffer.
   return (
-    relative.split("/").length === 3 ||
-    relative.endsWith("/_index.md") ||
-    !!session.wiki?.isHome(session.getPersistedText())
+    relative.split("/").length === 3 || relative.endsWith("/_index.md") || !!session.wiki?.isHome(session.draftAncestor)
   );
 }
 
@@ -64,14 +55,14 @@ function canSaveWikiDraft(engine: Client, qc: Queries, path: string) {
   const session = documentSessions.get(engine.vaultId, path);
   const result = qc.getQueryState<WikiRead>(queryKey(engine.vaultId, "notes.read", { path }));
   if (!session || session.checkingWikiChange || result?.status !== "success" || !result.data) return false;
-  return session.wiki?.samePage(session.getPersistedText(), result.data.text) !== false;
+  return session.wiki?.samePage(session.draftAncestor, result.data.text) !== false;
 }
 
 /** Authorization belongs to the current engine. The parked session only establishes draft identity. */
 export function useWikiPageAccess(path: string, session: DocumentSession | null) {
   const wiki = desktopWikiPage(useEngine(), path);
   const currentPage = useCapability<WikiRead>("notes.read", { path }, { enabled: wiki });
-  const baseline = wiki ? session?.getPersistedText() : null;
+  const baseline = wiki ? session?.draftAncestor : null;
   const replaced = useMemo(
     () => !!baseline && !!currentPage.data && session?.wiki?.samePage(baseline, currentPage.data.text) === false,
     [session, baseline, currentPage.data],

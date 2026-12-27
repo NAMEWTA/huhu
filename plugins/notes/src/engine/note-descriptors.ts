@@ -18,11 +18,16 @@ import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 const publicTool = { plugin: "notes", risk: "normal", exposable: true, defaultExposed: false } as const;
 const Path = z.object({ path: z.string().min(1) });
 const DraftOutcome = z.literal("unknown").optional();
+const WikiBaseText = z
+  .string()
+  .max(8 * 1024 * 1024)
+  .optional();
 const Draft = z.object({
   path: z.string(),
   text: z.string(),
   baseVersion: z.string(),
   savedAt: z.string(),
+  wikiBaseText: WikiBaseText,
   outcome: DraftOutcome,
 });
 export const StoredDraft = Draft.extend({ recordId: z.string().optional() });
@@ -418,6 +423,7 @@ export const noteTools = {
       text: z.string().max(8 * 1024 * 1024),
       baseVersion: z.string(),
       expectedDraftVersion: z.string().nullable().optional(),
+      wikiBaseText: WikiBaseText,
       outcome: DraftOutcome,
       withVersion: z.boolean().optional(),
     }),

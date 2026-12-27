@@ -420,14 +420,21 @@ export class KnowledgeForget {
         pendingDrafts.push({ path: rel, hash: file.sha256 });
         if (view.has(rel)) removes.add(rel);
       } else {
-        const safe = replaceBody(
-          parsed.data.text,
-          block.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + block.after,
-        );
+        // A restored draft also carries the publication used for three-way
+        // comparison. Retract the generated passage from both copies in this write.
+        const scrub = (text: string, parts: NonNullable<ReturnType<typeof generatedBlocks>>) =>
+          replaceBody(text, parts.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + parts.after);
+        const safe = scrub(parsed.data.text, block);
+        const base = parsed.data.wikiBaseText;
+        let wikiBaseText: string | undefined;
+        if (typeof base === "string") {
+          const original = generatedBlocks(base);
+          if (original) wikiBaseText = scrub(base, original);
+        }
         writes.push({
           action: "write",
           path: rel,
-          bytes: Buffer.from(JSON.stringify({ ...parsed.data, text: safe })),
+          bytes: Buffer.from(JSON.stringify({ ...parsed.data, text: safe, wikiBaseText })),
           expectedVersion: file.version,
         });
       }

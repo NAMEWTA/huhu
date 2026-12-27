@@ -85,7 +85,13 @@ export class DocumentSession extends SessionWriter {
         ]);
         file = read;
         if (policy && canAdopt()) this.wikiDraft ??= new policy.WikiDraft();
-        draft = local && this.wiki?.samePage(file.text, local.text) === false ? null : local;
+        draft =
+          local &&
+          this.wiki &&
+          (!this.wiki.samePage(file.text, local.text) ||
+            (local.wikiBaseText !== undefined && !this.wiki.samePage(file.text, local.wikiBaseText)))
+            ? null
+            : local;
         if (!canAdopt()) return false;
         if (expectedRevision !== undefined || (!discardEdits && this.loaded && file.text !== this.text)) {
           if (reason === "external" && this.deferExternalCheckWhileComposing(generation, seq)) return false;
@@ -664,6 +670,9 @@ export class DocumentSession extends SessionWriter {
       let theirs: NoteFile;
       try {
         theirs = await this.request<NoteFile>("notes.read", { path: this.id.path });
+        if (!canResolve()) return -1;
+        // The rich editor can still have pending input when the conflict dialog opens.
+        await this.drainEditors(canResolve);
       } catch (error) {
         if (!canResolve()) return -1;
         if (diskRevision !== this.diskRevision) {
@@ -680,8 +689,8 @@ export class DocumentSession extends SessionWriter {
       }
 
       try {
-        const ancestor = this.lateWriteConflict ? this.lateWriteConflict.ancestor : this.savedText;
-        const mine = this.wiki?.reconcile(this.savedText, this.text, theirs.text, action) ?? this.text;
+        const ancestor = this.draftAncestor;
+        const mine = this.wiki?.reconcile(ancestor, this.text, theirs.text, action) ?? this.text;
         const result = action === "merge" ? mergeText(ancestor ?? "", mine, theirs.text) : { text: mine, conflicts: 0 };
         if (result.conflicts > 0) return result.conflicts;
         if (action === "merge" || this.text !== result.text) {
@@ -707,13 +716,14 @@ export class DocumentSession extends SessionWriter {
     this.baselineGeneration++;
     this.text = d.text;
     this.equivalentMarkdown = undefined;
-    if (d.baseVersion !== this.version) this.version = d.baseVersion;
-    if (d.outcome === "unknown") {
-      const ancestor = this.lateWriteConflict ? this.lateWriteConflict.ancestor : this.savedText;
+    const wikiBase = this.wiki && d.wikiBaseText;
+    const changed = wikiBase !== undefined && (d.baseVersion !== this.version || wikiBase !== this.savedText);
+    if (!changed && d.baseVersion !== this.version) this.version = d.baseVersion;
+    if (changed || d.outcome === "unknown") {
       this.lateWriteConflict = {
-        ancestor,
-        unknown: true,
-        unconfirmed: true,
+        ancestor: wikiBase ?? this.draftAncestor,
+        unknown: d.outcome === "unknown",
+        unconfirmed: d.outcome === "unknown",
         ...(d.matchesSubmitted === true && { submittedText: d.text }),
       };
       this.clearAutosave();

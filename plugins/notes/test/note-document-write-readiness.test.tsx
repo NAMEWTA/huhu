@@ -368,6 +368,57 @@ test("Wiki 改名首页依据已读身份交接，保留我的修改沿用新受
   expect(saved.text).not.toContain("generatorVersion: first");
 });
 
+test.each(["恢复", "重连"])("Wiki %s遇到同页重编译，以实际原稿比较并保存", async (mode) => {
+  props.path = wikiFolder + "/" + mode + ".md";
+  const original = homeText("wiki-12345", "first", "人写的部分");
+  const local = original + "与尚未落盘的编辑";
+  const next = { path: props.path, version: "v2", text: homeText("wiki-12345", "second", "新版") };
+  const initial = mode === "恢复" ? next : { path: props.path, version: "v1", text: original };
+  cache.set(key("notes.read", { path: props.path }), success(initial));
+  if (mode === "恢复")
+    draft = { text: local, wikiBaseText: original, baseVersion: "v1", version: "d1", savedAt: "2026-06-01T02:00:00Z" };
+  call.mockResolvedValueOnce(initial);
+  await renderDocument();
+  if (mode === "恢复") act(() => session().restoreDraft());
+  else {
+    fireEvent.change(editor(), { target: { value: local } });
+    call.mockResolvedValueOnce(next);
+    await act(async () => session().rebind({ engine: { call }, autosave: () => false }));
+  }
+  expect(session().getSnapshot().state).toBe("conflict");
+  expect(writes()).toEqual([]);
+  call.mockResolvedValueOnce(next);
+  await act(async () => session().keepMine());
+  expect(session().getSnapshot().state).toBe("dirty");
+  await save();
+  expect(writes()).toHaveLength(1);
+  expect(writes()[0]).toMatchObject({
+    expectedVersion: "v2",
+    text: expect.stringContaining("generatorVersion: second"),
+  });
+  expect(writes()[0].text).toContain("人写的部分与尚未落盘的编辑");
+});
+
+test("Wiki 保留修改前接收富文本尚未交付的末字", async () => {
+  props.path = wikiFolder + "/结算输入.md";
+  const text = homeText("wiki-12345", "first", "原文");
+  const base = { path: props.path, version: "v1", text };
+  cache.set(key("notes.read", { path: props.path }), success(base));
+  call.mockResolvedValueOnce(base);
+  await renderDocument();
+  fireEvent.change(editor(), { target: { value: text + "未存" } });
+  call.mockResolvedValueOnce({ ...base, text: homeText("wiki-12345", "second", "新正文"), version: "v2" });
+  const detach = session().attachDrainer(() => session().setText(text + "未存末字"));
+  try {
+    await act(async () => session().keepMine());
+  } finally {
+    detach();
+  }
+  expect(editor().value).toContain("未存末字");
+  await save();
+  expect(writes()[0]).toMatchObject({ expectedVersion: "v2", text: expect.stringContaining("原文未存末字") });
+});
+
 test("Wiki 改名首页不能以用户刚输入的属性冒认，原路径换页后不显示旧稿", async () => {
   props.path = wikiFolder + "/新首页.md";
   const readKey = key("notes.read", { path: props.path });
@@ -411,6 +462,7 @@ test("Wiki 同一路径换页后退出不能用旧稿覆盖新稿，恢复同一
   call.mockResolvedValueOnce(base);
   await expect(session().flushForExit()).resolves.toBe("draft");
   expect(saves()).toHaveLength(1);
+  expect(saves()[0]![1]).toMatchObject({ wikiBaseText: base.text, expectedDraftVersion: null });
   call.mockResolvedValueOnce(base);
 });
 

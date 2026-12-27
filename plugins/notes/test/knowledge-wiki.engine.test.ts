@@ -1,7 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { durableWait } from "./fixtures/durable-wait.js";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -14,6 +22,7 @@ import {
 import { parseFrontmatter, VaultWatcher } from "@huhu/vault";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
+import { StoredDraft } from "../src/engine/note-descriptors.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { generatedBlocks, type WikiPages } from "../src/shared/wiki.js";
 import { wikiModel, wikiReply, type WikiModelRequest } from "./fixtures/wiki-model.js";
@@ -946,6 +955,20 @@ test(
         expectedVersion: file.version,
       });
 
+      const pending = {
+        path: forgottenPage.path,
+        text: file.text + "\n草稿手记。\n",
+        baseVersion: file.version,
+        wikiBaseText: file.text,
+        expectedDraftVersion: null,
+      };
+      await f.call("notes.draft.save", pending);
+      const drafts = path.join(f.vault, ".huhu", "drafts");
+      const draft = path.join(
+        drafts,
+        readdirSync(drafts).find((name) => name.startsWith("note-"))!,
+      );
+      expect(readFileSync(draft, "utf8")).toContain(phrase);
       const saved = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
         statement: "铜湾开放是当前安排。",
         type: "fact",
@@ -967,6 +990,18 @@ test(
       );
       const retained = readFileSync(path.join(f.vault, forgottenPage.path), "utf8");
       expect(retained).toContain("人工注释保留。");
+      const raw = readFileSync(draft, "utf8");
+      expect(raw).not.toContain(phrase);
+      const parked = StoredDraft.parse(JSON.parse(raw));
+      // The unpublished page must remain inaccessible, even after its draft has been scrubbed.
+      expect(await f.invoke("notes.draft.get", { path: forgottenPage.path })).toMatchObject({
+        ok: false,
+        error: { code: "NOT_FOUND" },
+      });
+      expect(parked.text).toContain("草稿手记。");
+      expect(parked.text).not.toContain(phrase);
+      expect(parked.wikiBaseText).toBeDefined();
+      expect(parked.wikiBaseText).not.toContain(phrase);
       expect(retained).not.toContain(phrase);
       expect(readFileSync(path.join(f.vault, "Shared.md"), "utf8")).toContain(phrase);
       const zip = path.join(dir.path, "wiki-backup.zip");

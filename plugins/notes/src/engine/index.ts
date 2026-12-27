@@ -28,6 +28,7 @@ import { deniesAdmission, knowledgeIsolated } from "./knowledge/tombstones.js";
 import { KnowledgeRecall } from "./knowledge/recall.js";
 import { knowledgeJobDescriptors, registerKnowledgeJobs } from "./knowledge/jobs.js";
 import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/model-settings.js";
+import { isWikiDraftPage } from "../shared/wiki-page-path.js";
 import { registerWiki, wikiDescriptors } from "./wiki/capabilities.js";
 import { WikiReader } from "./wiki/read.js";
 
@@ -597,11 +598,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       files.assertWritable();
       const rel = writePath(c, i.path);
       const name = draftFor(c, rel);
+      const wikiDraft = sharedDraft(c) && isWikiDraftPage(rel);
+      if (i.wikiBaseText !== undefined && !wikiDraft) throw errors.invalidInput("只有知识页草稿可附带发布基线");
       const data = Buffer.from(
         JSON.stringify({
           path: rel,
           text: i.text,
           baseVersion: i.baseVersion,
+          wikiBaseText: i.wikiBaseText,
           savedAt: now().toISOString(),
           outcome: i.outcome,
           // 同一毫秒内内容也相同的两次保存仍是不同的恢复记录。
@@ -610,6 +614,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       );
       c.assertCapabilityCurrent?.();
       if (sharedDraft(c)) {
+        // A new page may occupy a path with a parked draft. Only a session
+        // holding the exact record it restored or wrote can replace that copy.
+        if (wikiDraft || i.expectedDraftVersion !== undefined)
+          checkVersion(c, i.expectedDraftVersion ?? null, readDraft(rel, name)?.version ?? null);
         const f = draftFile(name);
         mkdirSync(path.dirname(f), { recursive: true });
         writeFileSync(f, data);

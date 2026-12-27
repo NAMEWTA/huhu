@@ -17,6 +17,8 @@ export interface SessionEngine {
 
 export interface SessionDraft {
   text: string;
+  /** The original Wiki publication for resolving changes after a reopen or reconnect. */
+  wikiBaseText?: string;
   baseVersion: string;
   savedAt: string;
   outcome?: "unknown";

@@ -1060,6 +1060,36 @@ test("desktop draft capabilities preserve an unknown outcome across Engine resta
   expect(f.get(ordinaryPath)).toBe("普通正文");
 });
 
+test("Wiki 集合中单独的记忆文件可以按普通笔记连续保留草稿", async () => {
+  const f = await fixture("cli");
+  const input = { path: ".huhu/knowledge/wiki/wiki-1234567890abcdef12345678/memories/mem-12345.md", baseVersion: "v1" };
+  await f.callDesktop("notes.draft.save", { ...input, text: "初稿" });
+  await f.callDesktop("notes.draft.save", { ...input, text: "续写" });
+  expect(await f.callDesktop("notes.draft.get", { path: input.path })).toMatchObject({ text: "续写" });
+});
+
+test("Wiki 同路径另有草稿时，未采纳该稿的会话不能覆盖它", async () => {
+  const f = await fixture("cli");
+  const rel = ".huhu/knowledge/wiki/wiki-1234567890abcdef12345678/_index.md";
+  const first = { path: rel, text: "A 的草稿", baseVersion: "v1", wikiBaseText: "A 的原文", withVersion: true };
+  const created = await f.callDesktop("notes.draft.save", { ...first, expectedDraftVersion: null });
+  const { version } = z.object({ version: z.string() }).parse(created);
+  const other = { path: rel, text: "B 的草稿", baseVersion: "v2", wikiBaseText: "B 的原文" };
+  await expect(f.callDesktop("notes.draft.save", { ...other, expectedDraftVersion: null })).rejects.toThrow(
+    /VERSION_CONFLICT/,
+  );
+  expect(await f.callDesktop("notes.draft.get", { path: rel, withVersion: true })).toMatchObject({
+    text: first.text,
+    wikiBaseText: first.wikiBaseText,
+    version,
+  });
+  await f.callDesktop("notes.draft.save", { ...first, text: "A 的第二稿", expectedDraftVersion: version });
+  await expect(f.callDesktop("notes.draft.save", { ...first, expectedDraftVersion: version })).rejects.toThrow(
+    /VERSION_CONFLICT/,
+  );
+  expect(await f.callDesktop("notes.draft.get", { path: rel })).toMatchObject({ text: "A 的第二稿" });
+});
+
 test("Workbench conditional draft discard preserves a replacement written after sampling", async () => {
   const f = await fixture("cli");
   const rel = "记录身份.txt";

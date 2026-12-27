@@ -19,6 +19,11 @@ export abstract class SessionWriter extends SessionState {
     return this.wikiDraft;
   }
 
+  /** Reconnection may update the confirmed disk text while the editor still owns an older draft. */
+  get draftAncestor(): string | null {
+    return this.lateWriteConflict ? this.lateWriteConflict.ancestor : this.savedText;
+  }
+
   // ---- 保存（串行）----
   protected captureSave(): SaveSnapshot {
     return {
@@ -443,12 +448,11 @@ export abstract class SessionWriter extends SessionState {
           this.draftVersionForBuffer = version;
           return true;
         }
+        const ancestor = this.draftAncestor;
         if (this.wiki) {
-          await this.wiki.confirmDraft(this.savedText, () =>
-            this.request<NoteFile>("notes.read", { path: this.id.path }),
-          );
+          await this.wiki.confirmDraft(ancestor, () => this.request<NoteFile>("notes.read", { path: this.id.path }));
           if (!this.isBaselineCurrent(generation) || !this.hasUnsavedText()) return false;
-          if (!this.wiki.samePage(this.savedText, this.text)) throw new Error("草稿中的知识页身份有改动，请先检查差异");
+          if (!this.wiki.samePage(ancestor, this.text)) throw new Error("草稿中的知识页身份有改动，请先检查差异");
         }
         const saved = await this.request<{ version?: string }>(
           "notes.draft.save",
@@ -456,6 +460,10 @@ export abstract class SessionWriter extends SessionState {
             path: this.id.path,
             text: this.text,
             baseVersion: this.version,
+            ...(this.wiki && {
+              wikiBaseText: ancestor ?? undefined,
+              expectedDraftVersion: this.draftVersionForBuffer ?? null,
+            }),
             withVersion: true,
             ...(this.lateWriteConflict?.unknown ? { outcome: "unknown" } : {}),
           },
