@@ -13,6 +13,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -649,6 +650,35 @@ test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.
       "--json",
     ]);
     expect(JSON.parse(out).ok).toBe(true);
+  } finally {
+    await s.stop();
+  }
+});
+
+test("打包后：原生监听发现外部笔记，工作台改名后按新路径回读", async () => {
+  const s = await start();
+  try {
+    const previous = "外部写入.md";
+    const next = "原生监听 改名.md";
+    const query = "WatcherProbe" + randomUUID().replaceAll("-", "");
+    const text = "# 外部笔记\n\n" + query + "\n";
+    const health = await s.call("health.run");
+    expect(health.ok).toBe(true);
+    expect(health.data.checks).toContainEqual(expect.objectContaining({ id: "watcher", status: "ok" }));
+    const visible = async () => {
+      const result = await s.call("vault.search", { query });
+      expect(result.ok).toBe(true);
+      return result.data.hits.map((hit: { path: string }) => hit.path);
+    };
+    expect(await visible()).toEqual([]);
+    writeFileSync(path.join(s.vault, previous), text, { flag: "wx" });
+    await expect.poll(visible, { timeout: 15_000 }).toEqual([previous]);
+    const move = await s.call("notes.rename", { path: previous, newName: next });
+    expect(move).toMatchObject({ ok: true, data: { moved: { [previous]: next } } });
+    await expect.poll(visible, { timeout: 15_000 }).toEqual([next]);
+    expect(existsSync(path.join(s.vault, previous))).toBe(false);
+    expect(readFileSync(path.join(s.vault, next), "utf8")).toBe(text);
+    expect(await s.call("notes.read", { path: next })).toMatchObject({ ok: true, data: { text } });
   } finally {
     await s.stop();
   }

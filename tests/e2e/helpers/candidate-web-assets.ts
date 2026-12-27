@@ -31,6 +31,7 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
     XDG_STATE_HOME: path.join(root, "state"),
     XDG_CACHE_HOME: path.join(root, "cache"),
     HUHU_WEB_ASSETS_DIR: assets,
+    HUHU_BUNDLED_SKILLS_DIR: path.join(resources, "skills"),
   };
   let utility: JSHandle<UtilityState> | undefined;
   let childExited = false;
@@ -92,6 +93,21 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
     expect(pid).not.toBe(desktopEngine.pid);
     expect(vaultId).not.toBe(desktopEngine.vaultId);
     expect(await readlink(`/proc/${pid}/exe`)).toBe(desktopEngine.executablePath);
+
+    // The utility runs without the source workspace or a development module path.
+    const guide = path.join("huhu-guide", "SKILL.md");
+    const shipped = await readFile(path.join(env.HUHU_BUNDLED_SKILLS_DIR, guide));
+    expect(shipped.length).toBeGreaterThan(0);
+    await expect
+      .poll(
+        async () =>
+          readFile(path.join(vault, ".agents", "skills", guide)).then(
+            (bytes) => bytes.equals(shipped),
+            () => false,
+          ),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
 
     const origin = await utility.evaluate(async ({ ready }) => {
       if (!ready) throw new Error("隔离 Engine 未就绪");
