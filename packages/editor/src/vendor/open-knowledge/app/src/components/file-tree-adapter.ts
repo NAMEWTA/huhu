@@ -307,7 +307,7 @@ export function createTreePlaceholder(
     }
 
     const directory = `${parent}New Folder${suffix}/`;
-    if (!existing.has(directory)) {
+    if (!existing.has(directory) && !existing.has(directory.slice(0, -1))) {
       return { addPath: directory, renamePath: directory };
     }
   }

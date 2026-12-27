@@ -263,6 +263,10 @@ describe('file-tree-adapter', () => {
       addPath: 'docs/Untitled 2.md',
       renamePath: 'docs/Untitled 2.md',
     });
+    expect(createTreePlaceholder('folder', 'root', ['root/New Folder', 'root/New Folder 2/'])).toEqual({
+      addPath: 'root/New Folder 3/',
+      renamePath: 'root/New Folder 3/',
+    });
     expect(createTreePlaceholder('folder', '', ['New Folder/'])).toEqual({
       addPath: 'New Folder 2/',
       renamePath: 'New Folder 2/',

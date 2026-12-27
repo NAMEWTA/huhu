@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { StrictMode } from 'react';
 import ts from 'typescript';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import type { ApplyAgentConnectionsResult } from '@/lib/agent-connections';
 import type { ConfigureConnectionDialog } from '../settings/AgentConnectionDialogs';
 import {
@@ -93,9 +94,11 @@ function fixture({
   }
   const component = render(
     <StrictMode>
-      <ExternalHandoffGateProvider applyConnections={apply} loadConfigureDialog={load}>
-        <Driver />
-      </ExternalHandoffGateProvider>
+      <TooltipProvider>
+        <ExternalHandoffGateProvider applyConnections={apply} loadConfigureDialog={load}>
+          <Driver />
+        </ExternalHandoffGateProvider>
+      </TooltipProvider>
     </StrictMode>,
   );
   const trigger = screen.getByRole('button', { name: 'Open agent' });

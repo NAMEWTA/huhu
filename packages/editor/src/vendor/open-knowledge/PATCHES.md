@@ -68,7 +68,7 @@
 - P-S5-05 `app/src/components/ui/alert-dialog.tsx`、`app/src/components/ui/dialog.tsx`、`app/src/components/ui/dropdown-menu.tsx`、`app/src/components/ui/popover.tsx`、`app/src/components/ui/select.tsx`、`app/src/components/ui/tooltip.tsx`、`app/src/lib/ok-portal.ts`（新增）：文件树在原生抽屉内使用自己的 `DropdownMenuContainer`，主菜单及子菜单留在可交互区域。其余 Radix Portal 默认挂到 `#ok-portal-root.ok-root`（design §12“所有 OK 渲染的根与 portal 容器都挂 .ok-root”）；否则 body 上的浮层没有作用域化的 Tailwind 工具类，菜单宽度为 0。
   - B09 窄屏文件树位于原生对话框内时，由宿主通过 DropdownMenuContainer 传入本树的 .ok-root，避免主菜单和子菜单挂在浏览器已禁用的框外。普通树和其他编辑器继续使用公共浮层容器。
 
-- P-S5-06 `app/src/components/FileTree.tsx`：树空白处打开根目录操作，使用已有内联创建及模板流程。文件和目录共享同一个受限原因，并保护多选、输入法组字及拖放目标。普通非 Markdown 文件经宿主复制能力创建副本。
+- P-S5-06 `app/src/components/FileTree.tsx`：树空白处打开根目录操作，使用已有内联创建及模板流程。文件和目录共享同一个受限原因，并保护多选、输入法组字及拖放目标。普通非 Markdown 文件经宿主复制能力创建副本。菜单、快捷键与外部菜单命令的删除只交给宿主确认，移除树内永久删除、移入废纸篓与事后清理。宿主仅提供保留原文的模板导入。目录命名时拒绝外部文件拖入和复制，失焦不写入。
 - P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、符号链接、链接失效和祖先链接循环标记。文件树在显示隐藏文件时保留宿主授权的根 `.agents/skills/` 技能包内的受控文件和目录，排除链接和嵌套点路径，沿用其他项目技能及 `.ok` 的显示规则。
 - P-S5-08 `app/src/components/file-tree-operations.ts`：复制普通文件后用原资产条目更新树。
 - P-S5-09 `app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：由共享图标表生成树的 sprite、扩展名类别和文件夹图形，保留 OK 的扩展名角标。受限标识使用本地锁图形。
@@ -444,7 +444,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/editor/SelectionAnnouncer.test.ts`：固定上游测试原样迁入。
 - `app/src/components/extension-picker-utils.test.ts`：固定上游测试原样迁入。
 - `app/src/components/file-entry-icon.test.tsx`：固定上游测试原样迁入。
-- `app/src/components/file-tree-adapter.test.ts`：固定上游测试原样迁入。
+- `app/src/components/file-tree-adapter.test.ts`：补无扩展名文件和同名目录同时占位时选择下一个候选目录名。
 - `app/src/components/file-tree-density.test.ts`：固定上游测试原样迁入。
 - `app/src/components/file-tree-listing-transport.test.ts`：固定上游测试原样迁入。
 - `app/src/components/file-tree-operations.test.ts`：固定上游测试原样迁入。
@@ -627,7 +627,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/PropertyDisplayRow.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/components/ReadonlyPropertyPanel.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/components/file-tree-problem-indicators.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
-- `app/src/components/file-tree-refresh.dom.test.tsx`：基于固定上游 `44a2e0a`，增加 B10 选中附件的回车重开与输入隔离用例。覆盖真实有焦点树行、重复按键不重复打开、修饰键、输入法、多选及非该行输入。
+- `app/src/components/file-tree-refresh.dom.test.tsx`：基于固定上游 `44a2e0a`，增加 B10 选中附件的回车重开与输入隔离用例。覆盖真实有焦点树行、重复按键不重复打开、修饰键、输入法、多选及非该行输入。另测新建目录仅挂临时行且卸载不写入、删除命令只交给当前宿主。
 - `app/src/editor/components/ExcalidrawEmbed.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/editor/editor-cache-visible-scroll-container.test.ts`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/editor/extensions/JsxComponentView.mirror.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
@@ -690,7 +690,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## 文件树标签筛选
 
-- `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。
+- `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。新建目录的候选名同时避开文件和目录。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。
 
 ## 工作台操作与属性编辑
 
@@ -700,7 +700,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
 - `app/src/components/PropertyWidgets.tsx` 日期选择器从当月开始，支持手动输入、相对日期及返回原值。打开面板不写入。
 - `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。
-- P-S5-17 `app/src/components/FileTree.tsx`、`app/src/components/NewItemDialog.tsx`。文件树新建笔记与从模板新建均先确认名称，使用宿主提供的日期前缀，光标停在前缀末尾。仅新建文件夹沿用树内就地命名。
+- P-S5-17 `app/src/components/FileTree.tsx`、`app/src/components/NewItemDialog.tsx`。文件树新建笔记与从模板新建均先确认名称，使用宿主提供的日期前缀，光标停在前缀末尾。新建目录在 Pierre 的临时行就地命名，仅对确认后的最终路径请求创建。默认名可用 Enter 确认。取消、卸载和失败均不发送删除请求。
 - P-S5-18 `app/src/components/file-tree-icon-sprite.ts`、`app/src/env.d.ts`。编辑器与工作台统一使用 lucide-react 1.70.0。该版本的图标子路径只声明默认导出，补充三个图标的 `__iconData` 类型，读取 `__iconData.node` 生成链接、Agent 和受限标识，保留原有符号 ID 与样式。
 
 - B11 `app/src/editor/extensions/wiki-link.doc-activation.test.ts`：紧凑任务链接走当前授权条目的真实节点状态和激活见证，完整编辑器保持原解析。
@@ -821,7 +821,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/settings/agent-connection-dialog-model.ts`：原连接视图构造、行配对和精确保存 intent 的纯模型移出 UI；保留原文件已有导出，原模型逻辑不变。
 - `app/src/components/settings/AgentConnectionDialogs.tsx`：原配置与移除对话框、保存校验、共享安装冲突和焦点行为保留，只改纯模型 import/export。
 - `app/src/components/handoff/ExternalHandoffGate.tsx`：初始文件树不静态载入配置 UI；只有真实用户 handoff 读取且确认未连接的 setup 状态才触发模块。加载中可取消，失败显式重试，过期请求不能重开，已知未连接不因加载失败/延迟变成 readiness bypass；复用原 OK 作用域 portal 和现有双语标签。
-- `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。
+- `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。与宿主一致，用 TooltipProvider 包含真实配置界面。
 
 ## 工作台 A23：性能夹具的类型不变量
 
