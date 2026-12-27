@@ -13,9 +13,9 @@ import {
   type KnowledgeRef,
 } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
-import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@huhu/vault";
+import { parseFrontmatter, patchFrontmatter, type OpStep } from "@huhu/vault";
 import { z } from "zod";
-import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
+import { replaceGenerated } from "../../shared/wiki-generated.js";
 import { assertUnlinkedPath } from "../vault-path.js";
 import { archivedPages, wikiPage, wikiPageSteps, PREFIX as WIKI } from "../wiki/store.js";
 import { knowledgeAccessResourceStep } from "./access.js";
@@ -309,15 +309,14 @@ export class KnowledgeForget {
       const file = this.api.vault.files.read(page.path);
       if (!file) continue;
       const text = file.bytes.toString("utf8");
-      const blocks = generatedBlocks(text);
-      if (!blocks) continue;
       const generated = "本页源证据已撤回，等待重新编译。";
-      const body = blocks.before + GeneratedStart + "\n" + generated + "\n" + GeneratedEnd + blocks.after;
+      const clean = replaceGenerated(text, generated);
+      if (!clean) continue;
       const original = parseFrontmatter(text).data.wiki;
       const metadata = original && typeof original === "object" ? original : {};
       const title = containsFingerprint(page.title, content) ? "待重新编译" : page.title;
       const revision = "r-redacted-" + deletionEpoch;
-      const retained = patchFrontmatter(replaceBody(text, body), {
+      const retained = patchFrontmatter(clean, {
         title,
         wiki: { ...metadata, sourceRefs: [], claimIds: [], rootEvidenceIds: [] },
       });
@@ -413,24 +412,17 @@ export class KnowledgeForget {
       }
       const parsed = z.looseObject({ path: KnowledgeVaultPath, text: z.string() }).safeParse(content);
       if (!parsed.success || !affectedPaths.has(parsed.data.path)) continue;
-      const block = pages.some((page) => page.path === parsed.data.path) && generatedBlocks(parsed.data.text);
-      if (!block) {
+      const notice = "本页等待重新编译。";
+      const safe = pages.some((page) => page.path === parsed.data.path) && replaceGenerated(parsed.data.text, notice);
+      if (!safe) {
         // The editor saves ordinary drafts outside the publication manifest.
         // Bind cleanup to the inspected bytes so a replacement is never deleted.
         pendingDrafts.push({ path: rel, hash: file.sha256 });
         if (view.has(rel)) removes.add(rel);
       } else {
-        // A restored draft also carries the publication used for three-way
-        // comparison. Retract the generated passage from both copies in this write.
-        const scrub = (text: string, parts: NonNullable<ReturnType<typeof generatedBlocks>>) =>
-          replaceBody(text, parts.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + parts.after);
-        const safe = scrub(parsed.data.text, block);
+        // Retract the generated passage from the draft and its merge base in the same write.
         const base = parsed.data.wikiBaseText;
-        let wikiBaseText: string | undefined;
-        if (typeof base === "string") {
-          const original = generatedBlocks(base);
-          if (original) wikiBaseText = scrub(base, original);
-        }
+        const wikiBaseText = typeof base === "string" ? replaceGenerated(base, notice) : undefined;
         writes.push({
           action: "write",
           path: rel,

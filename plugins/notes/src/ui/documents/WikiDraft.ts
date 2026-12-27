@@ -1,6 +1,7 @@
 import { managedKnowledgePropertyKeys, WikiFrontmatterSchema } from "@huhu/contracts";
-import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
-import { parseFrontmatter, patchFrontmatter, replaceBody } from "@huhu/vault/frontmatter";
+import { generatedBlocks } from "../../shared/wiki.js";
+import { replaceGenerated } from "../../shared/wiki-generated.js";
+import { parseFrontmatter, patchFrontmatter } from "@huhu/vault/frontmatter";
 
 function properties(text: string | null) {
   if (!text) return;
@@ -77,9 +78,6 @@ export class WikiDraft {
       original.generated === fresh.generated
     )
       return patched;
-    return replaceBody(
-      patched,
-      authored.before + GeneratedStart + "\n" + fresh.generated + "\n" + GeneratedEnd + authored.after,
-    );
+    return replaceGenerated(patched, fresh.generated, authored) ?? patched;
   }
 }
