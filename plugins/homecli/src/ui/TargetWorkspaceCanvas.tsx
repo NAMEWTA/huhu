@@ -349,11 +349,12 @@ export function TargetWorkspaceCanvas({
     }
   }, [requestedSession, editable, view.layout]);
 
-  function place(id: string, generation?: string) {
+  function place(id: string, generation?: string, baseVersion = view.version) {
     return engine.call<WorkspaceView>(
       "homecli.layout.place",
       {
-        ...versioned,
+        ...scope,
+        baseVersion,
         sessionId: id,
         generation: generation ?? terminals[id]?.generation,
         controlId: controls[id]?.id,
@@ -437,7 +438,8 @@ export function TargetWorkspaceCanvas({
         setTerminals((items) => ({ ...items, [id]: { ...terminal, connection: result.live ? "live" : "ended" } }));
         focusTerminal(result.workspace, id);
         if (!sessionPlacement(result.workspace.layout, id)) {
-          if (result.live) focusTerminal(await place(id, terminal.generation), id);
+          // 补入原终端以本次回读为准。原启动请求的版本和标识保持不变。
+          if (result.live) focusTerminal(await place(id, terminal.generation, result.workspace.version), id);
           else setNotice("原终端已退出。");
         }
       } catch (error) {

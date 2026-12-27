@@ -4,7 +4,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { WorkspaceView } from "../src/shared/workspace-layout.js";
-import { TargetWorkspaceCanvas } from "../src/ui/TargetWorkspaceCanvas.js";
+import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "../src/ui/TargetWorkspaceCanvas.js";
 import { rememberSpaceFocus } from "../src/ui/space-navigation.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -46,7 +46,9 @@ const onView = vi.fn();
 const noop = () => {};
 let root: ReturnType<typeof createRoot>;
 let outer: HTMLDivElement;
-const render = (options: { connected?: boolean; writable?: boolean; busy?: boolean } = {}) =>
+const render = (
+  options: { connected?: boolean; writable?: boolean; busy?: boolean; recoveries?: TargetLaunchRequest[] } = {},
+) =>
   act(async () => {
     root.render(
       <TargetWorkspaceCanvas
@@ -63,7 +65,7 @@ const render = (options: { connected?: boolean; writable?: boolean; busy?: boole
         rootDirectory="/fixture"
         clearRequestedLaunch={noop}
         launchButton={{ current: null }}
-        recoveries={[]}
+        recoveries={options.recoveries ?? []}
         onRecovery={noop}
         connected={options.connected ?? true}
         onLaunchReadiness={noop}
@@ -216,7 +218,12 @@ function pendingGrip() {
   canvas.hasPointerCapture = () => false;
   const pointer = (type: string, clientX: number, pointerId = 7) =>
     act(() => {
-      const event = new MouseEvent(type, { bubbles: true, clientX, cancelable: true, detail: type === "click" ? 1 : 0 });
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        clientX,
+        cancelable: true,
+        detail: type === "click" ? 1 : 0,
+      });
       button.dispatchEvent(Object.assign(event, { isPrimary: true, pointerId }));
     });
   return { button, pointer, release, transferred };
@@ -284,4 +291,53 @@ test("丢失捕获后即使旧点击未到达也允许键盘激活", async () =>
   await pointer("click", 9);
   expect(handle().getAttribute("aria-label")).toBe("移动分栏");
   expectNoWrite();
+});
+
+test("核对启动时保持原始意图，补入工作区使用刚读回的布局版本与进程代次", async () => {
+  const request: TargetLaunchRequest = {
+    spaceId: view.spaceId,
+    spaceRevision: 7,
+    baseVersion: 3,
+    id: "recovered-session",
+    provider: "shell",
+    target: { kind: "tab" },
+    options: {},
+  };
+  const observed = { ...view, version: 6 };
+  const placed = {
+    ...view,
+    version: 7,
+    layout: {
+      tabs: [
+        ...view.layout.tabs,
+        { id: "placed", pane: { kind: "leaf", id: "recovered-leaf", sessionId: request.id } },
+      ],
+    },
+  };
+  engine.call.mockImplementation(async (name: string) => {
+    if (name === "homecli.layout.terminals") return { ready: true, terminals: [] };
+    if (name === "homecli.workspaces.launch")
+      return {
+        terminal: { id: request.id, address: "box/t3" },
+        receipt: { checkoutRoot: "/fixture", processGeneration: "gen-3" },
+        workspace: observed,
+        live: true,
+      };
+    if (name === "homecli.layout.place") return placed;
+    throw new Error(name);
+  });
+  await render({ recoveries: [request] });
+  await click(outer.querySelector<HTMLButtonElement>('[data-testid="workspace-launch-recovery"] button')!);
+  const calls = (name: string) => engine.call.mock.calls.filter(([cmd]) => cmd === name).map(([, input]) => input);
+  expect(calls("homecli.workspaces.launch")).toEqual([{ ...request, baseVersion: 3 }]);
+  expect(calls("homecli.layout.place")).toEqual([
+    expect.objectContaining({
+      spaceId: view.spaceId,
+      spaceRevision: 7,
+      sessionId: request.id,
+      generation: "gen-3",
+      baseVersion: 6,
+    }),
+  ]);
+  expect(onView).toHaveBeenLastCalledWith(placed);
 });
