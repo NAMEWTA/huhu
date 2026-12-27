@@ -363,6 +363,21 @@ test("手动打开文档详情时，首次挂载和再次显示都聚焦关闭�
   expect(document.activeElement).toBe(view.trigger);
 });
 
+test("手动打开文档详情后继续编辑，迟到的面板保留正文焦点和选区", async () => {
+  const view = mountInspector();
+  view.trigger.focus();
+  fireEvent.click(view.trigger);
+  expect(view.queryByTestId("note-inspector")).toBeNull();
+  const editor = view.editor as HTMLTextAreaElement;
+  editor.focus();
+  fireEvent.change(editor, { target: { value: "继续编辑" } });
+  editor.setSelectionRange(1, 3);
+  await view.load();
+  expect(view.getByTestId("note-inspector").hidden).toBe(false);
+  expect(document.activeElement).toBe(editor);
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([1, 3]);
+});
+
 test("加载中取消文档详情，迟到的结果不挂载面板也不抢回焦点", async () => {
   const view = mountInspector();
   fireEvent.click(view.trigger);

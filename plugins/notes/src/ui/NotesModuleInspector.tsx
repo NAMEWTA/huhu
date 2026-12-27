@@ -19,21 +19,23 @@ export function useNotesInspector(inspectorIntent: ReturnType<typeof useNotesFea
   const [visitedInspector, setVisitedInspector] = useState(false);
   const inspectorId = useId();
   const inspectorTrigger = useRef<HTMLButtonElement | null>(null);
-  const focusOnOpen = useRef(false);
+  const focusOnOpen = useRef<Element | null>(null);
   const setInspector = (open: boolean, trigger?: HTMLButtonElement) => {
+    const origin = trigger?.ownerDocument.activeElement ?? null;
     inspectorIntent.run(open ? inspectorViewAssets : null, () => {
       if (open) setVisitedInspector(true);
       if (trigger) inspectorTrigger.current = trigger;
-      focusOnOpen.current = !!trigger;
+      focusOnOpen.current = origin;
       commitInspector(open);
     });
   };
   // 冷加载完成时面板还未挂载。只在手动打开的那次提交移交焦点。
   useLayoutEffect(() => {
     if (!inspector || !focusOnOpen.current) return;
-    focusOnOpen.current = false;
+    const origin = focusOnOpen.current;
+    focusOnOpen.current = null;
     const trigger = inspectorTrigger.current;
-    if (!trigger?.isConnected) return;
+    if (!trigger?.isConnected || trigger.ownerDocument.activeElement !== origin) return;
     const close = trigger.ownerDocument
       .getElementById(inspectorId)
       ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]');
