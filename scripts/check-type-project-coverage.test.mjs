@@ -1,10 +1,29 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import { expectedTypeProjects, verifyTypeCoverage, verifyTypeProject } from "./check-type-project-coverage.mjs";
+import { repositoryFiles } from "./repository-files.mjs";
+
+test("large Git inventories preserve every indexed path and only include untracked sources on request", (t) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "huhu-inventory-"));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (args, input) => execFileSync("git", args, { cwd, input, encoding: "utf8" });
+  git(["init", "-q"]);
+  const blob = git(["hash-object", "-w", "--stdin"], "").trim();
+  const paths = Array.from({ length: 10000 }, (_, i) => `apps/${"a".repeat(98)}/${String(i).padStart(4, "0")}.ts`);
+  paths.push("plugins/最后 一项.tsx");
+  assert.ok(Buffer.byteLength(paths.join("\0")) > 1024 * 1024);
+  git(["update-index", "-z", "--index-info"], paths.map((name) => `100644 ${blob}\t${name}\0`).join(""));
+  fs.writeFileSync(path.join(cwd, ".git", "info", "exclude"), "generated.css\n");
+  fs.writeFileSync(path.join(cwd, "generated.css"), "");
+  fs.writeFileSync(path.join(cwd, "draft.css"), "");
+  assert.deepEqual(repositoryFiles(cwd), paths);
+  assert.deepEqual(repositoryFiles(cwd, { includeUntracked: true }).sort(), [...paths, "draft.css"].sort());
+});
 
 function fixture(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "huhu-type-coverage-"));

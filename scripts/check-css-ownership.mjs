@@ -2,23 +2,21 @@
 // 归属检查（DSC-06）：各插件 / 外壳 / 编辑器的 CSS 里定义的类，只能被它自己的包使用；被多个包使用的类必须在共享样式（packages/ui）里。
 // 历史遗留登记在 scripts/css-ownership-exceptions.json。packages/ui/src/styles 下不能再有 shared.css。
 import fs from "node:fs";
-import { execSync } from "node:child_process";
+import { repositoryFiles } from "./repository-files.mjs";
 import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
 
-const files = execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
-  .split("\n")
-  .filter(
-    (f) =>
-      f &&
-      fs.existsSync(f) &&
-      !f.startsWith(".agents/") &&
-      !f.startsWith("temp/") &&
-      !f.includes("node_modules") &&
-      !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
-      f !== "packages/editor/src/ok/ok-globals.css",
-  );
+const files = repositoryFiles(process.cwd(), { includeUntracked: true }).filter(
+  (f) =>
+    f &&
+    fs.existsSync(f) &&
+    !f.startsWith(".agents/") &&
+    !f.startsWith("temp/") &&
+    !f.includes("node_modules") &&
+    !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
+    f !== "packages/editor/src/ok/ok-globals.css",
+);
 const errors = [];
 if (files.includes("packages/ui/src/styles/shared.css"))
   errors.push("packages/ui/src/styles/shared.css 不应存在：共享样式按组件拆在 components/ 下");

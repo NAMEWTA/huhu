@@ -1,11 +1,12 @@
 // The vendor declaration build remains the first phase. In the second phase
 // these genuine compiler runs precede, never replace, the original serial
 // package typechecks (including their tests and the independent server).
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expectedTypeProjects, verifyTypeCoverage } from "./check-type-project-coverage.mjs";
+import { repositoryFiles } from "./repository-files.mjs";
 
 const require = createRequire(import.meta.url);
 const tsc = require.resolve("typescript/lib/tsc.js");
@@ -44,7 +45,7 @@ export function runSupplemental(root, projects, run = compileProject) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const root = process.cwd();
-  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  const tracked = repositoryFiles(root);
   const membership = verifyTypeCoverage(root, tracked, { requireWorkspaceInventory: true });
   if (!membership.passed) {
     console.error(

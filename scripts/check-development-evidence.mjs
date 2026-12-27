@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { checkEvidence } from "../.agents/skills/dev-verify/scripts/check-evidence.mjs";
+import { repositoryFiles } from "./repository-files.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0");
+const files = repositoryFiles(root);
 const changePath = /^(\.agents\/skills-hub\/dev\/(?:changes|archive\/changes\/(?:implemented|rejected))\/[^/]+)\/(.+)$/;
 const capture = /\.(?:png|jpe?g|webp|webm|mp4|har|log|out|jsonl|zip|tgz|gz|exe|bundle)$/i;
 const changes = new Set();

@@ -5,7 +5,7 @@
 //     不符合的历史类名登记在 scripts/css-class-exceptions.json（每项写明原因），新增的不符合类名会让检查失败。
 import { builtinPluginMeta } from "../packages/contracts/src/builtin-plugin-meta.ts";
 import fs from "node:fs";
-import { execSync } from "node:child_process";
+import { repositoryFiles } from "./repository-files.mjs";
 import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
@@ -30,18 +30,16 @@ function checkCssClasses() {
   const allowed = new Set(Object.values(exceptions.classes).flat());
   const unused = new Set(allowed);
 
-  const files = execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
-    .split("\n")
-    .filter(
-      (f) =>
-        f &&
-        fs.existsSync(f) &&
-        !f.startsWith(".agents/") &&
-        !f.startsWith("temp/") &&
-        !f.includes("node_modules") &&
-        !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
-        f !== "packages/editor/src/ok/ok-globals.css",
-    );
+  const files = repositoryFiles(process.cwd(), { includeUntracked: true }).filter(
+    (f) =>
+      f &&
+      fs.existsSync(f) &&
+      !f.startsWith(".agents/") &&
+      !f.startsWith("temp/") &&
+      !f.includes("node_modules") &&
+      !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
+      f !== "packages/editor/src/ok/ok-globals.css",
+  );
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.includes("generated"));
   const tsFiles = files.filter(
     (f) =>

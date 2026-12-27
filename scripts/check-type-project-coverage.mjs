@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { verifyWorkspaceTypeRoots } from "./check-workspace-type-roots.mjs";
+import { repositoryFiles } from "./repository-files.mjs";
 
 const source = /\.[cm]?[jt]sx?$/u;
 const typed = /\.[cm]?tsx?$/u;
@@ -101,9 +101,7 @@ export function verifyTypeCoverage(root, files, options = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const root = process.cwd();
-  const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
-    .split("\u0000")
-    .filter(Boolean);
+  const files = repositoryFiles(root);
   const result = verifyTypeCoverage(root, files, { requireWorkspaceInventory: true });
   console.log(JSON.stringify(result, null, 2));
   if (!result.passed) process.exitCode = 1;
