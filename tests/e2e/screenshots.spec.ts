@@ -5,7 +5,7 @@ import path from "node:path";
 import { newVaultId } from "../../packages/contracts/src/ids.js";
 import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault.js";
 import { electronEnvironment, openScreenshotApp, rmTree, root, testEnv, withPluginChoices } from "./helpers/launch.js";
-import { treeItem } from "./helpers/tree.js";
+import { openNoteProperties, treeItem } from "./helpers/tree.js";
 import { call } from "./knowledge/session-slow-bridge.js";
 
 // 仅向本轮待审目录采集 Electron 内容区。公开前逐张核对，禁止直接输出到文档目录。
@@ -204,6 +204,34 @@ test("公开示例 1440×900：导航、能力网关与知识库", async () => {
     await capture(page, wide, "MCP工具目录");
     await navigate(page, "notes");
     await capture(page, wide, "工作台示例");
+
+    const trigger = page.getByTestId("notes-section-tags");
+    await trigger.click();
+    const picker = page.getByRole("dialog", { name: "标签筛选", exact: true });
+    await picker.getByRole("button", { name: "周末", exact: true }).click();
+    await expect(picker).toBeHidden();
+    await expect(trigger).toHaveAccessibleName("标签列表 · 周末");
+    await expect(treeItem(page, filename)).toBeVisible();
+    await expect(treeItem(page, "阅读摘录.md")).toHaveCount(0);
+    await capture(page, wide, "标签筛选");
+    await page.getByRole("button", { name: "清除标签", exact: true }).click();
+    await expect(treeItem(page, "阅读摘录.md")).toBeVisible();
+
+    const contact = "联络簿.md";
+    const text = "---\n生日: 1990-05-01\n---\n\n春季联络记录。\n";
+    await call(page, "notes.create", { name: contact.slice(0, -3) });
+    const { version } = await call<{ version: string }>(page, "notes.read", { path: contact });
+    await call(page, "notes.save", { path: contact, text, expectedVersion: version });
+    await treeItem(page, contact).click();
+    const properties = await openNoteProperties(page);
+    await properties.getByRole("button", { name: "打开 生日 的日期选择器" }).click();
+    const calendar = page.locator(".editor-property-date");
+    await expect(calendar.locator('[data-today="true"]')).toBeInViewport();
+    await expect(calendar.getByRole("button", { name: "已选", exact: true })).toBeVisible();
+    await capture(page, wide, "日期属性");
+    await page.keyboard.press("Escape");
+    await expect(calendar).toHaveCount(0);
+    expect((await call<{ text: string }>(page, "notes.read", { path: contact })).text).toBe(text);
   });
 });
 
