@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-27 13:29 历史授权、附件重试和解包字节
+
+整合线 1558a7300 已包含[登记的 354 个分支头](source/delivery-branches-20261226.tsv)，327 个直接为第二亲，27 个经后代。13:25 只读回查 100 个分支和 23 个标签未变化，main 和 origin/main 仍是 e39ebed98。未推送、升版、运行 Actions 或删分支。保留 stash 与其他 12 月 27 日规划目录。
+
+[权限变化、源码和多选 6/6](source/windows-journeys-e1d56f28f.json)，[解包进度两轮逐字节核对](source/windows-unpack-1558a7300.json)。[PDF 首败](source/windows-journeys-1558a7300.json)后换用 D 盘临时目录，原断言[复跑 6/6](source/windows-journeys-reading-1558a7300.json)，原因未定。继续核对 A16 选择器、A19 和 B 验收矩阵。保留 A01、A12、A14、A18 的可比性及未达预算问题，未开始整批终验、两轮主线、知识或发行。
+
 ## 2026-12-27 12:48 树返回、历史分页与受阻回执
 
 整合线 fa82b337f 已包含[登记的 340 个分支头](source/delivery-branches-20261226.tsv)，313 个直接为第二亲，27 个经后代。12:43 回读 100 个远端分支、23 个标签均未变化，两端 main 仍是 e39ebed98。保留 stash 和主检出中新出现的其他 2026-12-27 规划目录，未暂存这些目录。没有推送、Actions、升版或回收分支。

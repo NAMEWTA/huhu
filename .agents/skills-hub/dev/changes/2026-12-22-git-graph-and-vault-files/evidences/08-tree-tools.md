@@ -40,3 +40,7 @@
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [星标与模板回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)在 93e78b192 构建打开 P7 采集开关，2/2。[资源树回归](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)含标签浮层、键盘触控、折叠定位和逐层列举。日记、档案和普通导入单独回读。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[真实拖入、档案标签、日记](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)与[普通导入、同名不覆盖](../../2026-12-22-workbench-delivery-program/source/windows-journeys-3aca0383a.json)补足现有星标和模板证据。窄屏滑动两次缺少 scrollend，[触点诊断](../../2026-12-22-workbench-delivery-program/source/windows-pan-4c5c5cf2e.json)显示已达边界，仅等 touchend 和两帧仍未触发后续点击。5a6577e6b 按实际溢出逐帧移动，保留原滚动结束和点击断言，[5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)。

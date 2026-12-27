@@ -1,0 +1,24 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c147-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "1558a73006acde77dfa2fd641867b2f98e4a8819",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/workflows/package-byte-progress.spec.ts tests/e2e/knowledge/journey.spec.ts tests/e2e/knowledge/notes-ux.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c147-format",
+      "sha256": "12f50d2393d3681e3ed1c6e071c490fd4321f7fac8b567a2844df41636fc7070",
+      "commit": "1558a73006acde77dfa2fd641867b2f98e4a8819",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/workflows/package-byte-progress.spec.ts tests/e2e/knowledge/journey.spec.ts tests/e2e/knowledge/notes-ux.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

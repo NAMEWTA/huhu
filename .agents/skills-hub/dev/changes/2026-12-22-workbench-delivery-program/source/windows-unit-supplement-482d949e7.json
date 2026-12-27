@@ -1,0 +1,40 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v144-terminal",
+      "sha256": "4bee5f5d27d3e7f322a4d0e7dd2944ab44c7ac398d3ad86e14b08ee9a241cc09",
+      "file": "packages/ui/test/terminal-view.test.tsx",
+      "commit": "482d949e77ab9f734b6458404fd2431a59659451",
+      "blob": "54846e3b44533ca124806b83a4e3fd357602e37d",
+      "selection": "observer badge",
+      "counts": {
+        "passed": 1,
+        "skipped": 12
+      }
+    },
+    {
+      "label": "v144-clock",
+      "sha256": "68d482210b0de20961535ed5a75bcecf69f8f9b595513ef5cee0e91231a96a50",
+      "file": "plugins/mail/test/mail-day-window.test.tsx",
+      "commit": "482d949e77ab9f734b6458404fd2431a59659451",
+      "blob": "271e689c8474efa351b5a6869a81a51f1b5c53c6",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v144-chart",
+      "sha256": "2558c2452ffa848c48aa2cb442792ac9ea72b75280303d93c6b592bd6b12426b",
+      "file": "plugins/ledger/test/ledger-chart.test.tsx",
+      "commit": "482d949e77ab9f734b6458404fd2431a59659451",
+      "blob": "2eb47efa32fecd4ef6268ed8372feeef9dd42be5",
+      "counts": {
+        "passed": 1
+      }
+    }
+  ],
+  "gates": []
+}

@@ -1,0 +1,90 @@
+{
+  "commit": "e1d56f28f36879c912ed9b4a5bb8780eff9a211b",
+  "build": "482d949e77ab9f734b6458404fd2431a59659451",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w146-web",
+      "stats": {
+        "startTime": "2026-12-27T05:24:29.653Z",
+        "duration": 31829.850000000002,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "6a4226f721f56200587d8da01d902a1e18e520a8324a1c6cceb90ac4acdb1293",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/timeline-authority.spec.ts",
+          "specBlob": "382d341624e183e25111c692023c7ae73af224b5",
+          "line": 64,
+          "name": "B05 桌面比较中停用版本插件保留新输入，重新选择后切换文档不接收迟到正文",
+          "result": "passed",
+          "ms": 6857,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/timeline-authority.spec.ts",
+          "specBlob": "382d341624e183e25111c692023c7ae73af224b5",
+          "line": 143,
+          "name": "B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文且当前文件仍可读",
+          "result": "passed",
+          "ms": 23993,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w146-tree",
+      "stats": {
+        "startTime": "2026-12-27T05:25:03.149Z",
+        "duration": 32959.597,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "f7c13ebc8a1132783985aa62196d2a603706d944a4d442dc60c8452605cc123e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "b59af0665c57f13e521ae2d10015439ebda18218",
+          "line": 429,
+          "name": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+          "result": "passed",
+          "ms": 10726,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "b59af0665c57f13e521ae2d10015439ebda18218",
+          "line": 941,
+          "name": "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位",
+          "result": "passed",
+          "ms": 5011,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "b59af0665c57f13e521ae2d10015439ebda18218",
+          "line": 1042,
+          "name": "B09 配对诊断：已稳定可命中的真实中段控制键点击与五项路径复制",
+          "result": "passed",
+          "ms": 9068,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/tree-selection-scope.spec.ts",
+          "specBlob": "cd993b2586412025e88d99d1260c6f8e0b104db7",
+          "line": 34,
+          "name": "B09 触控复制、标签单项与树多选删除取消和确认的作用范围独立",
+          "result": "passed",
+          "ms": 6661,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

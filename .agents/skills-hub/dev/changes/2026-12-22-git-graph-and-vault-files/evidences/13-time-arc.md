@@ -100,3 +100,7 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [只读和失权反例 8 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-reminder-93e78b192.json)后 d335f3990 禁止旧草稿在失权时送出，[40+27 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)通过。[时区重发反例 2 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f5984a5e6.json)后，18019b33a 跨重开保留原时区及业务键，[提醒 43 与自动化 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)通过。[核对被拒再现 2 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-ea1aabcba.json)后，c56865b84 区分首次明确拒绝与已受理但核对受阻，阻塞时不换键重发。[提醒 47 和自动化 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)通过。真实两端复验单列。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+在 d335f3990、18019b33a、c56865b84 三次修复后，[两端真实入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json) 4/4，结合先前只读、时区切换、核对受阻的反例和复验，确认首末分钟、跨日约束、DST 和重开回读。

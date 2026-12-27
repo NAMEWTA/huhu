@@ -38,3 +38,7 @@
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 4b3057c7e 区分通用投影与工作台对 .huhu 的范围，保留末页撤权断言。[路径矩阵 8/8](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)覆盖相近前缀、受保护目录、硬链接、MCP、CLI 与冷建和增量索引。[桌面授权选区](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)验证移走一项后整批拒绝。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[完整旅程的首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-52290eca1.json)来自两处仍把根 .agents 当普通隐藏目录的断言。1d3f643b9 改验根 .agents 可见，保留 .huhu 与其他隐藏目录检查。[两项通过，完整路径进入 PDF 时等待超过 5 秒](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1558a7300.json)。现场为已选中手册并显示正在读取。原版原超时改用 D 盘暂存，[完整旅程和独立 PDF 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json)。未确认首次等待原因。

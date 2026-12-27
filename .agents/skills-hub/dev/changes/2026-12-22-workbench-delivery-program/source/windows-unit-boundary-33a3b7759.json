@@ -1,0 +1,21 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v140-safe-red",
+      "sha256": "fed82cfd51b2d6a23efb6d77a2fdb0d58b05a790dd6cf1a06b3e076c898aea65",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "commit": "33a3b7759bc338f047acfcb457c4542e2f94a285",
+      "blob": "734a3a359bf8cf38d0fe82a31702b13ec7d96994",
+      "selection": "B10 超限重读发现受保护文件|B10 超限缩小后显式重读",
+      "counts": {
+        "failed": 3,
+        "skipped": 23
+      },
+      "testSource": "增加受保护结果、停放再唤醒与同一树意图的反例。"
+    }
+  ],
+  "gates": []
+}

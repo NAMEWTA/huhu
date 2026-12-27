@@ -58,3 +58,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [三种模式与非仓检查点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)结合[改名、原文档定位](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)验证原位对照。[历史探针](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json) 3/3。仍需把原文稿与历史恢复后的权限、遗忘操作一起核对。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[比较页和丢权时的旧内容](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)及[晚到列表](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-3aca0383a.json)促成会话失效即取消读取、清空选择。[初轮单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)和[第二轮](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)保留旧 mock 缺订阅接口的失败。5d0d59af0 验证退订，[保存历史 7/7 与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-482d949e7.json)通过。[桌面通过、Web 找不到源码框](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)后，[重挂载现场](../../2026-12-22-workbench-delivery-program/source/windows-policy-reload-482d949e7.json)确认工作台恢复实时预览并保留当前正文。5277c7359 增验切回源码，[双端 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e1d56f28f.json)。另见[受控还原](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json)。

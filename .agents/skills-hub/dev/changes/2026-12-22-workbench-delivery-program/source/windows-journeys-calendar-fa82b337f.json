@@ -1,0 +1,325 @@
+{
+  "commit": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+  "build": "fa82b337fcdd38ba42ea8f2de921aff48b06bb56",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w137-drag",
+      "stats": {
+        "startTime": "2026-12-27T04:46:33.667Z",
+        "duration": 7822.334000000001,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "7bbef605c9576a80e7570af9c565f1c5ebf7a039fe3c409930f78067a1dec390",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/editor-parity-closeout-remaining.spec.ts",
+          "specBlob": "7b812e458adbecea43df3086dc058707d1980780",
+          "line": 294,
+          "name": "从文件树拖到正文打开 DocTab，外部图片拖入仍保存为附件",
+          "result": "passed",
+          "ms": 6669,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w137-tabs",
+      "stats": {
+        "startTime": "2026-12-27T04:46:43.476Z",
+        "duration": 20303.636,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "6853177dfaea748481e61d3bb9cccc92feed897fdaa3e64991ec3047b2cee409",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/archives-tabs.spec.ts",
+          "specBlob": "0a513850525bbacfc2f75c81a227f9ec2c7612db",
+          "line": 44,
+          "name": "E01 分区顺序为 文件/星标/日记/档案；点“档案”打开唯一的档案首页标签，再点只聚焦；类型页 / 记录页同样是标签",
+          "result": "passed",
+          "ms": 4010,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/archives-tabs.spec.ts",
+          "specBlob": "0a513850525bbacfc2f75c81a227f9ec2c7612db",
+          "line": 190,
+          "name": "E02 活动档案标签 → 档案树；文件标签 → 文件树；展开状态各自记忆；手动切换 50 次无抖动",
+          "result": "passed",
+          "ms": 8766,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/archives-tabs.spec.ts",
+          "specBlob": "0a513850525bbacfc2f75c81a227f9ec2c7612db",
+          "line": 427,
+          "name": "E01/E04 档案标签随 Vault 记录：重载后恢复；档案删除后记录标签消失",
+          "result": "passed",
+          "ms": 6620,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w137-diary",
+      "stats": {
+        "startTime": "2026-12-27T04:47:05.757Z",
+        "duration": 94384.592,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "8fda458199a73e6d4aa7f25e69260f2fd695f64fc5d53e588e012dfbe20cf176",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
+          "specBlob": "bf7f2b679043e541b9aca2d0a14115f71a7cfb93",
+          "line": 391,
+          "name": "UI09 H5 320px 日记、日期字段和账本日历的触控区域与键盘操作",
+          "result": "failed",
+          "ms": 11559,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
+          "specBlob": "bf7f2b679043e541b9aca2d0a14115f71a7cfb93",
+          "line": 391,
+          "name": "UI09 H5 390px 日记、日期字段和账本日历的触控区域与键盘操作",
+          "result": "failed",
+          "ms": 19037,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
+          "specBlob": "bf7f2b679043e541b9aca2d0a14115f71a7cfb93",
+          "line": 391,
+          "name": "UI09 Web 820px 日记、日期字段和账本日历的触控区域与键盘操作",
+          "result": "passed",
+          "ms": 20961,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
+          "specBlob": "bf7f2b679043e541b9aca2d0a14115f71a7cfb93",
+          "line": 391,
+          "name": "UI09 Web 1280px 日记、日期字段和账本日历的触控区域与键盘操作",
+          "result": "passed",
+          "ms": 18815,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
+          "specBlob": "bf7f2b679043e541b9aca2d0a14115f71a7cfb93",
+          "line": 391,
+          "name": "UI09 Electron 1280px 日记、日期字段和账本日历的触控区域与键盘操作",
+          "result": "passed",
+          "ms": 14685,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w137-plan",
+      "stats": {
+        "startTime": "2026-12-27T04:48:42.040Z",
+        "duration": 53695.237,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "95e2a4b06d8930b5bc38bfa779488a3f7a4c5435f8c883c01b3d17d1e45c937a",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/task-web-links-and-reminders.spec.ts",
+          "specBlob": "6ee83e446b57bb1b4e744ec36b1ae17e189db691",
+          "line": 13,
+          "name": "B11 B12 独立 Web 中改名后重读任务链接，窄屏创建、调整、启停及删除同一提醒",
+          "result": "passed",
+          "ms": 11448,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-layout.spec.ts",
+          "specBlob": "7551b773abe2dfc636e314c9db0969ec3973151e",
+          "line": 1539,
+          "name": "B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败、长列表、嵌套日期回焦",
+          "result": "passed",
+          "ms": 7787,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "specBlob": "3d4111024f1c0e908721f702c7e1fbb4b688fb92",
+          "line": 423,
+          "name": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
+          "result": "passed",
+          "ms": 24105,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "specBlob": "3d4111024f1c0e908721f702c7e1fbb4b688fb92",
+          "line": 1302,
+          "name": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
+          "result": "passed",
+          "ms": 8537,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w137-rules",
+      "stats": {
+        "startTime": "2026-12-27T04:49:37.741Z",
+        "duration": 10697.820000000002,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "99638d662b10c1341d6a280502f6564a540b58bf53670e1ad01021a08f598402",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/journey.spec.ts",
+          "specBlob": "d457f815dc669faa41296b84830dca0e44c1dfdc",
+          "line": 504,
+          "name": "B07 显示规则反选与移动跟随：真实设置保存、取消、暂显、冲突、清空",
+          "result": "passed",
+          "ms": 9227,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w137-scale",
+      "stats": {
+        "startTime": "2026-12-27T04:49:50.091Z",
+        "duration": 161133.41199999998,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "2b2033fbaef12e7ccf6c329fa9c0b6e0f6e9dc65cb95cd1a3934e53a7791b31a",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/display-rule-scale.spec.ts",
+          "specBlob": "9cc25678b396a238d4b2c8c49b64662797d15b72",
+          "line": 49,
+          "name": "B07 一万真实文件与 200 行规则，跨五页核对展开、刷新、重开和清空后的树路径与计数",
+          "result": "passed",
+          "ms": 159931,
+          "attempt": 1,
+          "trees": {
+            "opened": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 510,
+              "windows": 445,
+              "peakRows": 41,
+              "maxRows": 52,
+              "matchedPaths": 10000
+            },
+            "saved": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 787,
+              "windows": 239,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 5200
+            },
+            "refreshed": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 498,
+              "windows": 239,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 5200
+            },
+            "interrupted": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "windows": 249,
+              "peakRows": 38,
+              "maxRows": 49,
+              "matchedPaths": 5200
+            },
+            "retried": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 487,
+              "windows": 459,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 10000
+            },
+            "restarted": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 484,
+              "windows": 239,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 5200
+            },
+            "restored": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 715,
+              "windows": 445,
+              "peakRows": 41,
+              "maxRows": 52,
+              "matchedPaths": 10000
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

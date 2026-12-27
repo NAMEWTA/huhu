@@ -71,3 +71,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [旧布局 AST 反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f5984a5e6.json)发现阅读、源文和分栏的旧选择器。f36f66a0d 同步删除 5 份笔记样式及导航无主规则，保留现役容器、焦点和 testid。[AST 2/2 与 CSS 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)通过，检查仍报告 24 条已登记历史例外。[双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-fa82b337f.json)后，[13 个断点及字号组合、真实长文稿三种模式](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json) 2/2，检查滚动、焦点与原文。未据此签收所有重复规则。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[断点、实际三种编辑模式与首页样式分块复查](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json) 4/4。使用 482d949e7 构建，测试 1558a7300。仍需对齐逐项渲染证据。

@@ -74,3 +74,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 sync.ts 888 行，VersioningModule.tsx 264 行，buildDiffRows 单一实现位于 packages/ui/src/components/review-diff-model.ts。复核 [Shadow Git 历史 18 项与分页 6 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)、[历史页 5 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)及[引用锁与重启 2 项、范围恢复 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)。保留运行日志和二进制的跨场景核对。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[真实 HTTP 与二进制冲突](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json)验证遗忘后同 entryId、跨普通笔记回填与逐块二进制合并均被拒绝，整文件选择保真。结合[运行日志](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json)、[计划库排除](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)、[取消与目标同名拒绝](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)。首次运行的空参数解构未通过 lint，1d3f643b9 改用 test.info()，[复查](../../2026-12-22-workbench-delivery-program/source/windows-unit-1558a7300.json)通过。[两次独立桌面导入](../../2026-12-22-workbench-delivery-program/source/windows-unpack-1558a7300.json)每次按 ZIP 清单核对 33582597 字节，核对处理中四个采样时刻、12 点填充数、引擎回执，完成后进度消失且末文件逐字节一致。

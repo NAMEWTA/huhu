@@ -42,3 +42,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [提醒回程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-87ba06ff3.json) 4/4。窄屏空态、长列表、日期嵌套和 Esc 回焦、保存及重开，跨 19 点、午夜与重复时间。配合 b68c067b7 撤权、冲突、断线等 33 项及[独立 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)同计划回读。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[任务与提醒 4/4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)在 fa82b337f 上复核两端真实保存和重开。

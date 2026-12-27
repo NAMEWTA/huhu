@@ -35,3 +35,7 @@
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [修复虚拟树节点后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)跨屏选择、同选父子、拒绝剪贴板、真实 Web、根技能目录和中段控制键通过，仍需核对在途换库、多选删除与单项标签。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[撤权与剪贴板首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)后分开检查相对与绝对路径授权，[第一轮复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)。[定位撤权](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-3aca0383a.json)后，核对每次调用所属会话，[树 39 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)。[首次真实批选](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)有就绪超时和滚动偏差。[原版复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-recheck-482d949e7.json)覆盖触控、单标签、批删取消和确认。[滚动现场](../../2026-12-22-workbench-delivery-program/source/windows-tree-482d949e7.json)显示按下前滚动还未结束。5277c7359 在虚拟列表停止后取起点，[4/4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e1d56f28f.json)。

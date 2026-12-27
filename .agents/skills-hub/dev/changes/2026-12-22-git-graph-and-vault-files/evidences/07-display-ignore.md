@@ -72,3 +72,7 @@ ed2f483ed 对照树内部先投影、后端先写入显示规则再改名。保�
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 db7952547 排除 .huhu/notes/ui-preferences.json 进入应用暂存、差异、同步及数据包。外部已暂存时明确处理，不改系统 Git 忽略和历史，不删除本地文件。[正常路径及回归](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)。[同名目录反例 3 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-ea1aabcba.json)后，797e36382 同时保留路径本身和后代，邻接普通路径和 SSH 凭证仍可同步。[数据包 62/62、B07 同步 4/4](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[实际规则与万项目录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)各 1/1，覆盖反选、移动、冲突、暂显与清空。[外部主体及只读库](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json) 3 过，拒绝伪造、越界和无权路径，原文与版本不变。应用 Git、默认同步与包排除本地树偏好，不改用户仓库已有外部 Git 文件。完整操作旅程的旧根目录断言见 B06。 [原标签、搜索、双链、重启](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1558a7300.json)及[隐藏后引用与保存](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json)通过。

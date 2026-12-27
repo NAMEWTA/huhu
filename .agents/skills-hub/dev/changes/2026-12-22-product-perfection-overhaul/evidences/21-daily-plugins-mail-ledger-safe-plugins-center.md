@@ -39,3 +39,7 @@
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [报表与图表](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 5+8 通过。邮件列表按事件刷新，MailPresentation 使用绝对时间。mail-observation 的 30 秒时钟只会在日期窗口发生变化时改变范围，不循环刷新邮件。未将绝对时间报为相对时间。
+
+## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
+
+[Mail 保存与观察](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json)覆盖三个快捷键和健康时不轮询，[内搜、安全表格、余额动效与保险箱](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)配合[金额精度](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json)、[Safe 组件边界](../../2026-12-22-workbench-delivery-program/source/windows-unit-61173f04f.json)回读。[专项补验](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-482d949e7.json)覆盖日期窗口与图表 memo。邮件显示绝对时间，30 秒仅核对日期边界。余额按现有动效规范小幅位移，未引入滚轮动画。保留原全量门槛。
