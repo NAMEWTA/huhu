@@ -238,6 +238,8 @@ async function b13CheckArc(card: Locator, minute: string, phase: B13ClockPhase) 
   await expect(card.locator(".hu-arc-sun .hu-arc-moon")).toHaveCount(phase === "night" ? 1 : 0);
   const [hh, mm] = minute.split(":").map(Number);
   const minutes = hh! * 60 + mm!;
+  await expect(slider).toHaveValue(String(minutes));
+  await expectTime(card, minute);
   // Read real projected SVG geometry; never assume a transform attribute proves what was drawn.
   await expect
     .poll(() =>
@@ -397,6 +399,25 @@ async function b13OpenArc(page: Page, field: Locator) {
   const card = calendar.locator(".hu-time-arc");
   await expect(card).toBeVisible();
   return { calendar, card, slider: card.getByRole("slider", { name: "时刻滑尺", exact: true }) };
+}
+
+async function b13CheckMinuteBoundaries(card: Locator, checkParent: (minute: string) => Promise<void>) {
+  const slider = card.getByRole("slider", { name: "时刻滑尺", exact: true });
+  for (const [before, from, after, to] of [
+    ["05:59", "night", "06:00", "morning"],
+    ["11:59", "morning", "12:00", "day"],
+    ["16:59", "day", "17:00", "evening"],
+    ["18:59", "evening", "19:00", "night"],
+  ] as const) {
+    await test.step(before + " → " + after, async () => {
+      await fillTime(card, before);
+      await b13CheckArc(card, before, from);
+      await checkParent(before);
+      await slider.press("ArrowRight");
+      await b13CheckArc(card, after, to);
+      await checkParent(after);
+    });
+  }
 }
 
 test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读", async ({
@@ -975,6 +996,45 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       }
       await expectCrescent(card, await capture("B2-19-00-web-night-idle"));
 
+      await test.step("B13-web-09-reverse-and-reduce-during-drag", async () => {
+        const orbit = card.locator(".hu-arc-orbit");
+        const original = await orbit.evaluateHandle((node) => node);
+        try {
+          await nativeMouse("mousePressed", x(1140));
+          // Reverse outside both ends without releasing or waiting for digit animations.
+          await nativeMouse("mouseMoved", box.x + box.width + 16);
+          await expect(slider).toHaveAttribute("aria-valuetext", "23:59");
+          await nativeMouse("mouseMoved", box.x - 16);
+          await expect(slider).toHaveAttribute("aria-valuetext", "00:00");
+          const digits = card.locator(".hu-arc-digit > span");
+          await expect(digits).toHaveText(["0", "0", "0", "0"]);
+          expect(
+            await digits.evaluateAll((nodes) =>
+              nodes.every((digit) => digit.hasAttribute("data-backward") && digit.getAnimations().length <= 1),
+            ),
+          ).toBe(true);
+          await expect(card).toHaveAttribute("data-adjusting", "");
+          await expectDate(field, b13VisualDate + "T19:00");
+
+          await web.emulateMedia({ reducedMotion: "reduce" });
+          await b13WaitIdle(card);
+          expect(await ownsCapture()).toBe(true);
+          await nativeMouse("mouseMoved", x(810));
+          await expect(slider).toHaveAttribute("aria-valuetext", "13:30");
+          await expect(digits).toHaveText(["1", "3", "3", "0"]);
+          expect(await card.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+          await expectDate(field, b13VisualDate + "T19:00");
+          await nativeMouse("mouseReleased", x(810));
+          await expectDate(field, b13VisualDate + "T13:30");
+          await b13CheckArc(card, "13:30", "day");
+          expect(await orbit.evaluate((node, previous) => node === previous, original)).toBe(true);
+          expect(await list()).toHaveLength(0);
+        } finally {
+          await original.dispose();
+          await web.emulateMedia({ reducedMotion: "no-preference" });
+        }
+      });
+
       await snap.click();
       forgetMousePosition();
       await expect(snap).not.toBeChecked();
@@ -1027,6 +1087,9 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
       await expectDate(field, b13VisualDate + "T18:00");
       await expect(slider).toHaveAttribute("aria-valuetext", "18:00");
+
+      await test.step("B13-web-minute-boundaries", () =>
+        b13CheckMinuteBoundaries(card, (minute) => expectDate(field, b13VisualDate + "T" + minute)));
 
       // Segmented text receives real key presses. Snap controls the pointer, not exact input.
       await fillTime(card, "19:03");
@@ -1100,6 +1163,72 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     await expect(narrow.slider).toHaveAttribute("aria-valuetext", "19:03");
     await expect.poll(() => narrow.card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await b13ExpectReadableShortcutTargets(narrow.card);
+    await test.step("B13-web-narrow-touch-scroll", async () => {
+      await narrow.slider.scrollIntoViewIfNeeded();
+      await expect(narrow.slider).toBeInViewport({ ratio: 1 });
+      const pan = await narrow.slider.evaluateHandle((node) => {
+        const surface = node.closest(".hu-date-popover")!;
+        const bounds = node.getBoundingClientRect();
+        const before = surface.scrollTop;
+        // Start on the ruler, choosing the direction with more room in this popover.
+        const direction = before > (surface.scrollHeight - surface.clientHeight) / 2 ? 1 : -1;
+        const point = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+        let cancelled = false;
+        let ended = false;
+        const cancel = (event: Event) => {
+          cancelled = event.isTrusted && (event as PointerEvent).pointerType === "touch";
+        };
+        const end = () => {
+          if (surface.scrollTop !== before) ended = true;
+        };
+        node.addEventListener("pointercancel", cancel);
+        surface.addEventListener("scrollend", end);
+        return {
+          point,
+          direction,
+          read: () => ({ before, after: surface.scrollTop, cancelled, ended }),
+          stop: () => {
+            node.removeEventListener("pointercancel", cancel);
+            surface.removeEventListener("scrollend", end);
+          },
+        };
+      });
+      const touch = await context.newCDPSession(web);
+      try {
+        const { point, direction } = await pan.evaluate(({ point, direction }) => ({ point, direction }));
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+        try {
+          await expect(narrow.card).toHaveAttribute("data-dragging");
+          await expect(narrow.slider).not.toHaveAttribute("aria-valuetext", "19:03");
+          for (const distance of [16, 32, 48, 60, 64]) {
+            await touch.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{ x: point.x, y: point.y + direction * distance }],
+            });
+          }
+        } finally {
+          await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        }
+        await expect.poll(() => pan.evaluate((probe) => probe.read())).toMatchObject({ cancelled: true, ended: true });
+        const { before, after } = await pan.evaluate((probe) => probe.read());
+        expect((before - after) * direction).toBeGreaterThan(0);
+        await expect(narrow.card).not.toHaveAttribute("data-dragging");
+        await expect(narrow.slider).toHaveAttribute("aria-valuetext", "19:03");
+        await expectDate(field, b13VisualDate + "T19:03");
+        expect(await list()).toHaveLength(0);
+      } finally {
+        const result = await pan.evaluate((probe) => {
+          probe.stop();
+          return probe.read();
+        });
+        await pan.dispose();
+        await touch.detach();
+        await testInfo.attach("B13-web-vertical-pan", {
+          body: JSON.stringify(result),
+          contentType: "application/json",
+        });
+      }
+    });
     const narrowDone = narrow.calendar.getByRole("button", { name: "完成", exact: true });
     await narrowDone.scrollIntoViewIfNeeded();
     await expect(narrowDone).toBeInViewport({ ratio: 1 });
@@ -1217,6 +1346,11 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       await b13ExpectReadableShortcutTargets(clock.locator(".hu-time-arc"), runtime);
     });
     disposeFailedLayout = undefined;
+    await test.step("B13-native-minute-boundaries", () =>
+      b13CheckMinuteBoundaries(clock.locator(".hu-time-arc"), async (minute) => {
+        await expectTime(time, minute);
+        await expectDate(startOn, "2099-04-13");
+      }));
     await test.step("B13-native-15-keyboard-end", async () => {
       await dial.press("End");
       await expectTime(time, "23:59");
