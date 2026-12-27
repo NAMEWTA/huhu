@@ -223,6 +223,7 @@ async function startEngine(
     getService,
     () => plugins,
     () => publicAccess,
+    (...args) => real.call(...args),
   );
   const preferences = new PluginPreferences(vault.files);
   const plugins: PluginManager = new PluginManager(cordisRoot, facade, events, {

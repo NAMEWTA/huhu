@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { unzipSync } from "fflate";
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
 import { CapabilityRegistry } from "../src/capabilities/define.js";
 import { registerPackageCapabilities } from "../src/capabilities/package.js";
 import type { WebSessionPrincipal } from "../src/server/web-sessions.js";
@@ -19,6 +19,16 @@ test("Web 数据包经同一 Vault 导出、独占领取并从服务器或本机
     browserTransfers: {
       principal: (caller, subject) =>
         viewers.find((entry) => entry.caller === caller && entry.subject === subject) ?? null,
+      async dispatch(caller, req, signal, subject) {
+        assert(typeof subject === "string" && signal && req.idempotencyKey);
+        expect(req.capability).toBe("vault.browserPackage.restore");
+        const restore = registry.get(req.capability)!;
+        const data = await restore.handler(
+          { caller, subject, signal, requestId: req.requestId, idempotencyKey: req.idempotencyKey },
+          restore.input.parse(req.input),
+        );
+        return { ok: true, data };
+      },
       issue: (transfer) => f.handles.issue(transfer),
     },
   });

@@ -16,6 +16,9 @@ test("同主体原包操作的真实在途字节可只读核对，不向同Vault
   registerPackageCapabilities(registry, f.vault, {
     browserTransfers: {
       principal: (caller, subject) => sessions.find((p) => p.caller === caller && p.subject === subject) ?? null,
+      async dispatch() {
+        throw new Error("unexpected upload");
+      },
       issue: (transfer) => f.handles.issue(transfer),
     },
   });
