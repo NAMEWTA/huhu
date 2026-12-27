@@ -2,6 +2,7 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
 import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
@@ -373,6 +374,138 @@ test("B04 只推送已提交内容与原按范围同步入口区分", async () =
   } finally {
     await close();
     rmSync(remote, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+async function openPushHead(page: Page, remote: string) {
+  await engineReady(page);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await call(page, "sync.update", { remote, branch: "main" });
+  await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+  await page.getByTestId("versioning-nav-sync").click();
+  await page.getByTestId("sync-push-head").click();
+}
+
+for (const refused of [true, false]) {
+  test("B04 纯推送" + (refused ? "远端拒收后只查原意图" : "远端已写入后丢失回执只查原意图"), async () => {
+    test.setTimeout(120_000);
+    const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, prepare));
+    const remote = mkdtempSync(path.join(path.dirname(vault), "huhu-push-check-"));
+    try {
+      git(remote, "init", "--bare", "-q", "--initial-branch=main", "--template=");
+      git(remote, "config", "core.logAllRefUpdates", "true");
+      if (refused) git(remote, "config", "receive.hideRefs", "refs/heads/main");
+      const file = path.join(vault, note);
+      writeFileSync(file, "只暂存，不发送\n");
+      git(vault, "add", "--", note);
+      writeFileSync(file, "工作区的后续修改\n");
+      const local = () => ({
+        head: git(vault, "rev-parse", "HEAD"),
+        index: readFileSync(path.join(vault, ".git", "index")),
+        staged: git(vault, "show", ":" + note),
+        work: readFileSync(file, "utf8"),
+      });
+      const initial = local();
+      const refs = () => git(remote, "for-each-ref", "--format=%(objectname) %(refname)");
+      const checkRemote = () => {
+        expect(refs()).toBe(refused ? "" : initial.head + " refs/heads/main");
+        if (!refused) {
+          expect(git(remote, "reflog", "show", "--format=%H", "main")).toBe(initial.head);
+          expect(git(remote, "show", "main:" + note)).toBe(editedText.trim());
+        }
+        expect(local()).toEqual(initial);
+      };
+      const approvals: unknown[] = [];
+      const outcomes: unknown[] = [];
+      await page.route("**/api/v1/call", async (route) => {
+        const { capability, input } = route.request().postDataJSON();
+        if (capability !== "sync.pushHead") return route.continue();
+        approvals.push(input.approval);
+        const response = await route.fetch();
+        const result = await response.json();
+        outcomes.push(result.ok ? result.data.remoteHead : result.error.details?.outcome);
+        // Only drop the browser reply. The real Git transport and server receipt have already finished.
+        if (!refused && outcomes.length === 1) return route.abort("failed");
+        await route.fulfill({ response });
+      });
+      await openPushHead(page, remote);
+      const preview = page.getByTestId("push-head-preview");
+      await expect(preview).toContainText(initial.head.slice(0, 12));
+      expect(refs()).toBe("");
+      await preview.getByRole("button", { name: "确认只推送", exact: true }).press("Enter");
+      const message = page.getByTestId("sync-message");
+      await expect(message).toContainText("推送结果尚未确认");
+      await expect(message).toHaveAttribute("role", "alert");
+      await expect(page.getByTestId("sync-push-head")).toBeDisabled();
+      await expect(page.getByTestId("sync-push")).toBeDisabled();
+      await expect(page.getByTestId("push-head-cancel")).toHaveCount(0);
+      const outcome = refused ? "unknown" : initial.head;
+      expect(outcomes).toEqual([outcome]);
+      expect(approvals[0]).toMatchObject({ head: initial.head, branch: "main", upstream: null });
+      checkRemote();
+
+      // A second send would now succeed. Receipt inspection must leave the rejected branch absent.
+      if (refused) git(remote, "config", "--unset", "receive.hideRefs");
+      const inspect = preview.getByRole("button", { name: "回查原推送", exact: true });
+      await inspect.click();
+      await expect.poll(() => outcomes).toEqual([outcome, outcome]);
+      expect(approvals).toEqual([approvals[0], approvals[0]]);
+      if (refused) {
+        await expect(inspect).toBeEnabled();
+        await expect(message).toContainText("推送结果尚未确认");
+        await expect(page.getByTestId("sync-push-head")).toBeDisabled();
+      } else {
+        await expect(message).toHaveAttribute("role", "status");
+        await expect(message).toContainText("远端已回读 " + initial.head.slice(0, 12));
+        await expect(preview).toHaveCount(0);
+      }
+      checkRemote();
+    } finally {
+      await close();
+      rmSync(remote, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+}
+
+test("B04 纯推送预览遇到远端认证失败，保留本地内容且不进入发送", async () => {
+  test.setTimeout(90_000);
+  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, prepare));
+  const services: string[] = [];
+  const server = createServer((request, reply) => {
+    services.push(new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("service") ?? "");
+    reply.writeHead(401, { "WWW-Authenticate": 'Basic realm="fixture"' }).end();
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("合成认证端未监听");
+    const remote = "http://127.0.0.1:" + address.port + "/fixture.git";
+    const head = git(vault, "rev-parse", "HEAD");
+    const index = readFileSync(path.join(vault, ".git", "index"));
+    const sends: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+      const { capability } = request.postDataJSON();
+      if (capability === "sync.pushHead" || capability === "sync.run") sends.push(capability);
+    });
+    await openPushHead(page, remote);
+    const message = page.getByTestId("sync-message");
+    await expect(message).toContainText("认证失败");
+    await expect(message).toHaveAttribute("role", "alert");
+    await expect(page.getByTestId("push-head-preview")).toHaveCount(0);
+    expect(services.length).toBeGreaterThan(0);
+    expect(new Set(services)).toEqual(new Set(["git-upload-pack"]));
+    expect(sends).toEqual([]);
+    expect(git(vault, "rev-parse", "HEAD")).toBe(head);
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
+    expect(readFileSync(path.join(vault, note), "utf8")).toBe(editedText);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await close();
   }
 });
 
