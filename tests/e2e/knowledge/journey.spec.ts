@@ -589,13 +589,20 @@ test("B07 显示规则反选与移动跟随：真实设置保存、取消、暂�
     await page.getByTestId("notes-hidden-toggle").click();
     await treeRename(page, treeItem(page, "B07-case.TMP"), "B07-renamed");
     await expect(treeItem(page, "B07-renamed.TMP")).toBeVisible();
+    // 树会先投影新行。等同一移动操作的物理改名完成，再核对随它写入的规则。
+    const renamed = path.join(vault, "B07-renamed.TMP");
+    await expect.poll(() => existsSync(renamed)).toBe(true);
+    expect(existsSync(path.join(vault, "B07-case.TMP"))).toBe(false);
+    expect(readFileSync(renamed, "utf8")).toBe("区分大小写");
     expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: "/B07-renamed.TMP" });
+    await expect(treeItem(page, "B07-case.TMP")).toHaveCount(0);
     await page.getByTestId("notes-hidden-toggle").click();
     await expect(treeItem(page, "B07-renamed.TMP")).toHaveCount(0);
     await page.getByTestId("notes-hidden-manage").click();
     await page.getByTestId("notes-hidden-restore").click();
     await expect(treeItem(page, "B07-renamed.TMP")).toBeVisible();
-    expect(readFileSync(path.join(vault, "B07-renamed.TMP"), "utf8")).toBe("区分大小写");
+    await expect.poll(() => JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: "" });
+    expect(readFileSync(renamed, "utf8")).toBe("区分大小写");
   } finally {
     await close();
   }
