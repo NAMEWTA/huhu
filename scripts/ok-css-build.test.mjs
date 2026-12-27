@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import tailwindcss from "@tailwindcss/vite";
@@ -31,6 +33,7 @@ test("the OK utility scan retains every local module reached by the renderer, la
   const reached = [...sources.keys()].filter((file) => file.startsWith(editor + "/") && /\.[cm]?[jt]sx?$/.test(file));
   for (const name of [
     "components/FileTree.tsx",
+    "components/PageHeaderWidgets.tsx",
     "comments/CommentsPanel.tsx",
     "comments/ThreadCard.tsx",
     "components/handoff/AgentSplitButton.tsx",
@@ -38,11 +41,37 @@ test("the OK utility scan retains every local module reached by the renderer, la
     "editor/components/CodePreviewEditModal.tsx",
   ])
     assert.ok(reached.includes(source + "/" + vendor + name), name);
+  // Stop omitting a family if a reachable renderer starts emitting its markers.
+  // PageHeaderWidgets uses utilities and page-header-utils, not the banner classes.
+  for (const file of reached)
+    assert.doesNotMatch(
+      sources.get(file).text,
+      /ok-working-|data-app-header|electron-mode|\bpage-header(?!-utils\b)\b/,
+      file,
+    );
   const missing = reached.filter((file) => {
     const matching = patterns.filter(({ glob }) => path.matchesGlob(file, glob));
     return !matching.some(({ exclude }) => !exclude) || matching.some(({ exclude }) => exclude);
   });
   assert.deepEqual(missing, []);
+});
+
+test("new rules inside excluded upstream surfaces require review before regeneration", () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "ok-css-drift-"));
+  const generator = path.join(temp.path, "scripts/ok-css-build.mjs");
+  const upstream = path.join(source, vendor, "globals.css");
+  const input = path.join(temp.path, upstream);
+  mkdirSync(path.dirname(generator));
+  mkdirSync(path.dirname(input), { recursive: true });
+  copyFileSync(path.resolve(root, "scripts/ok-css-build.mjs"), generator);
+  const original = readFileSync(path.resolve(root, upstream), "utf8");
+  for (const marker of [".ok-working-eye {", "html.electron-mode {", ".page-header-cover {"]) {
+    assert.ok(original.includes(marker), marker);
+    writeFileSync(input, original.replace(marker, ".new-editor-decoration { display: block; }\n" + marker));
+    const result = spawnSync(process.execPath, [generator], { encoding: "utf8" });
+    assert.equal(result.status, 1, marker);
+    assert.match(result.stderr, /请重新核对/);
+  }
 });
 
 test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants but no fixture or shell utilities", async () => {
@@ -94,7 +123,18 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
   assert.ok(generated.includes(":where(.ok-root, .ok-root *)"));
   assert.ok(css.includes(".ProseMirror"));
   // @visimer/dom adds mw-canvas only at runtime. Keep its theme, PDF and text selection.
-  for (const active of [".ok-mermaid-svg.mw-canvas", ".ok-pdf-toolbar"]) assert.ok(css.includes(active), active);
+  for (const active of [
+    ".ok-mermaid-svg.mw-canvas",
+    ".ok-pdf-toolbar",
+    "[data-agent-flash-state",
+    ".collaboration-cursor__caret",
+    "--file-tree-foreground",
+    "[data-editor-file-list-slot]",
+    "[data-electron-drag]",
+    "[data-sonner-toast]",
+  ])
+    assert.ok(css.includes(active), active);
+  assert.ok(!css.includes("ok-working-"), "working avatar keyframes");
   assert.match(css, /\[data-comment-reveal\]:where\(\.ok-root, \.ok-root \*\)::selection/);
   const selectors = [];
   postcss.parse(css).walkRules((rule) => {
@@ -107,6 +147,9 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
     ".pierre-diff",
     ".conflict-view",
     ".activity-panel-diff",
+    "[data-app-header",
+    ".electron-mode",
+    ".page-header",
   ])
     assert.ok(!selectors.some((selector) => selector.includes(absent)), absent);
 });

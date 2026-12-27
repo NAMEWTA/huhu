@@ -17,33 +17,51 @@ const head = `@import "tailwindcss";
 @import "./cmd-f.css";`;
 if (!css.startsWith(head)) throw new Error("上游 globals.css 首部结构变化，请人工核对（P-S2a-css）");
 css = css.slice(head.length);
-// HUHU compares revisions with its own views. Remove only the upstream
-// diff surfaces. The adjacent Visimer canvas and comment selection are live.
 // This generator is replayed in an empty directory by the author check.
 // Only strip exact, reviewed upstream blocks. A new selector between the
 // delimiters must trigger review, including any added runtime decoration.
-function omitDiffSurface(start, end, digest) {
+function omitSurface(start, end, digest) {
   const from = css.indexOf(start);
   if (from < 0) return;
   const to = css.indexOf(end, from);
   if (to < 0 || createHash("sha256").update(css.slice(from, to)).digest("hex") !== digest)
-    throw new Error("上游比较样式变化，请重新核对 " + start);
+    throw new Error("上游样式变化，请重新核对 " + start);
   css = css.slice(0, from) + css.slice(to);
 }
-omitDiffSurface(
+// HUHU compares revisions with its own views. The adjacent Visimer canvas
+// and comment selection are live.
+omitSurface(
   "/* Conflict surface scroller: same composer inset",
   "/* Ease the inset + composer entrance",
   "da9ff25086ccbf2a784f5fc3f2adfb33ba9db1067b6ee54d73140b881722da8b",
 );
-omitDiffSurface(
+omitSurface(
   "/* Rendered (WYSIWYG) Timeline diff",
   "/* Mermaid WYSIWYG canvas",
   "95f3cc1690d048be42a142e126885f72ff38a6968353cc8264535372d15907d6",
 );
-omitDiffSurface(
+omitSurface(
   "/* Pierre diff surface CHROME",
   "/* Pointer marker drawn",
   "49ada0e3aad25bf91e79e00fbb8fd25f4d08e489bec2f90783baf05c7b40efd7",
+);
+// The upstream agent thread and window shell are not mounted. Preserve
+// editor flash and cursor styles, dark tree tokens and the file list slot.
+omitSurface(
+  "/* Working avatar (agent-thread",
+  "/* Collaboration cursor styles (WYSIWYG",
+  "b1ff836df587fd7489a5177e9b8393d96c77b8f26dc6d7a03fde8242c159276d",
+);
+omitSurface(
+  "html.dark:not([data-color-theme]) [data-app-header-leading]",
+  "html [data-editor-file-list-slot]",
+  "9c713f955d533958fdabfc20e5f6a69968239287625e0a944bfbed6852079b23",
+);
+// FrontmatterRow mounts PageHeaderWidgets, not the full-bleed PageHeader.
+omitSurface(
+  "/* Page header — cover banner + page icon",
+  "/* Sonner toast interactivity",
+  "723c3ebefb4ff45631eb7e471aaa32935db8aa6b0c5a00976236b980329cee36",
 );
 const prefix = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
 @layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;

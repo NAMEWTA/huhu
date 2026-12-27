@@ -36,7 +36,8 @@ test("existing deferred presentation owners do not leave their private styles in
   for (const filename of [globalCss, vendorGlobal]) {
     const css = read(filename);
     expect(owners(css)).toEqual({ mascot: false, property: false, preview: false });
-    expect(css).toContain(".ok-working-");
+    if (filename === vendorGlobal) expect(css).toContain(".ok-working-");
+    else expect(css).not.toContain("ok-working-");
     expect(css).toContain(".collaboration-cursor__caret");
     expect(css).toContain(".source-editor .cm-content");
     expect(css).toContain(".ProseMirror");
