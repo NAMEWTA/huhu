@@ -1,4 +1,5 @@
 import { chromium, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -1293,6 +1294,222 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     await desktopReminders.getByRole("button", { name: "返回", exact: true }).click();
     expect(await read()).toMatchObject({ revision, policy: { fieldValues: { "trigger.at": { safeValue: instant } } } });
     expect(await list()).toHaveLength(1);
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+test("B12 B13 受邀 Web 触控末行编辑与取消回焦，连续横拖四时段到 19:00 后直接保存并双端重开", async () => {
+  test.setTimeout(150_000);
+  const { page: desktop, close } = await openOwnedApp({}, withPluginChoices({ tasks: true, automations: true }));
+  let browser: Browser | undefined;
+  try {
+    await engineReady(desktop);
+    await call(desktop, "settings.update", {
+      patch: { dateTime: { zone: "Asia/Taipei" }, appearance: { motion: "reduced" } },
+    });
+    const task = await call<TaskDto>(desktop, "tasks.create", { title: "窄屏长列表触控编辑提醒并核对同一计划" });
+    const count = 12;
+    for (let day = 1; day <= count; day++) {
+      await call(desktop, "automations.plans.createUser", {
+        actionId: "tasks.todo.remind",
+        target: { kind: "task", id: task.id },
+        trigger: { kind: "once", at: `2099-04-${String(day).padStart(2, "0")}T01:30:00.000Z` },
+        params: {},
+        intent: "enabled",
+        intentId: randomUUID(),
+      });
+    }
+    const list = async () =>
+      (
+        await call<{ plans: PlanRef[] }>(desktop, "automations.plans.list", {
+          reminderTaskId: task.id,
+          limit: 100,
+        })
+      ).plans;
+    const initial = await list();
+    expect(initial).toHaveLength(count);
+    const access = await createWebAccess(desktop, await startLocalHost(desktop), "窄屏触控提醒");
+    browser = await chromium.launch({ headless: true });
+    const web = await browser.newPage({
+      hasTouch: true,
+      locale: "zh-CN",
+      timezoneId: "America/Los_Angeles",
+      viewport: { width: 390, height: 568 },
+    });
+    await connectWebWorkbench(web, access.link);
+    const writes: unknown[] = [];
+    web.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+      const { capability, input } = request.postDataJSON();
+      if (/^automations\.plans\.(createUser|update|delete|pause|resume)$/.test(capability))
+        writes.push({ capability, input });
+    });
+    await web.getByTestId("workbench-nav-button").tap();
+    await web.getByTestId("workbench-drawer").getByRole("button", { name: "任务", exact: true }).tap();
+    await web.getByRole("button", { name: "打开任务 " + task.title, exact: true }).tap();
+    const detail = web.getByTestId("task-detail");
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    const trigger = detail.getByTestId("task-reminders");
+    await trigger.tap();
+    const panel = web.getByTestId("detail-reminders");
+    const rows = panel.locator("[data-plan-id]");
+    const scroll = panel.locator(".tasks-reminder-body");
+    const button = (name: string) => panel.getByRole("button", { name, exact: true });
+    await expect(rows).toHaveCount(count);
+    const cdp = await web.context().newCDPSession(web);
+    const touch = (type: "touchStart" | "touchMove", x: number, y: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ id: 1, x, y }] });
+    const release = (type: "touchEnd" | "touchCancel") =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [] });
+
+    await test.step("触控滚到底部，标题和末行编辑按钮仍在视口内", async () => {
+      const header = panel.locator("header");
+      await expect(scroll).toBeInViewport({ ratio: 1 });
+      const top = (await header.boundingBox())!.y;
+      const box = (await scroll.boundingBox())!;
+      const remaining = () => scroll.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+      expect(await remaining()).toBeGreaterThan(1);
+      for (let swipe = 0; swipe < count; swipe++) {
+        const before = await remaining();
+        if (before <= 1) break;
+        const x = box.x + box.width / 4;
+        await touch("touchStart", x, box.y + box.height * 0.85);
+        try {
+          for (const fraction of [0.7, 0.55, 0.4, 0.25, 0.15])
+            await touch("touchMove", x, box.y + box.height * fraction);
+        } finally {
+          await release("touchEnd");
+        }
+        await expect.poll(remaining).toBeLessThan(before);
+      }
+      await expect.poll(remaining).toBeLessThanOrEqual(1);
+      await expect(header).toBeInViewport({ ratio: 1 });
+      expect(Math.abs((await header.boundingBox())!.y - top)).toBeLessThanOrEqual(1);
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    });
+
+    const planId = (await rows.last().getAttribute("data-plan-id"))!;
+    const row = (owner: Locator) => owner.locator(`[data-plan-id="${planId}"]`);
+    const edit = (owner: Locator) => row(owner).getByRole("button", { name: "编辑提醒", exact: true });
+    const read = () => call<OwnedAutomationPlan["detail"]>(desktop, "automations.plans.read", { planId });
+    const before = await read();
+    expect(before.nextAt).toMatch(/^2099-04-\d\dT01:30:00\.000Z$/);
+    const date = before.nextAt!.slice(0, 10);
+    const field = panel.locator(".tasks-reminder-form > .hu-date-control");
+    const picker = calendarTrigger(field);
+    const calendar = web.getByRole("dialog", { name: "选择提醒时间", exact: true });
+    const offset = await scroll.evaluate((el) => el.scrollTop);
+    await test.step("取消内层日历和末行草稿，回到原按钮与滚动位置", async () => {
+      await expect(edit(panel)).toBeInViewport({ ratio: 1 });
+      await edit(panel).tap();
+      await expectDate(field, date + "T09:30");
+      await picker.tap();
+      await expect(calendar).toBeVisible();
+      await web.keyboard.press("Escape");
+      await expect(calendar).toBeHidden();
+      await expect(picker).toBeFocused();
+      await button("返回").tap();
+      await expect(edit(panel)).toBeFocused();
+      await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(offset);
+      await expect(edit(panel)).toBeInViewport({ ratio: 1 });
+      expect(writes).toEqual([]);
+      expect(await list()).toEqual(initial);
+    });
+
+    await edit(panel).tap();
+    await picker.tap();
+    const card = calendar.locator(".hu-time-arc");
+    const slider = card.getByRole("slider", { name: "时刻滑尺", exact: true });
+    await expect(card.getByRole("switch", { name: "按 5 分钟吸附" })).toBeChecked();
+    await slider.scrollIntoViewIfNeeded();
+    await expect(slider).toBeInViewport({ ratio: 1 });
+    const box = (await slider.boundingBox())!;
+    const events = await slider.evaluateHandle((el) => {
+      const sequence: { type: string; id: number }[] = [];
+      const controller = new AbortController();
+      for (const type of ["pointerdown", "pointermove", "pointercancel", "pointerup"]) {
+        el.addEventListener(
+          type,
+          (event) => {
+            if (event instanceof PointerEvent && event.isTrusted && event.pointerType === "touch")
+              sequence.push({ type, id: event.pointerId });
+          },
+          { signal: controller.signal },
+        );
+      }
+      return { sequence, stop: () => controller.abort() };
+    });
+    await test.step("同一触点横拖四时段，松手前保持原表单值", async () => {
+      let held = false;
+      try {
+        for (const [minute, time, phase] of [
+          [435, "07:15", "morning"],
+          [810, "13:30", "day"],
+          [1080, "18:00", "evening"],
+          [1140, "19:00", "night"],
+        ] as const) {
+          await touch(held ? "touchMove" : "touchStart", box.x + (box.width * minute) / 1440, box.y + box.height / 2);
+          held = true;
+          await expect(card).toHaveAttribute("data-dragging");
+          await b13CheckArc(card, time, phase);
+          await expectDate(field, date + "T09:30");
+        }
+        await release("touchEnd");
+        held = false;
+        await expect(card).not.toHaveAttribute("data-dragging");
+        await expectDate(field, date + "T19:00");
+        const sequence = await events.evaluate((probe) => probe.sequence);
+        expect(new Set(sequence.map((event) => event.id)).size).toBe(1);
+        expect(sequence.map((event) => event.type).join(" ")).toMatch(/^pointerdown( pointermove){3,} pointerup$/);
+        await test.info().attach("reminder-touch.json", {
+          body: JSON.stringify({ box, sequence, offset }),
+          contentType: "application/json",
+        });
+      } finally {
+        if (held) await release("touchCancel");
+        await events.evaluate((probe) => probe.stop());
+        await events.dispose();
+        await cdp.detach();
+      }
+    });
+
+    await calendar.getByRole("button", { name: "完成", exact: true }).tap();
+    await expect(picker).toBeFocused();
+    await expectDate(field, date + "T19:00");
+    expect(writes).toEqual([]);
+    await button("应用更改").tap();
+    const utc = date + "T11:00:00.000Z";
+    await expect(row(panel).locator("time")).toHaveAttribute("datetime", utc);
+    const saved = await read();
+    expect(saved.revision).not.toBe(before.revision);
+    expect(saved).toMatchObject({ planId, nextAt: utc, policy: { fieldValues: { "trigger.at": { safeValue: utc } } } });
+    await web.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await web.reload();
+    await engineReady(web);
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    await trigger.tap();
+    const native = await b13OpenReminders(desktop, task);
+    for (const owner of [panel, native]) {
+      await expect(owner.locator("[data-plan-id]")).toHaveCount(count);
+      await expect(row(owner)).toHaveAttribute("data-plan-revision", saved.revision);
+      await expect(row(owner).locator("time")).toHaveAttribute("datetime", utc);
+      if (owner === panel) await edit(owner).tap();
+      else await edit(owner).click();
+      await expectDate(owner.locator(".tasks-reminder-form > .hu-date-control"), date + "T19:00");
+    }
+    const others = (plans: PlanRef[]) =>
+      plans.filter((plan) => plan.planId !== planId).map(({ planId, revision }) => ({ planId, revision }));
+    expect(others(await list())).toEqual(others(initial));
+    expect(writes).toMatchObject([
+      {
+        capability: "automations.plans.update",
+        input: { planId, expectedRevision: before.revision, patch: { "trigger.at": utc } },
+      },
+    ]);
   } finally {
     await browser?.close();
     await close();
