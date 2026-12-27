@@ -1,0 +1,84 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v117-notes",
+      "sha256": "209d9c2d9403f04193a063c9ae8926e1fc938ab0eaca85481dce23c050e6cca4",
+      "file": "plugins/notes/test/crossfade-views.test.tsx",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "blob": "6efb124bbb12c149499c03fc8b5044ebf7fb03c4",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v117-detail",
+      "sha256": "6c5140d391cd03f8f3dd8ccadd8f10762ed358754baa3199e6596d7527f1dd3c",
+      "file": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "blob": "16db88e7f5c3d5c1982253785dd73609fe4b90c4",
+      "counts": {
+        "passed": 30
+      }
+    },
+    {
+      "label": "v117-page",
+      "sha256": "adef3222cca12a7394df3b15b24b4ea8171d0c2effd0d7af64304499367f18c9",
+      "file": "plugins/versioning/test/git-history-pagination.engine.test.ts",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "blob": "f7ae428013e7a76d6165f8572c8448a0eb290436",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v117-timeline",
+      "sha256": "2aebbe8febc7ca52722940cb4bc6f6f0f8d9df9d62c5e9cca9952629d16028f0",
+      "file": "plugins/notes/test/note-timeline.test.tsx",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "blob": "bd2100cc68c2dfd5917abc0211074c42f4aa4ad5",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v117-document",
+      "sha256": "a3a1001ceb55de5ca62c8f427e585fca1ac90d861d170e159eeb93d938e0bfa2",
+      "file": "plugins/versioning/test/document-commits.test.ts",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "blob": "bea98c453271ee31879d2bf40087524ec3419290",
+      "counts": {
+        "failed": 1,
+        "passed": 1
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c117-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/src/ui/KnowledgeMemory.tsx plugins/notes/src/ui/KnowledgeSearch.tsx plugins/notes/src/ui/KnowledgeAgent.tsx plugins/notes/test/crossfade-views.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c117-notes",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/plugin-notes run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c117-desktop",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "6b09aa37736510732ad82c956f524ac19302d2fe",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/desktop run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

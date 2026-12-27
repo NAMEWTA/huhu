@@ -59,3 +59,7 @@
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [1001 条跨页和窄屏](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)通过，万条默认跳过。[显式开启 HUHU_GRAPH_PERF=1](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)通过万条图谱逐页、命中和回返。浅克隆分离 HEAD 缺父与 Esc 回焦通过。
+
+## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
+
+[页边 3 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)，[双宿主和回程首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)。[原产品补反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-graph-red-6b09aa377.json)和[实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-graph-red-6b09aa377.json)证实详情仅有标题，另保留既有 Git 超时。

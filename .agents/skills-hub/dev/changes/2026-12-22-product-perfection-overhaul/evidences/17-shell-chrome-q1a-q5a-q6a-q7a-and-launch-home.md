@@ -35,3 +35,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [首次实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)全屏按旧侧栏多计 45 px，浅色 #fff 未匹配 #ffffff，崩溃后读旧帧超时。按合并顶栏同帧核对几何，主题仍逐字段匹配，先确认崩溃后新文档。[标题栏 6/6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)，深链回到地址后未显示原计划。19f3c02ec 首次连接同库时消费计划链接，[回程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-86e0d7ddd.json)两次通过。另查驻留页签、离开、换库和真实可见性。
+
+## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
+
+[旧构建首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cca859536.json)有 3 项。[修复后 6+3 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)包括无库重载失败再试、恢复页三种关窗选择、崩溃后可见计划、停放页、历史与 A→B→A 切库。准入拒绝和旧连接晚到另见[定向测试](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)，工作台类型仍待复验。

@@ -97,3 +97,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [原检索](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json) 10 过 1 败。隐藏后重连读到两次，撤权时 Notes 还会在提交清空前重置查询。新反例覆盖联合和会话两类检索，显示或隐藏撤权，原实现 4 败。fd960b207 随页面可见性启停读取，只补重置宿主未清的两类历史。夹具与两处真实宿主使用相同的 flushSync。[修复后 15/15](../../2026-12-22-workbench-delivery-program/source/windows-unit-806b95900.json)，[详情、资源树与模块回程](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)另 70 项通过，任务目录、依赖图与派遣 57 项通过。
+
+## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
+
+核心记忆、检索与诊断停放[原实现 15 过 5 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-057cec1a3.json)。在途移出结果不重发、草稿保留和失权后重读由 ffd31b3e0 修复，[交叉淡入与详情 50 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)。另查任务与提醒 [151 + 35 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)，类型检查和重建单列。

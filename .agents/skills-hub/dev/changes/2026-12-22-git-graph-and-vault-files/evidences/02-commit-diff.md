@@ -51,3 +51,7 @@
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [双父与改名](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)通过。[浅克隆缺父、二进制、超限与受限旧名](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)无假删除和受限内容。对已解码的成功响应延迟至少 500 ms，切换到带空格中文文件并观察无回闪，核对原始索引、引用、文件摘要及未跟踪草稿。
+
+## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
+
+[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)在详情内找合并点超时。b4fae2091 先按 Esc 核对原父节点焦点，再进入另一父边。[双库复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5cc836079.json)通过。文件行回焦还未验。

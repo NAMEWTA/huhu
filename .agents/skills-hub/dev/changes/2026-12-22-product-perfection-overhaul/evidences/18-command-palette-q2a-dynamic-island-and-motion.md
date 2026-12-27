@@ -30,3 +30,7 @@
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [命令与通知](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)检索 24、快捷键 2、通知意图 3 项通过。比对[双端 375px 实机与桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)和[本轮通知及降动效](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json) 4 项。E3 单轮 88/40 ms 仍超过原目标。
+
+## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
+
+四前缀、输入法、旧响应和撤权由[面板定向](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)覆盖。另核对[双端实际输入](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)、[IME 与焦点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json)、[邮件输入与离开后让位](../../2026-12-22-workbench-delivery-program/source/windows-journeys-830360898.json)。保留动效与性能独立结论。

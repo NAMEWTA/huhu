@@ -50,3 +50,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
 [原位历史](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json) 5/5。非 Git 文档检查点，Git 实时预览、源码、阅读三模式与任务关联跳转。对照未保存稿，保留原选区和落盘边界。未替代历史还原的权限及墓碑检查。
+
+## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
+
+[改名首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)由 Windows 不能创建控制字符文件名触发，未到 Git。实盘按平台选名，再统一核对 NUL 流、控制字符与拒绝旧名，[修复后 3 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)。
