@@ -9,7 +9,7 @@ import type { FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { ForwardRule, ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
 import type { MonitorSession } from "../../../plugins/ssh/src/shared/monitoring.js";
 import type { TransferJob, TransferQueue } from "../../../plugins/ssh/src/shared/transfers.js";
-import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
+import type { ConnectionStatus, HostKeyPrompt } from "../../../plugins/ssh/src/shared/trust.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/monitor-sample.js";
 import { readEngineEndpoint } from "../../../packages/vault/src/engine-endpoint.js";
@@ -30,24 +30,31 @@ async function bindLoopback(port = 0) {
   return address.port;
 }
 
-async function trust(page: Page, hostId: string, remember = false) {
+async function trust(page: Page, hostId: string, fingerprints: string[], remember = false) {
+  const { attemptId } = await desktopCall<{ attemptId: string }>(page, "ssh.connect", { hostId, background: true });
   const status = () =>
     desktopCall<ConnectionStatus[]>(page, "ssh.connections.status").then((entries) =>
-      entries.find((entry) => entry.hostId === hostId),
+      entries.find((entry) => entry.hostId === hostId && entry.attemptId === attemptId),
     );
-  await desktopCall(page, "ssh.connect", { hostId, background: true });
-  await expect.poll(async () => (await status())?.state).toBe("waiting");
-  const pending = await status();
-  if (pending?.state !== "waiting") throw new Error("Missing SSH host-key prompt");
-  expect(
-    await desktopCall(page, "ssh.hostKey.decide", {
-      attemptId: pending.attemptId,
-      hop: pending.prompt.hop,
-      promptId: pending.prompt.promptId,
-      accept: true,
-      remember,
-    }),
-  ).toEqual({ applied: true });
+  for (const [hop, fingerprint] of fingerprints.entries()) {
+    let prompt: HostKeyPrompt | undefined;
+    await expect
+      .poll(async () => {
+        const current = await status();
+        prompt = current?.state === "waiting" ? current.prompt : undefined;
+        return prompt;
+      })
+      .toMatchObject({ attemptId, hop, fingerprint, recorded: [] });
+    expect(
+      await desktopCall(page, "ssh.hostKey.decide", {
+        attemptId,
+        hop,
+        promptId: prompt!.promptId,
+        accept: true,
+        remember,
+      }),
+    ).toEqual({ applied: true });
+  }
   return status;
 }
 
@@ -83,7 +90,7 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
         vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       });
-      const status = await trust(page, hostId, true);
+      const status = await trust(page, hostId, [server.fingerprint], true);
       await expect.poll(async () => (await status())?.state).toBe("connected");
       const started = await call<WorkspaceRun>("ssh.workspace.runs.start", {
         name: "异常退出原工作区",
@@ -204,11 +211,12 @@ test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => 
   }
 });
 
-test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次解锁整条路由", async () => {
+test("H12.1 新格式备份恢复主机和跳板路由，密码随库可用，指纹逐跳重新核验", async () => {
   test.setTimeout(60_000);
-  const password = randomUUID();
-  const jump = await startFakeSsh({ password });
-  const target = await startFakeSsh({ password });
+  const jumpPassword = randomUUID();
+  const targetPassword = randomUUID();
+  const jump = await startFakeSsh({ password: jumpPassword });
+  const target = await startFakeSsh({ password: targetPassword });
   const fixture = await mkdtemp(path.join(tmpdir(), "huhu-ssh-backup-"));
   try {
     const app = await openApp({}, withPluginChoices({ ssh: true }));
@@ -216,7 +224,7 @@ test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次�
     const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-      const configure = (name: string, port: number, jumpHostIds: string[]) =>
+      const configure = (name: string, port: number, password: string, jumpHostIds: string[]) =>
         call<{ hostId: string }>("ssh.hosts.configure", {
           name,
           host: "127.0.0.1",
@@ -228,8 +236,17 @@ test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次�
           vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: password }],
         });
-      const { hostId: jumpId } = await configure("可恢复跳板", jump.port, []);
-      const { hostId } = await configure("可恢复目标", target.port, [jumpId]);
+      const { hostId: jumpId } = await configure("可恢复跳板", jump.port, jumpPassword, []);
+      const { hostId } = await configure("可恢复目标", target.port, targetPassword, [jumpId]);
+      const fingerprints = [jump.fingerprint, target.fingerprint];
+      const original = await trust(page, hostId, fingerprints, true);
+      await expect.poll(async () => (await original())?.state).toBe("connected");
+      expect(await call("ssh.knownHosts.list")).toMatchObject([
+        { port: jump.port, fingerprint: jump.fingerprint },
+        { port: target.port, fingerprint: target.fingerprint },
+      ]);
+      await call("ssh.disconnect", { hostId });
+      await expect.poll(() => [jump.closed(), target.closed()]).toEqual([1, 1]);
       const zipPath = path.join(fixture, "ssh-new.zip");
       const targetDir = path.join(fixture, "restored");
       const exported = await call<{ vaultId: string; sha256: string }>("vault.exportPackage", { dest: zipPath });
@@ -251,33 +268,21 @@ test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次�
       expect(restoredJump).toMatchObject({
         name: "可恢复跳板",
         jumpHostIds: [],
-        authState: { password: "temporarily-unavailable" },
+        authState: { password: "configured" },
       });
       expect(restoredTarget).toMatchObject({
         name: "可恢复目标",
         jumpHostIds: [jumpId],
-        authState: { password: "temporarily-unavailable" },
+        authState: { password: "configured" },
       });
-      expect(JSON.stringify(hosts)).not.toContain(password);
-      await call("ssh.hosts.unlock", { vaultPassphrase: "ssh-fixture-wrap" });
-      const status = await trust(page, hostId);
-      await expect
-        .poll(async () => {
-          const pending = await status();
-          return pending?.state === "waiting" ? pending.prompt.fingerprint : undefined;
-        })
-        .toBe(target.fingerprint);
-      const pending = await status();
-      if (pending?.state !== "waiting") throw new Error("Missing restored target prompt");
-      await call("ssh.hostKey.decide", {
-        attemptId: pending.attemptId,
-        hop: pending.prompt.hop,
-        promptId: pending.prompt.promptId,
-        accept: true,
-      });
+      const summaries = JSON.stringify(hosts);
+      expect(summaries.includes(jumpPassword) || summaries.includes(targetPassword)).toBe(false);
+      expect(await call("ssh.knownHosts.list")).toEqual([]);
+      const status = await trust(page, hostId, fingerprints);
       await expect.poll(async () => (await status())?.state).toBe("connected");
-      expect(jump.conns).toHaveLength(1);
-      expect(target.conns).toHaveLength(1);
+      expect(await call("ssh.knownHosts.list")).toEqual([]);
+      expect(jump.conns).toHaveLength(2);
+      expect(target.conns).toHaveLength(2);
     } finally {
       await app.close();
     }
@@ -327,7 +332,7 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
         });
       const { hostId: liveId } = await createHost("生命周期活跃主机", server.port);
       const waiting = await createHost("生命周期等待主机", challenge.port);
-      const activeStatus = await trust(page, liveId);
+      const activeStatus = await trust(page, liveId, [server.fingerprint]);
       await expect.poll(async () => (await activeStatus())?.state).toBe("connected");
       const shell = await desktopCall<{ id: string }>(page, "ssh.shells.open", { hostId: liveId });
       const files = await desktopCall<FileSession>(page, "ssh.fileSessions.open", { hostId: liveId });
@@ -372,7 +377,7 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
           ({ transferId }) => transferId === running.transferId,
         )?.state,
       ).toBe("running");
-      const waitingStatus = await trust(page, waiting.hostId);
+      const waitingStatus = await trust(page, waiting.hostId, [challenge.fingerprint]);
       await expect.poll(async () => (await waitingStatus())?.state).toBe("auth-waiting");
       const old = await waitingStatus();
       if (old?.state !== "auth-waiting") throw new Error("Missing pending authentication before cutover");
@@ -475,12 +480,20 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知灵动岛�
     const shells = () => desktopCall<{ id: string }[]>(page, "ssh.shells.list", { hostId });
     const before = (await shells()).map(({ id }) => id);
 
+    // 819px 触发主机目录抽屉，文件面板则要等到连接工作区窄于 600px。
+    await page.setViewportSize({ width: 580, height: 740 });
     const panelButton = ssh.getByRole("button", { name: "切换文件面板", exact: true });
+    await expect(panelButton).toHaveAttribute("aria-expanded", "false");
     await panelButton.click();
     const panelDialog = ssh.getByRole("dialog", { name: "SSH 面板", exact: true });
+    await expect(panelDialog).toBeVisible();
     const panel = panelDialog.getByRole("complementary", { name: "SSH 面板", exact: true });
     await expect(panel.getByRole("tab", { name: "监控", exact: true })).toBeVisible();
-    for (const tab of ["隧道", "传输", "文件"]) await panel.getByRole("tab", { name: tab, exact: true }).click();
+    for (const name of ["隧道", "传输", "文件"]) {
+      const tab = panel.getByRole("tab", { name, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+    }
     await panelDialog.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(panelDialog).toBeHidden();
     await expect(panelButton).toBeFocused();

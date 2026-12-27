@@ -305,6 +305,10 @@ test("Workbench monitors a saved panel in the background and controls the active
     const activePlan = directory.locator(`[data-plan-id="${plan!.planId}"]`);
     await activePlan.getByTestId("rule-row").click();
     await expect(activePlan).toContainText("回环仪表盘");
+    const planPane = page.getByTestId("plan-pane");
+    await expect(planPane.getByTestId("rule-detail")).toContainText("回环仪表盘");
+    await planPane.getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(planPane).toBeHidden();
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await call(page, "ssh.workspace.runs.start", {
       name: "分栏监控验收",

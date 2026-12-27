@@ -422,11 +422,13 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
     await web.goto(link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     await web.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    // SSH 接管 Ctrl+K 前，快捷键仍会打开工作台的全局搜索。
+    const ssh = web.getByTestId("ssh-module");
+    await expect(ssh.getByRole("heading", { name: "浏览器文件源", exact: true })).toBeVisible();
     await web.keyboard.press("Control+k");
-    await web
-      .getByRole("dialog", { name: "SSH 命令" })
-      .getByRole("button", { name: /独立文件会话.*浏览器文件源/ })
-      .click();
+    const commands = web.getByRole("dialog", { name: "SSH 命令", exact: true });
+    await expect(commands).toBeVisible();
+    await commands.getByRole("button", { name: /独立文件会话.*浏览器文件源/ }).click();
     const independent = web.getByTestId("ssh-independent-files").filter({ visible: true });
     await expect(independent).toHaveAttribute("data-file-session-id", sessionId!);
     await expect(independent).toHaveAttribute("data-connection-id", connectionId!);
@@ -446,6 +448,7 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
     await next.click();
     await expect(current).toHaveText("/home/test/docs");
     await files.getByRole("button", { name: "后退", exact: true }).click();
+    await expect(current).toHaveText("/home/test");
     await fileGoto(files, "/home/test/pictures");
     await expect(current).toHaveText("/home/test/pictures");
     await expect(next).toBeDisabled();

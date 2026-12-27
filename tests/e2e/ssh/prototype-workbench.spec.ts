@@ -70,6 +70,10 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await module.getByRole("tab", { name: "保真验收", exact: true }).click();
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
     await module.getByRole("button", { name: "断开连接", exact: true }).click();
+    const disconnect = page.getByTestId("ssh-end-session");
+    await expect(disconnect).toContainText("断开会关闭本连接的文件会话");
+    await disconnect.getByRole("button", { name: "确认断开", exact: true }).click();
+    await expect(disconnect).toBeHidden();
     await module.getByRole("tab", { name: "文件 · 保真验收", exact: true }).click();
     await expect(module.getByTestId("ssh-independent-files")).toContainText("原连接已断开");
   } finally {

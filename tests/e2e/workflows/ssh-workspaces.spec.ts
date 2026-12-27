@@ -1094,7 +1094,7 @@ test("H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏
     await openWorkspace(page);
     const change = await configureLoopback(page, "身份已变", oldTarget.port, password);
     const unreachableHost = await configureLoopback(page, "本机端口未监听", unreachablePort, password);
-    const removed = await sshCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+    const removed = await sshCall<{ hostId: string; revision: string }>(page, "ssh.hosts.configure", {
       name: "稍后移除",
       host: "127.0.0.1",
       port: oldTarget.port,
@@ -1140,24 +1140,21 @@ test("H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     expect(moved.ok, moved.error?.message).toBe(true);
-    // Simulate a portable directory copied without the referenced host.
-    const definitions = path.join(
-      vault,
-      ".huhu",
-      "module-credentials",
-      `${createHash("sha256")
-        .update(JSON.stringify(["ssh"]))
-        .digest("hex")}.json`,
-    );
-    const directory = JSON.parse(readFileSync(definitions, "utf8")) as { format: 1; entries: { entityId: string }[] };
-    expect(directory.entries.some(({ entityId }) => entityId === removed.data.hostId)).toBe(true);
-    writeFileSync(
-      definitions,
-      JSON.stringify({
-        ...directory,
-        entries: directory.entries.filter(({ entityId }) => entityId !== removed.data.hostId),
-      }) + "\n",
-    );
+    // Restore only the original template into a Vault missing one host. Normal
+    // removal requires releasing the template reference first.
+    const templateFile = path.join(vault, ".huhu/ssh/workspace-templates.json");
+    const original = readFileSync(templateFile);
+    const detach = await sshCall(page, "ssh.workspace.templates.delete", {
+      id: template.data.id,
+      expectedRevision: template.data.revision,
+    });
+    expect(detach.ok, detach.error?.message).toBe(true);
+    const deleted = await sshCall(page, "ssh.hosts.remove", {
+      hostId: removed.data.hostId,
+      expectedRevision: removed.data.revision,
+    });
+    expect(deleted.ok, deleted.error?.message).toBe(true);
+    writeFileSync(templateFile, original);
     await page.reload();
     await openWorkspace(page);
     await page.getByRole("button", { name: "检查旧目标" }).click();
