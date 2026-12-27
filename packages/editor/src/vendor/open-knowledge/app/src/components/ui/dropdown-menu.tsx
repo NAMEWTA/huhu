@@ -1,8 +1,16 @@
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
-import type * as React from 'react';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { getOkPortalContainer } from '@/lib/ok-portal';
+
+// A native modal makes body portals inert. The tree provides its own scoped
+// element when rendered inside a dialog, including for nested menus.
+export const DropdownMenuContainer = React.createContext<HTMLElement | null>(null);
+
+function useMenuContainer() {
+  return React.useContext(DropdownMenuContainer) ?? getOkPortalContainer();
+}
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -11,7 +19,7 @@ function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrim
 function DropdownMenuPortal({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
-  return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" container={getOkPortalContainer()} {...props} />;
+  return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" container={useMenuContainer()} {...props} />;
 }
 
 function DropdownMenuTrigger({
@@ -27,7 +35,7 @@ function DropdownMenuContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
-    <DropdownMenuPrimitive.Portal container={getOkPortalContainer()}>
+    <DropdownMenuPrimitive.Portal container={useMenuContainer()}>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
