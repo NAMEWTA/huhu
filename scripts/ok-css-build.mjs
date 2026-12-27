@@ -52,6 +52,103 @@ omitSurface(
   "/* Collaboration cursor styles (WYSIWYG",
   "b1ff836df587fd7489a5177e9b8393d96c77b8f26dc6d7a03fde8242c159276d",
 );
+// Upstream status, corner cards, presence badge and AgentUndoButton are
+// absent. Tiptap still emits edit highlights, landing flashes and cursors.
+omitSurface(
+  "  /* Agent badge breathing",
+  "  --animate-agent-flash:",
+  "7538ce18d3b2186bf0190603dc2ba9e4188a1311bf39ae2dc57c6add7f9d4764",
+);
+omitSurface(
+  "  --animate-agent-breathing:",
+  "  @keyframes sidebar-push-pulse",
+  "16b9c64549523b172f2223f17c9307f7c01cdf87598ee854032899e151d62c8d",
+);
+omitSurface(
+  "/* Text shimmer:",
+  "/* Reduced-motion override — keep the opacity crossfade",
+  "ddf5947a2f0def3bf72144493600415dd864890f775e699c30843548195e2d36",
+);
+omitSurface(
+  "/* The agent-ready settle",
+  "/* Landing flash — transient highlight",
+  "69d1a500e4385ee1212bbcdae89a34c3a0a8bd4819a8612b6a4f63742e54f191",
+);
+omitSurface(
+  "/* ─────────────────────────────────────────────────────────────\n   Presence polish",
+  "/* Button press feedback",
+  "f30660632154409e2c1996faee61f46da5750dd9f507d8f565ceb1422b6b1368",
+);
+omitSurface(
+  "[data-agent-thread-root] button:active",
+  ".subtle-scrollbar {",
+  "6defae3d69663ca9bc0a4909bec85c0532b4ae8c2a824ecaa44556c950afeb9c",
+);
+omitSurface(
+  "@keyframes agent-breathing-dark",
+  "/* Full motion only: under reduced motion the agent flash",
+  "3dbdde0dfa4541fffb160b43886ec4062b4daa5cb4df7025d0f142cdc1ddbc5e",
+);
+omitSurface(
+  ".dark [data-presence-badge",
+  "/* Boosted-alpha landing flash",
+  "40857144be0e050002715f1a0b841ab79fd35e2bc0ca1fd4aec1fcd79267f125",
+);
+omitSurface(
+  ".dark [data-undo-state",
+  "/* ========================================================================\n   Source-view minimal polish",
+  "38c50918ee4739cc80f8bf5dfddb3d6e7d7107d76ec3831d63e25b0c2b23c5bc",
+);
+omitSurface(
+  "[data-agents-panel-mount][data-chat-alone]",
+  "[data-editor-pane-projected]",
+  "05c11c2285c693f81ad026ebe73d5a628be8e33af2e0a3101293341f506ba297",
+);
+// The upstream attachment picker and narrow settings nav scroll horizontally.
+// Dialog, AlertDialog and Panel use the vertical masks, including the static
+// fallback. Keep both scrollbar helpers and reduced-motion button feedback.
+omitSurface(
+  "@property --scroll-fade-left",
+  "@keyframes scroll-fade-top-in",
+  "6bb1df858dde72bc8cef421d6a1b6d30d99f6cfada3ed41ad1fe5e95573926c7",
+);
+omitSurface(
+  "@keyframes scroll-fade-left-in",
+  ".scroll-fade-mask {",
+  "381fd874880543b1d6223dd75a312b6efbbc19cc133dd0fe13575b13bf31e3ee",
+);
+omitSurface(
+  ".scroll-fade-mask-x {",
+  ".scrollbar-none {",
+  "0489668e826759bc2dbb051a8a98e236a55d512ad8592750243e28534c655a59",
+);
+omitSurface(
+  "/* `shimmer` is applied through",
+  "@supports (animation-timeline: scroll(self)) {\n  .scroll-fade-mask {",
+  "eda9eb7f318a0b8b619d0376e41b41b6ca9eac03160f99c1d5009289a9963200",
+);
+omitSurface(
+  "\n  .scroll-fade-mask-x {",
+  "}\n\n/* Horizontal scroll fade",
+  "25a4f2800f8eb4f0daca85a2201a0cb493900066861eef01f0b1331a7df430a0",
+);
+omitSurface(
+  "/* Horizontal scroll fade scoped",
+  "@media (prefers-reduced-motion: reduce) {\n  [data-undo-state",
+  "609129407d61cedcb51bbe77bd8c8c350af7a4d71d5464676677430a4d1ad7a5",
+);
+omitSurface(
+  "  [data-undo-state=",
+  "  button:active:not(:disabled)",
+  "c29929bf89ad3869b8895bca7e086e146377c9e0fc7b10e7ec3d6cfca69e2d51",
+);
+// The upstream bug-report capture overlay is absent. The raw MDX error
+// immediately after it still renders in the editor.
+omitSurface(
+  "/* Pointer marker drawn",
+  "html:not([data-color-theme]):not(.dark)\n  .raw-mdx-fallback-wrapper",
+  "98ce6436ffb6cf3f6bee6b35222e375330bfff3f514a00ad2f5ed8175b3f3d56",
+);
 omitSurface(
   "html.dark:not([data-color-theme]) [data-app-header-leading]",
   "html [data-editor-file-list-slot]",
