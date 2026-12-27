@@ -863,6 +863,16 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       expect(current.displayIgnore).toBe(`${displayIgnore}/public.md\n`);
       expect(accepted).toMatchObject({ ok: true, data: { kind: "literalPaths", version: current.version } });
       expect(await read()).toEqual({ kind: "literalPaths", version: current.version, paths: [allowed] });
+      // A new intent may repeat an existing literal. It must still pass the current
+      // authority and version checks, without retiring another window's directory reads.
+      expect(
+        await f.invoke("notes.hidden.set", { ...change, expectedVersion: current.version }, randomUUID()),
+      ).toMatchObject({
+        ok: true,
+        data: { kind: "literalPaths", version: current.version },
+      });
+      expect(events).toEqual([updated, updated]);
+      expect(await f.callDesktop("notes.hidden.get")).toEqual(current);
       expect(f.get(allowed.path)).toBe("# Public");
     },
   );

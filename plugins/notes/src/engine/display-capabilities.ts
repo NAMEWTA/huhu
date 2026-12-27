@@ -46,7 +46,7 @@ export function registerDisplayCapabilities(api: HuhuApi, svc: NotesService, bin
       };
       verify();
       const next = await svc.changeDisplayLiterals(i.add, i.remove, i.expectedVersion, verify);
-      displayRulesChanged();
+      if (next.version !== i.expectedVersion) displayRulesChanged();
       // Durable external receipts never persist another rule, path list, or workbench text.
       return { kind: "literalPaths" as const, version: next.version };
     }),
