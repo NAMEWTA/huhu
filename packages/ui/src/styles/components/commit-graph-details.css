@@ -125,9 +125,19 @@
     min-inline-size: 0;
     flex-wrap: nowrap;
   }
-  .hu-graph-source code {
+  .hu-graph-page-heading:not(.hu-graph-context-heading) .hu-graph-source code {
+    flex: 1 1 0;
     overflow: hidden;
     white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .hu-graph-page-heading:not(.hu-graph-context-heading) .hu-graph-repository {
+    flex: none;
+    max-inline-size: 50%;
+  }
+  .hu-graph-page-heading:not(.hu-graph-context-heading) .hu-graph-repository strong {
+    white-space: nowrap;
+    overflow: hidden;
     text-overflow: ellipsis;
   }
   .hu-graph-toolbar {

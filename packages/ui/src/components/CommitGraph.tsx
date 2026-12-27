@@ -195,7 +195,11 @@ function RepositoryGraph({
           {data?.branch || data?.head ? (
             <span className="hu-graph-repository">
               {context && <GitBranch size={14} aria-hidden />}
-              {data.branch ? <strong>{data.branch.replace(/^refs\/heads\//u, "")}</strong> : <span>分离 HEAD</span>}
+              {data.branch ? (
+                <strong title={data.branch}>{data.branch.replace(/^refs\/heads\//u, "")}</strong>
+              ) : (
+                <span>分离 HEAD</span>
+              )}
             </span>
           ) : null}
         </div>
