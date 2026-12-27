@@ -1,6 +1,6 @@
 import path from "node:path";
 import { sshCredentialPaths } from "@huhu/kernel";
-import { CREATION_STAGE_PREFIX, isVaultLocalPath } from "@huhu/vault";
+import { CREATION_STAGE_PREFIX, isNotesDisplayPreferencesPath, isVaultLocalPath } from "@huhu/vault";
 import { isSafePath } from "./safe-git.js";
 
 /** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */
@@ -42,7 +42,7 @@ export function matchingExclude(rel: string, exclude: readonly string[]): string
 
 /** 判断一个 Vault 相对路径是否纳入同步。 */
 export function classify(rel: string, exclude: readonly string[]): Verdict {
-  if (isVaultLocalPath(rel)) return { include: false, reason: "资料库本地文件" };
+  if (isVaultLocalPath(rel) || isNotesDisplayPreferencesPath(rel)) return { include: false, reason: "资料库本地文件" };
   if (isSafePath(rel)) return { include: false, reason: "仅同步保险箱当前整代资料" };
   if (path.posix.basename(rel).startsWith(CREATION_STAGE_PREFIX))
     return { include: false, reason: "Vault 写入暂存条目" };

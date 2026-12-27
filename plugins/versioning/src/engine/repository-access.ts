@@ -6,8 +6,10 @@ import {
   CREATION_STAGE_PREFIX,
   directoryInstance,
   isAutomationDatabasePath,
+  isNotesDisplayPreferencesPath,
   isVaultLocalPath,
   LOCAL_VAULT_DIR,
+  NOTES_DISPLAY_PREFERENCES_PATH,
   normalizeRelPath,
   protectedKindOf,
   resolveInVault,
@@ -41,11 +43,11 @@ export const DEFAULT_GITIGNORE = [
   ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`),
   "",
 ].join("\n");
-// These directories must stay out of ordinary staging and content previews,
-// including unreferenced keys and interrupted writes. VaultSync selects its own
-// snapshot, so do not hide them from Git itself via .gitignore.
+// Filter private workbench paths without changing the user's Git configuration.
+// Only the credential owners may publish their own snapshots via VaultSync.
 const privateRoots = [
   LOCAL_VAULT_DIR,
+  NOTES_DISPLAY_PREFERENCES_PATH,
   ".huhu/module-credentials",
   ".huhu/module-credential-definitions",
   ".huhu/module-credential-keys",
@@ -65,7 +67,7 @@ export function isPrivateGitPath(relative: string): boolean {
 
 export function visibleGitStatus({ path, from, index }: { path: string; from?: string; index: string }): boolean {
   if (isVaultLocalPath(path) || (from && isVaultLocalPath(from))) return false;
-  // Allow cancellation if a separate Git client has already staged a credential.
+  // Keep externally staged changes visible for explicit cancellation.
   return (index !== " " && index !== "?") || (!isPrivateGitPath(path) && (!from || !isPrivateGitPath(from)));
 }
 
@@ -78,6 +80,7 @@ export function stagePathspecs(paths: readonly string[]) {
   // With only excludes Git would stage everything else. Do not report a
   // successful manual stage when the selection contains only credentials.
   if (!selected.length) {
+    if (requested.some(isNotesDisplayPreferencesPath)) throw errors.permissionDenied("文件显示规则不参与暂存或同步");
     if (requested.some((file) => !isVaultLocalPath(file) && isPrivateGitPath(file)))
       throw errors.permissionDenied("凭据文件只能通过专用同步处理");
     return [];

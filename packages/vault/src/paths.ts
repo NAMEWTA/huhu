@@ -7,6 +7,12 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 /** Staging entries are reserved and must not enter workspace projections. */
 export const CREATION_STAGE_PREFIX = ".huhu-create-";
 
+/** Notes keeps per-Vault display rules here. They do not belong to portable note data. */
+export const NOTES_DISPLAY_PREFERENCES_PATH = ".huhu/notes/ui-preferences.json";
+export function isNotesDisplayPreferencesPath(relative: string): boolean {
+  return relative.toLowerCase() === NOTES_DISPLAY_PREFERENCES_PATH;
+}
+
 export const AUTOMATION_DATABASE_PATH = ".huhu/automations/automations.sqlite";
 export const AUTOMATION_DATABASE_FILES = ["", "-journal", "-wal", "-shm"].map(
   (suffix) => AUTOMATION_DATABASE_PATH + suffix,
