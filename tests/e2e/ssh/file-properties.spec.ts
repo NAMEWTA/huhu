@@ -461,6 +461,13 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
     await expect(tabPane).toHaveAttribute("data-connection-id", connectionId!);
     await expect(tabPane.getByTestId("files-path")).toHaveText("/home/test");
     await filesTab.close();
+    await expect(current).toHaveText("/home/test/pictures");
+    await fileGoto(files, "/home/test/docs");
+    await expect(files.getByRole("button", { name: "marker.txt", exact: true })).toBeVisible();
+    await expect(independent).toHaveAttribute("data-file-session-id", sessionId!);
+    await expect(independent).toHaveAttribute("data-connection-id", connectionId!);
+    await expect(opened.getByTestId("files-path")).toHaveText("/home/test");
+    expect(server.closed()).toBe(0);
     expect(server.conns).toHaveLength(1);
   } finally {
     try {

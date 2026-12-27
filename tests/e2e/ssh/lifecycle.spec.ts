@@ -504,6 +504,11 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知灵动岛�
     await expect(page.getByTestId("notification-panel")).toBeVisible();
     await expect(slide).toBeHidden();
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("notification-panel")).toBeHidden();
+    await page.getByTestId("bell").click();
+    await expect(page.getByTestId("notification-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("notification-panel")).toBeHidden();
     expect(await terminal.evaluate((node, previous) => node === previous, original)).toBe(true);
     expect((await shells()).map(({ id }) => id)).toEqual(before);
   } finally {
