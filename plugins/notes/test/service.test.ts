@@ -592,6 +592,15 @@ describe("B07（仅文件树显示）有序原文、真实版本和内部操作"
     await expect(svc.setDisplayRules("", saved.version)).rejects.toThrow();
     expect(rd(root, file)).toBe("{");
   });
+  test("B07 移除外部授权目录后版本前进，规则和原文件可回读", async () => {
+    const { svc, root } = await setup({ "out/index.md": "kept" });
+    const first = await svc.setDisplayRules("/out\n\uFEFF保留.md", svc.displayPreferences().version);
+    const next = await svc.changeDisplayLiterals([], [{ path: "out", kind: "dir" }], first.version, () => {});
+    expect(next.version).not.toBe(first.version);
+    expect(svc.displayPreferences()).toMatchObject({ version: next.version, displayIgnore: "\n\uFEFF保留.md" });
+    expect(rd(root, "out/index.md")).toBe("kept");
+  });
+
   test("旧数组不读取、不迁移，显式重新配置才用新专有字段替换", async () => {
     const file = ".huhu/notes/ui-preferences.json",
       old = '{"hiddenPaths":["d","solo.md"]}';
