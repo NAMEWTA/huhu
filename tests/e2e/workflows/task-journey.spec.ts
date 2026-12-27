@@ -946,7 +946,22 @@ test("TW6 历史消失后从所选摘要与产物显式开始新轮次", async (
 
 test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态并预览三次新触发", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true, automations: true }));
-  try {
+  const dialog = page.getByRole("dialog", { name: "新建计划", exact: true });
+  const pane = page.getByTestId("plan-pane");
+  const discardDraft = async () => {
+    const creating = await dialog.isVisible();
+    const owner = creating ? dialog : pane;
+    if (!(await owner.isVisible())) return;
+    await owner.getByRole("button", { name: creating ? "关闭" : "关闭详情", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true });
+    await expect.poll(async () => (await confirm.isVisible()) || !(await owner.isVisible())).toBe(true);
+    if (await confirm.isVisible()) {
+      await confirm.getByRole("button", { name: "放弃更改", exact: true }).click();
+      await expect(confirm).toBeHidden();
+    }
+    await expect(owner).toBeHidden();
+  };
+  await withFixtureCleanup(async () => {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     await pauseDefaultTaskScan(call);
@@ -991,7 +1006,6 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
 
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "新建计划", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "新建计划" });
     await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
     await dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "高级 Cron" });
     await dialog.getByLabel("Cron 表达式").fill("0 9 * * *");
@@ -1006,16 +1020,6 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
       if (route.request().postDataJSON()?.capability === "settings.get") await route.abort();
       else await route.fallback();
     };
-    const endpoint = "**/api/v1/call";
-    await page.route(endpoint, readSettings);
-    await call("settings.update", { patch: { dateTime: { zone: "Europe/London" } } });
-    await expect(dialog.getByRole("alert")).toContainText("无法读取工作台时区");
-    await expect(save).toBeDisabled();
-    await expect(message).toHaveValue("设置不可读时保留的草稿");
-    await page.unroute(endpoint, readSettings);
-    await dialog.getByRole("button", { name: "重试", exact: true }).click();
-    await expect(dialog).toContainText("Europe/London");
-
     const responseFor = (capability: string) =>
       page.waitForResponse(
         (response) =>
@@ -1023,19 +1027,47 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
           response.request().method() === "POST" &&
           response.request().postDataJSON()?.capability === capability,
       );
-    const nextPreview = responseFor("automations.plans.preview");
-    await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
-    const previewResponse = await nextPreview;
-    expect(previewResponse.request().postDataJSON().input.trigger).toEqual({ kind: "cron", expression: "0 0 1 1 *" });
-    const preview = PlanPreviewSchema.parse((await previewResponse.json()).data);
-    expect(preview.timeZone).toBe("Asia/Taipei");
-    expect(preview.next).toHaveLength(3);
-    for (const time of preview.next) expect(time).toMatch(/-12-31T16:00:00\.000Z$/);
-    const previewTimes = dialog.locator("ol time");
-    await expect(previewTimes).toHaveCount(3);
-    expect(await previewTimes.evaluateAll((times) => times.map((time) => time.getAttribute("datetime")))).toEqual(
-      preview.next,
-    );
+    // The dialog presents vault-local times. Verify the zone on the response and each projected instant in the UI.
+    const previewIn = async (zone: "Europe/London" | "Asia/Taipei", afterUpdate?: () => Promise<void>) => {
+      const [response] = await Promise.all([
+        responseFor("automations.plans.preview"),
+        call("settings.update", { patch: { dateTime: { zone } } }).then(afterUpdate),
+      ]);
+      expect(response.request().postDataJSON().input.trigger).toEqual({ kind: "cron", expression: "0 0 1 1 *" });
+      const preview = PlanPreviewSchema.parse((await response.json()).data);
+      expect(preview.timeZone).toBe(zone);
+      expect(preview.next).toHaveLength(3);
+      await expect(message).toHaveValue("设置不可读时保留的草稿");
+      await expect(dialog.getByRole("combobox", { name: "保存后", exact: true })).toHaveValue("enabled");
+      const times = dialog.locator("ol time");
+      await expect(times).toHaveCount(3);
+      const london = zone === "Europe/London";
+      const firstYear = Number(preview.next[0]!.slice(0, 4));
+      for (const [index, instant] of preview.next.entries()) {
+        const year = firstYear + index;
+        expect(instant).toBe(london ? `${year}-01-01T00:00:00.000Z` : `${year}-12-31T16:00:00.000Z`);
+        await expect(times.nth(index)).toBeVisible();
+        await expect(times.nth(index)).toHaveAttribute("datetime", instant);
+        await expect(times.nth(index)).toHaveText(`${london ? year : year + 1}年1月1日 00:00`);
+      }
+      await expect(save).toBeEnabled();
+      return preview;
+    };
+    const endpoint = "**/api/v1/call";
+    await page.route(endpoint, readSettings);
+    await previewIn("Europe/London", async () => {
+      await expect(dialog.getByRole("alert")).toContainText("无法读取工作台时区");
+      await expect(save).toBeDisabled();
+      await expect(message).toHaveValue("设置不可读时保留的草稿");
+      await page.unroute(endpoint, readSettings);
+      const [settings] = await Promise.all([
+        responseFor("settings.get"),
+        dialog.getByRole("button", { name: "重试", exact: true }).click(),
+      ]);
+      expect((await settings.json()).data.dateTime.zone).toBe("Europe/London");
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+    });
+    const preview = await previewIn("Asia/Taipei");
     const reminderPlans = () =>
       call("automations.plans.list", {
         actionId: DOMAIN_AUTOMATION_ACTIONS.reminder,
@@ -1079,9 +1111,12 @@ test("T4.1 与 T5.5 在工作台处理 DST 回拨与缺口、保留启用状态�
       revision: concurrent.plan.revision,
       policy: { fieldValues: { "params.text": { safeValue: "其他窗口已保存" } } },
     });
-  } finally {
-    await close();
-  }
+    await pane.getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(pane).toBeHidden();
+  }, [
+    ["放弃本次计划草稿", discardDraft],
+    ["关闭桌面", close],
+  ]);
 });
 
 test("T7.2 候选安装包：后台到期、原生问题同会话继续、一次结果与人工完成", async ({ browserName }, testInfo) => {
