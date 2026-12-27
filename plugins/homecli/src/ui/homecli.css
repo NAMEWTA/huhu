@@ -620,8 +620,7 @@
       inset: -2px 0;
     }
   }
-}
-@layer modules {
+
   .homecli-history-bar {
     display: flex;
     align-items: center;
@@ -680,6 +679,7 @@
   .homecli-inspector .homecli-tools-scroll:has(.homecli-history-section) {
     display: flex;
     flex-direction: column;
+    flex: 1;
   }
   .homecli-history-section {
     container: session-history / inline-size;

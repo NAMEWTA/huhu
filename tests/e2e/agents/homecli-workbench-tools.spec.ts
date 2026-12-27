@@ -430,7 +430,9 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     await expect(resumedTab).toHaveAttribute("aria-selected", "false");
     await expect(pane(shell.sessionId)).toHaveAttribute("data-active", "true");
     await openWorkspaceTool(page, "历史");
-    await historyEntry.click();
+    await expect(historyEntry).toContainText("运行中");
+    if ((await historyEntry.getAttribute("aria-expanded")) !== "true") await historyEntry.click();
+    await expect(history.getByTestId("history-locate")).toBeVisible();
     const [located] = await Promise.all([
       historyReply("homecli.history.locate"),
       history.getByTestId("history-locate").click(),
@@ -440,7 +442,9 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     expect(placement).toMatchObject({
       ok: true,
       data: {
+        spaceId: space.id,
         sessionId: restored.id,
+        terminalId: resumed.receipt.address,
         generation: resumed.receipt.processGeneration,
         tab: resumed.placement!.tab,
         leaf: resumed.placement!.leaf,
