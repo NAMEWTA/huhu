@@ -109,3 +109,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [原文回读失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)后固定 240 项、末行正文及可见编辑器。[独立桌面诊断](../../2026-12-22-workbench-delivery-program/source/windows-pressed-row-ff525f345.json)按下与抬起同一路径且 scrollTop 均为 5688，中间 Preact 移除该按钮，未发 click。eb145c6f7 沿用 @pierre/trees 的补丁，将区分流式、吸顶及停放行的路径键交给 jsx 第三参数。独立审查复核了锁定版本的 key 读取和拖动处理。[离线锁定安装与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-fa82b337f.json)后，[回读、自动保存 2/2 和资源树 10/10](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)，无重试。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+[定向单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-73cfca816.json)覆盖千条任务列表、节点与边引用稳定、原生选项、历史和当前名称、暂停撤销、拒绝审批与上游失权。[实际入口 6/6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-73cfca816.json)核对自动化卡片和审批、任务轨道千条窗口、紧凑标签、自动保存和隐藏关联栏。另见[树及标签](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json)和[批注操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json)。三个插件全量与拆分行数终验未签。

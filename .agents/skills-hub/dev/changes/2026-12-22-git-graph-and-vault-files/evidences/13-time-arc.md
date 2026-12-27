@@ -104,3 +104,11 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 在 d335f3990、18019b33a、c56865b84 三次修复后，[两端真实入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json) 4/4，结合先前只读、时区切换、核对受阻的反例和复验，确认首末分钟、跨日约束、DST 和重开回读。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+[真实窄屏组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-418347f7f.json)从提醒贴边编辑跨 19:00、午夜和 DST，回自动化读原计划。通知回程的宽屏失败见 B12，不能合计为通过。
+
+## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
+
+[实机 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)含改期断线和窄屏跨 19:00、午夜及 DST 的任务与自动化回读。

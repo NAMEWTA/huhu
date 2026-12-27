@@ -39,3 +39,7 @@
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [撤权与剪贴板首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)后分开检查相对与绝对路径授权，[第一轮复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)。[定位撤权](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-3aca0383a.json)后，核对每次调用所属会话，[树 39 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)。[首次真实批选](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)有就绪超时和滚动偏差。[原版复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-recheck-482d949e7.json)覆盖触控、单标签、批删取消和确认。[滚动现场](../../2026-12-22-workbench-delivery-program/source/windows-tree-482d949e7.json)显示按下前滚动还未结束。5277c7359 在虚拟列表停止后取起点，[4/4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e1d56f28f.json)。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+bb108dedc [定向检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-bb108dedc.json)及[跨页复制与定位](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bb108dedc.json)通过。482d949e7 构建，10000 文件、200 条规则，跨五页乱序选四个子项及父目录，分别核对相对路径和完整路径。选区外右键仅定位锚点，原文件和显示规则未变。真实 IPC 到宿主边界截获，未操作用户剪贴板或打开目录。

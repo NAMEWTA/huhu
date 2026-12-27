@@ -1,0 +1,91 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v152-n0",
+      "sha256": "e6ffe6f5c2a94f19352172795db2584da4710b6e15b96b7361167eae2b39b148",
+      "file": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "blob": "16db88e7f5c3d5c1982253785dd73609fe4b90c4",
+      "counts": {
+        "passed": 30
+      }
+    },
+    {
+      "label": "v152-n1",
+      "sha256": "de9869adf9b5792f316693982eec6545f9fdf3622e66839e68eadd4f65f00721",
+      "file": "plugins/notes/test/crossfade-views.test.tsx",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "blob": "6efb124bbb12c149499c03fc8b5044ebf7fb03c4",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v152-n2",
+      "sha256": "de2d4087f72107832c49e45ca3a1154aeb514e0f6a361c3a4ef6a78205c7ff29",
+      "file": "plugins/notes/test/notes-asset-presentation-owner.test.tsx",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "blob": "8a5cb72f11f362bb56095af193d5549e9b3a4fcb",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "v152-n3",
+      "sha256": "7bee245ee52d2712f26dfa146b8ce7485bd10d4df7f4a3705414c3a8fe713785",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "blob": "95e4a50e74fc0c2e1d70e3a7b01ee22e90302b27",
+      "counts": {
+        "passed": 51
+      }
+    },
+    {
+      "label": "v152-n4",
+      "sha256": "cb1739b1538cffea0a04eb63449c3bb253bdbbf13ae64f2cbc2d5c515ecedae6",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "blob": "e63eca640ad2e7517b8397580c24d8b3a9d4fd0c",
+      "counts": {
+        "passed": 26
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c152-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/src/ui/KnowledgeAgent.tsx plugins/notes/src/ui/KnowledgeMemoryDetails.tsx plugins/notes/src/ui/KnowledgeSearch.tsx plugins/notes/src/ui/KnowledgeSearchResults.tsx plugins/notes/src/ui/KnowledgeSources.tsx plugins/notes/src/ui/useNotesAssetPresentation.tsx plugins/notes/src/ui/viewers/FileViewer.tsx plugins/notes/src/ui/viewers/ImageView.tsx plugins/notes/src/ui/viewers/UnknownView.tsx plugins/notes/test/image-view.test.tsx plugins/notes/test/notes-asset-presentation-owner.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c152-format",
+      "sha256": "d502ff745e8f102880987efc35106bc5cfd1428885492d71824aa6cfd6b2bc1d",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check plugins/notes/src/ui/KnowledgeAgent.tsx plugins/notes/src/ui/KnowledgeMemoryDetails.tsx plugins/notes/src/ui/KnowledgeSearch.tsx plugins/notes/src/ui/KnowledgeSearchResults.tsx plugins/notes/src/ui/KnowledgeSources.tsx plugins/notes/src/ui/useNotesAssetPresentation.tsx plugins/notes/src/ui/viewers/FileViewer.tsx plugins/notes/src/ui/viewers/ImageView.tsx plugins/notes/src/ui/viewers/UnknownView.tsx plugins/notes/test/image-view.test.tsx plugins/notes/test/notes-asset-presentation-owner.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c152-size",
+      "sha256": "7e710bac4f76136d2bba7ede7a80888f2a12d008853414e00969e8b94aa5cd9a",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c152-ts",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "4805515109d9b6580e67b78629713f2a2da02305",
+      "command": "node node_modules/typescript/bin/tsc -p plugins/notes/tsconfig.ui.json --noEmit",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

@@ -17,18 +17,18 @@
 | [A11 应用层内置插件统一登记契约、离线清单校验与 120 列格式基线](../../2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md) | 4/4 | 部分。注册、清单和启动 108/108。10 插件 684 能力无漂移。待全量门禁。 |
 | [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 3/4 | 部分。五类存储矩阵与进程、占用共 88 项通过，扩展的搜索崩溃恢复首次超时后 6/6。L3 搜索仍超目标。 |
 | [A13 首连 WS 订阅先行去重、细粒度订阅与 4 槽安全保活 LRU](../../2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md) | 3/3 | 定向通过。d3ba3add8 四槽、SSH 与 HomeCLI 和保险箱快返 11/11，e22cac033 清敏、换身份等单测 13/13。六态桌面工作集仍超限，归入 E3 继续处理。 |
-| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 0/4 | 部分。93e78b192 双端构建和七段实测通过。桌面恢复首页 CSS 168230，Web 直达笔记 CSS 476253、JS gzip 1475821，仍超预算。 |
+| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 0/4 | 部分。ee07e31c9 七段实取，直达笔记 JS gzip9 为 1425270 字节，CSS 含注入为 472780 字节。f133e1a04 两端语法包 0→1→1 通过，预算未达。 |
 | [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 3/3 | Windows 定向通过。c516846b8 主题 79/79、生成一致、250 份 CSS 审计、两端三字号与 SSH 回环，桌面与 Web 构建和样式检查通过。 |
-| [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 2/3 | 部分。f36f66a0d 清理已退役的阅读与导航规则。AST、CSS 类检查、构建及 fa82b337f 断点和三模式 2/2。逐条重复与登记例外仍须对表。 |
+| [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 分项。694d9a9aa 逐条查 27 处，撤 11 个旧豁免，结构、类名、构建、级联和外缘滚动通过。习惯场景三轮超时后原断言复跑通过，仍需最终同版。 |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。待同版。 |
 | [A18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核](../../2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md) | 2/3 | 部分。四前缀、IME、邮件与局部快捷键、双端实机和通知回程已验，E3 仍超目标。 |
-| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 0/3 | 部分。eb145c6f7 修复目录返回首击丢失。fa82b337f 真实工作台长列表、自动保存 2/2，资源树 10/10。待合并复验任务、自动化与单测范围。 |
+| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 部分。73cfca816 树和标签、关联栏、任务千条轨道、自动化暂停和审批等 6 项实际旅程及定向单测通过。待三插件全量、行数终验。 |
 | [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 分项核对齐备。HomeCLI 四套 Provider、预附着队列、观察、关闭及跨 SSH 隔离已有证据，待终验。 |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 2/3 | 部分。补验 Mail 内搜与日期边界、账本金额和图表、Safe 清敏。待四插件全量。 |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 分项核对齐备。真实遗忘、二进制冲突、日志保护、计划库排除、同名拒绝和导入字节进度有记录，待终验。 |
-| [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 0/3 | 部分。75934caa9 ASAR 与投影 19/19，e300ddd1b 行数复验通过。完整工作流和正式包待终验。 |
+| [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 0/3 | 部分。行数首败两处在 480551510 定向复核通过。73cfca816 本地枚举 256 份 spec 共 1592 例，四分片不重不漏。新用例和终验待重算。 |
 | [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 部分。已按 Windows 实机更新启动、导航、工作台和 MCP 四图。缺同版全套与组合验收、知识沉淀、主线推送、发行和分支回收。 |
-| [B01 进入项目提交图并浏览拓扑](../../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 部分。窄屏图、切父和返回在 93e78b192 同版再跑通过。早期超时保留。待 G、P、U 汇总。 |
+| [B01 进入项目提交图并浏览拓扑](../../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 部分。63626bb69 1001 条，320×568、18px 两档缩放共 16 个实际命中、焦点与滚动回读通过。待完整 G、P、U。 |
 | [B02 从提交选文件和比较父版本](../../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | 部分。分离 HEAD 与缺父、迟到 blob、键盘回焦和只读边界已分别验证。待矩阵复验。 |
 | [B03 在图和右栏暂存并提交](../../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 部分。真实同路径部分暂存、仅提交已确认版本已通过。待 W、D、P 汇总。 |
 | [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 部分。改目标、分叉、失权、发送不明和并发场景分别通过。同步实仓 48 过 1 跳，待正式矩阵。 |
@@ -36,10 +36,10 @@
 | [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | 部分。末页权限复核、路径隔离 8/8 和授权选区回读已通过。待 F、P 合验。 |
 | [B07 在插件设置维护逐行忽略规则](../../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | 部分。规则、万项树、只读和外部越界、隐藏后的搜索和引用已有回读。待整体验收矩阵。 |
 | [B08 标签按需上浮并精简工具栏](../../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 部分。星标、模板、档案、日记、普通导入与重名拒绝已核。待整体验收矩阵。 |
-| [B09 复制整个选区并定位原件](../../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | 部分。分开检查两种复制授权，定位与剪贴板在途撤权、触控批删、键盘和单项标签均已核。待整体验收矩阵。 |
-| [B10 直接弹图并居中无预览操作](../../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 2/3 | 部分。补验图片重试、撤权、停放和缩放。连续路径 PDF 首次等待超过 5 秒，原断言重跑通过。待整体验收矩阵。 |
+| [B09 复制整个选区并定位原件](../../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | 部分。bb108dedc 核对万文件 200 条规则、父子五项跨页两类复制和单锚点定位。宿主调用截获，未触碰系统剪贴板。待 P、U 汇总。 |
+| [B10 直接弹图并居中无预览操作](../../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 2/3 | 部分。694d9a9aa 补验 Web 撤权销毁图片及恢复授权时不重用旧图、未知文件属性。待 F、U、P 汇总。 |
 | [B11 修复任务正文的假缺页](../../2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md) | 2/3 | 部分。真实引擎重复确认同版重跑 2/2，歧义与撤权另验。待 F、P 汇总。 |
-| [B12 让贴边提醒浮层完整可用](../../2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md) | 2/3 | 部分。b68c067b7 撤权、冲突和断线等 33/33。窄屏、日期嵌套、重复时间、回焦与读盘 4/4，另有 Web 回程。 |
-| [B13 一次拖动覆盖全天](../../2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md) | 4/5 | 部分。失权草稿、原时区与业务键、核对受阻已修复。两端录入保存复核通过，待整体验收矩阵。 |
-| [B14 修正数据与存储四个分区](../../2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md) | 2/3 | 部分。四页宽窄与回焦通过。重试和筛选对统计的影响已实测，两轮各 5/5。待 U、P 汇总。 |
-| [B15 卡片设置分组和草稿回读](../../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 2/3 | 部分。b68c067b7 草稿 13/13，保留冲突后再次编辑门禁。首次关窗提示双匹配，838038060 复验 3/3，待安装包和同版。 |
+| [B12 让贴边提醒浮层完整可用](../../2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md) | 2/3 | 部分。63626bb69 实机 2/2，原键回查唯一发生，关闭详情回焦计划行，浮层与通知中心各自回读。待矩阵汇总。 |
+| [B13 一次拖动覆盖全天](../../2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md) | 4/5 | 部分。时段、捕获、失权见原票。63626bb69 补断线、跨 19:00、午夜和 DST 回读。待 T、U 汇总。 |
+| [B14 修正数据与存储四个分区](../../2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md) | 2/3 | 失败。63626bb69 受邀 Web 授权笔记统计偏少，受限主体仍可管理整库索引。原桌面布局和业务不替代复验。 |
+| [B15 卡片设置分组和草稿回读](../../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 2/3 | 部分。63626bb69 真实换主体、编辑和提交中撤权、迟到响应与磁盘字节通过。安装包和矩阵待验。 |

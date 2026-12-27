@@ -75,3 +75,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [断点、实际三种编辑模式与首页样式分块复查](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json) 4/4。使用 482d949e7 构建，测试 1558a7300。仍需对齐逐项渲染证据。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+[旧标记反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-480551510.json)后逐项查对[27 处冲突和豁免](../../2026-12-22-workbench-delivery-program/source/windows-css-map-694d9a9aa.json)。17 处保留在用行为，10 处已退役，清除 11 个无用豁免。694d9a9aa 的[结构测试、CSS 门禁和两端构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-694d9a9aa.json)通过。[桌面和 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-694d9a9aa.json)首轮 8 过 1 超时，[重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-repeat-694d9a9aa.json)在习惯检查处超时，[再跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-69e4d81a6.json)在启动时超时。保持 694d9a9aa 构建、原断言与时限，仅换系统临时目录，[同场景通过](../../2026-12-22-workbench-delivery-program/source/windows-journeys-system-temp-69e4d81a6.json)。未断言慢因。通知点击另见 B12。

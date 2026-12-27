@@ -1,0 +1,22 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v163-origin",
+      "sha256": "5a1fdb1f79a603435f8501dde7325a2be0e86bcffb188c7079ac9f4ff23c5637",
+      "file": "plugins/automations/test/motion-adoption.test.tsx",
+      "commit": "f441dadc97499b7976bb550e19d303f50f28f925",
+      "blob": "cbbcfefcbf9ce6e100ceb33796f10c4c7e660624",
+      "testRef": "776230f173cd1e34918ed04140ab12f56c601c70",
+      "selection": "由外部模块直达计划",
+      "overlay": "同目录 boundary-v163-origin.test.tsx 临时文件，用改后测试验证改前实现。",
+      "counts": {
+        "failed": 1,
+        "skipped": 45
+      }
+    }
+  ],
+  "gates": []
+}

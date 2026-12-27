@@ -1,0 +1,582 @@
+{
+  "build": "694d9a9aa920f7b1288b856554bb9055785a14b2",
+  "spec": "69e4d81a6c0c86f44f077e0f710d9385b4d020a8",
+  "original": [
+    {
+      "factor": 1,
+      "name": "查找提交",
+      "result": {
+        "viewport": [
+          320,
+          568
+        ],
+        "ratio": 1,
+        "owner": [
+          12,
+          475.046875,
+          296,
+          161
+        ],
+        "control": [
+          57,
+          523.046875,
+          229,
+          32
+        ],
+        "scrollTop": 0,
+        "overflow": 0,
+        "fits": true,
+        "hit": true
+      }
+    },
+    {
+      "factor": 1,
+      "name": "刷新提交",
+      "result": {
+        "viewport": [
+          320,
+          568
+        ],
+        "ratio": 1,
+        "owner": [
+          12,
+          475.046875,
+          296,
+          161
+        ],
+        "control": [
+          266,
+          599.8125,
+          30,
+          30
+        ],
+        "scrollTop": 0,
+        "overflow": 0,
+        "fits": true,
+        "hit": false
+      }
+    }
+  ],
+  "diagnostic": {
+    "parents": [
+      [
+        "SECTION.hu-commit-graph-page",
+        12,
+        271.421875,
+        296,
+        272.578125,
+        "flex",
+        "visible",
+        365,
+        "0 1 auto",
+        "0px"
+      ],
+      [
+        "SECTION.version-commit-graph-surface version-diff-surface",
+        12,
+        271.421875,
+        296,
+        272.578125,
+        "block",
+        "visible",
+        365,
+        "0 1 auto",
+        "0px"
+      ],
+      [
+        "DIV.version-body version-git-body",
+        12,
+        271.421875,
+        296,
+        272.578125,
+        "flex",
+        "visible",
+        365,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-crossfade-pane",
+        12,
+        271.421875,
+        296,
+        272.578125,
+        "flex",
+        "hidden",
+        365,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-crossfade version-surface",
+        12,
+        271.421875,
+        296,
+        272.578125,
+        "flex",
+        "visible",
+        273,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.version-contents",
+        12,
+        271.421875,
+        296,
+        272.578125,
+        "flex",
+        "visible",
+        273,
+        "0 1 auto",
+        "0px"
+      ],
+      [
+        "DIV.hu-page-body",
+        0,
+        255.421875,
+        320,
+        312.578125,
+        "block",
+        "auto",
+        313,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-page",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "visible",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-module-layout version-module",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "hidden",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-crossfade-pane",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "hidden",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-crossfade shell-page-surface",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "hidden",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.shell-main-body hu-module-versioning hu-module-section-",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "hidden",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "MAIN.hu-main-shell",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "visible",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.shell-module-row",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "visible",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.shell-module-area",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "visible",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.workbench",
+        0,
+        112,
+        320,
+        456,
+        "flex",
+        "visible",
+        456,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-app",
+        0,
+        0,
+        320,
+        568,
+        "grid",
+        "visible",
+        568,
+        "0 1 auto",
+        "0px"
+      ],
+      [
+        "DIV.",
+        0,
+        0,
+        320,
+        568,
+        "block",
+        "hidden",
+        568,
+        "0 1 auto",
+        "0px"
+      ],
+      [
+        "BODY.",
+        0,
+        0,
+        320,
+        568,
+        "block",
+        "hidden",
+        568,
+        "0 1 auto",
+        "0px"
+      ],
+      [
+        "HTML.",
+        0,
+        0,
+        320,
+        568,
+        "block",
+        "hidden",
+        568,
+        "0 1 auto",
+        "0px"
+      ]
+    ],
+    "descendants": [
+      [
+        "HEADER.hu-page-head",
+        0,
+        112,
+        320,
+        143.421875,
+        "flex",
+        "visible",
+        143,
+        "0 0 auto",
+        "auto"
+      ],
+      [
+        "NAV.version-nav",
+        12,
+        181.421875,
+        296,
+        62,
+        "flex",
+        "visible",
+        62,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "BUTTON.hu-btn hu-btn-ghost",
+        12,
+        181.421875,
+        93.5625,
+        29,
+        "flex",
+        "visible",
+        28,
+        "0 1 auto",
+        "29px"
+      ],
+      [
+        "BUTTON.hu-btn hu-btn-ghost",
+        109.5625,
+        181.421875,
+        56.59375,
+        29,
+        "flex",
+        "visible",
+        28,
+        "0 1 auto",
+        "29px"
+      ],
+      [
+        "BUTTON.hu-btn hu-btn-ghost",
+        170.15625,
+        181.421875,
+        65.28125,
+        29,
+        "flex",
+        "visible",
+        28,
+        "0 1 auto",
+        "29px"
+      ],
+      [
+        "BUTTON.hu-btn",
+        12,
+        214.421875,
+        150.125,
+        29,
+        "flex",
+        "visible",
+        28,
+        "0 1 auto",
+        "29px"
+      ],
+      [
+        "HEADER.hu-graph-page-heading",
+        12,
+        271.421875,
+        296,
+        203.625,
+        "grid",
+        "visible",
+        203,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "DIV.hu-graph-crumb",
+        24,
+        279.421875,
+        272,
+        23.09375,
+        "flex",
+        "visible",
+        23,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "H2.",
+        24,
+        305.9375,
+        119.484375,
+        25.71875,
+        "block",
+        "visible",
+        27,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "BUTTON.hu-btn",
+        155.484375,
+        302.515625,
+        140.515625,
+        32.5625,
+        "flex",
+        "visible",
+        32,
+        "0 1 auto",
+        "32px"
+      ],
+      [
+        "DIV.hu-graph-source",
+        24,
+        335.078125,
+        272,
+        130.96875,
+        "flex",
+        "visible",
+        131,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "svg.[object SVGAnimatedString]",
+        24,
+        335.078125,
+        15,
+        15,
+        "block",
+        "hidden",
+        15,
+        "0 0 auto",
+        "auto"
+      ],
+      [
+        "CODE.",
+        24,
+        357.078125,
+        272,
+        74.25,
+        "block",
+        "visible",
+        74,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "SPAN.hu-graph-repository",
+        24,
+        438.328125,
+        44.359375,
+        27.71875,
+        "flex",
+        "visible",
+        28,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "DIV.hu-graph-toolbar",
+        12,
+        475.046875,
+        296,
+        161.765625,
+        "flex",
+        "visible",
+        161,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "LABEL.",
+        24,
+        481.046875,
+        272,
+        34,
+        "flex",
+        "visible",
+        34,
+        "1 1 100%",
+        "auto"
+      ],
+      [
+        "DIV.hu-search-box",
+        24,
+        522.046875,
+        272,
+        34,
+        "flex",
+        "visible",
+        32,
+        "1 1 252px",
+        "34px"
+      ],
+      [
+        "BUTTON.hu-btn hu-btn-ghost",
+        24,
+        563.421875,
+        88.703125,
+        29,
+        "flex",
+        "visible",
+        28,
+        "0 1 auto",
+        "29px"
+      ],
+      [
+        "SMALL.",
+        119.703125,
+        567.046875,
+        76.984375,
+        21.765625,
+        "block",
+        "visible",
+        22,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "SMALL.",
+        24,
+        603.921875,
+        141.40625,
+        21.765625,
+        "block",
+        "visible",
+        22,
+        "0 1 auto",
+        "auto"
+      ],
+      [
+        "BUTTON.hu-icon-btn",
+        266,
+        599.8125,
+        30,
+        30,
+        "grid",
+        "visible",
+        29,
+        "0 0 auto",
+        "30px"
+      ],
+      [
+        "DIV.hu-master-detail hu-graph-layout",
+        12,
+        636.8125,
+        296,
+        0,
+        "flex",
+        "hidden",
+        40,
+        "1 1 0%",
+        "0px"
+      ],
+      [
+        "DIV.hu-graph-list",
+        12,
+        636.8125,
+        296,
+        0,
+        "block",
+        "auto",
+        63181,
+        "1 1 0%",
+        "0px"
+      ]
+    ]
+  }
+}

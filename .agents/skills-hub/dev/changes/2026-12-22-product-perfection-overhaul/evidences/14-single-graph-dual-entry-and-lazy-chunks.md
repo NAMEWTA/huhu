@@ -109,3 +109,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
 [93e78b192 两端构建](../../2026-12-22-workbench-delivery-program/source/windows-build-93e78b192.json)与[七段实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-93e78b192.json)。CSS 含注入，桌面无库 80636、恢复首页 168230，Web 登录 82967、直达笔记 476253。后者 JS gzip 1475821。复核样式 35、60、80 仍有共享入口，首页依赖工作台标签、设置行和反馈。不得简单后移整个文件或漏算编辑器请求。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+[首个等待反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-694d9a9aa.json)在语法包返回前多做了一次普通段落扫描。3f05a0237 让带语言的代码块按需取语法包，等待期间仍走快路。[单测及上游补丁核对](../../2026-12-22-workbench-delivery-program/source/windows-unit-ce63a3313.json)覆盖延迟、切换、卸载与失败重试。[重建两宿主](../../2026-12-22-workbench-delivery-program/source/windows-unit-ee07e31c9.json)后[桌面首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-ee07e31c9.json)已着色，资源计时却计零次。f133e1a04 改从渲染进程协议观察响应，[两端真实操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f133e1a04.json)在普通正文、首次命名代码块、再次打开三处各累计 0、1、1 次，关键词着色正确，磁盘原文不变。[七段实际请求](../../2026-12-22-workbench-delivery-program/source/windows-a14-ee07e31c9.json)中 Web 直达笔记 JS gzip9 从 1475821 到 1425270 字节，CSS 472780 字节。桌面恢复首页 CSS 167490 字节。入口预算未达，仍需拆分及同版实测。

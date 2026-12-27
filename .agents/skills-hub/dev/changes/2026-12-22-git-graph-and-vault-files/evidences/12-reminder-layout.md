@@ -46,3 +46,11 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [任务与提醒 4/4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)在 fa82b337f 上复核两端真实保存和重开。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+[断线改期首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-69e4d81a6.json)保存和原意图核对后，旧断言误查窄屏列表。283d62663 改为检查实际宽表格选中行。[重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-418347f7f.json)窄屏完整通过，宽屏已读取改期和唯一发生，点击通知“知道了”时被详情拦截。未使用强制点击。 [命中栈](../../2026-12-22-workbench-delivery-program/source/windows-modal-f133e1a04.json)中原生详情为模态，外部通知不可点击符合预期。82b257e3e 先关闭原生详情，出现[计划行未获焦点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dd37ed45b.json)。[定向反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f441dadc9.json)发现来源直达后关窗焦点落到搜索框。74404aba7 在同引擎按所示计划查找入口，保留检索回退和活动检查。[两文件合计 47 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-776230f17.json)通过。
+
+## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
+
+[实机宽窄两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)均通过。断线核对同一原请求和修订，唯一发生只产生一条站内提醒，关闭原生抽屉回计划行，确认浮层后仍未读，经铃铛读回原计划、发生、操作及唯一副作用，最终已读。禁用系统通知。

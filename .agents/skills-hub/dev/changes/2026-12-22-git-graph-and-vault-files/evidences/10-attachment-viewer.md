@@ -44,3 +44,7 @@
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [重试与解码首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)后重新列出超限文件，保留原对话框和焦点。[初验](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)后又发现[停放与撤权](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-33a3b7759.json)的旧请求可能重新打开。补验[路由 26、图片 51](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)，[真实损坏 SVG、键盘重试、缩放与回焦](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)通过。 B06 的连续路径补验 PDF 与 HTML，PDF 首次就绪超时与复跑分别记录。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+694d9a9aa 的[受邀 Web 用户与未知文件](../../2026-12-22-workbench-delivery-program/source/windows-journeys-694d9a9aa.json)复核撤权移除 Blob、重新授权时不挂载旧图片、无预览文件的属性。该回执中的首页超时单列在 A16，不计入图片验收。

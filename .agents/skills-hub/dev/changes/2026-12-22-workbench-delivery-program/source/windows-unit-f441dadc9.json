@@ -1,0 +1,48 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c162-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "f441dadc97499b7976bb550e19d303f50f28f925",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/ui/src/components/CommitGraph.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c162-format",
+      "sha256": "12f50d2393d3681e3ed1c6e071c490fd4321f7fac8b567a2844df41636fc7070",
+      "commit": "f441dadc97499b7976bb550e19d303f50f28f925",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/ui/src/styles/components/commit-graph.css packages/ui/src/styles/components/commit-graph-details.css packages/ui/src/components/CommitGraph.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c162-css",
+      "sha256": "29aa9ecea1ebf47b3926f27fafacd8c10b541e54c9b7b9bbc27ed8f833fcf088",
+      "commit": "f441dadc97499b7976bb550e19d303f50f28f925",
+      "command": "node scripts/check-css-classes.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c162-layer",
+      "sha256": "74c198827d0b9d64727d6704cd235361a19fa1557bd83c86965ceabc22dc33d3",
+      "commit": "f441dadc97499b7976bb550e19d303f50f28f925",
+      "command": "node scripts/check-css-layers.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c162-size",
+      "sha256": "1d39ab8bcf8d82491dcbe0c2fc9934572d636764f237969bea78b571af7798bf",
+      "commit": "f441dadc97499b7976bb550e19d303f50f28f925",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

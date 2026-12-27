@@ -1,0 +1,117 @@
+{
+  "commit": "73cfca8162afc0c686b282e21d0e583b39da352d",
+  "build": "482d949e77ab9f734b6458404fd2431a59659451",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w149-auto",
+      "stats": {
+        "startTime": "2026-12-27T05:29:33.965Z",
+        "duration": 93596.87999999999,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "e18d08134653f606600157b649bf46b8329b85c76d6d2201ee62a37c9c413ad6",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "2cd0f39b32db8c9248d81108d21e8d81eb6b2af0",
+          "line": 443,
+          "name": "固定终端计划在桌面批准后只启动一次，撤销后保留原回执",
+          "result": "passed",
+          "ms": 13249,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-center.spec.ts",
+          "specBlob": "2cd0f39b32db8c9248d81108d21e8d81eb6b2af0",
+          "line": 981,
+          "name": "AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时中心显示准确状态",
+          "result": "passed",
+          "ms": 17500,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 46,
+          "name": "UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行回执",
+          "result": "passed",
+          "ms": 16443,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 166,
+          "name": "UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和单层滚动",
+          "result": "passed",
+          "ms": 11905,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 247,
+          "name": "U11 全局取消和批量取消均不写入，筛选排序后按所选计划暂停与恢复",
+          "result": "passed",
+          "ms": 11977,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "88361d95cd4aa1535f95bfd6997f80cde5743e53",
+          "line": 383,
+          "name": "U11 知识库与自动化各手动整理一次，按发生核对空材料回执、发布文件与原排期",
+          "result": "passed",
+          "ms": 15930,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w150-rail",
+      "stats": {
+        "startTime": "2026-12-27T05:32:23.839Z",
+        "duration": 48886.712,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "8a9ac5b6c98777a9f6315a426f278694735084a7d843a039d166cecb4f8fcd68",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/notes-list-behavior.spec.ts",
+          "specBlob": "78e10303a63c0434cc5ccb0206682084f8aa072d",
+          "line": 8,
+          "name": "A19 选中行菜单留在树内，标签胶囊与输入同排，长结果滚动后能打开并读回原文档",
+          "result": "passed",
+          "ms": 14049,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/notes-list-behavior.spec.ts",
+          "specBlob": "78e10303a63c0434cc5ccb0206682084f8aa072d",
+          "line": 88,
+          "name": "A19 自动保存不重列目录，关闭关联栏后不再读取反链，打开时重新校准",
+          "result": "passed",
+          "ms": 12121,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-rail-window.spec.ts",
+          "specBlob": "f9662559cb5fd53810eb48b421f07c5818a7ae0a",
+          "line": 93,
+          "name": "A19 原生依赖轨道千条窗口、折行实际圆心、读屏和批选",
+          "result": "passed",
+          "ms": 18363,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

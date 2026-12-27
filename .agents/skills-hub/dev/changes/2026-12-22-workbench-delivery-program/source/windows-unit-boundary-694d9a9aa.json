@@ -1,0 +1,23 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v155-wait",
+      "sha256": "36671d559de51c0c8437720bc8493366af18c5ecec0f1c0cbe055d75739330a0",
+      "file": "packages/editor/test/deferred-grammar.test.ts",
+      "commit": "694d9a9aa920f7b1288b856554bb9055785a14b2",
+      "blob": "006e70740dce08f73e1fa377c945efcb7d8cfdfb",
+      "testRef": "3f05a0237c2f29ac09fe395f3dc36d50e7551bf5",
+      "overlay": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/code-block-lowlight-plugin.ts",
+      "overlaySha256": "bbceb0d6936cf9d53cd2222b8c0ee394ed6fad672692752c6bebd50413b2035d",
+      "scope": "仅覆盖待测插件的首版，触发一次不必要的段落全文扫描。",
+      "counts": {
+        "failed": 1,
+        "passed": 4
+      }
+    }
+  ],
+  "gates": []
+}

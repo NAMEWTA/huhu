@@ -1,0 +1,132 @@
+{
+  "commit": "694d9a9aa920f7b1288b856554bb9055785a14b2",
+  "build": "694d9a9aa920f7b1288b856554bb9055785a14b2",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w154-grant",
+      "stats": {
+        "startTime": "2026-12-27T05:47:42.051Z",
+        "duration": 50685.453,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "a78ebe38c0f3c687b8718092dd0d108902cbdb85978ec37454ec423fb04d186b",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/attachment-authority.spec.ts",
+          "specBlob": "eb25843ae27bbe0b0d352a631fb28563fd8653e2",
+          "line": 73,
+          "name": "B10 受邀 Web 图片读取在途和显示后撤权，重新授权须等新的读取",
+          "result": "passed",
+          "ms": 49552,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w154-owners",
+      "stats": {
+        "startTime": "2026-12-27T05:48:34.715Z",
+        "duration": 187219.513,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "1f42ed7f8754bb43ea40519cc94cdd7caf2be5a97048922e730a05ba029f458b",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/attachment-viewer.spec.ts",
+          "specBlob": "c5c85556e112d352bd75fde53d3c11f1a52ef997",
+          "line": 414,
+          "name": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+          "result": "passed",
+          "ms": 28682,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6180ae028c47661fe2588bb2a44127874d200d11",
+          "line": 2507,
+          "name": "设置：数据与存储——重建索引、导出数据包（结果带 SHA-256）、导入到空目录；非法路径给出明确错误",
+          "result": "passed",
+          "ms": 30574,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6180ae028c47661fe2588bb2a44127874d200d11",
+          "line": 2755,
+          "name": "首页：专注计时到点（ACC-WB-06）、习惯勾选持久化、自定义隐藏卡片；停用任务插件后任务卡片隐藏",
+          "result": "timedOut",
+          "ms": 60002,
+          "attempt": 1,
+          "error": "Test timeout of 60000ms exceeded."
+        }
+      ]
+    },
+    {
+      "label": "w154-css",
+      "stats": {
+        "startTime": "2026-12-27T05:53:05.163Z",
+        "duration": 74481.34,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "9c14fba17fa8ec2e1391384fffd1eb137fff207cdf78977eb91ea66b29f465fb",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/css-cascade-ownership.spec.ts",
+          "specBlob": "57d1eda3c43b41e1e22cd710ddd31ba1a9ca13c3",
+          "line": 45,
+          "name": "A16 页头、外壳、存储和笔记的样式归属在断点两侧保持一致",
+          "result": "passed",
+          "ms": 21588,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/css-cascade-ownership.spec.ts",
+          "specBlob": "57d1eda3c43b41e1e22cd710ddd31ba1a9ca13c3",
+          "line": 150,
+          "name": "A16 实际文稿在实时预览、阅读与源码间切换，正文可滚动且焦点留在现役编辑器",
+          "result": "passed",
+          "ms": 14037,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/feature-widgets-css.spec.ts",
+          "specBlob": "932119841375c09bf6e8655d21e5a0a32d0c3215",
+          "line": 9,
+          "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+          "result": "passed",
+          "ms": 668,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/feature-widgets-css.spec.ts",
+          "specBlob": "932119841375c09bf6e8655d21e5a0a32d0c3215",
+          "line": 33,
+          "name": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+          "result": "passed",
+          "ms": 430,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/workbench-outer-scroll.spec.ts",
+          "specBlob": "1e8670993d371e2e67d4427210a38eca156761a9",
+          "line": 35,
+          "name": "A16 设置和健康保留居中栏，真实滚动区域贴工作区和1920px视口外缘",
+          "result": "passed",
+          "ms": 35703,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

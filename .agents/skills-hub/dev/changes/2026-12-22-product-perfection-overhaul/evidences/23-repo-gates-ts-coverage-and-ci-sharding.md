@@ -57,3 +57,7 @@
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
 [ASAR 反例和发布目录重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)与[后续核验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)。首版行数与清理异常路径检查失败，修复后规模通过，归档写流结束再回读，19/19。仍待同一候选全套与正式制品。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+73cfca816 [合并门禁和反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-73cfca816.json)中 KnowledgeSearch.tsx 744 超出 738，ImageAndUnknown.tsx 456 超出 450。702848695 分离搜索结果和图片、未知预览职责。[复核](../../2026-12-22-workbench-delivery-program/source/windows-unit-480551510.json)行数、静态检查、笔记界面类型及五份测试 132 项通过。[本地枚举](../../2026-12-22-workbench-delivery-program/source/windows-discovery-73cfca816.json)按四分片各 64 文件，590、350、317、335 例合计 1592，无漏项或重叠。新增用例后需重算。未运行 Actions。

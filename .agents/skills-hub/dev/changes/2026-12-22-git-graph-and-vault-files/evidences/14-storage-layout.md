@@ -46,3 +46,7 @@
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [统计口径](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)及[重试后回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)各 5/5。重试由 2 项 1.5 KB 变为 1 项 768 B，筛选不改变 31 个索引文件和 17 篇笔记，全程无写。结合[四页宽窄屏往返、长中文和焦点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)及此前预览、待处理操作。
+
+## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
+
+[授权实测首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)。按单路径授予后文件 2、笔记 1，预期各 2。受限浏览器的重建和清除按钮仍可用，两个操作均改变了测试库索引代号，桌面检索对照消失。测试使用合成库，末尾仍核对了原文件。应让计数逐路径判定，并同步约束重建、取消、清除和实际界面。

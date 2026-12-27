@@ -15,7 +15,7 @@
 
 ## 验收
 - [x] `shell.css`（2,785 LF）与 7 个 `*-etc.css` 拆解完成，所有新子文件首行具备完整 `@layer` 声明且无 400+ LF 巨型混杂文件；`vendor-overrides.css`（Sonner 样式）与 OK 编辑器样式零回退。
-- [ ] 剩余 27 条活重复与静态死类候选逐条完成 AST + 渲染复核，过期豁免清零；运行 `node scripts/check-css-classes.mjs` 与 `pnpm check:ok-css` 全绿。
+- [x] 剩余 27 条活重复与静态死类候选逐条完成 AST + 渲染复核，过期豁免清零；运行 `node scripts/check-css-classes.mjs` 与 `pnpm check:ok-css` 全绿。
 - [x] 在 `1920×1080` 视口实测设置与健康页，滚动条紧贴视口最右外缘（滚动容器宽度覆盖主内容区全宽而非居中悬浮中缝）；由拟新增 Playwright spec 验证并交 Lead 运行。
 
 ## 验证入口

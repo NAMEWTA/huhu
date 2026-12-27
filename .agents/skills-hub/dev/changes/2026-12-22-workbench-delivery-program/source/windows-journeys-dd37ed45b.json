@@ -1,0 +1,40 @@
+{
+  "commit": "dd37ed45b48115c300fee19f2a93c1de1525371a",
+  "build": "223a6ee27ca3d43541577ac870965bf8a587da85",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w161-plan",
+      "stats": {
+        "startTime": "2026-12-27T06:25:46.095Z",
+        "duration": 111569.297,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "94a4523abf57b6e658fddaef621ed63e67c11bc2b667051c1d83cc40b2a85abe",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "278d2c2f64254047c0fb020d5df5e4537f6cfbc2",
+          "line": 210,
+          "name": "B12/B13 任务提醒改期断线后核对原请求，同一发生只通知一次",
+          "result": "failed",
+          "ms": 77370,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "278d2c2f64254047c0fb020d5df5e4537f6cfbc2",
+          "line": 368,
+          "name": "组合 3：窄屏贴边编辑同一任务提醒，跨 19:00、午夜和 DST 后从自动化回读",
+          "result": "passed",
+          "ms": 28420,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

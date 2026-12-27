@@ -71,3 +71,11 @@
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
 [93e78b192 同一版本复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)独立桌面通过，时长 54.8 秒，保留此前两轮失败。窄屏首行、切父、改名比较、键盘回焦与工作区交叉覆盖，用例超时与产品无改动。
+
+## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
+
+1001 条提交在 320×568、18px 下[首次无法点击刷新](../../2026-12-22-workbench-delivery-program/source/windows-journeys-69e4d81a6.json)。[实际高度和命中](../../2026-12-22-workbench-delivery-program/source/windows-short-graph-69e4d81a6.json)显示图谱容器 273px，标题 204px，工具栏 162px，列表为零。 [223a6ee27 的构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-223a6ee27.json)保留版本导航并把列表最小高度提至可滚动，搜索和刷新命中，但[第 851 行中心不在视口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-223a6ee27.json)。[几何对照](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-223a6ee27.json)确认路径把分支挤成 20px 宽、83px 高。92ef665c6 优先分配分支宽度，路径和长分支省略并保留完整提示。[静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-f441dadc9.json)通过，临时样式诊断与构建实测分列。
+
+## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
+
+[桌面和 Web 构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-63626bb69.json)后，Windows 独立桌面重新运行原用例。[图谱几何](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-63626bb69.json)中 1001 提交、18px、320×568、100% 和 200% 各 8 个命中检查均通过，列表高 134px。分别选择 855、859 后从详情返回，焦点、滚动、选中与真实 Git 读取次数通过，仓库摘要不变。

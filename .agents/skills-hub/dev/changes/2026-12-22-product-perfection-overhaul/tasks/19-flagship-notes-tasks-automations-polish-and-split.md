@@ -21,8 +21,8 @@
 按 [性能规格](../performance-engineering.md) 第 37 行保留脏稿的外部冲突保护。A01 旧版手动保存时，桌面和 Web 各在 60 秒内发起 24 次 notes.read。拆分 DocumentSession 时应核对 A13 的实际订阅与断连状态，由事件通知外改，保留断流校准。分别实测事件正常、外改、正写入、重连和隐藏再返回。不得为降低读取数漏掉冲突、静默覆盖用户内容或清除草稿。验收见 [A01 旧端记录](../evidences/01-perf-baselines-e1-e3.md)。
 
 ## 验收
-- [ ] Notes 文件树精准事件失效、隐藏侧栏暂停拉取、行内 `...` 不压边框、紧凑行内 `tags` 与批注直删均通过单测与 E2E spec；Tasks 虚拟化列表、memo 依赖图与无渲染期 `setState` 通过单测。
-- [ ] Automations 无原生 `<option>` 异步组件、支持按历史/当前计划名搜索、行内轻暂停+撤销、终端审批拒绝与上游失权来源回读、窄屏标准卡片保留表格 ARIA；由单测及拟新增 Playwright spec 验证。
+- [x] Notes 文件树精准事件失效、隐藏侧栏暂停拉取、行内 `...` 不压边框、紧凑行内 `tags` 与批注直删均通过单测与 E2E spec；Tasks 虚拟化列表、memo 依赖图与无渲染期 `setState` 通过单测。
+- [x] Automations 无原生 `<option>` 异步组件、支持按历史/当前计划名搜索、行内轻暂停+撤销、终端审批拒绝与上游失权来源回读、窄屏标准卡片保留表格 ARIA；由单测及拟新增 Playwright spec 验证。
 - [ ] 本票所列 11 个 >950 LF 文件全部按职责拆解至新 120 列基线目标以下，`plugins/{notes,tasks,automations}` 原有及新增单测全绿。
 
 ## 验证入口

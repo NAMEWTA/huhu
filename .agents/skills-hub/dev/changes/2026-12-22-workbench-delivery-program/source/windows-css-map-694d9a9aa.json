@@ -1,0 +1,271 @@
+{
+  "commit": "694d9a9aa920f7b1288b856554bb9055785a14b2",
+  "scope": "核对旧选择器、现行源码标记及已实跑的原子断言。旧视图项指向回归测试或现行替代组件。构造 DOM、产品旅程与超时分别登记。",
+  "historical": [
+    {
+      "selector": "packages/ui/src/styles/components/*|@media (max-width: 780px)|.hu-home-content .hu-page-head",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/components/ui.tsx",
+      "marker": "hu-page-head",
+      "observation": "页头与操作。构造断点和工作台外缘滚动分别核对。"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*|@media (max-width: 780px)|.hu-page-head",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/components/ui.tsx",
+      "marker": "hu-page-head",
+      "observation": "页头与操作。构造断点和工作台外缘滚动分别核对。"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*|@media (max-width: 900px)|.hu-page-head",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/components/ui.tsx",
+      "marker": "hu-page-head",
+      "observation": "页头与操作。构造断点和工作台外缘滚动分别核对。"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*||.hu-home-content .hu-page-head",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/components/ui.tsx",
+      "marker": "hu-page-head",
+      "observation": "页头与操作。构造断点和工作台外缘滚动分别核对。"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*||.hu-page-actions",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/components/ui.tsx",
+      "marker": "hu-page-head",
+      "observation": "页头与操作。构造断点和工作台外缘滚动分别核对。"
+    },
+    {
+      "selector": "packages/ui/src/styles/components/*||.hu-page-head",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/components/ui.tsx",
+      "marker": "hu-page-head",
+      "observation": "页头与操作。构造断点和工作台外缘滚动分别核对。"
+    },
+    {
+      "selector": "packages/ui/src/styles/tokens.css||:root",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/ui/src/styles/tokens.css",
+      "marker": ":root",
+      "observation": "构造样式回读根层颜色。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-card-head",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/home/HabitsCard.tsx",
+      "marker": "shell-card-head",
+      "observation": "习惯卡标题和布局。真实操作在首次启动后新增卡片。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-card-head h2",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/home/HabitsCard.tsx",
+      "marker": "shell-card-head",
+      "observation": "习惯卡标题和布局。真实操作在首次启动后新增卡片。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-habit-row",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/home/HabitsCard.tsx",
+      "marker": "shell-habit-row",
+      "observation": "习惯项 flex，不用展示数推算磁盘。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-home-grid",
+      "removedIn": "2d6b87e649bc8f33005ee72891552063fa4181af",
+      "retired": true,
+      "reference": "apps/desktop/test/retired-renderer-css.test.ts",
+      "marker": "shell-home-grid",
+      "observation": "旧网格和导航描述已退出，现行首页使用布局与卡片。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-main-body",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/shell/AppShell.tsx",
+      "marker": "shell-main-body",
+      "observation": "真实工作台外缘，构造主容器。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-nav-module-description",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "apps/desktop/test/retired-renderer-css.test.ts",
+      "marker": "shell-nav-module-description",
+      "observation": "旧网格和导航描述已退出，现行首页使用布局与卡片。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-file-list>button small",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/settings/StorageFileBrowser.tsx",
+      "marker": "shell-storage-file-list",
+      "observation": "真实备份文件，名称和说明回读折行。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-file-list>button strong",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/settings/StorageFileBrowser.tsx",
+      "marker": "shell-storage-file-list",
+      "observation": "真实备份文件，名称和说明回读折行。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-ownership",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/settings/StoragePage.tsx",
+      "marker": "shell-storage-ownership",
+      "observation": "真实设置页核对布局及摘要上边距。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-storage-ownership p",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/settings/StoragePage.tsx",
+      "marker": "shell-storage-ownership",
+      "observation": "真实设置页核对布局及摘要上边距。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@layer shell|.shell-system-layout .hu-resource-pane",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "packages/workbench/src/shell/page-surface.css",
+      "marker": "hu-resource-pane",
+      "observation": "系统面板构造尺寸。插件详情有专属宽度，不外推到所有入口。"
+    },
+    {
+      "selector": "packages/workbench/src/shell/shell.css|@media (max-width: 1080px)|.shell-home-grid",
+      "removedIn": "2d6b87e649bc8f33005ee72891552063fa4181af",
+      "retired": true,
+      "reference": "apps/desktop/test/retired-renderer-css.test.ts",
+      "marker": "shell-home-grid",
+      "observation": "旧网格和导航描述已退出，现行首页使用布局与卡片。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-property-grid dd",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": false,
+      "reference": "plugins/notes/src/ui/viewers/UnknownView.tsx",
+      "marker": "notes-property-grid",
+      "observation": "真实脚本仅定位，回读文件体积等宽数字与换行。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane .markdown",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane .markdown h1",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane .markdown h2",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@media (max-width: 1050px)|.notes-reading-pane .markdown",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@media (max-width: 620px)|.notes-reading-pane .markdown",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    },
+    {
+      "selector": "plugins/notes/src/ui/notes.css|@media (max-width: 900px)|.notes-reading-pane .markdown",
+      "removedIn": "fc31371d1c299048036a866a276edd4a5411c8c6",
+      "retired": true,
+      "reference": "plugins/notes/src/ui/NoteDocument.tsx",
+      "marker": "notes-reading-pane",
+      "observation": "旧 pane 类已退役。保留阅读模式测试标识，三模式回读真实正文。"
+    }
+  ],
+  "removedExceptions": [
+    "badge-accent",
+    "badge-error",
+    "badge-info",
+    "badge-neutral",
+    "badge-purple",
+    "blue",
+    "green",
+    "huhu-markdown-reading",
+    "huhu-reading-task",
+    "knowledge-container",
+    "violet"
+  ],
+  "remaining": {
+    "ui｜原因：保留现用的状态、布局和阅读样式类": [
+      "added",
+      "workbench"
+    ],
+    "homecli+ui｜原因：保留现用的状态、布局和阅读样式类": [
+      "removed"
+    ],
+    "notes+ssh+ui+versioning+workbench｜原因：保留现用的状态、布局和阅读样式类": [
+      "row"
+    ],
+    "automations+notes+tasks+ui｜原因：保留现用的状态、布局和阅读样式类": [
+      "markdown"
+    ],
+    "第三方覆盖｜原因：覆盖 sonner 运行时注入的样式": [
+      "huhu-toast"
+    ],
+    "workbench｜原因：保留现用的状态、布局和阅读样式类": [
+      "brand",
+      "rail"
+    ],
+    "editor｜原因：第三方（OK / ProseMirror）编辑器自带的类名，宿主 CSS 只在 .editor-ok-surface 作用域内按它们覆盖变量与字号，无法改名": [
+      "tiptap-editor",
+      "ProseMirror"
+    ],
+    "Open Knowledge 加载指示器｜原因：上游 components/ui/spinner.tsx 输出该类，宿主 token-map.css 在 .ok-root 内适配减少动效": [
+      "animate-spin"
+    ],
+    "Open Knowledge 样式作用域｜原因：编辑器与浮层共用的根类，宿主基础样式引用该边界以免覆盖 OK 内容": [
+      "ok-root"
+    ],
+    "第三方覆盖｜原因：react-grid-layout 运行时在网格项上添加的缩放状态类": [
+      "resizing"
+    ]
+  },
+  "markdown": "保留公共 markdown 排版，renderer-style-slot-order.test.ts 和 css-cascade-ownership.spec.ts 明确依赖它。旧阅读布局已删除。"
+}
