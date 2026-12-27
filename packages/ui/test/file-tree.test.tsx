@@ -115,6 +115,43 @@ test("路径树目录优先，支持方向键、Enter、展开和受控选中", 
   expect(row("aaa.md")).toBeDefined();
 });
 
+test("B02 文件树全选后返回差异来源，焦点和选中项按完整路径恢复", async () => {
+  const target = "z/同名 [1].md";
+  const first = "a/同名 [1].md";
+  const focus = { current: null as (() => void) | null };
+  await act(async () =>
+    root.render(
+      <>
+        <FileTree
+          label="变更文件"
+          initiallyOpen
+          entries={[file(first), file(target)]}
+          selected={target}
+          focusSelectedRef={focus}
+        />
+        <button onClick={() => focus.current?.()}>返回文件</button>
+      </>,
+    ),
+  );
+  await vi.waitFor(() => expect(row(target).getAttribute("aria-selected")).toBe("true"));
+  await act(() => {
+    row(target).focus();
+    row(target).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+    );
+  });
+  await vi.waitFor(() => expect(row(first).getAttribute("aria-selected")).toBe("true"));
+  const back = host.querySelector("button")!;
+  await act(() => {
+    back.focus();
+    back.click();
+  });
+  await vi.waitFor(() => {
+    expect(host.querySelector("file-tree-container")?.shadowRoot?.activeElement).toBe(row(target));
+    expect(rows().filter((entry) => entry.getAttribute("aria-selected") === "true")).toEqual([row(target)]);
+  });
+});
+
 test("远端树只读取已展开的目录，加载新页后保留原来的文件和兄弟目录", async () => {
   const page2 = deferredPage();
   const load = vi.fn(async (path: string, cursor: string | undefined): Promise<FileTreePage> => {

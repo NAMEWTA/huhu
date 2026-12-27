@@ -215,6 +215,23 @@ export async function readGitHistory(
   canRead: (path: string) => boolean,
   owner?: GitHistoryPageOwner,
 ): Promise<GitHistoryResponse> {
+  // History pages compare their own snapshots. A selected OID can exist in
+  // different checkouts, so the object alone cannot prove who may read it.
+  if (request.kind === "history" || !owner) return readHistoryObjects(git, request, canRead, owner);
+  const before = await owner.current();
+  if (!before.scope) throw changedHistory();
+  return readHistoryObjects(git, request, canRead, owner).finally(async () => {
+    const after = await owner.current();
+    if (after.scope !== before.scope || after.canContinue !== before.canContinue) throw changedHistory();
+  });
+}
+
+async function readHistoryObjects(
+  git: GitHistoryRunner,
+  request: GitHistoryRequest,
+  canRead: (path: string) => boolean,
+  owner?: GitHistoryPageOwner,
+): Promise<GitHistoryResponse> {
   const run = (args: string[], input?: string) =>
     git(["--no-replace-objects", "--no-optional-locks", "--literal-pathspecs", ...args], input);
   async function read(args: string[], input?: string) {
@@ -289,6 +306,7 @@ export async function readGitHistory(
             await read(
               [
                 "log",
+                "--encoding=UTF-8",
                 "--topo-order",
                 "--no-show-signature",
                 `--skip=${prior ? offset - 1 : 0}`,
@@ -355,7 +373,16 @@ export async function readGitHistory(
   // off paged history and file reads, including the automatic first-file preview.
   const selectionFormat = request.kind === "commit" ? format + "%x00%B" : format;
   const fields = (
-    await read(["log", "-1", "--no-show-signature", `--format=${selectionFormat}`, "-z", request.id, "--"])
+    await read([
+      "log",
+      "-1",
+      "--encoding=UTF-8",
+      "--no-show-signature",
+      `--format=${selectionFormat}`,
+      "-z",
+      request.id,
+      "--",
+    ])
   ).split("\0");
   if (fields[0] !== request.id) throw new Error("提交对象不可用。");
   const selected = parseCommit(fields);

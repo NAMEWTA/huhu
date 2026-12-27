@@ -145,6 +145,12 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
       "第一父提交 " + ids.main.slice(0, 12),
     );
     const preview = details.getByRole("region", { name: "文件预览", exact: true });
+    await entry(file).press("Control+a");
+    await expect(entry("cover.png")).toHaveAttribute("aria-selected", "true");
+    await preview.getByRole("button", { name: "返回文件", exact: true }).press("Enter");
+    await expect(entry(file)).toBeFocused();
+    await expect(entry(file)).toHaveAttribute("aria-selected", "true");
+    await expect(entry("cover.png")).not.toHaveAttribute("aria-selected", "true");
     await preview.getByRole("tab", { name: "改名前" }).click();
     await expect(preview.getByText("old.md", { exact: true })).toBeVisible();
     await expect(preview.locator("pre")).toHaveText(git("show", ids.main + ":old.md"));

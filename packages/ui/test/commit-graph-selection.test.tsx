@@ -102,6 +102,19 @@ test("the public commit-graph-view resolves the two actual rendering components 
   expect(view.GitFileComparison).toBe(GitFileComparison);
 });
 
+test("B01 首行空白时取首个非空标题，保留正文缩进、分段和尾换行", async () => {
+  const body = "  第一段\r\n第二行\r\n\r\n  第二段\r\n";
+  await show(async (request) => {
+    if (request.kind === "history") return history;
+    if (request.kind === "file") return file(request, "文件");
+    const result = detail(head);
+    result.commit.message = "\r\n \t\r\n" + head.subject + "\r\n\r\n" + body;
+    return result;
+  });
+  expect(host.querySelector(".hu-graph-details h2")?.textContent).toBe(head.subject);
+  expect(host.querySelector(".hu-graph-message")?.textContent).toBe(body);
+});
+
 test("B01 详情展示多行消息，复制作者、原始时间和完整 OID 随选中提交更新", async () => {
   const copy = vi.fn(async (_value: string) => {});
   const load: LoadGitHistory = async (request) => {
