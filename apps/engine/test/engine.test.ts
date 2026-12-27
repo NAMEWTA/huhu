@@ -994,6 +994,55 @@ describe("Engine 启动与关闭", () => {
     expect(readFileSync(claimPath, "utf8")).toBe(claim);
     expect(readFileSync(path.join(dir, runPath))).toEqual(before);
   }, 60_000);
+  test("versioning：真实遗忘后不能用原 entryId 恢复记忆或把旧正文写回普通笔记（经 HTTP）", async () => {
+    const root = tmp();
+    seedPluginPreferences(root, { versioning: true });
+    const e = await boot({ vaultPath: root, create: true });
+    engines.push(e);
+    const call = (capability: string, input: object) =>
+      post(e, e.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const success = async <T>(capability: string, input: object) => {
+      const result = await call(capability, input);
+      expect(result, capability).toMatchObject({ ok: true });
+      return result.data as T;
+    };
+    const statement = "历史还原独有标记 winter-coral-7562";
+    async function checkpoint(file: string) {
+      const version = e.vault.files.read(file)!.version;
+      const { id } = await success<{ id: string }>("history.checkpoint", {
+        path: file,
+        title: "遗忘前",
+        expectedVersion: version,
+      });
+      const selected = { path: file, entryId: id };
+      expect(await call("history.read", selected)).toMatchObject({
+        ok: true,
+        data: { text: expect.stringContaining(statement) },
+      });
+      return { ...selected, expectedCurrentVersion: version };
+    }
+    // Keep a live, unrelated target with a valid version. A missing memory file alone could also return NOT_FOUND.
+    const note = "普通笔记.md";
+    await e.vault.files.write(note, Buffer.from("# 旧稿\n" + statement + "\n"));
+    const copy = await checkpoint(note);
+    const current = await e.vault.files.write(note, Buffer.from("# 当前稿\n保留用户的新输入\n"), {
+      expectedVersion: copy.expectedCurrentVersion,
+    });
+    const saved = await success<{ ref: string }>("memory.remember", { statement, type: "fact", scope: {} });
+    const item = await success<{ path: string; revision: string }>("knowledge.read", { ref: saved.ref });
+    const managed = await checkpoint(item.path);
+    expect(
+      await call("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: item.revision }),
+    ).toMatchObject({ ok: true, data: { mode: "apply", deletionEpoch: 1 } });
+    const denied = { ok: false, error: { code: "NOT_FOUND" } };
+    expect(await call("history.restore", managed)).toMatchObject(denied);
+    expect(await call("history.restore", { ...copy, expectedCurrentVersion: current.version })).toMatchObject(denied);
+    expect(await call("history.read", { path: note, entryId: copy.entryId })).toMatchObject(denied);
+    expect(await call("knowledge.read", { ref: saved.ref })).toMatchObject(denied);
+    expect(existsSync(path.join(root, item.path))).toBe(false);
+    expect(await call("notes.read", { path: note })).toMatchObject({ ok: true, data: { version: current.version } });
+    expect(readFileSync(path.join(root, note))).toEqual(Buffer.from("# 当前稿\n保留用户的新输入\n"));
+  }, 60_000);
   test("versioning：命名版本、时间线、读取、恢复（经 HTTP）", async () => {
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { versioning: true });

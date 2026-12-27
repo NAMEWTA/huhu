@@ -75,11 +75,11 @@ async function conflicted(
 const lines = (n: number, edit: Record<number, string> = {}) =>
   Array.from({ length: n }, (_, i) => `${edit[i] ?? `行${i}`}\n`).join("");
 
-const conflictState = (root: string, remote: string) => ({
+const conflictState = (root: string, remote: string, file = "n.md") => ({
   branch: git(root, "symbolic-ref", "HEAD"),
   local: git(root, "for-each-ref", "refs/heads"),
   index: git(root, "ls-files", "--stage"),
-  file: read(root, "n.md"),
+  file: readFileSync(path.join(root, file)),
   session: read(root, ".huhu/sync/conflict.json"),
   remote: git(remote, "for-each-ref", "refs/heads"),
 });
@@ -151,7 +151,7 @@ describe("同步冲突解决", () => {
     expect(existsSync(path.join(v.b.root, "d.md"))).toBe(false);
   });
 
-  test("二进制文件：整文件二选一，内容字节保真", async () => {
+  test("二进制文件：拒绝逐块合并并保留会话，整文件二选一，内容字节保真", async () => {
     const bin = (n: number) => Buffer.from([0, 1, 2, n, 255, 0]);
     const v = await conflicted({ "a.bin": [bin(1), bin(2), bin(3)] });
     expect(await v.b.sync.conflictFile("a.bin")).toMatchObject({
@@ -159,6 +159,13 @@ describe("同步冲突解决", () => {
       ours: { binary: true },
       theirs: { binary: true },
     });
+    const before = conflictState(v.b.root, v.remote, "a.bin");
+    expect(before.file).toEqual(bin(2));
+    await expect(
+      v.b.sync.resolveConflicts(v.sessionId, [{ path: "a.bin", blocks: [{ custom: "不能写入二进制文件" }] }]),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(conflictState(v.b.root, v.remote, "a.bin")).toEqual(before);
+    expect(v.b.sync.status().name).toBe("conflict");
     await v.b.sync.resolveConflicts(v.sessionId, [{ path: "a.bin", whole: "theirs" }]);
     expect(readFileSync(path.join(v.b.root, "a.bin")).equals(bin(3))).toBe(true);
   });
