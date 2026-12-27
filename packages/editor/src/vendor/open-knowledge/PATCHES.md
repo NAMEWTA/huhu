@@ -881,3 +881,9 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/editor/SourceEditor.tsx` 和 `app/src/editor/extensions/RawMdxFallbackCMView.tsx` 在 CodeMirror 上绑定当前 React 宿主的请求函数。停放、卸载时解绑，复用视图时重新绑定。
 - `app/src/editor/plugins/wiki-link-source.ts` 从同一宿主预载页面和文档，按需获取标题及正反向链接。补全、失效标记和跳转共用本次绑定的索引。更换宿主时中止请求并清理旧候选。上游固定点为 [Open Knowledge 44a2e0a](https://github.com/inkeep/open-knowledge/tree/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor)。
+
+## 编辑与阅读模式的 Wiki 链接宿主
+
+- `app/src/components/PageListContext.tsx` 向当前宿主提供已加载的页面清单，复用按需构建的索引。请求来源变化或加载失败后，原清单立即失效。
+- `app/src/editor/TiptapEditor.tsx` 和 `app/src/lib/host-features.ts` 为每个编辑器绑定自己的清单和打开回调，停放时解除绑定。
+- `app/src/editor/extensions/wiki-link.ts` 中原有节点和阅读预览共用所属编辑器的清单。当前窗口内的跳转直接交给该宿主，避免其他编辑器接管。保留任务引用的独立权限判断及新标签打开操作。上游固定点为 [Open Knowledge 44a2e0a](https://github.com/inkeep/open-knowledge/tree/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src)。

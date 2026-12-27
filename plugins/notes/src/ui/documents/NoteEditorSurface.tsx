@@ -41,6 +41,7 @@ export interface SurfaceNoteRef {
   title: string;
   tags?: readonly string[];
 }
+const EMPTY_NOTES: readonly SurfaceNoteRef[] = [];
 
 export interface NoteEditorSurfaceProps {
   path: string;
@@ -180,6 +181,8 @@ const EditorContent = memo(function EditorContent(props: NoteEditorSurfaceProps)
       }
     }
   });
+  // PageListProvider 按请求函数区分清单。列表晚到或撤权时更新路由，等待期间的空数组共用一次请求。
+  const pageList = props.notes.length ? props.notes : EMPTY_NOTES;
   const routes = useMemo<HostRoutes>(() => {
     const pathForDocName = (docName: string) => notes.current.find((entry) => docNameOf(entry.path) === docName)?.path;
     return {
@@ -216,7 +219,7 @@ const EditorContent = memo(function EditorContent(props: NoteEditorSurfaceProps)
       ),
       ...coreRoutes({
         listPages: () =>
-          notes.current.map((x) => ({
+          pageList.map((x) => ({
             docName: docNameOf(x.path),
             title: x.title,
             size: 0,
@@ -224,7 +227,7 @@ const EditorContent = memo(function EditorContent(props: NoteEditorSurfaceProps)
             docExt: (/\.(\w+)$/.exec(x.path)?.[1] ?? "md").toLowerCase(),
           })),
         listDocuments: () =>
-          notes.current.map((x) => ({ kind: "document" as const, path: x.path, docName: docNameOf(x.path) })),
+          pageList.map((x) => ({ kind: "document" as const, path: x.path, docName: docNameOf(x.path) })),
         suggestions: {
           readDocument: async (docName) => {
             if (docName === docNameOf(notePath.current)) return currentText.current;
@@ -240,7 +243,7 @@ const EditorContent = memo(function EditorContent(props: NoteEditorSurfaceProps)
         },
       }),
     };
-  }, [commentRoutes, engine, referencePath]);
+  }, [commentRoutes, engine, referencePath, pageList]);
   const downloadScope = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();

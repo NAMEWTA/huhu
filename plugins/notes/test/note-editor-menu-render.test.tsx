@@ -2,13 +2,14 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { act, startTransition, Suspense, use, useLayoutEffect, useState, type ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import type { CommentRouteDeps, RichMarkdownEditorProps } from "@huhu/editor/rich";
+import type { CommentRouteDeps, CoreRouteDeps, HostRoutes, RichMarkdownEditorProps } from "@huhu/editor/rich";
 import NoteEditorSurface, { type NoteEditorSurfaceProps } from "../src/ui/documents/NoteEditorSurface.js";
 
 const probe = vi.hoisted(() => ({
   engine: { vaultId: "fixture", connectionGeneration: 1, endpoint: { host: { kind: "desktop" } } },
   epoch: 1,
-  root: vi.fn(),
+  root: vi.fn<(routes: HostRoutes) => void>(),
+  core: vi.fn<(deps: CoreRouteDeps) => HostRoutes>(() => ({})),
   editor: vi.fn<(props: RichMarkdownEditorProps) => void>(),
   comments: vi.fn<(routes: CommentRouteDeps) => void>(),
   equivalent: vi.fn(() => true),
@@ -18,8 +19,8 @@ const probe = vi.hoisted(() => ({
 // Render the production surface and comments bridge. Count calls at the two
 // rich-editor boundaries without starting a provider or a real filesystem.
 vi.mock("@huhu/editor/rich", () => ({
-  OkRoot({ children }: { children: ReactNode }) {
-    probe.root();
+  OkRoot({ children, routes }: { children: ReactNode; routes: HostRoutes }) {
+    probe.root(routes);
     return <>{children}</>;
   },
   RichMarkdownEditor(props: RichMarkdownEditorProps) {
@@ -33,7 +34,7 @@ vi.mock("@huhu/editor/rich", () => ({
   },
   useCommentsReadOnlySync: vi.fn(),
   registerCommentSelectionSource: () => () => {},
-  coreRoutes: () => ({}),
+  coreRoutes: probe.core,
   uploadRoutes: () => ({}),
   preloadSourceMode: vi.fn(),
 }));
@@ -121,6 +122,31 @@ test("笔记操作菜单打开、交接移动弹窗和退场不重复渲染正�
   expect(last.onRevealPath).toHaveBeenCalledWith("draft.md");
   expect(last.onRevealSource).toHaveBeenCalledOnce();
   expect(last.retainSession).toHaveBeenCalledOnce();
+});
+
+test("页面清单晚到和撤权时刷新同一编辑器的路由，等待和正文输入期间复用清单", async () => {
+  const original = inputs();
+  const page = render(<NoteEditorSurface {...original} notes={[]} />);
+  const mounted = page.getByTestId("editor");
+  const routes = () => probe.root.mock.calls.at(-1)![0];
+  const core = () => probe.core.mock.calls.at(-1)![0];
+  const waiting = routes();
+  page.rerender(<NoteEditorSurface {...original} notes={[]} value="链接到 [[目标]]" />);
+  expect(routes()).toBe(waiting);
+  expect(await core().listPages()).toEqual([]);
+  const notes = [{ path: "目标.md", title: "目标" }];
+  page.rerender(<NoteEditorSurface {...original} notes={notes} />);
+  const loaded = routes();
+  expect(loaded).not.toBe(waiting);
+  expect(await core().listPages()).toMatchObject([{ docName: "目标", docExt: "md" }]);
+  expect(await core().listDocuments()).toEqual([{ kind: "document", path: "目标.md", docName: "目标" }]);
+  page.rerender(<NoteEditorSurface {...original} notes={notes} value="末字" mode="read" />);
+  expect(routes()).toBe(loaded);
+  page.rerender(<NoteEditorSurface {...original} notes={[]} />);
+  expect(routes()).not.toBe(loaded);
+  expect(await core().listPages()).toEqual([]);
+  expect(await core().listDocuments()).toEqual([]);
+  expect(page.getByTestId("editor")).toBe(mounted);
 });
 
 test("正文、读写权限、批注路径和会话变更仍到达编辑器，撤权结算可读取本次提交的回调", async () => {

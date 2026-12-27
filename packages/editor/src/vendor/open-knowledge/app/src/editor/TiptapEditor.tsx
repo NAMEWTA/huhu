@@ -20,7 +20,9 @@ import {
 import Collaboration from '@tiptap/extension-collaboration';
 import Placeholder from '@tiptap/extension-placeholder';
 import { initProseMirrorDoc, yCursorPlugin, ySyncPluginKey } from '@tiptap/y-tiptap';
-import { bindEditorFetch, useOkFetch } from '@/lib/ok-fetch';
+import { useOptionalPageList } from '@/components/PageListContext';
+import { bindHostWikiPages } from '@/lib/host-features';
+import { bindEditorFetch, okFetch, useOkFetch } from '@/lib/ok-fetch';
 import { type FC, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SelectionAnnouncer } from '@/components/editor/SelectionAnnouncer';
@@ -504,7 +506,9 @@ export const TiptapEditor: FC<TiptapEditorProps> = ({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const flashStateRef = useRef(INITIAL_FLASH_STATE);
   const identity = useIdentity();
-  const { principal, activeDocName, recycleDocument } = useDocumentContext();
+  const { principal, activeDocName, recycleDocument, openDocument, openTarget } = useDocumentContext();
+  const request = useOkFetch();
+  const snapshot = useOptionalPageList()?.wikiSnapshot ?? null;
   const docName = provider.configuration.name ?? '';
 
   const [clipboard] = useState(buildClipboardState);
@@ -524,6 +528,8 @@ export const TiptapEditor: FC<TiptapEditorProps> = ({
         },
       }),
     );
+    // The detached editor creates its node views before React commits the owner.
+    if (request !== okFetch) bindHostWikiPages(tipTapEditor, null);
     return {
       editor: tipTapEditor,
       ydoc: provider.document,
@@ -538,8 +544,15 @@ export const TiptapEditor: FC<TiptapEditorProps> = ({
   const mountId = getMountId(docName) ?? randomUUID();
   const entry = use(mountTiptapEditorPromise({ docName, mountId, construct, sizeStats }));
   const editor = entry.editor;
-  const request = useOkFetch();
   useLayoutEffect(() => bindEditorFetch(editor, request), [editor, request]);
+  useLayoutEffect(() => {
+    if (request === okFetch) return;
+    return bindHostWikiPages(editor, {
+      snapshot,
+      openDocument,
+      openAsset: assetPath => openTarget({ kind: 'asset', target: assetPath, assetPath, mediaKind: null }),
+    });
+  }, [editor, request, snapshot, openDocument, openTarget]);
 
   useEffect(() => {
     return () => {

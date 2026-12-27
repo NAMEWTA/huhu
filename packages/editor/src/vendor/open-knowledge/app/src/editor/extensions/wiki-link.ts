@@ -3,6 +3,7 @@ import { resolveWikiLinkTarget } from '@inkeep/open-knowledge-core/utils/wiki-li
 import { createElement } from 'react';
 import { openExternalUrl } from '@/lib/external-link';
 import {
+  getHostWikiPages,
   getHostWikiReferenceScope,
   isHostWikiReferenceDoc,
   subscribeHostWikiReferenceScope,
@@ -222,6 +223,8 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
 
       let currentNode = node;
       const hostScoped = isHostWikiReferenceDoc(this.options.docName);
+      const readPages = (owner = getHostWikiPages(editor)) =>
+        owner === undefined ? getPageListCache() : owner?.snapshot ?? null;
       const usesHostScope = (target: string, anchor: string | null) =>
         hostScoped && resolveWikiLinkTarget(target, anchor, new Set<string>())?.kind !== 'external';
 
@@ -240,7 +243,7 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
           return;
         }
         if (hostScoped) dom.removeAttribute('aria-description');
-        const snapshot = getPageListCache();
+        const snapshot = readPages();
         syncWikiLinkIconSlot(iconSpan, getWikiLinkIcon(liveTarget, snapshot));
         syncWikiLinkResolutionState(
           dom,
@@ -248,9 +251,10 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
         );
       };
       refreshIconSlot();
-      const unsubscribePageListCache = subscribePageListCache(refreshIconSlot);
+      const unsubscribePageListCache = getHostWikiPages(editor) === undefined
+        ? subscribePageListCache(refreshIconSlot) : () => {};
       const unsubscribePolicy = subscribeToLinkValidationPolicy(refreshIconSlot);
-      const unsubscribeHost = hostScoped ? subscribeHostWikiReferenceScope(editor, refreshIconSlot) : () => {};
+      const unsubscribeHost = subscribeHostWikiReferenceScope(editor, refreshIconSlot);
 
       const safeGetPos = (): number | undefined => {
         const pos = getPos();
@@ -268,13 +272,15 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
           // exact extension. The authorized host owns both choice and leave.
           return getHostWikiReferenceScope(editor)?.open(liveTarget) ?? false;
         }
-        const cache = getPageListCache();
+        const owner = getHostWikiPages(editor);
+        const cache = readPages(owner);
         const classified = resolveWikiLinkTarget(
           liveTarget,
           liveAnchor,
           cache ?? new Set<string>(),
         );
-        if (!classified) return false;
+        if (!classified || owner === null) return false;
+        if (owner && !cache && classified.kind !== 'external') return false;
         if (classified.kind === 'doc') {
           const intent = resolveLinkTargetIntent(liveTarget, {
             pages: cache?.pages ?? new Set<string>(),
@@ -291,6 +297,8 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
               docName: targetDocName,
               anchor: classified.anchor,
             });
+          } else if (owner) {
+            owner.openDocument(targetDocName);
           } else {
             // Keep navigation on the current document even when it has a <base> URL.
             window.location.hash = toInternalHashHref({
@@ -309,6 +317,8 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
             ) ?? classified.url.replace(/^\//, '');
           if (newTab) {
             openHashHrefInNewTab(hashFromAssetPath(assetPath));
+          } else if (owner) {
+            owner.openAsset(assetPath);
           } else {
             window.location.hash = hashFromAssetPath(assetPath);
           }

@@ -1,6 +1,6 @@
 import type { DecorationSet as SourceMarks } from "@codemirror/view";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorProps } from "@tiptap/pm/view";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
 import { getMarkdownSourceViewForDoc, subscribeFullPageCmViewRegistry } from "@/editor/full-page-cm-views";
@@ -17,10 +17,10 @@ export function useSurface(docName: string, source: boolean) {
 
 // A rich overlay allocates only a PM key. Its CM field and compartment are created
 // once, only when this same overlay is first attached to the active full-page source editor.
-export function markLayer(name: string) {
+export function markLayer(name: string, props: Pick<EditorProps, "createSelectionBetween"> = {}) {
   const key = new PluginKey<DecorationSet>(name);
   let source: ReturnType<ReturnType<typeof sourceOverlays>["createLayer"]> | undefined;
-  return { key, source: () => (source ??= sourceOverlays().createLayer()) };
+  return { key, props, source: () => (source ??= sourceOverlays().createLayer()) };
 }
 
 export function useMarks(
@@ -41,7 +41,7 @@ export function useMarks(
           init: () => DecorationSet.empty,
           apply: (tr, previous) => tr.getMeta(key) ?? (tr.docChanged ? DecorationSet.empty : previous),
         },
-        props: { decorations: (state) => key.getState(state) },
+        props: { ...layer.props, decorations: (state) => key.getState(state) },
       }),
     );
     if (changed) surface.on("update", changed);

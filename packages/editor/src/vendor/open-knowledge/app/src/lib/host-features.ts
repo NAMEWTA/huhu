@@ -1,3 +1,5 @@
+import type { PageListCacheSnapshot } from '@/editor/page-list-cache';
+
 // 宿主能力开关（Huhu 新增，非上游文件）：服务端 lint / audit 在 Huhu 里不可用（spec Q2）。
 // 宿主（OkRoot）在挂载时调用 setHostLintAvailable(false)；vendor 的 lint / audit 客户端据此不再发请求，
 // 而不是发出请求再吃一个 404（OkHost.features 的落点）。上游默认可用，保持其原有行为。
@@ -47,6 +49,25 @@ export function setHostWikiReferenceScope(editor: object, scope: HostWikiReferen
   return () => {
     if (referenceScopes.get(editor) !== scope) return;
     referenceScopes.delete(editor);
+    refreshHostWikiReferenceScope(editor);
+  };
+}
+
+export interface HostWikiPages {
+  snapshot: PageListCacheSnapshot | null;
+  openDocument(docName: string): void;
+  openAsset(path: string): void;
+}
+// Only standalone OK editors have no entry. A parked Huhu editor must never
+// fall through to another root's page list or hash listener.
+const wikiPages = new WeakMap<object, HostWikiPages | null>();
+export const getHostWikiPages = (editor: object) => wikiPages.get(editor);
+export function bindHostWikiPages(editor: object, pages: HostWikiPages | null): () => void {
+  wikiPages.set(editor, pages);
+  refreshHostWikiReferenceScope(editor);
+  return () => {
+    if (wikiPages.get(editor) !== pages) return;
+    wikiPages.set(editor, null);
     refreshHostWikiReferenceScope(editor);
   };
 }

@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "3b44b6282c6b2ff66ced2a40fc7748ac4e7bbf7ff14761a21eef5c69060a3aa5",
+      "sha256": "bdf782d0ae757da86407b096e8376bdaacfe0185c82bd62454ac766bf072cc09",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -777,7 +777,7 @@
       "target": "app/src/components/PageListContext.tsx",
       "upstream": "packages/app/src/components/PageListContext.tsx",
       "blob": "5cd8389b4831ee2f1c5394572bd21d64b4ca1a36",
-      "sha256": "ffcffe5ba290fe6fcf77b30a65b5b44feca9d6bd8eea71828dbb67ef6ad98dbe",
+      "sha256": "9bb609e948a278067e11a75934336aae2a4f0a1227e25ebac5818a0754b6066c",
       "method": "patch",
       "description": "PATCHES.md:346 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。页面列表快照在首次读取时分别生成 Wiki 全路径与文件名索引，供 React 与编辑器使用。"
     },
@@ -2356,7 +2356,7 @@
       "target": "app/src/editor/TiptapEditor.tsx",
       "upstream": "packages/app/src/editor/TiptapEditor.tsx",
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
-      "sha256": "434c1d81efb676615acccb4eb092d2bd705cea9706b4ff3d051d8790d2d41f84",
+      "sha256": "00403b59ceb78e3b7d13ca809fd8997c4d13dfe532243a92cbe9b7792d88a01d",
       "method": "patch",
       "description": "PATCHES.md:324 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。 大纲导航同步事件来自纯协议，不静态载入大纲面板。"
     },
@@ -4852,7 +4852,7 @@
       "target": "app/src/editor/extensions/wiki-link.ts",
       "upstream": "packages/app/src/editor/extensions/wiki-link.ts",
       "blob": "cf51a12c12f98a0901ae783064cf07ab714c5784",
-      "sha256": "f8ad6771d4a6c711e99680a3ae44fe117b606586312dc7679bb7f30d5925c264",
+      "sha256": "5a2008aea8c66a2fd6077eb38616f615b8f8c4c3f5832056f3c08432a10f64dd",
       "method": "patch",
       "description": "PATCHES.md:652 - `app/src/editor/extensions/wiki-link.ts`：文档链接同窗口导航沿用资产分支的 `Location.hash`，在宿主带 `<base>` 时保留当前 pathname 和 query，避免片段链接解析到根页面并重载。来源仍为 R-46 / Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4` / GPL-3.0-or-later；G07 回归检查真实点击、目标文档、HashChangeEvent 和页面 timeOrigin。"
     },
@@ -6875,7 +6875,7 @@
       "target": "app/src/lib/host-features.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "e2f58bc6fc0e1a30ab053d544ea54cf6dea9e4318a49b5e46ff387bdd1b77cbb",
+      "sha256": "5c6db574a882afa3b73a3e37e356830e0b1f2648df4c2ec343d4da3ad7883bab",
       "method": "local",
       "description": "PATCHES.md:92 - P-S3-07 `app/src/editor/validation-audit-client.ts`、`app/src/editor/lint-config-client.ts`、`app/src/lib/host-features.ts`（新增）：服务端 lint / audit 在 Huhu 不可用（Q2），宿主（`OkRoot`）调用 `setHostLintAvailable(features.lint)`，vendor 的 `fetchAudit` / `fetchLintConfig` 在不可用时直接返回 `null`，不再发出 `/api/audit`、`/api/lint/config` 请求再吃 404。上游默认可用，行为不变。"
     },

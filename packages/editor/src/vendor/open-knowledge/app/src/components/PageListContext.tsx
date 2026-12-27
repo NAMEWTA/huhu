@@ -10,6 +10,7 @@ import {
   buildPageIconsIndex,
   buildPagesByBasenameIndex,
   buildPagesBySlugIndex,
+  type PageListCacheSnapshot,
   setPageListCache,
 } from '@/editor/page-list-cache';
 import { subscribeToDocumentsChanged } from '@/lib/documents-events';
@@ -33,6 +34,7 @@ export interface PageMeta {
 }
 
 interface PageListContextValue {
+  wikiSnapshot: PageListCacheSnapshot | null;
   pages: ReadonlySet<string>;
   pagesBySlug: ReadonlyMap<string, string>;
   pagesByBasename: ReadonlyMap<string, string>;
@@ -152,6 +154,7 @@ function logLoadAssetsError(err: unknown) {
 
 export function PageListProvider({ children }: { children: ReactNode }) {
   const request = useOkFetch();
+  const [loadedFor, setLoadedFor] = useState<typeof request | null>(null);
   const [serverPages, setServerPages] = useState(new Set<string>());
   const [serverPageTitles, setServerPageTitles] = useState(new Map<string, string>());
   const [serverPageMeta, setServerPageMeta] = useState(new Map<string, PageMeta>());
@@ -209,12 +212,14 @@ export function PageListProvider({ children }: { children: ReactNode }) {
           setServerFilePaths(new Set(documentList.filePaths));
         }
         setOptimisticPages((prev) => pruneConfirmedOptimisticPages(prev, pageNames));
+        setLoadedFor(() => request);
         setError(null);
         pageListReady();
       })
       .catch((err) => {
         if (requestId !== latestRequestIdRef.current) return;
         logLoadPagesError(err);
+        setLoadedFor(null);
         setError(err instanceof Error ? err.message : t`Failed to load pages`);
       })
       .finally(() => {
@@ -240,6 +245,7 @@ export function PageListProvider({ children }: { children: ReactNode }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: restart for a new host transport
   useEffect(() => {
     documentTeardownRef.current = installDocumentTeardownObserver();
+    setOptimisticPages((prev) => prev.size ? new Set<string>() : prev);
     let requestedWhileLive = true;
     const scheduler = createRefreshScheduler(() => {
       const issuedWhileLive = requestedWhileLive;
@@ -319,6 +325,8 @@ export function PageListProvider({ children }: { children: ReactNode }) {
   return (
     <PageListContext
       value={{
+        // A different host may already be committed while its list is still loading.
+        wikiSnapshot: loadedFor === request ? snapshot : null,
         pages: snapshot.pages,
         get pagesBySlug() {
           return snapshot.pagesBySlug;

@@ -1,5 +1,6 @@
 import { parseWikiLink } from "@inkeep/open-knowledge-core/extensions/wiki-link";
-import type { Node } from "@tiptap/pm/model";
+import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 import { useLayoutEffect, useMemo, useReducer } from "react";
 import { OPT_OUT_ATTR } from "@/editor/clipboard/clipboard-sanitize";
@@ -8,13 +9,36 @@ import { markLayer, useMarks, type Surface } from "./editor-marks";
 import { isSourceSurface } from "./editor-surface";
 import type { Hit } from "./inline-find";
 
-const layer = markLayer("huhu-reading-wiki-links");
 type ReadingLink = Hit & { chip?: NodeView };
+
+// Both DOM edges of a zero-width widget map to the start of its hidden source.
+// Only the right edge should include that source. Correct either endpoint so
+// backward drags and selections starting just after a chip work the same way.
+function linkEdge(view: EditorView, pos: ResolvedPos, node: Node, offset: number): ResolvedPos {
+  if (!offset) return pos;
+  let chip: Node | undefined | null = node.childNodes[offset - 1];
+  if (node.nodeType === Node.TEXT_NODE && offset === node.nodeValue?.length && node === node.parentNode?.lastChild)
+    chip = node.parentNode;
+  if (node instanceof Element && node.hasAttribute("data-wiki-link") && offset === node.childNodes.length) chip = node;
+  if (!(chip instanceof Element) || !chip.hasAttribute("data-wiki-link")) return pos;
+  const widget = layer.key.getState(view.state)?.find(pos.pos, pos.pos, (spec) => spec.link?.chip?.dom === chip)[0];
+  return widget ? pos.doc.resolve(widget.spec.link.to) : pos;
+}
+
+const layer = markLayer("huhu-reading-wiki-links", {
+  createSelectionBetween(view, anchor, head) {
+    const range = view.dom.ownerDocument.getSelection();
+    if (!range?.anchorNode || !range.focusNode || range.isCollapsed || range.rangeCount !== 1) return null;
+    const start = linkEdge(view, anchor, range.anchorNode, range.anchorOffset);
+    const end = linkEdge(view, head, range.focusNode, range.focusOffset);
+    return start === anchor && end === head ? null : TextSelection.between(start, end);
+  },
+});
 
 // Typing the closing brackets without accepting a suggestion leaves ordinary text.
 // Project only those runs. Replacing the document on a mode switch would disturb
 // the user's selection and the shared rich/source undo history.
-function readingLinks(doc: Node, view: EditorView) {
+function readingLinks(doc: PMNode, view: EditorView) {
   const renderLink = view.props.nodeViews?.wikiLink;
   const wikiLink = doc.type.schema.nodes.wikiLink;
   if (!renderLink || !wikiLink) return null;
@@ -41,7 +65,7 @@ function readingLinks(doc: Node, view: EditorView) {
             link.chip = renderLink(wikiLink.create(attrs), current, () => undefined, [], DecorationSet.empty);
             return link.chip.dom;
           },
-          { side: -1, marks: node.marks, destroy: () => link.chip?.destroy?.() },
+          { side: -1, marks: node.marks, link, destroy: () => link.chip?.destroy?.() },
         ),
       );
     }
