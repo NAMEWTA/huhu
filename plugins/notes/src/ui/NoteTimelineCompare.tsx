@@ -52,6 +52,24 @@ export function NoteTimelineCompare({
     }
     const controller = new AbortController();
     const isCurrent = () => !controller.signal.aborted && session.getComparisonSnapshot() !== null;
+    // Direct history reads can finish before the refreshed plugin list reaches React.
+    const unsubscribe = engine.onSessionObservation((event) => {
+      if (controller.signal.aborted || (event && event.vaultId !== engine.vaultId)) return;
+      if (
+        !event ||
+        event.type === "knowledge.policyChanged" ||
+        event.type === "engine.closing" ||
+        (event.type === "plugin.stateChanged" &&
+          "id" in event.payload &&
+          (event.payload.id === "versioning" || event.payload.id === "notes") &&
+          "state" in event.payload &&
+          event.payload.state !== "active")
+      ) {
+        controller.abort();
+        attempt.current++;
+        onCloseRef.current();
+      }
+    });
     setFailed("");
     setLoaded(null);
     void (async () => {
@@ -106,6 +124,7 @@ export function NoteTimelineCompare({
       if (isCurrent()) setFailed("无法读取此文件的所选版本。");
     });
     return () => {
+      unsubscribe();
       attempt.current++;
       controller.abort();
     };
