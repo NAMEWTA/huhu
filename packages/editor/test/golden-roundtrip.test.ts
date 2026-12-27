@@ -453,6 +453,59 @@ test.each(samples)(
   360_000,
 );
 
+test("B05 同次替换属性与 Wiki 生成区不回灌旧链接尾段，后续输入只写一次", async () => {
+  const page = (generation: string, claim: string) => {
+    const ref =
+      "huhu://knowledge/evidence/evd-" +
+      generation.repeat(64) +
+      "?revision=r-" +
+      generation.repeat(36) +
+      "#fragment=frag-" +
+      generation.repeat(64);
+    const line = "- " + claim + " [原句](" + ref + ")\n";
+    return [
+      "---",
+      "title: 铜湾",
+      "wiki:",
+      "  sourceRefs:",
+      "    - " + ref,
+      "  inputManifestHash: " + generation.repeat(64),
+      "---",
+      "",
+      "<!-- huhu:wiki:generated:start -->",
+      "## Current picture\n",
+      line,
+      "## 关键结论\n",
+      line.trimEnd(),
+      "<!-- huhu:wiki:generated:end -->",
+      "",
+      "## 人工记录",
+      "",
+      "暂存的人工稿",
+      "",
+    ].join("\n");
+  };
+  const prior = page("a", "铜湾目前开放。");
+  const next = page("b", "【争议】铜湾已经关闭。");
+  await withProvider("wiki-update.md", prior, (provider) => {
+    const { document } = provider;
+    const source = document.getText("source");
+    const fragment = document.getXmlFragment("default");
+    const history = documentHistory(document);
+    document.transact(() => bridge.replaceRawBody(document, next), host.FILE_LOAD_ORIGIN);
+    provider.settleNow();
+    expect(source.toString()).toBe(next);
+    expect(history.undoStack).toHaveLength(0);
+    const text = (fragment.get(fragment.length - 1) as Y.XmlElement).get(0) as Y.XmlText;
+    expect(text.toString()).toContain("暂存的人工稿");
+    document.transact(() => text.insert(text.length, "并继续"), ySyncPluginKey);
+    provider.settleNow();
+    expect(source.toString()).toContain("暂存的人工稿并继续");
+    expect(source.toString()).not.toContain("a".repeat(20));
+    expect(source.toString().split("并继续")).toHaveLength(2);
+  });
+});
+
 test("B05 外部文件来源的正文更新不进入实际撤销历史", async () => {
   await withProvider("undo.md", "原文\n", (provider) => {
     const { document } = provider;

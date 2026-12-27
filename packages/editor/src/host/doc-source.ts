@@ -9,7 +9,8 @@ export interface DocSource {
 export const FILE_LOAD_ORIGIN = {
   source: "local",
   skipStoreHooks: true,
-  context: { origin: "file-watcher" },
+  // 装载已同时更新 Markdown 与富文本。两个观察器只需刷新基线，重做增量合并会回灌旧内容。
+  context: { origin: "file-watcher", paired: true },
 } as const;
 
 let source: DocSource | null = null;
