@@ -1,0 +1,57 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v70-sync",
+      "sha256": "a7056208eb4b96e19880e39fab3c15c9b7ea9e45ce3a66d9c7c164d78bff8bcd",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "5e318a09571431251b3c3ff0f32e63fb420b09e1",
+      "blob": "6001464959b448d2bd8b1274cbefca0311393a03",
+      "selection": "B04|只推送|纯推送",
+      "counts": {
+        "passed": 8,
+        "skipped": 31
+      }
+    },
+    {
+      "label": "v70-auth",
+      "sha256": "7c55c380f42c32567c5d61be3c49649608e85ebc68fc9b20dd07b4d2f8e91255",
+      "file": "plugins/versioning/test/remote-auth.engine.test.ts",
+      "commit": "5e318a09571431251b3c3ff0f32e63fb420b09e1",
+      "blob": "b45fa830adb0e026c51e64adad8d02159503a24f",
+      "selection": "真实 Git fetch|HTTPS 认证绑定",
+      "counts": {
+        "failed": 2,
+        "skipped": 4
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c70-size",
+      "sha256": "37acd30861da0127327bfdaed9287799dc688a8ff5503a465155f9a8e5c166ae",
+      "commit": "5e318a09571431251b3c3ff0f32e63fb420b09e1",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c70-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "5e318a09571431251b3c3ff0f32e63fb420b09e1",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/versioning/src/engine/sync-push-head.ts plugins/versioning/src/engine/sync-confirmation.ts plugins/versioning/src/engine/sync.ts plugins/versioning/test/sync.test.ts tests/e2e/shell.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c70-type",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "5e318a09571431251b3c3ff0f32e63fb420b09e1",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

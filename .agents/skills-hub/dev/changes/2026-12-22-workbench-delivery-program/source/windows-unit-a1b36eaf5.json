@@ -1,0 +1,137 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v64-drift",
+      "sha256": "7f6a8c5ba1ba91420d388d1e2a9f4b4ce4cdc2f4c697bd0d603023ca65d44318",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "blob": "099f18ecdd7dbcd657cba8037ebdcddc5612360a",
+      "selection": "B04",
+      "counts": {
+        "passed": 2,
+        "skipped": 35
+      }
+    },
+    {
+      "label": "v64-ui",
+      "sha256": "eaf83c47a040feb1dea9bdea256ba149ac5c3e07a92e4c8c792e1d2ca637c104",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "blob": "a113d61ff510ee49cd3cd629197ef4407c0c624b",
+      "selection": "同步|只读资料库",
+      "counts": {
+        "passed": 14,
+        "skipped": 82
+      }
+    },
+    {
+      "label": "v64-auth",
+      "sha256": "c116cd200234692fe86607a09c971aefda41b11d3094924d94375694f0260f8d",
+      "file": "plugins/versioning/test/remote-auth.engine.test.ts",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "blob": "b45fa830adb0e026c51e64adad8d02159503a24f",
+      "counts": {
+        "failed": 2,
+        "passed": 4
+      }
+    },
+    {
+      "label": "v64-auto",
+      "sha256": "d8da030e208fa18c3f778df771282125fffaed70cce2ffc36dc9838c8904476d",
+      "file": "plugins/versioning/test/periodic-sync.engine.test.ts",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "blob": "b5a076dded630e83a78712349cdd2837ee0f9122",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v65-drift",
+      "sha256": "1aa0e5b582e2b97cf48826d86ae2e52f2a881f8e001fed21cec8e08f19266b84",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+      "blob": "e75841d68fd7eecd56f7bf887c79530754513f6b",
+      "selection": "B04|runtime/cache",
+      "counts": {
+        "failed": 1,
+        "passed": 3,
+        "skipped": 34
+      }
+    },
+    {
+      "label": "v65-ui",
+      "sha256": "f648c58fd860730ea886c573d8f4362a5cfeaa8e6461e18ee5cdf829e79c98f4",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+      "blob": "a113d61ff510ee49cd3cd629197ef4407c0c624b",
+      "counts": {
+        "passed": 96
+      }
+    },
+    {
+      "label": "v65-auth",
+      "sha256": "36fcf9f8ec31bf0a675336e237beeb51143aa34e2761a65dc3b7802980d17d8b",
+      "file": "plugins/versioning/test/remote-auth.engine.test.ts",
+      "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+      "blob": "b45fa830adb0e026c51e64adad8d02159503a24f",
+      "selection": "真实 Git fetch|HTTPS 认证绑定",
+      "counts": {
+        "passed": 2,
+        "skipped": 4
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c64-size",
+      "sha256": "10b82013c77cc89bb6ad3f9a4e9daf4accdfd5e0d298bb84fc4b6259549a72af",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "failed",
+      "summary": "descriptors 506>500，sync 922>918，SyncPage 515>450"
+    },
+    {
+      "label": "c64-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/ui/src/components/CommitGraph.tsx plugins/versioning/src/engine/descriptors.ts plugins/versioning/src/engine/sync-capabilities.ts plugins/versioning/src/engine/sync-content.ts plugins/versioning/src/engine/sync-contract.ts plugins/versioning/src/engine/sync.ts plugins/versioning/src/ui/GitPage.tsx plugins/versioning/src/ui/VaultCommitGraph.tsx plugins/versioning/src/ui/conflicts/ConflictView.tsx plugins/versioning/src/ui/i18n.ts plugins/versioning/src/ui/sync/SyncPage.tsx plugins/versioning/src/ui/sync/useSyncOperations.ts plugins/versioning/test/periodic-sync.engine.test.ts plugins/versioning/test/remote-auth.engine.test.ts plugins/versioning/test/sync.test.ts plugins/versioning/test/workbench-motion.test.tsx tests/e2e/agents/hc10-change-graph.spec.ts tests/e2e/shell.spec.ts tests/e2e/workflows/git-credentials-package.spec.ts tests/e2e/workflows/versioning-graph-integration.spec.ts plugins/versioning/src/engine/sync-confirmation.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c64-ts",
+      "sha256": "c232187084001163befdc61a106294904a26da96a7148d4d83c413259298676d",
+      "commit": "b41232fffb39ec6e55aca730124524cf805b36f2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "failed",
+      "summary": "SyncPage.tsx:371 Card 缺 title"
+    },
+    {
+      "label": "c65-size",
+      "sha256": "277844611fd49051e942c005c314eccdd2b95c4a1416c2826b4949f81a4966fe",
+      "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c65-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/ui/src/components/CommitGraph.tsx plugins/versioning/src/engine/descriptors.ts plugins/versioning/src/engine/sync-capabilities.ts plugins/versioning/src/engine/sync-content.ts plugins/versioning/src/engine/sync-contract.ts plugins/versioning/src/engine/sync.ts plugins/versioning/src/ui/GitPage.tsx plugins/versioning/src/ui/VaultCommitGraph.tsx plugins/versioning/src/ui/conflicts/ConflictView.tsx plugins/versioning/src/ui/i18n.ts plugins/versioning/src/ui/sync/SyncPage.tsx plugins/versioning/src/ui/sync/useSyncOperations.ts plugins/versioning/test/periodic-sync.engine.test.ts plugins/versioning/test/remote-auth.engine.test.ts plugins/versioning/test/sync.test.ts plugins/versioning/test/workbench-motion.test.tsx tests/e2e/agents/hc10-change-graph.spec.ts tests/e2e/shell.spec.ts tests/e2e/workflows/git-credentials-package.spec.ts tests/e2e/workflows/versioning-graph-integration.spec.ts plugins/versioning/src/engine/sync-confirmation.ts plugins/versioning/src/engine/sync-policy.ts plugins/versioning/src/ui/sync/SyncComparisonView.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c65-ts",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

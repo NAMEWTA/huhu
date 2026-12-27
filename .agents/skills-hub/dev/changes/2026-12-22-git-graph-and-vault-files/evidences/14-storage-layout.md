@@ -28,3 +28,7 @@
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 部分。8f4a691b2 数据与存储四分区实际布局、索引重建取消重试、清除确认、包同名拒绝及重开通过。待同候选。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 同步确认与跨进程存储回读
+
+[存储复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cbb7509a3.json)补上数据库真实失败。只在本次合成库内持有 SQLite 写锁，清除报错后行和文件保留、原文可搜，释放后重新确认清除并重建成功。初次读配置文件和文件列表等待两项失败。

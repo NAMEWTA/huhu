@@ -1,0 +1,49 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v67-sync",
+      "sha256": "1a8a9230b8576a4895204def34a4c541e384e2a82323462e40c68c0b623276f3",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "commit": "e9950dbae3504f61436c4b4665e961af4ac922ad",
+      "blob": "1a415572daa5e2e4ce688c30c966deb5f170bfc6",
+      "selection": "B04|runtime/cache",
+      "counts": {
+        "passed": 4,
+        "skipped": 34
+      }
+    },
+    {
+      "label": "v67-ui",
+      "sha256": "0b44c9685dc5633c345a1a895710ea49474c9505fc967e0aeb6265a910d4d710",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "e9950dbae3504f61436c4b4665e961af4ac922ad",
+      "blob": "cf79244c53b01acc1d3c731ec3830c1f17a6ac73",
+      "selection": "同步预览后的状态回读|同步与按范围推送",
+      "counts": {
+        "passed": 3,
+        "skipped": 95
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c67-type",
+      "sha256": "30571004ccbcc87d09d3645c82d1e4986d31dcf55bf574ef65282ab3527bf041",
+      "commit": "e9950dbae3504f61436c4b4665e961af4ac922ad",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "failed",
+      "summary": "TS2550 workbench-motion.test.tsx:1505 Promise.withResolvers"
+    },
+    {
+      "label": "c67-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e9950dbae3504f61436c4b4665e961af4ac922ad",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/versioning/test/sync.test.ts plugins/versioning/test/workbench-motion.test.tsx plugins/versioning/src/ui/sync/SyncPage.tsx plugins/versioning/src/ui/sync/useSyncOperations.ts tests/e2e/knowledge/session-flush.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

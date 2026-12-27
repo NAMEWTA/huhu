@@ -1,0 +1,118 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v68-vault",
+      "sha256": "0de650640aa765a24c8c82cccbca3c09132e326073afccb73cab8046a5323792",
+      "file": "packages/vault/test/operations-owned-skill-directory.test.ts",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "db0b32cb2e1a531c9e6d47241fc634a28c0eb2f5",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v68-ops",
+      "sha256": "ecd29b1725eacf442ff14ff361d9613eb6bfab7af42d04254dc39afcd1b087e3",
+      "file": "packages/vault/test/operations.test.ts",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "4d187b7e9f8ec98b45599274aa54e53c05110b9f",
+      "counts": {
+        "failed": 1,
+        "passed": 97
+      }
+    },
+    {
+      "label": "v68-excl",
+      "sha256": "cae2cd7e60191253858cc1906ecf810394fb5df59f5a7b9b3ce7bc8739c8dc35",
+      "file": "packages/vault/test/operations-exclusive-create.test.ts",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "b66cc2d857feebc0d63b5cb7d9479bbf023ee65a",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "v68-trust",
+      "sha256": "0d519d1d0440648efc39d8ce9c09953f92ec33b49f3f6e1b5c905f8ce4f67a9c",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "50b11f53df49be41875157dc12f3b72e68021eb0",
+      "selection": "完整备份换设备",
+      "counts": {
+        "passed": 1,
+        "skipped": 12
+      }
+    },
+    {
+      "label": "v68-ui",
+      "sha256": "58d13feb7cb3e0d89ddb08f9db6ba8e7885c0da4fba41090ec17ded81123dfa6",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "f3c6b1123b819d46999b80666993aaeffa73cd87",
+      "selection": "同步预览后的状态回读|同步与按范围推送",
+      "counts": {
+        "passed": 3,
+        "skipped": 95
+      }
+    },
+    {
+      "label": "v69-excl",
+      "sha256": "987d13e73872541e77fe64893a40ba25c626dbca898c283c8960d47b5bd94c89",
+      "file": "packages/vault/test/operations-exclusive-create.test.ts",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "b66cc2d857feebc0d63b5cb7d9479bbf023ee65a",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "v69-ops",
+      "sha256": "825e7bec2522af246c3b713724aa019484239552570a59d2b5e2a50a38087eab",
+      "file": "packages/vault/test/operations.test.ts",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "blob": "4d187b7e9f8ec98b45599274aa54e53c05110b9f",
+      "selection": "步后崩溃 → 重启恢复到操作前状态",
+      "counts": {
+        "passed": 4,
+        "skipped": 94
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c68-size",
+      "sha256": "ae537d97637bbfb1f4d3937c7e02ecbe52c486b250b2663f6acb9f5d0ed66d27",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "failed",
+      "summary": "packages/vault/src/operations.ts 863 > 858 LF"
+    },
+    {
+      "label": "c68-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/vault/test/operations-owned-skill-directory.test.ts packages/vault/src/operations.ts packages/vault/src/operation-journal.ts plugins/versioning/test/workbench-motion.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c68-types",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/versioning/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c68-vault",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "821c6bd499600dba6200c232c6bb702af95202f8",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/vault/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

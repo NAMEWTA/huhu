@@ -35,3 +35,7 @@
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 部分。8f4a691b2 桌面与 Web 卡片、整板撤销、工作室冲突和关窗保存或放弃草稿通过。待冲突中关窗组合及同候选。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 同步确认与跨进程存储回读
+
+[独立桌面关窗](../../2026-12-22-workbench-delivery-program/source/windows-journeys-51a72c613.json) 1/1，验证关闭中另一端改板时保留当前输入和焦点，采用新布局后再关窗，重新核对笔记与面板修订。

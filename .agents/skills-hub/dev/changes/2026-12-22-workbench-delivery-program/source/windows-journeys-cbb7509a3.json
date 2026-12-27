@@ -1,0 +1,67 @@
+{
+  "commit": "cbb7509a3f02cea3fe3cc965f719b690bd8c9f82",
+  "build": "44d1d67be6900004929754f7894dfa27d204f408",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w73-storage",
+      "stats": {
+        "startTime": "2026-12-27T00:00:04.225Z",
+        "duration": 39383.477999999996,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "8395651a593942c62d4ca037097c94f858396380d4bd7524dd10fa1589608108",
+      "cases": [
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "6da1156aa9d630ee5abbaabe00123d54b7151bc9",
+          "line": 2507,
+          "name": "设置：数据与存储——重建索引、导出数据包（结果带 SHA-256）、导入到空目录；非法路径给出明确错误",
+          "result": "failed",
+          "ms": 18334,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/acceptance.spec.ts",
+          "specBlob": "363358f5383ec508f3114949b6eaac162c03f26f",
+          "line": 2794,
+          "name": "数据与存储：开启“关闭前提示导出数据包”后，切换资料库必须先导出并确认备份可用",
+          "result": "passed",
+          "ms": 3127,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/acceptance.spec.ts",
+          "specBlob": "363358f5383ec508f3114949b6eaac162c03f26f",
+          "line": 2991,
+          "name": "有未完成操作：数据页列出它，关闭 / 切换资料库前即使没开提示也要先导出并确认备份",
+          "result": "passed",
+          "ms": 3525,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "f3603837943d507188cae9181f23c0e82fa8a53a",
+          "line": 16,
+          "name": "B14 关闭前备份开关在两次独立进程重开后控制切库确认",
+          "result": "failed",
+          "ms": 2659,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-behavior.spec.ts",
+          "specBlob": "f3603837943d507188cae9181f23c0e82fa8a53a",
+          "line": 79,
+          "name": "B14 存储实际回执：索引取消与重试、清除确认、数据包同名拒绝、提示开关重开",
+          "result": "passed",
+          "ms": 8599,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

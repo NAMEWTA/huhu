@@ -1,0 +1,58 @@
+{
+  "commit": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+  "build": "a1b36eaf55f625f42b4a3094af81c0451f0b9f05",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w65-sync",
+      "stats": {
+        "startTime": "2026-12-26T23:31:52.953Z",
+        "duration": 178874.043,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 4,
+        "flaky": 0
+      },
+      "reportSha256": "fed56d1ae8f535301cab16461fbf4c1965705768e56d1b59f2b06bdec1a65cb5",
+      "cases": [
+        {
+          "spec": "tests/e2e/agents/hc10-change-graph.spec.ts",
+          "specBlob": "adc824b0327f146416f39f808c7f57aea2ff9add",
+          "line": 158,
+          "name": "hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式同步才改变引用",
+          "result": "failed",
+          "ms": 38818,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/agents/hc10-change-graph.spec.ts",
+          "specBlob": "adc824b0327f146416f39f808c7f57aea2ff9add",
+          "line": 239,
+          "name": "hc10 Vault 文本冲突显示共同祖先与两侧，预览不自动确认",
+          "result": "failed",
+          "ms": 33744,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "d2cfbc7b67019ecef373013d22ffa15818d5e97b",
+          "line": 3520,
+          "name": "同步：配置本地远端 → 预览 → 同步；远端副本制造冲突 → 界面逐块解决并推送",
+          "result": "failed",
+          "ms": 35694,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "d335bad8e04fad40b7d7ad1d66d65e546d2e9117",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "failed",
+          "ms": 65245,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

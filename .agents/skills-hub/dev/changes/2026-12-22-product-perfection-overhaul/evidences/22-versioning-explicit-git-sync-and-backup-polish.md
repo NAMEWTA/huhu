@@ -42,3 +42,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 部分。830360898 显式范围 2/2、版本包 2/2。完整备份、分享排除、缺键拒绝、冲突整组择取、手工提交隔离有回执。待普通同步确认改动后组合复验。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 同步确认与跨进程存储回读
+
+[手动同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-44d1d67be.json)在图谱和更改区打开同一预览，三项勾选取消后重开均关闭，普通同步确认和合并冲突本地提交号可回读。换仓后须重新确认目标。[认证与预览](../../2026-12-22-workbench-delivery-program/source/windows-unit-44d1d67be.json) 11 过，行数另案。

@@ -66,3 +66,7 @@
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 失败。SFTP 列偏好和窗口 26/26。独立桌面文件抽屉、回环传输、主机信任和密码、Exec、终端、SFTP 通过。复制库带密码且不带设备信任。5000 项首屏 55.9 ms 超出 50 ms，原驱动成功 5/5，p95 71.7 ms。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 同步确认与跨进程存储回读
+
+[整库复制换机](../../2026-12-22-workbench-delivery-program/source/windows-unit-821c6bd49.json)重新打开 SSH 凭据通过。[桌面真实 SFTP](../../2026-12-22-workbench-delivery-program/source/windows-journeys-821c6bd49.json)首屏、键盘和单一菜单通过 1/1。单次结果不替代 p95。

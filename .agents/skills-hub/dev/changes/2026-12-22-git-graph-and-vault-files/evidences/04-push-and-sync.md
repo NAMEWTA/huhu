@@ -33,3 +33,7 @@ Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-prog
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
 在验。8f4a691b2 纯推送通过。普通同步仍可直接提交的缺口已在 b41232fff 接入预览与一次确认。范围、分支、远端漂移单测 2/2，界面 14/14。首次类型及行数检查失败，需复验和同版组合。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+
+## 2026-12-27 · 同步确认与跨进程存储回读
+
+[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a1b36eaf5.json) 0/4，[中途复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e9950dbae.json) 2/4，两个消息重名及取消前跟踪引用被改写。[44d1d67be](../../2026-12-22-workbench-delivery-program/source/windows-journeys-44d1d67be.json) 4/4，取消后核对引用、索引和文件原样，冲突后核对本地提交及远端。另见[目标与授权反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-44d1d67be.json)。
