@@ -141,11 +141,11 @@ export function useResourceTree(
   const has = (name: string) => !grants.isError && grants.data?.some((c) => c.name === name) === true;
   const relative = has("notes.hidden.get") && has("vault.list");
   const full = relative && has("vault.location");
-  const copyGrants = useRef<{ relative: object | null; full: object | null }>({ relative: null, full: null });
+  const pathGrants = useRef<{ relative: object | null; full: object | null }>({ relative: null, full: null });
   useLayoutEffect(() => {
     // Discovery may revoke and restore access independently of tree events.
-    // A regrant authorizes new copies only. Relative paths need no local root.
-    const current = copyGrants.current;
+    // A regrant authorizes new requests only. Reveal and relative copy need no local root.
+    const current = pathGrants.current;
     current.relative = relative ? (current.relative ?? {}) : null;
     current.full = full ? (current.full ?? {}) : null;
   }, [relative, full]);
@@ -229,10 +229,27 @@ export function useResourceTree(
   const allowed = (entry: HostFsEntry) =>
     (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
     (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
+  const beginPathAction = (kind: "full" | "relative") => {
+    const life = pathLifetime.current,
+      grant = pathGrants.current[kind],
+      epoch = pathEpoch.current,
+      vaultId = engine.vaultId;
+    const current = () =>
+      !!life &&
+      !!grant &&
+      pathGrants.current[kind] === grant &&
+      owner.current === engine &&
+      generation === access.current &&
+      readableRef.current &&
+      pathLifetime.current === life &&
+      pathEpoch.current === epoch &&
+      engine.vaultId === vaultId;
+    return { current, vaultId };
+  };
   const hostPathActions = {
     copyFull: native != null,
     canCopyRestrictedPath: (path: string) => {
-      if (!pathLifetime.current || !readableRef.current || !copyGrants.current.relative) return false;
+      if (!pathLifetime.current || !readableRef.current || !pathGrants.current.relative) return false;
       const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
       const entry = loadedRef.current.get(parent)?.entries.find((item) => item.path === path);
       return (
@@ -244,20 +261,7 @@ export function useResourceTree(
     },
     revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
     copy: async (paths: readonly string[], kind: "full" | "relative") => {
-      const life = pathLifetime.current,
-        grant = copyGrants.current[kind],
-        epoch = pathEpoch.current,
-        vaultId = engine.vaultId;
-      const current = () =>
-        !!life &&
-        !!grant &&
-        copyGrants.current[kind] === grant &&
-        owner.current === engine &&
-        generation === access.current &&
-        readableRef.current &&
-        pathLifetime.current === life &&
-        pathEpoch.current === epoch &&
-        engine.vaultId === vaultId;
+      const { current, vaultId } = beginPathAction(kind);
       try {
         const { count, text } = await prepareTreeCopy(paths, kind, {
           engine,
@@ -301,15 +305,7 @@ export function useResourceTree(
     },
     ...(native?.openVaultFile && {
       reveal: async (path: string) => {
-        const life = pathLifetime.current,
-          epoch = pathEpoch.current,
-          vaultId = engine.vaultId;
-        const current = () =>
-          !!life &&
-          readableRef.current &&
-          pathLifetime.current === life &&
-          pathEpoch.current === epoch &&
-          engine.vaultId === vaultId;
+        const { current, vaultId } = beginPathAction("relative");
         try {
           await checkedTreePaths([path], { list: deps.inspectDirectory, allowed, current });
           if (!current() || (await native.openVaultFile!(path, true, vaultId)) !== "revealed")

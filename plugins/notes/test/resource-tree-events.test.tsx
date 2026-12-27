@@ -19,6 +19,7 @@ let desktop: ReturnType<typeof syntheticHost> | undefined;
 function syntheticHost(copyText = vi.fn()) {
   return {
     copyText,
+    openVaultFile: vi.fn().mockResolvedValue("revealed"),
     appInfo: async () => ({ platform: "linux" }),
     vault: { state: async () => ({ path: "/fixture" }) },
   };
@@ -157,6 +158,33 @@ test.each(["vault.list", "notes.hidden.get"])("B09 复核目录时 %s 撤销再�
   await tree.explorer.hostPathActions.copy([skill.path], "relative");
   expect(writeText).toHaveBeenCalledExactlyOnceWith(skill.path);
   expect(feedback).toHaveBeenLastCalledWith("已复制 1 项相对路径", "success");
+});
+
+test("B09 定位原件等待父目录时撤销并重授 vault.list，旧请求不得进入宿主，新请求重新核验", async () => {
+  desktop = syntheticHost();
+  await act(() => root.render(<Harness />));
+  const file = { path: "left/note.md", name: "note.md", kind: "file" };
+  const pending = Promise.withResolvers<unknown>();
+  engine.call
+    .mockClear()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue({ entries: [file] });
+  const stale = tree.explorer.hostPathActions.reveal!(file.path);
+  expect(engine.call).toHaveBeenCalledOnce();
+  withheld = "vault.list";
+  await act(() => root.render(<Harness />));
+  withheld = undefined;
+  await act(() => root.render(<Harness />));
+  pending.resolve({ entries: [file] });
+  await stale;
+  expect(desktop.openVaultFile).not.toHaveBeenCalled();
+  expect(feedback).toHaveBeenCalledExactlyOnceWith("无法在系统文件管理器中显示当前项。", "error");
+  feedback.mockClear();
+  await tree.explorer.hostPathActions.reveal!(file.path);
+  const parent = ["vault.list", expect.objectContaining({ dir: "left", purpose: "workbench-files" })];
+  expect(engine.call.mock.calls.map(([name, input]) => [name, input])).toEqual([parent, parent]);
+  expect(desktop.openVaultFile).toHaveBeenCalledExactlyOnceWith(file.path, true, "notes-test");
+  expect(feedback).not.toHaveBeenCalled();
 });
 
 test("B09 等待目录回读时切库，不把旧结果写到剪贴板或交给新引擎", async () => {
