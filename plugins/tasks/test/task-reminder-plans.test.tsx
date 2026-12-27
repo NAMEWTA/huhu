@@ -2,6 +2,12 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { AutomationPlanSummarySchema, TaskDto } from "@huhu/contracts";
+import type { ModuleEntryIntent } from "@huhu/workbench";
+import {
+  bindOpenRequestSource,
+  discardPendingOpenRequests,
+} from "../../../packages/workbench/src/state/open-request.js";
+import { createUiStore, registerModuleLeaveGuard } from "../../../packages/workbench/src/state/ui-store.js";
 import type { z } from "zod";
 type PlanSummary = z.infer<typeof AutomationPlanSummarySchema>;
 import { act, type ReactNode } from "react";
@@ -64,7 +70,6 @@ vi.mock("@huhu/workbench", async (original) => ({
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
   useModuleIcons: () => ({ automations: true }),
-  writeAutomationPlanLink: vi.fn(),
   localExitRequest: () => ({ signal: new AbortController().signal, waitForUser: (p: Promise<boolean>) => p }),
 }));
 vi.mock("@huhu/workbench/automation-plan-fields", async (original) => ({
@@ -76,6 +81,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
   useEngine: () => fixture.engine,
   useQueryClient: () => ({ invalidateQueries: async () => {} }),
 }));
+const { registerTaskDetailSession } = await import("../src/ui/detail-draft.js");
 const { TaskFollowUp } = await import("../src/ui/TaskFollowUp.js");
 const { MotionProvider } = await import("@huhu/ui");
 const { TaskReminderEditor } = await import("../../automations/src/ui/TaskReminderEditor.js");
@@ -290,8 +296,85 @@ test("创建时间按全局时区解释，响应丢失用原意图核对，多�
   expect(row("plan-first")).not.toBeNull();
   expect(row("plan-second")).not.toBeNull();
   await click(panel().querySelector<HTMLButtonElement>('[aria-label="在自动化中查看"]')!);
-  expect(fixture.navigate).toHaveBeenCalledWith("automations");
+  expect(fixture.navigate).toHaveBeenCalledWith("automations", undefined, expect.any(Object));
 });
+
+test.each(["提醒", "跟进"])("%s入口等离场许可，拒绝、换计划、撤权或换连接后都不改地址", async (kind) => {
+  const ui = createUiStore({ activeModule: "tasks", openTabs: ["tasks"] });
+  const original = location.href;
+  let gate = deferred<boolean>();
+  const release = registerModuleLeaveGuard(ui, "tasks", () => gate.promise);
+  let unbind = bindOpenRequestSource(fixture.engine!, () => true);
+  fixture.navigate.mockImplementation((id: string, _section?: string, entry?: ModuleEntryIntent) =>
+    ui.getState().openModule(id, entry),
+  );
+  async function show(planId: string) {
+    fixture.plans.clear();
+    fixture.plans.set(planId, planFor(planId, "2099-12-18T01:30:00.000Z"));
+    if (kind === "提醒") return render(false);
+    await act(async () =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <TaskFollowUp task={{ ...task, readOnly: true }} onNavigate={fixture.navigate} />
+        </MotionProvider>,
+      ),
+    );
+  }
+  const open = () =>
+    click(
+      kind === "提醒"
+        ? panel().querySelector<HTMLButtonElement>('[aria-label="在自动化中查看"]')!
+        : button("管理原跟进计划"),
+    );
+  try {
+    await show("first");
+    const detail = deferred<boolean>();
+    const detach = registerTaskDetailSession(fixture.engine!, {
+      taskId: task.id,
+      leave: () => detail.promise,
+      flush: async () => task,
+      freeze: () => null,
+    });
+    try {
+      await open();
+      discardPendingOpenRequests(fixture.engine!, "tasks");
+      await act(async () => detail.resolve(true));
+      expect(fixture.navigate).not.toHaveBeenCalled();
+      expect(location.href).toBe(original);
+    } finally {
+      detach();
+    }
+    for (const change of ["拒绝", "换计划", "撤权", "换连接", "允许"]) {
+      gate = deferred<boolean>();
+      fixture.navigate.mockClear();
+      await open();
+      expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith("automations", undefined, expect.any(Object));
+      expect(location.href).toBe(original);
+      if (change === "换计划") await show("second");
+      if (change === "撤权") discardPendingOpenRequests(fixture.engine!, "automations");
+      if (change === "换连接") {
+        fixture.engine = { ...fixture.engine! };
+        await show("second");
+        unbind();
+        unbind = bindOpenRequestSource(fixture.engine, () => true);
+      }
+      gate.resolve(change !== "拒绝");
+      const accepted = change === "允许";
+      expect(await fixture.navigate.mock.results[0]!.value).toBe(accepted);
+      expect(ui.getState().activeModule).toBe(accepted ? "automations" : "tasks");
+      if (!accepted) expect(location.href).toBe(original);
+    }
+    const url = new URL(location.href);
+    expect(url.searchParams.get("automation-vault")).toBe("test-vault");
+    expect(url.searchParams.get("automation-plan")).toBe("second");
+  } finally {
+    gate.resolve(false);
+    unbind();
+    release();
+    history.replaceState(history.state, "", original);
+  }
+});
+
 test("自动化缺失时显示原因；读取现有计划可用但写入受限时仍提供中心入口", async () => {
   fixture.capabilities = [];
   await render();

@@ -2,7 +2,8 @@
 import { createRequire } from "node:module";
 import { switchBrowserDraftScope as activateDrafts } from "../../../packages/workbench/src/state/browser-drafts.js";
 import { URL as FileURL } from "node:url";
-import type { EngineClient, EngineEndpoint, ExitParticipant } from "@huhu/workbench";
+import type { EngineClient, EngineEndpoint, ExitParticipant, ModuleEntryIntent } from "@huhu/workbench";
+import { createUiStore, registerModuleLeaveGuard } from "../../../packages/workbench/src/state/ui-store.js";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { act, useLayoutEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -123,8 +124,9 @@ vi.mock("@huhu/workbench", async () => ({
     .SystemDeleteDialog,
   ...(await import("../../../packages/workbench/src/state/exit-participants.js")),
   useModuleIcons: () => ({ automations: true }),
-  writeAutomationPlanLink: (await import("../../../packages/workbench/src/state/automation-navigation.js"))
-    .writeAutomationPlanLink,
+  ...(await import("../../../packages/workbench/src/state/automation-navigation.js")),
+  captureTransientIntentSource: (await import("../../../packages/workbench/src/state/open-request.js"))
+    .captureTransientIntentSource,
   createPlanIntentId: () => "plan-intent-" + ++fixture.planRequest,
   host: () =>
     fixture.picker
@@ -3071,7 +3073,7 @@ test("T2 来源改期独立递增计划修订，中心跳转保护正文", async
   expect(get("task-body").querySelector("textarea")?.value).toBe("未保存正文");
   fixture.engine.call.mockResolvedValueOnce({ ...task, body: "未保存正文", version: "v2" });
   await click(button("在自动化中查看", source));
-  expect(fixture.navigate).toHaveBeenCalledWith("automations", undefined);
+  expect(fixture.navigate).toHaveBeenCalledWith("automations", undefined, expect.any(Object));
   expect(new URLSearchParams(window.location.search).get("automation-plan")).toBe("plan-task-t2");
   expect(fixture.engine.call.mock.calls[1]?.[1]).toMatchObject({ patch: { body: "未保存正文" } });
 });
@@ -4356,6 +4358,49 @@ const quickSnapshot = (revision: string, withAttempt = false) =>
       attempt: { title: "相同标题", folderId: "folder-B", intentKey: "original", operationId: "op" },
     }),
   });
+
+test("桌面快速稿写入中拒绝任务提醒跳转，结清后再次点击才提交原计划地址", async () => {
+  const { first, store } = desktopDrafts();
+  fixture.tasks = [makeTask("T2")];
+  fixture.plan = { planId: "pending-plan", revision: "r1", nextAt: "2099-12-16T01:30:00.000Z" };
+  const ui = createUiStore({ activeModule: "tasks", openTabs: ["tasks"] });
+  fixture.navigate.mockImplementation((id: string, _section?: string, entry?: ModuleEntryIntent) =>
+    ui.getState().openModule(id, entry),
+  );
+  await act(async () => render());
+  act(() => requestOpenTask("T2"));
+  await click(get("task-reminders"));
+  const panel = document.querySelector<HTMLElement>('[data-testid="detail-reminders"]')!;
+  const release = registerModuleLeaveGuard(ui, "tasks", fixture.registerLeaveGuard.mock.calls.at(-1)![0]);
+  const original = location.href;
+  const gate = deferred<{ saved: true }>();
+  first.call.mockReturnValueOnce(gate.promise);
+  let writing!: Promise<void>;
+  await act(async () => {
+    writing = store().write(quickSnapshot("pending"), "pending");
+  });
+  try {
+    try {
+      await click(button("在自动化中查看", panel));
+      expect(fixture.navigate).toHaveBeenCalledOnce();
+      expect(await fixture.navigate.mock.results[0]!.value).toBe(false);
+      expect(ui.getState().activeModule).toBe("tasks");
+      expect(location.href).toBe(original);
+    } finally {
+      await act(async () => {
+        gate.resolve({ saved: true });
+        await writing;
+      });
+    }
+    await click(button("在自动化中查看", panel));
+    expect(await fixture.navigate.mock.results[1]!.value).toBe(true);
+    expect(ui.getState().activeModule).toBe("automations");
+    expect(new URL(location.href).searchParams.get("automation-plan")).toBe("pending-plan");
+  } finally {
+    release();
+    history.replaceState(history.state, "", original);
+  }
+});
 
 test("旧连接排队工作不发出且不报成功，接管者只补同修订带 attempt 的最后快照", async () => {
   const { values, first, client, connect, store, disconnect } = desktopDrafts();

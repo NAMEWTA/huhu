@@ -838,7 +838,7 @@ function TasksWorkbench({
                   onOpenRelated={openById}
                   onOpenNotes={(path, stillCurrent) => route.openNote(selected.id, path, stillCurrent)}
                   onOpenAgent={() => depart(() => onNavigate?.("homecli"))}
-                  onNavigate={onNavigate && ((moduleId, section) => depart(() => onNavigate(moduleId, section)))}
+                  onNavigate={onNavigate && ((...args) => depart(() => onNavigate(...args)))}
                   folders={folders}
                   onSaved={(saved) => {
                     if (saved.due && saved.due !== selected.due) setCalendarDay(saved.due);

@@ -8,16 +8,14 @@ import { DateTimeField } from "@huhu/ui/date-controls";
 import {
   useDiscoveredCapabilities,
   useEngine,
-  useModuleIcons,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
-  writeAutomationPlanLink,
   type ModuleProps,
 } from "@huhu/workbench";
 import { usePlanSubmission } from "@huhu/workbench/automation-plan-fields";
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Bell, ChevronRight, Plus, X } from "lucide-react";
-import { leaveTaskDetail } from "./detail-draft.js";
+import { useTaskPlanNavigation } from "./TaskPlanLink.js";
 import { reminderWrite, type Reminder } from "./task-reminder-operations.js";
 import { useReminders } from "./useReminders.js";
 import { ReminderRow, labels, type Rule, type Draft } from "./TaskReminderRow.js";
@@ -45,7 +43,6 @@ export function TaskReminderPlans({
   onSaved?(): void;
 }) {
   const engine = useEngine();
-  const modules = useModuleIcons();
   const caps = useDiscoveredCapabilities();
   const has = (op: string) => !caps.error && caps.data?.some((entry) => entry.name === "automations.plans." + op);
   const listed = has("list") === true;
@@ -76,10 +73,10 @@ export function TaskReminderPlans({
 
   // 权限变化不改变已发请求的归属。列表撤权时先结算草稿，等可读后再回查。
   const owner = useMemo(() => Symbol(), [engine, task.id]);
-  const active = useRef<{ owner: symbol; listed: boolean } | undefined>(undefined);
+  const active = useRef<symbol | undefined>(undefined);
   const [readback, setReadback] = useState<{ owner: symbol; saved: boolean }>();
   useLayoutEffect(() => {
-    active.current = { owner, listed };
+    active.current = owner;
     if (!listed) setRemove(null);
     return () => {
       active.current = undefined;
@@ -169,7 +166,7 @@ export function TaskReminderPlans({
     write.clearError();
   }
   function settle(saved: boolean, target?: ReminderFocus) {
-    if (active.current?.owner !== owner) return;
+    if (active.current !== owner) return;
     if (saved || remove) back(target);
     setReadback({ owner, saved });
   }
@@ -229,7 +226,8 @@ export function TaskReminderPlans({
       setFocusTarget(null);
     }
   }
-  const selected = listed ? (draft?.original ?? plans.rows?.[0]) : undefined;
+  const selected = listed ? (draft?.original ? current : plans.rows?.[0]) : undefined;
+  const openPlan = useTaskPlanNavigation(task.id, selected, onNavigate);
   return (
     <>
       <ContentButton
@@ -261,19 +259,7 @@ export function TaskReminderPlans({
         <div className="tasks-reminder-panel" data-testid="detail-reminders">
           <header>
             <strong>提醒 · {count}</strong>
-            {onNavigate && modules.automations && (
-              <IconButton
-                label="在自动化中查看"
-                icon={ArrowUpRight}
-                onClick={() =>
-                  leaveTaskDetail(engine, () => {
-                    if (selected && active.current?.owner === owner && active.current.listed)
-                      writeAutomationPlanLink(engine.vaultId, selected.planId);
-                    onNavigate("automations");
-                  })
-                }
-              />
-            )}
+            {openPlan && <IconButton label="在自动化中查看" icon={ArrowUpRight} onClick={openPlan} />}
             <IconButton ref={closeButton} label="关闭提醒" icon={X} disabled={busy} onClick={close} />
           </header>
           <div className="tasks-reminder-body" ref={scrollArea}>

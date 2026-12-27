@@ -55,7 +55,7 @@ export function TaskFollowUp({ task, onNavigate }: Props) {
           key={plan.planId}
           plan={plan}
           task={task}
-          onNavigate={onNavigate}
+          onNavigate={canRead && !plans.error ? onNavigate : undefined}
           changed={plans.refetch}
           notify={setNotice}
         />
@@ -161,7 +161,7 @@ function FollowUpRow({
       </p>
       {detail.error && <p role="alert">{detail.error.message}</p>}
       {notice && <p role="status">{notice}</p>}
-      <TaskPlanLink planId={plan.planId} onNavigate={onNavigate} label="管理原跟进计划" />
+      <TaskPlanLink taskId={task.id} plan={plan} onNavigate={onNavigate} label="管理原跟进计划" />
       {writable &&
         task.status !== "completed" &&
         policy?.editableFields.some((f) => f.path === "trigger.at") &&
