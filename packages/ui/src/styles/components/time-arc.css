@@ -20,6 +20,8 @@
   }
 }
 .hu-time-arc {
+  /* Phase colors on buttons and the switch follow the dial without a trailing fade. */
+  --motion-opacity-fast: var(--motion-spatial-fast);
   --arc-gold: color-mix(in srgb, var(--arc-phase) 55%, var(--arc-light));
   --arc-halo: color-mix(in srgb, var(--arc-phase) 42%, transparent);
   --text: var(--arc-ink);
