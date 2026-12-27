@@ -548,6 +548,11 @@ test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并�
     await expect.poll(() => git(vault, "show", ":" + partial)).toBe(base);
     expect(git(vault, "show", ":" + second)).toBe("二号暂存正文");
     expect(readFileSync(path.join(vault, partial), "utf8")).toBe(working + "\n");
+    // The index changes before the workbench finishes its stable readback.
+    // Finish that action before starting the independent client's next edit.
+    await expect(gitPage.getByTestId("git-unstage-receipt")).toHaveText("已取消暂存 1 个文件");
+    await expect(gitPage.getByTestId("git-staged")).toHaveCount(1);
+    await expect(stageRow).toHaveCount(0);
     // Ordinary other Git client restages the first chosen version and leaves
     // the same later worktree edit. No direct index-file writes.
     writeFileSync(path.join(vault, partial), staged + "\n");
