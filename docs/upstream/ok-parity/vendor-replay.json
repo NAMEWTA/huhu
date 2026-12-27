@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "618ee079dfe8e0a6c549d6d7dc292c3ca320ad4c5b7d95a5657cbcbbe00b65f4",
+      "sha256": "1188a4b66eae6efb1efdc3ed956970a737103a29241284972ca3c355e0bbd412",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -620,7 +620,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "fd72c5cae5bf441d69ae825a885860e852cb23dfd66a4f7a1868e326c04f9dcc",
+      "sha256": "c83930e8b2d24a34dcdc5aea3521d58b5a83577a182256f7cda94668f1762623",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -1132,16 +1132,17 @@
       "target": "app/src/components/file-tree-adapter.test.ts",
       "upstream": "packages/app/src/components/file-tree-adapter.test.ts",
       "blob": "47d4c3a6af40706220bed7aee6f08ea85958c8d2",
-      "sha256": "e639add08c40ff1d4c57b8dc95caa19d1f0eaec36d594110e7907cfed71f4300",
-      "method": "copy"
+      "sha256": "7aa914adc392ec16be151712ec732bb85b11fdc57cbb939fd07b905cd54f3f7a",
+      "method": "patch",
+      "description": "PATCHES.md:447 - `app/src/components/file-tree-adapter.test.ts`：补无扩展名文件和同名目录同时占位时选择下一个候选目录名。"
     },
     {
       "target": "app/src/components/file-tree-adapter.ts",
       "upstream": "packages/app/src/components/file-tree-adapter.ts",
       "blob": "d1cf82980f4e0661e8a4a1e08e96ff1710ea66b3",
-      "sha256": "65fd2f33c8c4104e3acfc293a358cabbdf9f3d9330633fcb067183162c7f35d5",
+      "sha256": "65dc49c4f7b78ace05f635ad4c66f87fa5976bb61ec7eaab1df9096d8cf4edd5",
       "method": "patch",
-      "description": "PATCHES.md:693 - `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。"
+      "description": "PATCHES.md:693 - `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。新建目录的候选名同时避开文件和目录。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。"
     },
     {
       "target": "app/src/components/file-tree-density.test.ts",
@@ -1263,7 +1264,7 @@
       "target": "app/src/components/file-tree-refresh.dom.test.tsx",
       "upstream": "packages/app/src/components/file-tree-refresh.dom.test.tsx",
       "blob": "3b750c20fa93bfdd9c4aeb3fffb9a1a6b1e20e6e",
-      "sha256": "22b04fd163016ab3cbc91854eb76686a470222746a0b68929848ce91de25963b",
+      "sha256": "de99491c246f52643ec4744d933689cc6dbb3cc2c202cd99de8bcf46f2a59db1",
       "method": "patch",
       "description": "PATCHES.md:64 - P-S5-02 `app/src/components/FileTree.tsx`：Q2 不提供“Open with AI”子菜单。删除未消费的代理交接参数、派遣钩子和窗口聚焦时的安装探测，保留工作区路径、文件分享、复制和系统定位。批注仍由原发送入口独立构造代理指令。删除仅由文件树引入的 `app/src/components/handoff/useInstalledAgents.ts`、`app/src/lib/handoff/install-detect.ts`，并移除 `app/src/components/file-tree-refresh.dom.test.tsx` 内对应的模拟模块。"
     },
@@ -1454,9 +1455,9 @@
       "target": "app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "eb230d7f04c48f1fa6ead3c89116d8f0ce258e260e5cc53256674ebecbf7f164",
+      "sha256": "e116410519067ec1655647fae106f4158349e0877a995f1c647e2cbce526e975",
       "method": "local",
-      "description": "PATCHES.md:824 - `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。"
+      "description": "PATCHES.md:824 - `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。与宿主一致，用 TooltipProvider 包含真实配置界面。"
     },
     {
       "target": "app/src/components/handoff/ExternalHandoffGate.tsx",

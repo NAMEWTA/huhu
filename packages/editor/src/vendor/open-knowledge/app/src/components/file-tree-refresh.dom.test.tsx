@@ -1,6 +1,8 @@
-import { cleanup, render } from '@testing-library/react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import { createRef, type MouseEventHandler, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { emitFileTreeMenuActionDelete } from '@/lib/file-tree-menu-action-events';
+import type { FileTreeHandle } from './FileTree';
 
 type DocumentsChangedListener = (channels: string[]) => void;
 type TemplatesChangedListener = () => void;
@@ -66,7 +68,8 @@ class StubModel {
     return false;
   }
 
-  add() {}
+  add = vi.fn();
+  startRenaming = vi.fn(() => true);
   move() {}
   remove() {}
   focus() {}
@@ -139,15 +142,6 @@ vi.doMock('@/lib/config-provider', () => ({
   }),
 }));
 
-vi.doMock('@/hooks/use-conflicts', () => ({
-  useConflicts: () => ({
-    conflicts: [],
-    loading: false,
-    error: null,
-    refresh: () => {},
-  }),
-}));
-
 vi.doMock('./sidebar-hover-prewarm', () => ({
   cancelHoverPrewarm: () => {},
   scheduleHoverPrewarm: () => {},
@@ -189,11 +183,6 @@ vi.doMock('@/components/DeleteConfirmationDialog', () => ({
 
 vi.doMock('@/components/NewItemDialog', () => ({
   NewItemDialog: () => null,
-}));
-
-vi.doMock('@/components/TrashFailureModal', () => ({
-  TrashFailureModal: () => null,
-  coerceTrashFailureReason: (reason: string) => reason,
 }));
 
 vi.doMock('@/components/use-selection-mirror', () => ({
@@ -279,6 +268,28 @@ describe('FileTree document-list refresh scheduling', () => {
     cleanup();
     setIntervalSpy.mockRestore();
     consoleWarnSpy.mockRestore();
+  });
+
+  test('starts a model-only folder row and does not write when the tree unmounts', async () => {
+    const tree = createRef<FileTreeHandle>();
+    const { unmount } = render(<FileTree ref={tree} />);
+    await act(async () => tree.current!.startCreating('folder', ''));
+    expect(model.add).toHaveBeenCalledWith('New Folder/');
+    expect(model.startRenaming).toHaveBeenCalledWith('New Folder/', { removeIfCanceled: true });
+    unmount();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/workspace']);
+  });
+
+  test('menu delete delegates once to the current host and never falls back to a tree write', () => {
+    const request = vi.fn();
+    const target = { kind: 'doc', target: 'notes/source', docName: 'notes/source' } as const;
+    const tree = render(<FileTree requestSystemDelete={request} />);
+    act(() => emitFileTreeMenuActionDelete(target));
+    expect(request).toHaveBeenCalledExactlyOnceWith(['notes/source.md']);
+    tree.rerender(<FileTree />);
+    act(() => emitFileTreeMenuActionDelete(target));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/workspace']);
   });
 
   test('routes mount, focus, and files-channel refreshes through the bounded scheduler', () => {

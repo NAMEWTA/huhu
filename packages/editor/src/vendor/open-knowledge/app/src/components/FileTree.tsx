@@ -5,10 +5,8 @@ import type { OkignoreBinding } from '@inkeep/open-knowledge-core/config/bind-ok
 import { isDocumentOverOpenByteLimit } from '@inkeep/open-knowledge-core/constants/document-open';
 import {
   CreateFolderSuccessSchema,
-  DeletePathSuccessSchema,
   DuplicatePathSuccessSchema,
   RenamePathSuccessSchema,
-  TrashCleanupSuccessSchema,
   UploadAssetSuccessSchema,
   WorkspaceSuccessSchema,
 } from '@inkeep/open-knowledge-core/schemas/api';
@@ -87,8 +85,6 @@ import {
   applyDuplicateToDocuments,
   applyRenameToDocuments,
   buildRenamedNodePath,
-  buildTrashAbsPath,
-  canonicalizeAssetTargetForDelete,
   type FileTreeTarget,
   type RenamedAssetMapping,
   type RenamedDocExtensionMapping,
@@ -100,7 +96,6 @@ import {
   alternateMarkdownTreePath,
   buildRowDecorationIndex,
   collectTabsToCloseForDelete,
-  deleteTargetCoversPendingCreate,
   hasSameStemMarkdownSiblingTreePath,
   isAgentTreePath,
   isEditableKeyboardTarget,
@@ -131,7 +126,6 @@ import {
   resolveFileTreeSelectionAction,
 } from '@/components/file-tree-selection';
 import { OK_FILE_TREE_READONLY_UNSAFE_CSS } from '@/components/file-tree-shared';
-import { selectTrashConfirmCopy, trashTargetDisplayName } from '@/components/file-tree-trash-copy';
 import {
   classifyEmptyTree,
   type DocumentEntry,
@@ -155,11 +149,6 @@ import {
   serializeOkignoreDoc,
 } from '@/components/settings/okignore-doc';
 import { sidebarDragPayloadForTreePath } from '@/components/sidebar-drag-payload';
-import {
-  coerceTrashFailureReason,
-  type TrashFailedTarget,
-  TrashFailureModal,
-} from '@/components/TrashFailureModal';
 import { TemplateMenuRows } from '@/components/template-menu-rows';
 import { AlertDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -181,7 +170,6 @@ import { type OpenTargetOptions, useDocumentContext } from '@/editor/DocumentCon
 import { assetTabId, docTabId, folderTabId, remapPathForFolderRenames } from '@/editor/editor-tabs';
 import { previewOpenDisposition } from '@/editor/preview-open-disposition';
 import { requestPreviewTabPromotionForTab } from '@/editor/preview-tab-intent';
-import { useConflicts } from '@/hooks/use-conflicts';
 import { useFolderConfig } from '@/hooks/use-folder-config';
 import { useGitSyncStatusDetailed } from '@/hooks/use-git-sync-status';
 import { useConfigContext } from '@/lib/config-provider';
@@ -202,7 +190,7 @@ import {
 import { importTemplate } from '@/lib/folder-config-api';
 import { isOverlayLayerOpen } from '@/lib/overlay-layers';
 import { parseServerResponse, parseSuccessOrWarn } from '@/lib/parse-server-response';
-import { revealInFileManagerLabel, trashNounLabel } from '@/lib/platform-labels';
+import { revealInFileManagerLabel } from '@/lib/platform-labels';
 import { scheduleClipboardWrite } from '@/lib/share/clipboard-adapter';
 import {
   buildDocShareInput,
@@ -409,39 +397,9 @@ const FILE_TREE_UNSAFE_CSS = [
   FILE_TREE_CREATION_CLEARED_CSS,
 ].join('\n');
 
-interface PendingCreate {
-  kind: 'folder';
+interface PendingFolder {
   renamePath: string;
-  createdPath: string;
-  previousHash: string;
-  disposeCommitListener: () => void;
-}
-
-type PendingCreateCleanupIntent = 'discard' | 'detach';
-
-interface PendingCreateCleanupOptions {
-  intent: PendingCreateCleanupIntent;
-}
-
-function assertNeverCleanupIntent(intent: never): never {
-  throw new Error(`Unhandled pending-create cleanup intent: ${String(intent)}`);
-}
-
-function reportPendingCreateCleanupFailure(
-  kind: PendingCreate['kind'],
-  path: string,
-  cause: unknown,
-): void {
-  console.error('[FileTree] pending-create cleanup failed', { kind, path, cause });
-}
-
-interface FileTreeDeleteRequest {
-  targets: FileTreeTarget[];
-}
-
-interface TrashFailureRequest {
-  failed: TrashFailedTarget[];
-  originalTargets: FileTreeTarget[];
+  destination: string | null;
 }
 
 interface WorkspaceInfo {
@@ -511,7 +469,7 @@ interface FileTreeMenuProps {
   onCreateFromTemplate: (parentDir: string, templateName: string) => void;
   onDuplicate: (target: FileTreeTarget) => void;
   onImportTemplate: (target: FileTreeTarget, deleteSource: boolean) => void;
-  onDelete: (targets: FileTreeTarget[]) => void;
+  onDelete: ((targets: FileTreeTarget[]) => void) | undefined;
   onExpandSubtree: (treePath: string) => void;
   onCollapseSubtree: (treePath: string) => void;
   folderTreePaths: readonly string[];
@@ -807,7 +765,7 @@ function FileTreeMenu({
               : undefined
           }
           onDelete={
-            !isOkRow && !deleteRestriction
+            onDelete && !isOkRow && !deleteRestriction
               ? () => {
                   close();
                   onDelete(deleteTargets);
@@ -845,7 +803,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   const {
     activeDocName,
     activeTarget,
-    closeTabs,
     isNewTabActive,
     openTarget,
     prewarm,
@@ -900,16 +857,16 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     );
   }
   const [busyPath, setBusyPath] = useState<string | null>(null);
-  const [deleteRequest, setDeleteRequest] = useState<FileTreeDeleteRequest | null>(null);
-  function requestDelete(targets: FileTreeTarget[]) {
-    if (!requestSystemDelete) return setDeleteRequest({ targets });
-    requestSystemDelete(targets.map(pathForTreeTarget));
+  function requestDelete(targets: FileTreeTarget[]): boolean {
+    if (!requestSystemDelete || busyPathRef.current !== null || pendingFolderRef.current) return false;
+    const paths = targets.map(pathForTreeTarget);
+    if (!paths.length || paths.some((path) => hasOkPathSegment(path) || restrictionRef.current(path))) return false;
+    requestSystemDelete(paths);
+    return true;
   }
   const requestDeleteFromSubscription = useEffectEvent(requestDelete);
 
   const [templateConvertRequest, setTemplateConvertRequest] = useState<FileTreeTarget | null>(null);
-  const [trashFailure, setTrashFailure] = useState<TrashFailureRequest | null>(null);
-  const { conflicts: activeConflicts } = useConflicts();
   const [newItemRequest, setNewItemRequest] = useState<{
     parentDir: string;
     suggestedName: string | undefined;
@@ -1038,10 +995,9 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   const rowDecorationIndex = buildRowDecorationIndex(documents);
   const rowDecorationIndexRef = useRef(rowDecorationIndex);
-  const pendingCreateRef = useRef<PendingCreate | null>(null);
-  const cleanupPendingCreateRef = useRef<
-    (pending: PendingCreate, options: PendingCreateCleanupOptions) => Promise<void>
-  >(async () => {});
+  const pendingFolderRef = useRef<PendingFolder | null>(null);
+  // Keep the tree mounted even when the first folder is still being named.
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const skipNextResetSignatureRef = useRef<string | null>(null);
   const hoveredPrewarmDocRef = useRef<string | null>(null);
   const suppressSelectionRef = useRef(false);
@@ -1111,9 +1067,19 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
     }
 
+    function rejectDraftDrop(event: DragEvent) {
+      if (!pendingFolderRef.current) return false;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+      clearExternalFileDropAffordance(externalFileDropTargetRef);
+      return true;
+    }
+
     function handleExternalFileDragOver(event: Event) {
       if (!(event instanceof DragEvent)) return;
       if (!isExternalFileDrag(event)) return;
+      if (rejectDraftDrop(event)) return;
       const target = resolveExternalFileDropTarget(event);
       if (!target) {
         clearExternalFileDropAffordance(externalFileDropTargetRef);
@@ -1136,6 +1102,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     function handleExternalFileDrop(event: Event) {
       if (!(event instanceof DragEvent)) return;
       if (!isExternalFileDrag(event)) return;
+      if (rejectDraftDrop(event)) return;
       const target = resolveExternalFileDropTarget(event);
       const files = filesFromExternalDrop(event);
       if (!target || files.length === 0) {
@@ -1223,15 +1190,16 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       },
     },
     dragAndDrop: {
-      canDrag: (paths) => isAvailable() && paths.every((path) => !restrictionRef.current(path)),
-      canDrop: ({ target }) => isAvailable() && (!target.directoryPath || !restrictionRef.current(target.directoryPath)),
+      canDrag: (paths) => isAvailable() && !pendingFolderRef.current && paths.every((path) => !restrictionRef.current(path)),
+      canDrop: ({ target }) => isAvailable() && !pendingFolderRef.current && (!target.directoryPath || !restrictionRef.current(target.directoryPath)),
       onDropComplete: (event) => handleDropCompleteRef.current(event),
       onDropError: (message) => {
         toast.error(message);
       },
     },
     renaming: {
-      canRename: ({ path }) => isAvailable() && !restrictionRef.current(path),
+      canRename: ({ path }) => isAvailable() && !restrictionRef.current(path) &&
+        (!pendingFolderRef.current || pendingFolderRef.current.renamePath === folderPathToTreeDirectoryPath(path)),
       onRename: (event) => handleRenameRef.current(event),
       onError: (message) => handleRenameErrorRef.current(message),
     },
@@ -1372,7 +1340,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   async function handleDuplicateTarget(target: FileTreeTarget) {
     if (restrictionRef.current(pathForTreeTarget(target))) return;
-    if (busyPathRef.current !== null) return;
+    if (busyPathRef.current !== null || pendingFolderRef.current) return;
     const clearBusyState = () => {
       setBusyPath(null);
       busyPathRef.current = null;
@@ -1479,83 +1447,21 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     return true;
   }
 
-  const clearPendingCreate = (pending?: PendingCreate | null) => {
-    const current = pending ?? pendingCreateRef.current;
-    if (!current || pendingCreateRef.current !== current) return;
-    current.disposeCommitListener();
-    pendingCreateRef.current = null;
-  };
-
-  async function cleanupPendingCreate(
-    pending: PendingCreate,
-    { intent }: PendingCreateCleanupOptions,
-  ) {
-    clearPendingCreate(pending);
-
-    switch (intent) {
-      case 'detach':
-        return;
-      case 'discard':
-        break;
-      default:
-        return assertNeverCleanupIntent(intent);
-    }
-
-    setBusyPath(pending.renamePath);
-
-    try {
-      const res = await request('/api/delete-path', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: pending.kind, path: pending.createdPath }),
-      });
-      if (!res.ok && res.status !== 404) {
-        const kind = pending.kind;
-        const createdPath = pending.createdPath;
-        const parsed = await parseServerResponse(res, t`Failed to clean up pending ${kind}`);
-        if (parsed.ok) return;
-        const detail = parsed.title;
-        reportPendingCreateCleanupFailure(kind, createdPath, { status: res.status, detail });
-        toast.error(t`${detail} - ${kind} "${createdPath}" still exists on disk`);
-        setBusyPath(null);
-        resetModelToDocuments();
-        return;
-      }
-    } catch (err) {
-      const kind = pending.kind;
-      const createdPath = pending.createdPath;
-      reportPendingCreateCleanupFailure(kind, createdPath, err);
-      toast.error(t`Network error - ${kind} "${createdPath}" still exists on disk`);
+  function finishFolder(pending: PendingFolder) {
+    if (pendingFolderRef.current !== pending) return;
+    pendingFolderRef.current = null;
+    setCreatingFolder(false);
+    if (pending.destination) {
+      busyPathRef.current = null;
       setBusyPath(null);
-      resetModelToDocuments();
-      return;
     }
-
-    closeTabs([folderTabId(pending.createdPath)], { force: true });
-    setDocuments((current) => {
-      const next = applyDeleteToDocuments(
-        current,
-        [],
-        pending.createdPath,
-      );
-      markNextDocumentsAsApplied(next);
-      return next;
-    });
-    emitDocumentsChanged(['files', 'backlinks', 'graph']);
-    window.location.hash = pending.previousHash;
-    setBusyPath(null);
   }
 
-  useEffect(() => {
-    return () => {
-      const pending = pendingCreateRef.current;
-      if (pending) {
-        void cleanupPendingCreateRef.current(pending, { intent: 'detach' }).catch((err) => {
-          reportPendingCreateCleanupFailure(pending.kind, pending.createdPath, err);
-        });
-      }
-    };
-  }, []);
+  useLayoutEffect(() => () => {
+    // A late blur or a queued confirmation belongs to this tree only.
+    pendingFolderRef.current = null;
+    handleRenameRef.current = () => {};
+  }, [model]);
 
   useEffect(() => {
     let active = true;
@@ -1585,9 +1491,23 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       skipNextResetSignatureRef.current = null;
       return;
     }
-    model.resetPaths(treePathsRef.current, {
-      initialExpandedPaths: expandedPathsForReset(),
-    });
+    const pending = pendingFolderRef.current;
+    let paths = treePathsRef.current;
+    if (pending && !pending.destination) {
+      const path = treeDirectoryPathToFolderPath(pending.renamePath);
+      const parent = path.slice(0, path.lastIndexOf('/') + 1);
+      if (paths.includes(path) || folderTreePathsRef.current.includes(pending.renamePath) ||
+          (parent && (!folderTreePathsRef.current.includes(parent) || restrictionRef.current(parent)))) {
+        // A real row took the temporary name, or its parent went away. End
+        // Pierre's rename before restoring the listing at that exact path.
+        finishFolder(pending);
+        if (model.getItem(pending.renamePath)) model.remove(pending.renamePath);
+        toast.error(t`Could not start creating a new item`);
+      } else {
+        paths = [...paths, pending.renamePath];
+      }
+    }
+    model.resetPaths(paths, { initialExpandedPaths: expandedPathsForReset() });
   }, [model, treePathsSignature]);
 
   useSelectionMirror(
@@ -1612,6 +1532,8 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     const collapse = treeCommand.kind === 'collapse';
     setFoldedAt(collapse ? baseActiveTreePath : null);
     if (collapse) {
+      const pending = pendingFolderRef.current;
+      if (pending && !pending.destination) finishFolder(pending);
       model.resetPaths(treePathsRef.current, { initialExpandedPaths: [] });
     } else if (baseActiveTreePath) {
       // The selection mirror will expand and focus the exact row once its ancestors load.
@@ -1633,9 +1555,8 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   useEffect(() => {
     return model.onMutation('remove', (event) => {
-      const pending = pendingCreateRef.current;
-      if (!pending || event.path !== pending.renamePath) return;
-      void cleanupPendingCreateRef.current(pending, { intent: 'discard' });
+      const pending = pendingFolderRef.current;
+      if (pending && !pending.destination && event.path === pending.renamePath) finishFolder(pending);
     });
   }, [model]);
 
@@ -1807,12 +1728,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       if (!parsed.ok) {
         toast.error(parsed.title);
         resetModelToDocuments();
-        const pending = pendingCreateRef.current;
-        if (pending && pending.renamePath === sourceTreePath) {
-          await cleanupPendingCreate(pending, { intent: 'discard' });
-        } else {
-          clearPendingCreate();
-        }
         setBusyPath(null);
         return;
       }
@@ -1851,7 +1766,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
         });
         toast.error(t`Rename succeeded but the sidebar may be out of date — refresh to resync`);
       }
-      clearPendingCreate();
       setBusyPath(null);
     } catch (err) {
       console.warn('[FileTree] rename failed:', err);
@@ -1859,12 +1773,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       toast.error(msg);
       setError(msg);
       resetModelToDocuments();
-      const pending = pendingCreateRef.current;
-      if (pending && pending.renamePath === sourceTreePath) {
-        await cleanupPendingCreate(pending, { intent: 'discard' });
-      } else {
-        clearPendingCreate();
-      }
       setBusyPath(null);
     }
   }
@@ -1975,7 +1883,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     parentDir: string,
     uploadBusyPath: string,
   ) {
-    if (files.length === 0 || busyPathRef.current !== null) return;
+    if (files.length === 0 || busyPathRef.current !== null || pendingFolderRef.current) return;
 
     const clearBusyState = () => {
       busyPathRef.current = null;
@@ -2091,15 +1999,16 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   }
 
   function startCreatingFromTemplate(parentDir: string) {
+    if (busyPathRef.current || pendingFolderRef.current) return;
     setNewItemRequest({ parentDir, suggestedName: newNotePrefix?.(), defaultToTemplate: true });
   }
 
-  async function startCreating(
+  function startCreating(
     kind: 'file' | 'folder',
     parentDir: string,
     options?: { template?: string },
   ) {
-    if (busyPathRef.current) return;
+    if (busyPathRef.current || pendingFolderRef.current) return;
 
     // Ask for the final name first. Cancelling a note must never write a placeholder.
     if (kind === 'file') {
@@ -2111,41 +2020,66 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       return;
     }
 
-    const pendingCreate = pendingCreateRef.current;
-    if (pendingCreate) {
-      clearPendingCreate(pendingCreate);
-    }
-
     try {
       const placeholder = createTreePlaceholder(kind, parentDir, [
-        ...treePaths,
+        ...treePathsRef.current,
         ...folderTreePathsRef.current,
       ]);
-      setBusyPath(placeholder.renamePath);
-      busyPathRef.current = placeholder.renamePath;
-      const previousHash = window.location.hash;
+      const pending: PendingFolder = { renamePath: placeholder.renamePath, destination: null };
+      pendingFolderRef.current = pending;
+      setCreatingFolder(true);
+      model.add(placeholder.addPath);
+      if (!model.startRenaming(placeholder.renamePath, { removeIfCanceled: true })) {
+        finishFolder(pending);
+        resetModelToDocuments();
+        toast.error(t`Could not start creating a new item`);
+      }
+    } catch (err) {
+      console.warn('[FileTree] create placeholder failed:', err);
+      toast.error(t`Could not start creating a new item`);
+      const pending = pendingFolderRef.current;
+      if (pending) finishFolder(pending);
+      resetModelToDocuments();
+    }
+  }
 
-      const folderPath = treeDirectoryPathToFolderPath(placeholder.addPath);
+  function isPendingFolder(treePath: string) {
+    const pending = pendingFolderRef.current;
+    return pending && (pending.renamePath === treePath || pending.destination === treePath);
+  }
+
+  async function createFolder(pending: PendingFolder, folderPath: string) {
+    if (pendingFolderRef.current !== pending || pending.destination) return;
+    pending.destination = folderPathToTreeDirectoryPath(folderPath);
+    busyPathRef.current = pending.destination;
+    setBusyPath(pending.destination);
+    setError(null);
+    try {
+      // Pierre calls onRename before moving the temporary row. Require that
+      // the move completed and that this tree still owns the confirmation.
+      await Promise.resolve();
+      if (pendingFolderRef.current !== pending) return;
+      if (!model.getItem(pending.destination) || hasOkPathSegment(folderPath) || restrictionRef.current(folderPath)) {
+        toast.error(t`Failed to create folder`);
+        resetModelToDocuments();
+        return;
+      }
       const res = await request('/api/create-folder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: folderPath }),
       });
       const parsed = await parseServerResponse(res, t`Failed to create folder`);
-
-      if (!parsed.ok) {
-        toast.error(parsed.title);
-        setBusyPath(null);
-        busyPathRef.current = null;
+      if (pendingFolderRef.current !== pending) return;
+      const success = parsed.ok
+        ? parseSuccessOrWarn(CreateFolderSuccessSchema, parsed.body, 'create-folder', null)
+        : null;
+      if (!success || success.path !== folderPath) {
+        toast.error(parsed.ok ? t`Failed to create folder` : parsed.title);
+        resetModelToDocuments();
+        emitDocumentsChanged(['files']);
         return;
       }
-
-      const success = parseSuccessOrWarn(
-        CreateFolderSuccessSchema,
-        parsed.body,
-        'create-folder',
-        { path: folderPath },
-      );
       const createdPath = success.path;
       const newFolderEntry: FileEntry = {
         kind: 'folder',
@@ -2158,52 +2092,59 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
           return current;
         }
         const next = [...current, newFolderEntry];
-        markNextDocumentsAsApplied(next);
+        // A watcher refresh can replace the model while the create is in flight.
+        // Only skip the next reset when the confirmed row is still in that model.
+        if (model.getItem(folderPathToTreeDirectoryPath(createdPath))) markNextDocumentsAsApplied(next);
         recordOptimisticAdd(newFolderEntry);
         return next;
       });
       emitDocumentsChanged(['files']);
       navigateWithPulse({ kind: 'folder', folderPath: createdPath });
-
-      let disposed = false;
-      const handleCommitKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
-        if (isOverlayLayerOpen()) return;
-        const pending = pendingCreateRef.current;
-        if (!pending || pending.renamePath !== placeholder.renamePath) return;
-        queueMicrotask(() => clearPendingCreate(pending));
-      };
-      const disposeCommitListener = () => {
-        if (disposed) return;
-        disposed = true;
-        document.removeEventListener('keydown', handleCommitKeyDown, true);
-      };
-      document.addEventListener('keydown', handleCommitKeyDown, true);
-      pendingCreateRef.current = {
-        kind,
-        renamePath: placeholder.renamePath,
-        createdPath,
-        previousHash,
-        disposeCommitListener,
-      };
-      setBusyPath(null);
-      busyPathRef.current = null;
-      model.add(placeholder.addPath);
-      model.startRenaming(placeholder.renamePath, { removeIfCanceled: true });
     } catch (err) {
-      console.warn('[FileTree] create placeholder failed:', err);
-      toast.error(t`Could not start creating a new item`);
-      const pending = pendingCreateRef.current;
-      if (pending) {
-        await cleanupPendingCreate(pending, { intent: 'discard' });
-      } else {
-        clearPendingCreate();
-      }
-      setBusyPath(null);
-      busyPathRef.current = null;
+      if (pendingFolderRef.current !== pending) return;
+      console.warn('[FileTree] create folder failed:', err);
+      toast.error(t`Network error — please try again`);
       resetModelToDocuments();
+      emitDocumentsChanged(['files']);
+    } finally {
+      finishFolder(pending);
     }
   }
+
+  // Pierre omits onRename for an unchanged name. Only the placeholder's own
+  // Enter accepts the default. The row is never created just by leaving it.
+  function handleTreeKeyDownCapture(event: ReactKeyboardEvent) {
+    ignoreComposingKeys(event);
+    if (event.isPropagationStopped() || event.key !== 'Enter' || isOverlayLayerOpen()) return;
+    const pending = pendingFolderRef.current;
+    const input = event.nativeEvent.composedPath()[0];
+    if (!pending || pending.destination || !(input instanceof HTMLInputElement)) return;
+    const row = input.closest<HTMLElement>('[data-item-path]');
+    if (row?.dataset.itemPath !== pending.renamePath) return;
+    const path = treeDirectoryPathToFolderPath(pending.renamePath);
+    if (input.value.trim() === path.slice(path.lastIndexOf('/') + 1)) void createFolder(pending, path);
+  }
+
+  useLayoutEffect(() => {
+    if (!creatingFolder) return;
+    const shadow = fileTreeHostRef.current?.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot;
+    if (!shadow) return;
+    const onBlur = (event: Event) => {
+      const pending = pendingFolderRef.current;
+      if (!pending || pending.destination || !(event.target instanceof HTMLInputElement)) return;
+      if (event.target.closest<HTMLElement>('[data-item-path]')?.dataset.itemPath !== pending.renamePath) return;
+      // Pierre commits ordinary renames on blur. Leaving an unconfirmed
+      // folder instead discards the temporary row, including a typed name.
+      event.stopPropagation();
+      queueMicrotask(() => {
+        if (pendingFolderRef.current !== pending || pending.destination) return;
+        finishFolder(pending);
+        resetModelToDocuments();
+      });
+    };
+    shadow.addEventListener('blur', onBlur, true);
+    return () => shadow.removeEventListener('blur', onBlur, true);
+  }, [creatingFolder, model]);
 
   function expandSubtree(treePath: string) {
     const root = folderPathToTreeDirectoryPath(treePath);
@@ -2245,7 +2186,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     treePathsRef.current = treePaths;
     folderTreePathsRef.current = folderTreePaths;
     observeExpandedFolderPathsRef.current = observeExpandedFolderPaths;
-    cleanupPendingCreateRef.current = cleanupPendingCreate;
     uploadExternalFilesRef.current = (files, parentDir, uploadBusyPath) => {
       void uploadExternalFilesToTarget(files, parentDir, uploadBusyPath);
     };
@@ -2256,6 +2196,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       if (selected) {
         setCreationDirCleared(false);
         const selectedTreePath = normalizeSelectionPath(selected);
+        if (isPendingFolder(selectedTreePath)) return;
         const pendingExactFileSelection = pendingExactFileSelectionRef.current;
         const hasPendingExactFileSelection =
           pendingExactFileSelection !== null &&
@@ -2271,10 +2212,20 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       }
     };
     handleRenameErrorRef.current = (message) => {
-      if (recoverMarkdownRenameConflict(message)) return;
+      const pending = pendingFolderRef.current;
+      if (pending && !pending.destination) {
+        finishFolder(pending);
+        resetModelToDocuments();
+      } else if (recoverMarkdownRenameConflict(message)) return;
       toast.error(message);
     };
-    handleRenameRef.current = handleTreeRename;
+    handleRenameRef.current = (event) => {
+      const pending = pendingFolderRef.current;
+      if (!pending) return void handleTreeRename(event);
+      if (event.isFolder && folderPathToTreeDirectoryPath(event.sourcePath) === pending.renamePath) {
+        void createFolder(pending, event.destinationPath);
+      }
+    };
     handleDropCompleteRef.current = handleDropComplete;
   });
 
@@ -2316,7 +2267,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
         ((event.metaKey && !event.ctrlKey && key === 'backspace') ||
           (!event.metaKey && !event.ctrlKey && key === 'delete'));
       if (!isSelectAll && !isDuplicate && !isCopy && !isPaste && !isDelete) return;
-      if (isEditableKeyboardTarget(event.target)) return;
+      if (pendingFolderRef.current || isEditableKeyboardTarget(event.composedPath()[0] ?? event.target)) return;
 
       const host = fileTreeHostRef.current;
       const target = event.target;
@@ -2363,8 +2314,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       if (isDelete) {
         if (busyPathRef.current !== null) return;
         const targets = resolveKeyboardDeleteTargets(model, documentsRef.current);
-        if (targets.length === 0 || targets.some((target) => restrictionRef.current(pathForTreeTarget(target)))) return;
-        requestDeleteFromSubscription(targets);
+        if (!requestDeleteFromSubscription(targets)) return;
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -2580,14 +2530,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       documentsRef.current,
       folderTreePathsRef.current,
     );
-    const pendingCreate = pendingCreateRef.current;
-    if (
-      pendingCreate &&
-      successfulTargets.some((target) => deleteTargetCoversPendingCreate(target, pendingCreate))
-    ) {
-      tabsToClose.folderPaths.add(pendingCreate.createdPath);
-      clearPendingCreate(pendingCreate);
-    }
     const deleted = new Set([...tabsToClose.docNames, ...deletedDocNames]);
     const deletedFolders = new Set([...tabsToClose.folderPaths, ...deletedFolderPaths]);
     const deletedAssets = new Set([
@@ -2626,7 +2568,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   }
 
   async function executeImportTemplate(target: FileTreeTarget, deleteSource: boolean) {
-    if (busyPathRef.current !== null) return;
+    if (busyPathRef.current !== null || pendingFolderRef.current) return;
     const clearBusyState = () => {
       setBusyPath(null);
       busyPathRef.current = null;
@@ -2682,238 +2624,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   const handleImportTemplateEvent = useEffectEvent(handleImportTemplate);
 
-  async function hardDeleteTargets(targets: readonly FileTreeTarget[]): Promise<void> {
-    const deletedDocNames: string[] = [];
-    const deletedFolderPaths: string[] = [];
-    const successfulTargets: FileTreeTarget[] = [];
-    async function deleteSequentially(): Promise<string | null> {
-      for (const target of targets) {
-        const kind = target.kind;
-        setBusyPath(target.path);
-        const res = await request('/api/delete-path', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind, path: target.path }),
-        });
-        const parsed = await parseServerResponse(res, t`Failed to delete path`);
-        if (!parsed.ok) {
-          return parsed.title;
-        }
-        const success = parseSuccessOrWarn(DeletePathSuccessSchema, parsed.body, 'delete-path', {
-          deletedDocNames: [],
-        });
-        deletedDocNames.push(...success.deletedDocNames);
-        if (kind === 'folder') {
-          deletedFolderPaths.push(target.path);
-        }
-        successfulTargets.push(target);
-      }
-      return null;
-    }
-    async function applyCompletedDeletions(deletionFailed: boolean) {
-      if (successfulTargets.length === 0) return;
-      try {
-        await applyDeleteAftermath(successfulTargets, deletedDocNames, deletedFolderPaths);
-      } catch (aftermathError) {
-        if (!deletionFailed) throw aftermathError;
-        console.warn('[FileTree] delete aftermath failed:', aftermathError);
-      }
-    }
-    return deleteSequentially().then(
-      async (failureTitle) => {
-        await applyCompletedDeletions(failureTitle !== null);
-        if (failureTitle !== null) toast.error(failureTitle);
-      },
-      async (deleteError: unknown) => {
-        await applyCompletedDeletions(true);
-        throw deleteError;
-      },
-    );
-  }
-
-  async function trashTargetsViaShell(
-    targets: readonly FileTreeTarget[],
-    bridge: NonNullable<typeof window.okDesktop>,
-    workspaceInfo: WorkspaceInfo,
-  ): Promise<{
-    trashed: FileTreeTarget[];
-    failed: TrashFailedTarget[];
-  }> {
-    const trashed: FileTreeTarget[] = [];
-    const failed: TrashFailedTarget[] = [];
-    for (const target of targets) {
-      setBusyPath(target.path);
-      const absPath = buildTrashAbsPath(target, workspaceInfo);
-      const result = await bridge.shell.trashItem(absPath);
-      if (result.ok) {
-        trashed.push(target);
-      } else {
-        failed.push({
-          kind: target.kind,
-          path: target.path,
-          name: target.name,
-          reason: coerceTrashFailureReason(result.reason),
-          detail: result.detail,
-        });
-      }
-    }
-    return { trashed, failed };
-  }
-
-  async function postTrashCleanup(
-    trashed: readonly FileTreeTarget[],
-  ): Promise<{ deletedDocNames: string[]; deletedFolderPaths: string[] } | null> {
-    const deletedDocNames: string[] = [];
-    const deletedFolderPaths: string[] = [];
-    const failedCleanups: Array<{ target: FileTreeTarget; reason: string }> = [];
-    for (const target of trashed) {
-      const kind = target.kind;
-      try {
-        const res = await request('/api/trash/cleanup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind, path: target.path }),
-        });
-        const parsed = await parseServerResponse(res, t`Failed to clean up after trash`);
-        if (!parsed.ok) {
-          console.warn('[FileTree] trash-cleanup failed', {
-            target: `${target.kind}:${target.path}`,
-            reason: parsed.title,
-          });
-          failedCleanups.push({ target, reason: parsed.title });
-          continue;
-        }
-        const success = parseSuccessOrWarn(
-          TrashCleanupSuccessSchema,
-          parsed.body,
-          'trash-cleanup',
-          { deletedDocNames: [] },
-        );
-        deletedDocNames.push(...success.deletedDocNames);
-        if (kind === 'folder') {
-          deletedFolderPaths.push(target.path);
-        }
-      } catch (err) {
-        console.warn('[FileTree] trash-cleanup threw', {
-          target: `${target.kind}:${target.path}`,
-          err,
-        });
-        failedCleanups.push({ target, reason: t`Network error during cleanup` });
-      }
-    }
-    if (failedCleanups.length > 0) {
-      const failedCount = failedCleanups.length;
-      const trashNoun = trashNounLabel(
-        typeof window !== 'undefined' ? window.okDesktop?.platform : undefined,
-      );
-      toast.error(
-        t`Server-side cleanup failed for ${plural(failedCount, { one: '# item', other: '# items' })}`,
-        {
-          description: t`The file is in your ${trashNoun}; the file-watcher will reconcile.`,
-        },
-      );
-    }
-    if (failedCleanups.length === trashed.length && trashed.length > 0) {
-      return null;
-    }
-    return { deletedDocNames, deletedFolderPaths };
-  }
-
-  async function handleDeleteTargets(targets: FileTreeTarget[]) {
-    const deleteTargets = targets
-      .filter((target) => !hasOkPathSegment(target.path))
-      .map((target) => canonicalizeAssetTargetForDelete(target, documentsRef.current));
-    const firstTarget = deleteTargets[0];
-    if (!firstTarget) return;
-
-    const blockingConflicts = activeConflicts.filter((c) =>
-      deleteTargets.some((t) => {
-        if (c.docName === null) return false;
-        if (t.kind === 'file') return c.docName === t.path;
-        if (t.kind === 'folder') return c.docName.startsWith(`${t.path}/`);
-        return false;
-      }),
-    );
-    if (blockingConflicts.length > 0) {
-      const sample = blockingConflicts.slice(0, 3).map((c) => c.file);
-      const files = sample.join(', ');
-      const overflow = blockingConflicts.length - sample.length;
-      toast.error(t`Cannot delete files with unresolved conflicts`, {
-        description:
-          overflow > 0
-            ? t`Resolve the conflict on ${files}, +${overflow} more before deleting.`
-            : t`Resolve the conflict on ${files} before deleting.`,
-      });
-      return;
-    }
-
-    setBusyPath(firstTarget.path);
-    setDeleteRequest(null);
-
-    const bridge = typeof window !== 'undefined' ? window.okDesktop : undefined;
-    try {
-      if (typeof bridge?.shell?.trashItem === 'function' && workspace) {
-        const { trashed, failed } = await trashTargetsViaShell(deleteTargets, bridge, workspace);
-        if (trashed.length > 0) {
-          const cleanup = await postTrashCleanup(trashed);
-          if (cleanup) {
-            await applyDeleteAftermath(
-              trashed,
-              cleanup.deletedDocNames,
-              cleanup.deletedFolderPaths,
-            );
-          } else {
-            const localDocNames = trashed.filter((t) => t.kind === 'file').map((t) => t.path);
-            const localFolderPaths = trashed.filter((t) => t.kind === 'folder').map((t) => t.path);
-            await applyDeleteAftermath(trashed, localDocNames, localFolderPaths);
-          }
-        }
-        if (failed.length > 0) {
-          setTrashFailure({ failed, originalTargets: [...deleteTargets] });
-        }
-        setBusyPath(null);
-      } else {
-        await hardDeleteTargets(deleteTargets);
-        setBusyPath(null);
-      }
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      console.warn('[FileTree] delete failed:', err);
-      toast.error(t`Could not complete delete`, { description: detail });
-      setBusyPath(null);
-    }
-  }
-
-  async function handleTrashFailureDeletePermanently() {
-    if (!trashFailure) return;
-    const failedSet = new Set(trashFailure.failed.map((t) => `${t.kind}:${t.path}`));
-    const targetsToHardDelete = trashFailure.originalTargets.filter((t) =>
-      failedSet.has(`${t.kind}:${t.path}`),
-    );
-    setTrashFailure(null);
-    if (targetsToHardDelete.length === 0) return;
-    setBusyPath(targetsToHardDelete[0]?.path ?? null);
-    try {
-      await hardDeleteTargets(targetsToHardDelete);
-      setBusyPath(null);
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      console.warn('[FileTree] hard-delete fallback failed:', err);
-      toast.error(t`Could not complete delete`, { description: detail });
-      setBusyPath(null);
-    }
-  }
-
-  async function handleTrashFailureRetry() {
-    if (!trashFailure) return;
-    const failedSet = new Set(trashFailure.failed.map((f) => `${f.kind}:${f.path}`));
-    const originals = trashFailure.originalTargets.filter((t) =>
-      failedSet.has(`${t.kind}:${t.path}`),
-    );
-    setTrashFailure(null);
-    await handleDeleteTargets(originals);
-  }
-
   useEffect(() => {
     return subscribeToFileTreeMenuActionDelete((target) => {
       const fileTreeTarget = fileTreeTargetFromNavigationTarget(target, documentsRef.current);
@@ -2940,6 +2650,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   useEffect(() => {
     return subscribeToFileTreeMenuActionRename((target, nextName) => {
+      if (pendingFolderRef.current) return;
       const renameTarget = fileTreeTargetFromNavigationTarget(
         target,
         documentsRef.current,
@@ -3035,6 +2746,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     const path =
       item.dataset.itemType === 'folder' ? folderPathToTreeDirectoryPath(rawPath) : rawPath;
 
+    if (isPendingFolder(path)) return;
     if (item.dataset.itemType === 'folder') {
       const folderPath = treeDirectoryPathToFolderPath(path);
       if (wasSelected) {
@@ -3125,7 +2837,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       <div
         ref={fileTreeHostRef}
         className="flex min-h-0 flex-1 flex-col"
-        onKeyDownCapture={ignoreComposingKeys}
+        onKeyDownCapture={handleTreeKeyDownCapture}
         onContextMenu={(event) => {
           if (event.defaultPrevented || event.nativeEvent.composedPath().some(
             (element) => element instanceof HTMLElement && element.matches('[data-item-path], [data-type="context-menu-trigger"], input, [role="menu"]'),
@@ -3164,7 +2876,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     );
   }
 
-  if (documents.length === 0) {
+  if (documents.length === 0 && !creatingFolder) {
     if (reconnectNotice !== null) {
       return (
         <div className="flex flex-1 items-center justify-center py-8">
@@ -3205,7 +2917,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   }
 
   const anyActionBusy = busyPath !== null;
-  const primaryDeleteTarget = deleteRequest?.targets[0] ?? null;
   let truncationNotice: string | null = null;
   if (truncatedShownCount !== null) {
     const formattedCount = new Intl.NumberFormat(i18n.locale).format(truncatedShownCount);
@@ -3259,7 +2970,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
               }
               onDuplicate={handleDuplicateTarget}
               onImportTemplate={handleImportTemplate}
-              onDelete={requestDelete}
+              onDelete={requestSystemDelete ? requestDelete : undefined}
               onExpandSubtree={expandSubtree}
               onCollapseSubtree={collapseSubtree}
               folderTreePaths={folderTreePaths}
@@ -3271,65 +2982,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
           )}
         />
       )}
-      <AlertDialog
-        open={!!deleteRequest}
-        onOpenChange={(open) => {
-          if (!open && !busyPath) setDeleteRequest(null);
-        }}
-      >
-        {deleteRequest && primaryDeleteTarget && (
-          <DeleteConfirmationDialog
-            {...(() => {
-              const variant: 'electron' | 'web' =
-                typeof window !== 'undefined' && window.okDesktop != null ? 'electron' : 'web';
-              const copy = selectTrashConfirmCopy(
-                variant,
-                deleteRequest.targets,
-                typeof window !== 'undefined' ? window.okDesktop?.platform : undefined,
-              );
-              if (copy) {
-                return {
-                  customTitle: copy.title,
-                  customDescription: '',
-                  customDetail: copy.detail,
-                  customConfirmLabel: copy.confirmLabel,
-                  customConfirmLabelBusy: copy.confirmLabelBusy,
-                  children: copy.listedTargets ? (
-                    <ul className="flex flex-col gap-1 font-mono text-foreground text-xs">
-                      {copy.listedTargets.map((target) => (
-                        <li key={`${target.kind}:${target.path}`} data-testid="delete-target-row">
-                          {trashTargetDisplayName(target)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null,
-                };
-              }
-              const targetCount = deleteRequest.targets.length;
-              const folderName = primaryDeleteTarget.name;
-              return {
-                itemName:
-                  targetCount === 1
-                    ? primaryDeleteTarget.kind === 'folder'
-                      ? `${primaryDeleteTarget.name}/`
-                      : primaryDeleteTarget.kind === 'file'
-                        ? `${primaryDeleteTarget.name}${primaryDeleteTarget.docExt ?? '.md'}`
-                        : primaryDeleteTarget.name
-                    : undefined,
-                customTitle: targetCount > 1 ? t`Delete selected items` : undefined,
-                customDescription:
-                  targetCount > 1
-                    ? t`Are you sure you want to delete ${targetCount} selected items? Folders and all files inside them will be deleted. This action cannot be undone.`
-                    : primaryDeleteTarget.kind === 'folder'
-                      ? t`Are you sure you want to delete ${folderName}/ and all files inside? This action cannot be undone.`
-                      : undefined,
-              };
-            })()}
-            isSubmitting={busyPath !== null}
-            onDelete={() => handleDeleteTargets(deleteRequest.targets)}
-          />
-        )}
-      </AlertDialog>
       <AlertDialog
         open={!!templateConvertRequest}
         onOpenChange={(open) => {
@@ -3350,22 +3002,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
             customConfirmLabelBusy={t`Converting...`}
             isSubmitting={busyPath !== null}
             onDelete={() => executeImportTemplate(templateConvertRequest, true)}
-          />
-        )}
-      </AlertDialog>
-      <AlertDialog
-        open={!!trashFailure}
-        onOpenChange={(open) => {
-          if (!open && !busyPath) setTrashFailure(null);
-        }}
-      >
-        {trashFailure && (
-          <TrashFailureModal
-            failedTargets={trashFailure.failed}
-            isSubmitting={busyPath !== null}
-            onDeletePermanently={handleTrashFailureDeletePermanently}
-            onRetry={handleTrashFailureRetry}
-            onCancel={() => setTrashFailure(null)}
           />
         )}
       </AlertDialog>
