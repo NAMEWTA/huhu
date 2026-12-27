@@ -85,7 +85,11 @@ beforeEach(() => {
     "tasks.list": () => ok([]),
     "settings.get": () => ok({ editor: { autosave: true } }),
   };
-  vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (url.endsWith("/api/v1/capabilities?view=names")) {
+      calls.push({ capability: "capabilities.discovered", input: {} });
+      return Promise.resolve(Response.json([{ name: "gateway.policy.update" }]));
+    }
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
     return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input, init));
@@ -423,7 +427,7 @@ test("W04 撤权发生在联合请求等待期间时丢弃晚到结果", async (
   expect(container.textContent).not.toContain("不可继续显示的结论");
 });
 
-function SearchPanel() {
+function SearchPanel({ active = true }: { active?: boolean }) {
   // NotesModule also resets its own projections inside the host's synchronous policy boundary.
   const { vaultId } = useEngine();
   const qc = useQueryClient();
@@ -435,6 +439,7 @@ function SearchPanel() {
   });
   return (
     <KnowledgeMemoryPanel
+      active={active}
       writable
       canReview={false}
       pendingCount={0}
@@ -451,6 +456,188 @@ const reconnect = () =>
   act(() => {
     window.dispatchEvent(new Event("online"));
   });
+
+const corePane = () => container.querySelector<HTMLElement>('[data-pane="core"]')!;
+const coreButton = (name: string) =>
+  [...corePane().querySelectorAll("button")].find((button) => button.textContent?.trim() === name)!;
+const coreReads = () => ({
+  context: calls.filter(({ capability }) => capability === "knowledge.context.get").length,
+  candidates: searches().filter(({ view, query }) => view === "memory" && query === "*").length,
+});
+async function openMore(page: "agent" | "core") {
+  await click(container.querySelector('button[aria-label="更多记忆功能"]')!);
+  await click(document.querySelector(`[role="menuitem"][data-menu-action="${page}"]`)!);
+  expect(container.querySelector(`[data-pane="${page}"]`)?.getAttribute("data-layer")).toBe("active");
+}
+const openCore = () => openMore("core");
+
+test.each(["检索", "外层停放"])("A19 核心记忆切到%s后不随重连读取，恢复续页，撤权后须手动刷新", async (mode) => {
+  function Panel() {
+    const [active, setActive] = useState(true);
+    return (
+      <>
+        <button id="toggle" onClick={() => setActive(!active)}>
+          切换外层
+        </button>
+        <SearchPanel active={active} />
+      </>
+    );
+  }
+  handlers["knowledge.context.get"] = () => ok({ items: [], omittedCount: 0 });
+  handlers["knowledge.search"] = ({ cursor }) =>
+    ok({ ...result("列表"), hits: [], nextCursor: cursor ? null : "core-next" });
+  await act(async () => root.render(wrap(<Panel />)));
+  await openCore();
+  await waitFor(() => expect(coreButton("下一页")).toBeTruthy());
+  await click(coreButton("下一页"));
+  await waitFor(() => expect(searches().at(-1)?.cursor).toBe("core-next"));
+  const before = coreReads();
+  const hide = () => click(mode === "检索" ? tab("检索") : container.querySelector("#toggle")!);
+  const show = () => (mode === "检索" ? openCore() : click(container.querySelector("#toggle")!));
+  await hide();
+  await reconnect();
+  await release();
+  expect(coreReads()).toEqual(before);
+  await show();
+  const resumed = { context: before.context + 1, candidates: before.candidates + 1 };
+  await waitFor(() => expect(coreReads()).toEqual(resumed));
+  expect(searches().at(-1)).toMatchObject({ view: "memory", query: "*", cursor: "core-next" });
+  await hide();
+  await revokePolicy();
+  await show();
+  await reconnect();
+  expect(coreReads()).toEqual(resumed);
+  expect(corePane().textContent).not.toContain("可晋升的候选");
+  await click(coreButton("刷新核心记忆"));
+  await waitFor(() => expect(coreButton("下一页")).toBeTruthy());
+  expect(coreReads()).toEqual({ context: resumed.context + 1, candidates: resumed.candidates + 1 });
+  expect(searches().at(-1)).toEqual({ view: "memory", query: "*", limit: 20 });
+});
+
+test("A19 移出核心的回执抵达检索页时保留草稿，不重发写入，返回才刷新", async () => {
+  const item = {
+    ref: "huhu://knowledge/memory/memory-aaaa1?revision=rev-aaaa1",
+    id: "memory-aaaa1",
+    revision: "rev-aaaa1",
+    title: "旧常驻条目",
+    contentKind: "memory",
+    rootEvidenceIds: [],
+  };
+  const pending = Promise.withResolvers<Response>();
+  handlers["knowledge.context.get"] = () => ok({ items: [item], omittedCount: 0 });
+  handlers["knowledge.search"] = () => ok({ ...result("列表"), hits: [] });
+  handlers["memory.core.remove"] = () => pending.promise;
+  await act(async () => root.render(wrap(<SearchPanel />)));
+  await openCore();
+  await waitFor(() => expect(coreButton("移出核心")).toBeTruthy());
+  const before = coreReads();
+  await click(coreButton("移出核心"));
+  await click(tab("检索"));
+  const draft = () => container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!;
+  await type(draft(), "未提交的检索草稿");
+  await release();
+  handlers["knowledge.context.get"] = () => ok({ items: [], omittedCount: 0 });
+  await act(async () => pending.resolve(ok({})));
+  await waitFor(() => expect(corePane().textContent).toContain("已移出核心"));
+  expect(coreReads()).toEqual(before);
+  await openCore();
+  await waitFor(() => expect(corePane().textContent).toContain("没有可用核心记忆"));
+  expect(coreReads()).toEqual({ context: before.context + 1, candidates: before.candidates + 1 });
+  expect(calls.filter(({ capability }) => capability === "memory.core.remove").map(({ input }) => input)).toEqual([
+    { ref: item.ref, expectedRevision: item.revision },
+  ]);
+  await click(tab("检索"));
+  expect(draft().value).toBe("未提交的检索草稿");
+});
+
+test("A19 智能体接入停放时暂停目录、诊断与试运行，恢复保留草稿，撤权后不重放", async () => {
+  const pane = () => container.querySelector<HTMLElement>('[data-pane="agent"]')!;
+  const input = () => pane().querySelector<HTMLInputElement>('input[type="search"]')!;
+  const button = (title: string) =>
+    [...pane().querySelectorAll("button")].find((node) => node.textContent?.trim() === title)!;
+  const names = ["gateway.get", "capabilities.list", "capabilities.discovered"];
+  const trial = ["knowledge.describe", "knowledge.context.get", "knowledge.search", "knowledge.read"];
+  const reads = () =>
+    calls
+      .filter(({ capability, input }) => {
+        if (capability === "knowledge.search") return input.query === "已试运行";
+        if (capability === "knowledge.context.get") return input.maxTokens === 512;
+        return names.includes(capability) || trial.includes(capability);
+      })
+      .map(({ capability }) => capability)
+      .sort();
+  handlers["gateway.get"] = () => ok({ mcp: { enabled: false }, toolAccess: { state: "ready" }, tokens: 0 });
+  handlers["capabilities.list"] = () => ok([]);
+  handlers["knowledge.describe"] = () => ok({ collections: [], index: {}, contractVersion: "测试诊断" });
+  handlers["knowledge.context.get"] = () => ok({ items: [], omittedCount: 0, expiresAt: "2026-12-31T12:00:00Z" });
+  handlers["knowledge.search"] = ({ query }) =>
+    ok(query === "已试运行" ? result("试运行命中") : { ...result("列表"), hits: [] });
+  handlers["knowledge.read"] = () => ok({ content: "准确修订正文", sourceRefs: [] });
+  await act(async () => root.render(wrap(<SearchPanel />)));
+  await openMore("agent");
+  await click(button("诊断当前范围"));
+  await click(button("试取有限上下文"));
+  await type(input(), "已试运行");
+  await click(button("试运行"));
+  await waitFor(() => expect(button("试运行命中")).toBeTruthy());
+  await click(button("试运行命中"));
+  await waitFor(() => expect(pane().textContent).toContain("准确修订正文"));
+  await type(input(), "尚未提交");
+  const once = [...names, ...trial].sort();
+  expect(reads()).toEqual(once);
+  await click(tab("检索"));
+  await reconnect();
+  await release();
+  expect(reads()).toEqual(once);
+  await openMore("agent");
+  await waitFor(() => expect(pane().textContent).toContain("准确修订正文"));
+  const twice = [...once, ...once].sort();
+  expect(reads()).toEqual(twice);
+  expect(input().value).toBe("尚未提交");
+  await click(tab("检索"));
+  await revokePolicy();
+  await release();
+  expect(reads()).toEqual(twice);
+  await openMore("agent");
+  await waitFor(() => expect(reads()).toEqual([...twice, ...names].sort()));
+  expect(pane().textContent).not.toMatch(/准确修订正文|试运行命中|测试诊断|已取得/);
+  expect(input().value).toBe("尚未提交");
+});
+
+test("A19 智能体开放能力后离开，保留原写入并在返回时回读一次", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const control = () => container.querySelector<HTMLButtonElement>('[aria-label="开放 knowledge.search"]')!;
+  const writes = () => calls.filter(({ capability }) => capability === "gateway.policy.update");
+  const reads = () => calls.filter(({ capability }) => ["gateway.get", "capabilities.list"].includes(capability));
+  let selected = false;
+  handlers["gateway.get"] = () =>
+    ok({ mcp: { enabled: false }, toolAccess: { state: "ready", revision: 3 }, canManageToolPolicy: true, tokens: 0 });
+  handlers["capabilities.list"] = () =>
+    ok([
+      { name: "knowledge.search", risk: "normal", availability: "active", scope: "read", exposable: true, selected },
+    ]);
+  handlers["gateway.policy.preview"] = () => ok({ revision: 3, catalogRevision: "catalog-3" });
+  handlers["gateway.policy.update"] = () => pending.promise;
+  await act(async () => root.render(wrap(<SearchPanel />)));
+  await openMore("agent");
+  await waitFor(() => expect(control()?.disabled).toBe(false));
+  await click(control());
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  expect(writes()[0]?.input).toEqual({
+    changes: [{ capability: "knowledge.search", exposed: true }],
+    expectedRevision: 3,
+    catalogRevision: "catalog-3",
+  });
+  await click(tab("检索"));
+  await release();
+  selected = true;
+  await act(async () => pending.resolve(ok({})));
+  expect(reads()).toHaveLength(2);
+  await openMore("agent");
+  await waitFor(() => expect(control()?.getAttribute("aria-checked")).toBe("true"));
+  expect(reads()).toHaveLength(4);
+  expect(writes()).toHaveLength(1);
+});
 
 test.each([
   ["联合", "显示"],
