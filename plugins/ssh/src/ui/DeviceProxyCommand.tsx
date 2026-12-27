@@ -118,7 +118,7 @@ export function DeviceProxyCommand({
               </p>
             </form>
           ) : (
-            <p>只有支持本机凭据的可写 Linux 桌面可以批准此功能。</p>
+            <p>本机代理批准需要 Linux 桌面、可写资料库和可用的设备状态目录。</p>
           )}
         </>
       ) : null}
