@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { CompletionContext, type CompletionSource } from "@codemirror/autocomplete";
+import {
+  CompletionContext,
+  currentCompletions,
+  startCompletion,
+  type CompletionSource,
+} from "@codemirror/autocomplete";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { NodeViewProps } from "@tiptap/core";
 import { useRef, useState } from "react";
 import { OkRoot } from "../src/rich/OkRoot";
 import "./vendor-jsdom-setup";
@@ -19,6 +25,7 @@ import {
 import { Pdf } from "../src/vendor/open-knowledge/app/src/editor/components/Pdf";
 import { useMirrorSource } from "../src/vendor/open-knowledge/app/src/editor/components/use-mirror-source";
 import { evictCmEditor } from "../src/vendor/open-knowledge/app/src/editor/editor-cache";
+import { RawMdxFallbackView } from "../src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView";
 import { getMarkdownSourceViewForDoc } from "../src/vendor/open-knowledge/app/src/editor/full-page-cm-views";
 import { SourceEditor } from "../src/vendor/open-knowledge/app/src/editor/SourceEditor";
 import { isHostLintAvailable, setHostLintAvailable } from "../src/vendor/open-knowledge/app/src/lib/host-features";
@@ -199,12 +206,21 @@ test("源码预载和 Wiki 补全只读取当前宿主，换库及停放时丢�
     expect(await labels(2)).toEqual(["First", "First.png"]);
     expect(await labels(text.length)).toEqual(["First heading"]);
     app.rerender(mount(stale));
+    view.dispatch({ selection: { anchor: 2 } });
+    expect(startCompletion(view)).toBe(true);
+    await waitFor(() => expect(stale.mock.calls.map(([url]) => url)).toContain("/api/backlinks?docName=source-host"));
     const old = labels(2);
     app.rerender(mount(second));
     expect(getMarkdownSourceViewForDoc(docName)).toBe(view);
     expect(stale.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(view.state.doc.toString()).toBe(text);
+    expect(view.state.selection.main.head).toBe(2);
+    expect(startCompletion(view)).toBe(true);
+    const candidates = () => currentCompletions(view.state).map((item) => item.label);
+    await waitFor(() => expect(candidates()).toEqual(["Second", "Second.png"]));
     delayed.resolve();
     expect(await old).toEqual([]);
+    expect(candidates()).toEqual(["Second", "Second.png"]);
     expect(await labels(2)).toEqual(["Second", "Second.png"]);
     expect(await labels(text.length)).toEqual(["Second heading"]);
     expect(second.mock.calls.map(([url]) => url)).toEqual(
@@ -212,6 +228,8 @@ test("源码预载和 Wiki 补全只读取当前宿主，换库及停放时丢�
     );
     app.rerender(null);
     expect(second.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(candidates()).toEqual([]);
+    expect(await labels(2)).toEqual([]);
     app.rerender(mount(first));
     expect(getMarkdownSourceViewForDoc(docName)).toBe(view);
     expect(await labels(2)).toEqual(["First", "First.png"]);
@@ -224,6 +242,39 @@ test("源码预载和 Wiki 补全只读取当前宿主，换库及停放时丢�
     setDocSource(null);
     setHostLintAvailable(lint);
     vi.unstubAllGlobals();
+  }
+});
+
+test("多个 MDX 源码块没有双链时不预载清单，出现双链的块才请求页面和文档", async () => {
+  const listPages = vi.fn(() => []);
+  const listDocuments = vi.fn(() => []);
+  const request = createHostFetch(coreRoutes({ listPages, listDocuments }));
+  const editor = { extensionManager: { extensions: [] }, on: vi.fn(), off: vi.fn() };
+  const block = (textContent: string) =>
+    ({ editor, node: { attrs: {}, textContent }, getPos: () => undefined }) as unknown as NodeViewProps;
+  const mount = (text: string) => (
+    <HostConfigProvider>
+      <OkFetchContext value={request}>
+        <RawMdxFallbackView {...block(text)} />
+        <RawMdxFallbackView {...block("plain text")} />
+      </OkFetchContext>
+    </HostConfigProvider>
+  );
+  const app = render(mount("ordinary text"));
+  try {
+    expect(app.container.querySelectorAll(".raw-mdx-fallback-cm .cm-content")).toHaveLength(2);
+    expect(listPages).not.toHaveBeenCalled();
+    expect(listDocuments).not.toHaveBeenCalled();
+    app.rerender(mount("[[missing]]"));
+    await waitFor(() => expect(listDocuments).toHaveBeenCalledTimes(1));
+    expect(listPages).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(app.container.querySelectorAll(".cm-wiki-link-broken")).toHaveLength(1));
+    app.rerender(mount("[[missing]] and [[another]]"));
+    expect(app.container.querySelectorAll(".cm-wiki-link-broken")).toHaveLength(2);
+    expect(listPages).toHaveBeenCalledTimes(1);
+    expect(listDocuments).toHaveBeenCalledTimes(1);
+  } finally {
+    app.unmount();
   }
 });
 

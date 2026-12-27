@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "bdf782d0ae757da86407b096e8376bdaacfe0185c82bd62454ac766bf072cc09",
+      "sha256": "a0c88ae406a2d4d1c3868e7cd1b324d47fc7a9079d556e0a17f3479c23d24807",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -5457,7 +5457,7 @@
       "target": "app/src/editor/plugins/wiki-link-source.ts",
       "upstream": "packages/app/src/editor/plugins/wiki-link-source.ts",
       "blob": "a9cd7d66eadebb43ab50d7a3e32fe9c2c8608406",
-      "sha256": "f52aee1c78f7cbf0b45745fdbd52348c625de2fb814b34bdf223974b5f18d680",
+      "sha256": "21a9ace1cc5e9433982f14437fdd87486917f7df79d7dcd2a4bc5145f561e1e2",
       "method": "patch",
       "description": "PATCHES.md:803 - `app/src/editor/plugins/wiki-link-source.ts`"
     },

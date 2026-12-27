@@ -243,13 +243,14 @@ const wikiLinkDecorations = ViewPlugin.fromClass(
           view.dispatch({});
         } catch {}
       });
-      if (scope && !this.lookupAtBuild) this.warmCache(view, scope);
+      if (scope && !this.lookupAtBuild && this.decorations.size) this.warmCache(view, scope);
     }
 
     update(update: ViewUpdate) {
       const scope = update.state.facet(sourceScope);
       const lookup = scope?.lookup ?? null;
-      if (scope && scope !== update.startState.facet(sourceScope)) this.warmCache(update.view, scope);
+      const scopeChanged = scope !== update.startState.facet(sourceScope);
+      const hadLinks = this.decorations.size > 0;
       const validationVisible = isLinkValidationVisible();
       if (
         update.docChanged ||
@@ -260,6 +261,9 @@ const wikiLinkDecorations = ViewPlugin.fromClass(
         this.lookupAtBuild = lookup;
         this.validationVisibleAtBuild = validationVisible;
         this.decorations = buildDecorations(update.view);
+      }
+      if (scope && !lookup && this.decorations.size && (scopeChanged || !hadLinks)) {
+        this.warmCache(update.view, scope);
       }
     }
 
@@ -413,9 +417,11 @@ export function createWikiLinkSourceExtension(currentDocName: string | null = nu
     wikiLinkDecorations,
     wikiLinkClickHandler,
     wikiLinkTheme,
-    markdownLanguage.data.of({
+    // CodeMirror deduplicates running queries by source identity even after closeCompletion.
+    // Give each host binding a fresh source without resetting the selection or editor.
+    markdownLanguage.data.compute([sourceScope], () => ({
       autocomplete: (context: CompletionContext) =>
         wikiLinkCompletionSource(context, currentDocName),
-    }),
+    })),
   ];
 }
