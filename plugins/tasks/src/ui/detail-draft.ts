@@ -88,7 +88,9 @@ export function checkTaskDetailLeave(engine: DetailOwner, request: ExitRequest) 
 
 export function flushTaskDetail(engine: DetailOwner, task: TaskDto): TaskDto | Promise<TaskDto | false> {
   const session = active.get(engine);
-  return session?.taskId === task.id ? session.flush() : task;
+  if (session?.taskId !== task.id) return task;
+  // 前置状态等派生字段不会改变任务文件版本。同版时保留本次操作看到的最新任务，避免退回编辑器基线。
+  return session.flush().then((saved) => (saved && saved.version === task.version ? task : saved));
 }
 
 export function leaveTaskDetail(engine: DetailOwner, action: () => void) {

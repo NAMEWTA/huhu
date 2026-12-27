@@ -708,6 +708,22 @@ test("Agent 未选 CLI 时点击空白收起详情，切换工作台后可继续
       type: "human",
       version: task.version,
     });
+    // 未配置完整的草稿可留在当前工作台，不能静默随窗口退出。观察真实关窗回执后继续编辑。
+    const decision = await app.evaluate(async ({ BrowserWindow, ipcMain }) => {
+      const { once } = process.getBuiltinModule("node:events") as typeof import("node:events");
+      const reply = once(ipcMain, "huhu:flushed", { signal: AbortSignal.timeout(3000) });
+      BrowserWindow.getAllWindows()[0]!.close();
+      return (await reply)[2];
+    });
+    expect(decision).toBe("stay");
+    await expect(detail.getByTestId("task-agent-fields")).toBeVisible();
+    await expect(detail).toContainText("Agent 执行需要选择 CLI");
+    await detail.getByTestId("task-mode").getByText("个人待办").click();
+    await expect(detail.getByTestId("task-save-state")).toHaveText("已保存");
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({
+      type: "human",
+      version: task.version,
+    });
   } finally {
     await close();
   }
@@ -787,9 +803,11 @@ for (const zoom of [1, 1.25]) {
         .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor()))
         .toBe(zoom);
       await page.route("**/api/v1/call", async (route) => {
-        if (route.request().postDataJSON()?.capability !== "homecli.runtime.catalog.detect") return route.continue();
+        const request = route.request().postDataJSON();
+        if (request?.capability !== "tasks.dispatch.targets" || request.input?.spaceId !== workspace.id)
+          return route.continue();
         return route.fulfill({
-          json: { ok: true, data: [{ id: "codex", displayName: "Codex", headless: true, installed: true }] },
+          json: { ok: true, data: [{ provider: "codex", mode: "new", available: true, reason: null }] },
         });
       });
       await openTasks(page);
@@ -818,6 +836,7 @@ for (const zoom of [1, 1.25]) {
           };
         });
 
+      await expect(trigger).toBeEnabled();
       await trigger.press("Enter");
       await expect(name).toBeFocused();
       await expect(editor.getByTestId("task-agent-fields")).toHaveCount(0);
@@ -826,11 +845,18 @@ for (const zoom of [1, 1.25]) {
       await expect.poll(fits).toEqual({ stacked: true, narrow: true, fitsInline: true });
       await expect(save).toBeInViewport({ ratio: 1 });
       await name.press("Enter");
+      await expect(name).toHaveAttribute("aria-invalid", "false");
+      await save.press("Enter");
       await expect(name).toHaveAttribute("aria-invalid", "true");
       await expect(name).toHaveAccessibleDescription("请填写任务名称");
       await expect(name).toBeFocused();
       await name.fill("键盘个人待办");
       await name.press("Enter");
+      await expect(name).toBeFocused();
+      expect(await call<TaskDto[]>(page, "tasks.list", { category: "all" })).not.toContainEqual(
+        expect.objectContaining({ title: "键盘个人待办" }),
+      );
+      await save.press("Enter");
       await expect(editor).toHaveCount(0);
       const pane = page.getByTestId("task-pane");
       await expect(pane.getByTestId("detail-title")).toHaveValue("键盘个人待办");
@@ -840,6 +866,7 @@ for (const zoom of [1, 1.25]) {
         await expect(pane).toHaveAttribute("data-detail", "closed");
       }
 
+      await expect(trigger).toBeEnabled();
       await trigger.press("Enter");
       await expect(name).toBeFocused();
       await name.fill("键盘 Agent 任务");
@@ -856,6 +883,7 @@ for (const zoom of [1, 1.25]) {
       const dispatchTime = editor.getByTestId("task-available-at");
       await expect(dispatchTime).toBeAttached();
       await expect(space.locator('option[value]:not([value=""])').first()).toBeAttached();
+      await expect(space.locator(`option[value="${workspace.id}"]`)).toBeEnabled();
       await chooseLastOption(space);
       await expect(space).toHaveValue(workspace.id);
       await expect(space).toBeInViewport({ ratio: 1 });
@@ -863,6 +891,8 @@ for (const zoom of [1, 1.25]) {
       await target.focus();
       await expect(target).toBeInViewport({ ratio: 1 });
       await expect(cli.locator('option[value="codex"]')).toBeAttached();
+      await expect(cli.locator('option[value="codex"]')).toBeEnabled();
+      await expect(cli).toBeEnabled();
       await chooseLastOption(cli);
       await expect(cli).toHaveValue("codex");
       await expect(cli).toBeInViewport({ ratio: 1 });
@@ -885,7 +915,7 @@ for (const zoom of [1, 1.25]) {
               title: "键盘 Agent 任务",
               type: "agent",
               status: "open",
-              execution: expect.objectContaining({ provider: "codex" }),
+              execution: expect.objectContaining({ provider: "codex", spaceId: workspace.id }),
             }),
           ]),
         );
@@ -899,22 +929,43 @@ test("U04 创建写入失败保留表单，重试只创建一次", async () => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);
-    let reject = true;
+    const sequence: [string, string | null][] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/v1/operations" && url.searchParams.get("capability") === "tasks.create")
+        sequence.push(["lookup", url.searchParams.get("intentKey")]);
+    });
     await page.route("**/api/v1/call", async (route) => {
-      if (!reject || route.request().postDataJSON()?.capability !== "tasks.create") return route.continue();
-      reject = false;
+      const request = route.request().postDataJSON();
+      if (request?.capability !== "tasks.create") return route.continue();
+      sequence.push(["create", request.intentKey]);
+      if (sequence.length > 1) return route.continue();
       return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "模拟保存失败" } } });
     });
     await openTasks(page);
-    await page.getByTestId("task-new").press("Enter");
+    const trigger = page.getByTestId("task-new");
+    await expect(trigger).toBeEnabled();
+    await trigger.press("Enter");
     const editor = page.getByTestId("task-editor");
-    const name = editor.getByRole("textbox", { name: "任务名称" });
+    const name = editor.getByLabel("任务名称", { exact: true });
+    const save = editor.getByTestId("task-save");
+    await expect(name).toBeFocused();
     await name.fill("保留未保存的名称");
-    await name.press("Enter");
+    await save.press("Enter");
     await expect(editor.getByRole("alert")).toContainText("模拟保存失败");
     await expect(name).toHaveValue("保留未保存的名称");
-    await name.press("Enter");
+    await expect(save).toHaveText("核对并重试创建");
+    await expect(save).toBeEnabled();
+    expect(sequence).toHaveLength(1);
+    const key = sequence[0]![1];
+    expect(key).toBeTruthy();
+    await save.press("Enter");
     await expect(editor).toBeHidden();
+    expect(sequence).toEqual([
+      ["create", key],
+      ["lookup", key],
+      ["create", key],
+    ]);
     expect(
       (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter(
         (task) => task.title === "保留未保存的名称",
