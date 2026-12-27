@@ -480,15 +480,16 @@ export async function readHistoryBlob(
 ): Promise<HistoryFileContent> {
   if (!canRead(name)) return { kind: "restricted" };
   if (!revision) return { kind: "absent" };
-  const entry = await run(["ls-tree", "-z", revision, "--", name]);
+  const entry = await run(["ls-tree", "-zl", revision, "--", name]);
   if (entry.code !== 0) return { kind: "unavailable" };
   if (!entry.stdout) return { kind: "absent" };
-  const match = /^100(?:644|755) blob ([0-9a-f]+)\t/u.exec(entry.stdout);
+  // Git pads the size with spaces. Only the first tab separates metadata from the literal path.
+  const tab = entry.stdout.indexOf("\t");
+  if (tab < 0 || entry.stdout.slice(tab + 1) !== name + "\0") return { kind: "unavailable" };
+  const match = /^100(?:644|755) blob ([0-9a-f]+) +(\d+)$/u.exec(entry.stdout.slice(0, tab));
   if (!match) return { kind: "unavailable" };
   const object = oid.parse(match[1]);
-  const size = await run(["cat-file", "-s", object]);
-  if (size.code !== 0) return { kind: "unavailable" };
-  if (Number(size.stdout.trim()) > maxBlobBytes) return { kind: "truncated" };
+  if (Number(match[2]) > maxBlobBytes) return { kind: "truncated" };
   const data = await run(["cat-file", "blob", object]);
   if (data.code !== 0) return { kind: "unavailable" };
   if (data.stdout.includes("\0") || data.stdout.includes("\ufffd")) return { kind: "binary" };
