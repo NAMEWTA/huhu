@@ -3,7 +3,7 @@ import { Button, FileIcon } from "@huhu/ui";
 import { MermaidBlock } from "@huhu/editor";
 import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import "./viewers.css";
 import { chooseViewer, humanSize, IMAGE_LIMIT } from "./dispatch.js";
 import { FileInspector, FileRevealVault, FileToolbar } from "./FileChrome.js";
@@ -30,26 +30,26 @@ type KnownFile = ViewerProps & { size: number; mtimeMs: number };
 /** 非 Markdown 文件的查看器入口。 */
 export function FileViewer(props: KnownFile) {
   const engine = useEngine();
-  if (props.ownsCommands && props.size > IMAGE_LIMIT && chooseViewer(props.path, 0).kind === "image") {
-    return (
-      <OversizedImage
-        key={JSON.stringify([engine.connectionGeneration, props.path, props.size, props.mtimeMs])}
-        {...props}
-      />
-    );
+  if (props.size > IMAGE_LIMIT && chooseViewer(props.path, 0).kind === "image") {
+    return <OversizedImage key={JSON.stringify([engine.connectionGeneration, props.path])} {...props} />;
   }
   return <ResolvedFileViewer {...props} />;
 }
 
 function OversizedImage(props: KnownFile) {
   const engine = useEngine();
-  const { signal } = useImageRevision(engine, props.path);
-  const [request, setRequest] = useState<AbortSignal>();
-  // A retry is a new request for this path, not permission to reuse an earlier directory result.
-  if (request === signal && !signal.aborted) {
+  const { signal, revision } = useImageRevision(engine, props.path);
+  const { ownsCommands, size, mtimeMs } = props;
+  const scope = useMemo(() => ({ signal, ownsCommands, size, mtimeMs }), [signal, ownsCommands, size, mtimeMs]);
+  const [request, setRequest] = useState<typeof scope>();
+  if (!ownsCommands) return null;
+  if (request === scope && !signal.aborted)
     return <UnindexedFileLookup {...props} engine={engine} imageRetry={signal} />;
-  }
-  return <ResolvedFileViewer {...props} onRetryImage={signal.aborted ? undefined : () => setRequest(signal)} />;
+  // The last lookup may have found a protected file. Losing its scope cannot restore the old index's actions.
+  const retry = () => setRequest(scope);
+  if (request || revision || signal.aborted)
+    return <LookupFailure message={v.cannotOpen} retry={signal.aborted ? undefined : retry} />;
+  return <ResolvedFileViewer {...props} onRetryImage={retry} />;
 }
 
 function ResolvedFileViewer({
@@ -153,6 +153,18 @@ type UnindexedMetadata = {
 type UnindexedLookup =
   | { attempt: number; kind: "found"; metadata: UnindexedMetadata }
   | { attempt: number; kind: "missing" | "failed" };
+
+function LookupFailure({ message, retry }: { message: string; retry: (() => void) | undefined }) {
+  return (
+    <section className="hu-empty-state notes-unknown-file" data-testid="file-lookup-error">
+      <p className="hu-field-error" role="alert">
+        {message}
+      </p>
+      {retry && <Button onClick={retry}>{v.retryImage}</Button>}
+    </section>
+  );
+}
+
 function UnindexedFileLookup({
   path,
   ownsCommands,
@@ -244,12 +256,10 @@ function UnindexedFileLookup({
   if (!current) return <p role="status">{v.reading}</p>;
   if (current.kind !== "found")
     return (
-      <section className="hu-empty-state notes-unknown-file" data-testid="file-lookup-error">
-        <p className="hu-field-error" role="alert">
-          {current.kind === "missing" ? v.missing : v.cannotOpen}
-        </p>
-        <Button onClick={() => setAttempt((value) => value + 1)}>{v.retryImage}</Button>
-      </section>
+      <LookupFailure
+        message={current.kind === "missing" ? v.missing : v.cannotOpen}
+        retry={() => setAttempt((value) => value + 1)}
+      />
     );
   const { metadata } = current;
   if (metadata.protection || metadata.unavailable) {

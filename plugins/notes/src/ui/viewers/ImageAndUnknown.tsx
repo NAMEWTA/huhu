@@ -125,7 +125,11 @@ export function ImageView({
       (!earlier || earlier.vaultId !== vaultId || earlier.path !== path || earlier.serial !== openIntent.serial)
     ) {
       seenIntent.current = { vaultId, path, serial: openIntent.serial };
-      if (!openIntent.consume()) return;
+      if (!openIntent.consume()) {
+        // An explicit retry can open the image again after its original tree intent was consumed.
+        if (freshRead && !earlier) setMode("detail");
+        return;
+      }
       origin.current = openIntent.origin;
       treeOrigin.current = captureTreeImageOrigin(openIntent.origin, path);
       preferCatalog.current = false;
@@ -140,7 +144,7 @@ export function ImageView({
       // A preserved detail will be presented only while its own workbench pane is active.
       setOriginal(false);
     }
-  }, [active, openIntent, vaultId, path, mode]);
+  }, [active, openIntent, vaultId, path, mode, freshRead]);
 
   const cover = () => surface.current?.querySelector<HTMLImageElement>("img[data-image-cover]") ?? null;
   const tile = () =>
