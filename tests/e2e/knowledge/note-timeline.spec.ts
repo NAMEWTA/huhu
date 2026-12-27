@@ -276,7 +276,8 @@ for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
         await expect(field).not.toContainText(marker);
       }
       if (task) {
-        await page.keyboard.press("ControlOrMeta+Shift+z");
+        // CodeMirror resolves printable event.key before Shift. Match the platform redo binding.
+        await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+Z" : "Control+y");
         await expect(field).toContainText(marker);
         await test.step("切换文档后从任务相关资源恢复同一草稿，隐藏、筛标签再清除规则", () =>
           resumeFromTask(page, task, vault));
