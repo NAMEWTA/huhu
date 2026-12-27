@@ -273,11 +273,12 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       }),
     },
     {
-      name: "navigation-and-notification-island",
+      name: "navigation-rail",
       references: ["06"],
       setup: async () => {
-        await expect(page.getByTestId("workbench-nav-button")).toBeVisible();
-        await expect(page.getByTestId("bell")).toBeVisible();
+        await resize(1000);
+        await expect(rail).toBeVisible();
+        await expect(page.getByTestId("workbench-nav-button")).toHaveAttribute("aria-expanded", "false");
       },
       run: async () => {
         const steps: MotionSample[] = [];
@@ -294,7 +295,28 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
             ),
           );
         }
-        for (const [trigger, id, closeName, side] of [["bell", "notification-panel", "关闭通知", "top"]] as const) {
+        return steps;
+      },
+      terminal: async () => ({
+        navigationExpanded: await page.getByTestId("workbench-nav-button").getAttribute("aria-expanded"),
+      }),
+    },
+    {
+      name: "navigation-and-notification-island",
+      references: ["06"],
+      setup: async () => {
+        await resize(640);
+        await expect(rail).toBeHidden();
+        await expect(page.getByTestId("workbench-nav-button")).toBeVisible();
+        await expect(page.getByTestId("bell")).toBeVisible();
+      },
+      run: async () => {
+        const steps: MotionSample[] = [];
+        // A modal drawer owns the pointer until its own close button dismisses it.
+        for (const [trigger, id, closeName, side] of [
+          ["workbench-nav-button", "workbench-drawer", "关闭", "left"],
+          ["bell", "notification-panel", "关闭通知", "top"],
+        ] as const) {
           const drawer = `[data-testid="${id}"]`;
           const animations = drawer;
           steps.push(

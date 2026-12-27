@@ -126,6 +126,9 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
         await openModuleFromDrawer(page, "任务");
         const pane = page.getByTestId("task-pane");
         const opener = pane.getByRole("button", { name: `打开任务 ${task.title}`, exact: true });
+        await expect(pane).toHaveAttribute("data-layout", "stack");
+        await expect(pane).toHaveAttribute("data-detail", "closed");
+        await expect(opener).toBeEnabled();
         await opener.tap();
         const detail = pane.locator(".hu-master-detail-detail");
         await expect(pane).toHaveCSS("display", "flex");

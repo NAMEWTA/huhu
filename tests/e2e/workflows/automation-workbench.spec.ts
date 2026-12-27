@@ -50,7 +50,8 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     await page.keyboard.press("Escape");
     await expect(detail).toBeHidden();
     await expect(row).toBeFocused();
-    await filterTrigger.press("Enter");
+    const applied = directory.getByRole("button", { name: "筛选计划，已应用 1 项", exact: true });
+    await applied.press("Enter");
     await expect(management).toHaveValue("user");
     await management.press("Escape");
     await expect(filters).toBeHidden();

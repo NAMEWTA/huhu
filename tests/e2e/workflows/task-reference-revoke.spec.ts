@@ -108,13 +108,17 @@ test("B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正�
     await expect(hover.getByRole("button", { name: visible, exact: true })).toBeVisible();
     await web.keyboard.press("Escape");
     expect(await invoke("notes.read", { path: hidden })).toMatchObject({ ok: true, data: { text: secret } });
-    const prepared = web.waitForResponse((response) => {
-      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST") return false;
-      const { capability, input } = response.request().postDataJSON();
-      return capability === "notes.referenceCreate" && input.action === "prepare" && input.path === target;
-    });
-    await verify.press("Enter");
-    const result = await (await prepared).json();
+    const prepareResponse = () =>
+      web.waitForResponse(
+        (response) => {
+          if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST") return false;
+          const { capability, input } = response.request().postDataJSON();
+          return capability === "notes.referenceCreate" && input.action === "prepare" && input.path === target;
+        },
+        { timeout: 10_000 },
+      );
+    const [prepared] = await Promise.all([prepareResponse(), verify.press("Enter")]);
+    const result = await prepared.json();
     expect(result).toMatchObject({
       ok: true,
       data: { state: "ready", path: target, confirmation: expect.any(String) },
@@ -157,13 +161,9 @@ test("B11 受邀 Web 缺页核对后撤回目录权限，旧确认拒写且正�
     await expect(related).toContainText(visible);
     await expect(resource(hidden)).toHaveCount(0);
     await expect(chip(target)).toHaveAttribute("data-resolution-state", "unresolved");
-    const rejected = web.waitForResponse((response) => {
-      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST") return false;
-      const { capability, input } = response.request().postDataJSON();
-      return capability === "notes.referenceCreate" && input.action === "prepare" && input.path === target;
-    });
-    await verify.click();
-    expect(await (await rejected).json()).toMatchObject(denied);
+    await expect(verify).toBeEnabled();
+    const [rejected] = await Promise.all([prepareResponse(), verify.click()]);
+    expect(await rejected.json()).toMatchObject(denied);
     await expect(row.getByRole("status")).toContainText("无法确认新建条件");
     await expect(dialog).toHaveCount(0);
     await chip(target).hover();

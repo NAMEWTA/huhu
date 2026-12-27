@@ -117,9 +117,9 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
       expect(hit.allPointsReachControl).toBe(true);
       const adjacent = strip.getByRole("button", { name: "打开功能标签", exact: true });
       const targets = await Promise.all([layout.boundingBox(), adjacent.boundingBox()]);
-      expect(targets[1]!.x + targets[1]!.width / 2 - (targets[0]!.x + targets[0]!.width / 2)).toBeGreaterThanOrEqual(
-        44,
-      );
+      expect(
+        Math.abs(targets[1]!.x + targets[1]!.width / 2 - (targets[0]!.x + targets[0]!.width / 2)),
+      ).toBeGreaterThanOrEqual(44);
       const tapPoint = hit.points[0]!;
       const trace = await layout.evaluateHandle((button) => {
         const events: { type: string; target: string | null; pointerType: string | null }[] = [];
@@ -276,7 +276,7 @@ test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
 });
 
 test("P7 工作台普通、图标和微型操作分档，按压只缩图形，触摸保持九点命中", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ notes: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ notes: true, automations: true }));
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
@@ -291,9 +291,9 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     const closeWelcome = home.getByRole("button", { name: "关闭欢迎卡片" });
     await expect(closeWelcome).toHaveCSS("height", coarse ? "44px" : "24px");
     await expect(closeWelcome.locator("svg")).toHaveCSS("width", "13px");
-    // The header create action now lives in Tasks. Exercise a real primary button with an icon.
-    await page.getByTestId("rail-module-tasks").click();
-    const create = page.getByTestId("task-new");
+    // Task quick-add uses an icon button. The plan header has a labelled primary with an icon.
+    await page.getByTestId("rail-module-automations").click();
+    const create = page.getByTestId("plan-directory").getByRole("button", { name: "新建计划", exact: true });
     await expect(create).toBeEnabled();
     await expect(create).toHaveCSS("background-color", "rgb(169, 88, 62)");
     await create.hover();

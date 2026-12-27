@@ -173,6 +173,9 @@ test("A17 首页工作室窄屏读回整板，排序取消、标题、习惯、�
       );
       await title.fill("午间阅读");
       await settings.getByRole("button", { name: "完成", exact: true }).tap();
+      // The native modal keeps the board inert until the exit animation finishes.
+      await expect(settings).toHaveCount(0);
+      await expect(card("default-focus").locator("[data-dashboard-settings-trigger]")).toBeFocused();
       const catalog = page.getByRole("dialog", { name: "添加卡片" });
       await openCardDialog(
         page,

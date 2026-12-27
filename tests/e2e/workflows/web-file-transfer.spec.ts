@@ -320,9 +320,11 @@ test("隔离预览与邮箱回调", async () => {
       await expect(prose).toContainText("从文件选择器插入附件");
       const chooseAttachment = async () => {
         await web.getByTestId("note-toolbar").getByRole("button", { name: "笔记操作" }).click();
-        const item = web.getByText("选择附件", { exact: true });
+        const menu = web.getByRole("menu", { name: "文件操作菜单" });
+        const item = menu.getByRole("menuitem", { name: "选择附件", exact: true });
         await expect(item).toBeEnabled();
         const [chooser] = await Promise.all([web.waitForEvent("filechooser", { timeout: 10000 }), item.click()]);
+        await expect(menu).toBeHidden();
         return chooser;
       };
       await (await chooseAttachment()).setFiles([]);
