@@ -731,7 +731,11 @@ export function KnowledgeMemoryPanel({
                   key: "agent",
                   node: (
                     <div className="notes-kn-panel" role="tabpanel" aria-label="智能体接入">
-                      <KnowledgeAgent writable={writable} {...(openGateway && { openGateway })} />
+                      <KnowledgeAgent
+                        writable={writable}
+                        visible={visible && page === "agent"}
+                        {...(openGateway && { openGateway })}
+                      />
                     </div>
                   ),
                 },
@@ -743,7 +747,7 @@ export function KnowledgeMemoryPanel({
                   key: "core",
                   node: (
                     <div className="notes-kn-panel" role="tabpanel" aria-label="核心记忆">
-                      <KnowledgeCore writable={writable} />
+                      <KnowledgeCore writable={writable} visible={visible && page === "core"} />
                     </div>
                   ),
                 },

@@ -17,6 +17,7 @@ import {
 import {
   useWorkbenchTimeZone,
   createPlanIntentId,
+  queryKey,
   useCapability,
   useEngine,
   useEngineEvents,
@@ -545,7 +546,7 @@ export function KnowledgeSearch({
   );
 }
 
-export function KnowledgeCore({ writable }: { writable: boolean }) {
+export function KnowledgeCore({ writable, visible = true }: { writable: boolean; visible?: boolean }) {
   const [open, setOpen] = useState(true);
   const [cursor, setCursor] = useState<string>();
   const [busy, setBusy] = useState<string>();
@@ -557,7 +558,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const snapshot = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>(
     "knowledge.context.get",
     {},
-    { enabled: open },
+    { enabled: visible && open },
   );
   useEngineEvents((event) => {
     if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
@@ -596,18 +597,20 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   }
 
   async function remove(item: NonNullable<typeof snapshot.data>["items"][number]) {
+    const refresh = () =>
+      cache.invalidateQueries({ queryKey: queryKey(api.vaultId, "knowledge.context.get"), exact: true });
     setBusy(item.id);
     setError("");
     setNotice("");
     try {
       await api.call("memory.core.remove", { ref: item.ref, expectedRevision: item.revision }, { write: true });
       select(undefined);
-      await snapshot.refetch();
+      await refresh();
       void cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
       setNotice("已移出核心，记忆仍可检索。");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
-      void snapshot.refetch();
+      void refresh();
     } finally {
       setBusy(undefined);
     }
@@ -617,7 +620,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const available = useCapability<Search>(
     "knowledge.search",
     { view: "memory", query: "*", limit: 20, ...(cursor && { cursor }) },
-    { enabled: writable && !!data },
+    { enabled: visible && writable && !!data },
   );
   const candidates = available.error
     ? []
@@ -636,7 +639,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
         <div className="notes-kn-toolbar-end">
           <Button
             onClick={() => {
-              if (open) void snapshot.refetch();
+              if (visible && open) void snapshot.refetch();
               setOpen(true);
             }}
           >
@@ -725,6 +728,7 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
       )}
       <DialogPresence>
         {(presentation) =>
+          visible &&
           selected && (
             <KnowledgeReference
               presentation={presentation}

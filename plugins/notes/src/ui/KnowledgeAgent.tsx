@@ -26,15 +26,92 @@ type Search = KnowledgeCapabilityOutput<"knowledge.search">;
 type Read = KnowledgeCapabilityOutput<"knowledge.read">;
 type Preview = { revision: number; catalogRevision: string };
 
-export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; openGateway?(): void }) {
+function ContextExpiry({ at }: { at: string }) {
   const { zone } = useWorkbenchTimeZone();
-  const api = useEngine();
+  return formatVaultInstant(at, zone, { includeYear: true });
+}
+
+function AgentTools({
+  tools,
+  loading,
+  failed,
+  enabled,
+  toggle,
+}: {
+  tools: CapabilityCatalogEntry[];
+  loading: boolean;
+  failed: boolean;
+  enabled: boolean;
+  toggle(name: string, value: boolean): void;
+}) {
   const canUpdatePolicy = useHasCapability("gateway.policy.update");
+  if (!tools.length && !loading) return failed ? null : <EmptyState title="没有可见的知识能力" />;
+  return (
+    <div className="notes-kn-table-card">
+      <DataTable
+        label="知识能力开放"
+        density="compact"
+        rows={tools}
+        rowKey={({ name }) => name}
+        loading={loading}
+        columns={[
+          { id: "tool", header: "能力", cell: ({ name }) => <code>{name}</code> },
+          {
+            id: "scope",
+            header: "类型",
+            width: 70,
+            cell: ({ scope }) => (scope ? { read: "读取", write: "写入", execute: "执行", admin: "管理" }[scope] : "—"),
+          },
+          {
+            id: "risk",
+            header: "风险",
+            width: 66,
+            cell: ({ risk }) => (
+              <Badge tone={risk === "high" ? "danger" : "neutral"}>{risk === "high" ? "高" : "普通"}</Badge>
+            ),
+          },
+          {
+            id: "open",
+            header: "开放",
+            width: 68,
+            cell: (tool) =>
+              tool.exposable && tool.risk === "normal" && !tool.individualExposure ? (
+                <ChoiceSwitch
+                  checked={tool.selected === true}
+                  label={"开放 " + tool.name}
+                  disabled={!enabled || !canUpdatePolicy || tool.availability !== "active"}
+                  onChange={(value) => {
+                    if (canUpdatePolicy && enabled && tool.availability === "active") toggle(tool.name, value);
+                  }}
+                />
+              ) : (
+                <span className="notes-kn-meta">{tool.selected ? "已选" : "—"}</span>
+              ),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+export function KnowledgeAgent({
+  writable,
+  visible = true,
+  openGateway,
+}: {
+  writable: boolean;
+  visible?: boolean;
+  openGateway?(): void;
+}) {
+  const api = useEngine();
   const cache = useQueryClient();
   const id = useId();
-  const gateway = useCapability<Gateway>("gateway.get", {});
-  const canChangePolicy = canUpdatePolicy && gateway.data?.canManageToolPolicy === true;
-  const catalog = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
+  const gateway = useCapability<Gateway>("gateway.get", {}, { enabled: visible });
+  const catalog = useCapability<CapabilityCatalogEntry[]>(
+    "capabilities.list",
+    { includeInactive: true },
+    { enabled: visible },
+  );
   const [diagnose, setDiagnose] = useState(false);
   const [fetchContext, setFetchContext] = useState(false);
   const [query, setQuery] = useState("");
@@ -49,17 +126,17 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
   const describe = useCapability<KnowledgeCapabilityOutput<"knowledge.describe">>(
     "knowledge.describe",
     {},
-    { enabled: diagnose },
+    { enabled: visible && diagnose },
   );
   const context = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>(
     "knowledge.context.get",
     { maxTokens: 512, maxBytes: 4096 },
-    { enabled: fetchContext },
+    { enabled: visible && fetchContext },
   );
   const hits = useCapability<Search>(
     "knowledge.search",
     { query: submitted, view: corpus, limit: 5, ...(cursor && { cursor }) },
-    { enabled: !!submitted },
+    { enabled: visible && !!submitted },
   );
   const page = submitted && !hits.error && !hits.isFetching ? hits.data : undefined;
   const rows = page ? visibleHits(page, corpus) : [];
@@ -67,7 +144,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
   const item = useCapability<Read>(
     "knowledge.read",
     { ref: reference, freshness: "required", budget: { maxBytes: 4096 } },
-    { enabled: !!selected },
+    { enabled: visible && !!selected },
   );
   const detail = selected && !item.error && !item.isFetching ? item.data : undefined;
   function turn(next?: string) {
@@ -87,8 +164,9 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
     ? []
     : (catalog.data?.filter(({ name }) => /^(knowledge|memory|wiki)\./.test(name)) ?? []);
 
+  const canChangePolicy = writable && status?.canManageToolPolicy === true;
   async function toggle(capability: string, exposed: boolean) {
-    if (!canChangePolicy || changing || status?.toolAccess.state !== "ready") return;
+    if (!visible || !canChangePolicy || changing || status?.toolAccess.state !== "ready") return;
     setChanging(capability);
     setError("");
     const changes = [{ capability, exposed }];
@@ -149,58 +227,14 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
           <Banner tone="danger">{error || catalog.error?.message || gateway.error?.message}</Banner>
         )}
         {status?.toolAccess.state === "error" && <Banner tone="warning">{status.toolAccess.message}</Banner>}
-        {tools.length || catalog.isLoading ? (
-          <div className="notes-kn-table-card">
-            <DataTable
-              label="知识能力开放"
-              density="compact"
-              rows={tools}
-              rowKey={({ name }) => name}
-              loading={catalog.isLoading}
-              columns={[
-                { id: "tool", header: "能力", cell: ({ name }) => <code>{name}</code> },
-                {
-                  id: "scope",
-                  header: "类型",
-                  width: 70,
-                  cell: ({ scope }) =>
-                    scope ? { read: "读取", write: "写入", execute: "执行", admin: "管理" }[scope] : "—",
-                },
-                {
-                  id: "risk",
-                  header: "风险",
-                  width: 66,
-                  cell: ({ risk }) => (
-                    <Badge tone={risk === "high" ? "danger" : "neutral"}>{risk === "high" ? "高" : "普通"}</Badge>
-                  ),
-                },
-                {
-                  id: "open",
-                  header: "开放",
-                  width: 68,
-                  cell: (tool) =>
-                    tool.exposable && tool.risk === "normal" && !tool.individualExposure ? (
-                      <ChoiceSwitch
-                        checked={tool.selected === true}
-                        label={"开放 " + tool.name}
-                        disabled={
-                          !writable ||
-                          !canChangePolicy ||
-                          tool.availability !== "active" ||
-                          status?.toolAccess.state !== "ready" ||
-                          !!changing
-                        }
-                        onChange={(value) => void toggle(tool.name, value)}
-                      />
-                    ) : (
-                      <span className="notes-kn-meta">{tool.selected ? "已选" : "—"}</span>
-                    ),
-                },
-              ]}
-            />
-          </div>
-        ) : (
-          !catalog.error && <EmptyState title="没有可见的知识能力" />
+        {visible && (
+          <AgentTools
+            tools={tools}
+            loading={catalog.isLoading}
+            failed={!!catalog.error}
+            enabled={canChangePolicy && status?.toolAccess.state === "ready" && !changing}
+            toggle={toggle}
+          />
         )}
       </section>
       <section className="notes-kn-card">
@@ -211,6 +245,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             <Button
               icon={Play}
               onClick={() => {
+                if (!visible) return;
                 if (diagnose) void describe.refetch();
                 else setDiagnose(true);
               }}
@@ -219,6 +254,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             </Button>
             <Button
               onClick={() => {
+                if (!visible) return;
                 if (fetchContext) void context.refetch();
                 else setFetchContext(true);
               }}
@@ -229,7 +265,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             {fetchContext && !context.error && context.data && (
               <p role="status">
                 已取得 {context.data.items.length} 条短导航 · 省略 {context.data.omittedCount} 条 · 有效至{" "}
-                {formatVaultInstant(context.data.expiresAt, zone, { includeYear: true })}
+                {visible && <ContextExpiry at={context.data.expiresAt} />}
               </p>
             )}
             {describe.error && diagnose && <p role="alert">{describe.error.message}</p>}
@@ -255,7 +291,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
               aria-label="试运行知识检索"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!query.trim() || invalidQuery) return;
+                if (!visible || !query.trim() || invalidQuery) return;
                 if (!cursor && submitted === query.trim()) void hits.refetch();
                 setSubmitted(query.trim());
                 turn();
@@ -324,6 +360,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
               ))}
             <DialogPresence>
               {(presentation) =>
+                visible &&
                 evidence &&
                 detail?.sourceRefs.includes(evidence) && (
                   <KnowledgeReference
