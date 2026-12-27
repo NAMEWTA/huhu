@@ -10,16 +10,10 @@ import {
 import { showWorkbenchFeedback } from "@huhu/ui";
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import type { StoreApi } from "zustand/vanilla";
+import { automationParams } from "./automation-navigation.js";
 import { onOpenRequest } from "./open-request.js";
 import type { UiState } from "./ui-store.js";
 
-const automationParams = [
-  "automation-plan",
-  "automation-vault",
-  "occurrence-vault",
-  "occurrence-plan",
-  "occurrence-id",
-];
 const sections = new Set<WebModule>(["health", "gateway", "plugins", "settings", "ledger", "safe"]);
 export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
   let current: WebLocation = parseWebLocation(win.location.pathname) ?? { module: "home" as const };

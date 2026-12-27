@@ -5,6 +5,7 @@ import {
   discardPendingAutomationSource,
   readAutomationOccurrenceLink,
   readAutomationPlanLink,
+  clearDesktopAutomationLinks,
   requestAutomationSource,
   takeAutomationSource,
   writeAutomationOccurrenceLink,
@@ -77,6 +78,25 @@ test("temporary reconnect visibility does not discard, policy and precise plugin
     expect(takeAutomationSource(owner, "notes")).toEqual(plan);
   } finally {
     stop();
+  }
+});
+
+test("desktop keeps the current vault link on startup and retires only automation keys on confirmed departure", () => {
+  const original = location.href;
+  const state = history.state;
+  try {
+    history.replaceState({ marker: 42 }, "", "?other=keep#view");
+    writeAutomationPlanLink(vaultId, plan.planId);
+    writeAutomationOccurrenceLink("another", { planId: plan.planId, occurrenceId: "other-occurrence" });
+    clearDesktopAutomationLinks(vaultId);
+    expect(readAutomationPlanLink(vaultId)).toBe(plan.planId);
+    expect(readAutomationOccurrenceLink("another")).toBeNull();
+    clearDesktopAutomationLinks();
+    expect(location.search).toBe("?other=keep");
+    expect(location.hash).toBe("#view");
+    expect(history.state).toEqual({ marker: 42 });
+  } finally {
+    history.replaceState(state, "", original);
   }
 });
 

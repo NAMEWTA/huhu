@@ -19,6 +19,7 @@ import {
   writeAutomationOccurrenceLink,
   readAutomationOccurrenceLink,
   readAutomationPlanLink,
+  clearDesktopAutomationLinks,
   QuickActionsProvider,
   EngineClient,
   NotificationBell,
@@ -350,12 +351,21 @@ function WorkbenchShell({
     };
   }, [registry]);
 
-  // 桌面从恢复页回到原 URL 时没有 Web 路径。只在首个端点消费计划深链，
-  // 不能因后台重连、换库或旧页签留存的参数再次抢走当前页面。
+  useLayoutEffect(() => {
+    if (browser) return;
+    return ui.subscribe((next, previous) => {
+      // 订阅已提交的模块切换，取消离开或守卫拒绝时保留原地址。
+      if (previous.activeModule === "automations" && next.activeModule !== "automations") {
+        clearDesktopAutomationLinks();
+      }
+    });
+  }, [browser, ui]);
+  // 仅在桌面首次连接时读取恢复地址，避免后台重连时跳离当前页面。
   const initialPlanPending = useRef(!browser);
   useEffect(() => {
     if (!endpoint) return;
     const state = ui.getState();
+    if (initialPlanPending.current) clearDesktopAutomationLinks(endpoint.vaultId);
     const restorePlan =
       initialPlanPending.current && state.activeModule === "home" && readAutomationPlanLink(endpoint.vaultId);
     initialPlanPending.current = false;
