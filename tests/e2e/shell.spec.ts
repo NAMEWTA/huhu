@@ -1,4 +1,4 @@
-import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-tools.js";
+import { expectHomecliCoreConnected, openAgentHistory, openWorkspaceTool } from "./helpers/homecli-tools.js";
 import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
 import {
   _electron as electron,
@@ -387,7 +387,14 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     await page.getByTestId("task-new").click();
     await page.getByTestId("task-editor").getByLabel("任务名称").fill("写发布说明");
     await page.getByTestId("task-save").click();
-    await expect(page.getByTestId("task-row")).toHaveCount(1);
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("detail-title")).toHaveValue("写发布说明");
+    await detail.getByTestId("detail-close").click();
+    await expect(detail).toHaveCount(0);
+    const rows = page.locator('.tasks-views > [data-layer="active"]').getByTestId("task-row");
+    await expect(rows).toHaveCount(1);
+    const status = rows.getByTestId("task-status");
+    await expect(status).toHaveAccessibleName("完成 写发布说明");
     const files = readdirSync(path.join(vault, ".huhu/tasks/items"));
     expect(files).toHaveLength(1);
     const file = () =>
@@ -398,11 +405,12 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     expect(file()).toContain("status: open");
     expect(file()).toContain("type: human");
 
-    await page.getByTestId("task-row").getByTestId("task-status").click();
-    await expect(page.getByTestId("task-row")).toHaveCount(0, { timeout: 10_000 });
+    await status.click();
+    await expect(status).toHaveAccessibleName("撤销完成 写发布说明");
+    await expect(rows).toHaveCount(0, { timeout: 10_000 });
     await expect.poll(file).toContain("status: completed");
     await page.getByTestId("task-nav-completed").click();
-    await expect(page.getByTestId("task-row").getByTestId("task-status")).toHaveAttribute("data-status", "completed");
+    await expect(status).toHaveAttribute("data-status", "completed");
 
     // 杀死 Engine 进程 → 界面提示 → 重启恢复
     const pid = Number(
@@ -416,8 +424,9 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     await page.getByRole("button", { name: "重启引擎" }).click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByTestId("task-nav-completed").click();
-    await expect(page.getByTestId("task-row")).toHaveCount(1);
-    await expect(page.getByTestId("task-row").getByTestId("task-status")).toHaveAttribute("data-status", "completed");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("写发布说明");
+    await expect(status).toHaveAttribute("data-status", "completed");
   } finally {
     await app.close();
     rmTree(vault);
@@ -469,7 +478,11 @@ test("知识库：新建笔记、编辑自动保存到文件、预览双链、�
 
     // 预览里双链可点击
     await page.getByRole("tab", { name: "阅读" }).click();
-    await expect(page.getByText("目标", { exact: true }).first()).toBeVisible();
+    const link = page.getByTestId("notes-reading-pane").getByRole("button", { name: "Wiki link: 目标", exact: true });
+    await expect(link).toHaveText("目标");
+    await expect(link).toHaveAttribute("data-resolution-state", "resolved");
+    await link.click();
+    await expect(page.getByTestId("document-tab").filter({ hasText: "目标" })).toHaveAttribute("aria-selected", "true");
 
     // 改名「目标」→「新目标」，来源里的双链被改写
     await treeItem(page, "目标.md").click();
@@ -681,6 +694,19 @@ test("大文件（ACC-KN-10）：50 MiB 日志在文件树中只显示元信息�
   }
 });
 
+async function createLocalSpace(page: Page, name: string, directory: string) {
+  await page.getByTestId("space-new").click();
+  const dialog = page.getByRole("dialog", { name: "新建 Space", exact: true });
+  await dialog.getByLabel("工作空间名称", { exact: true }).fill(name);
+  await dialog.getByLabel("工作目录", { exact: true }).fill(directory);
+  await dialog.getByTestId("space-save").click();
+  await expect(dialog).toBeHidden();
+  const space = page.getByTestId("homecli-space-item").filter({ hasText: name });
+  await expect(space).toBeVisible();
+  await expect(space).toHaveAttribute("aria-pressed", "true");
+  return space;
+}
+
 test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/spaces/，不启动任何进程（ACC-AG-01）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const outside = mkdtempSync(path.join(tmpdir(), "huhu-space-"));
@@ -691,11 +717,8 @@ test("homecli：新建 Space 指向 Vault 外目录，只写 .huhu/homecli/space
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
-    await page.getByTestId("space-new").click();
-    await page.getByLabel("工作空间名称").fill("外部项目");
-    await page.getByLabel("工作目录").fill(outside);
-    await page.getByTestId("space-save").click();
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: "外部项目" })).toBeVisible();
+    const space = await createLocalSpace(page, "外部项目", outside);
+    await expect(space).toHaveAttribute("title", realpathSync(outside));
     const dir = path.join(vault, ".huhu/homecli/spaces");
     await expect.poll(() => readdirSync(dir).length).toBeGreaterThanOrEqual(2); // 默认 Space + 新建的
     expect(readdirSync(outside)).toEqual([]); // 不在目录里写任何东西
@@ -1483,13 +1506,19 @@ test("mo10 设置换页保留草稿，工作台导航和通知灵动岛互斥", 
 
     const navigation = page.getByTestId("workbench-nav-button");
     await navigation.click();
+    await expect(navigation).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
     await page.getByTestId("bell").click();
     await expect(page.getByTestId("notification-panel")).toBeVisible();
+    await expect(navigation).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("notification-panel")).toBeHidden();
+    await expect(navigation).toHaveAttribute("aria-expanded", "false");
+    await navigation.click();
     await expect(navigation).toHaveAttribute("aria-expanded", "true");
     await navigation.click();
+    await expect(navigation).toHaveAttribute("aria-expanded", "false");
+    await expect(pathDraft).toHaveValue(path.join(vault, "待导入.zip"));
   } finally {
     await app.close().catch(() => undefined);
     rmTree(vault);
@@ -3007,7 +3036,7 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     });
     await page.getByRole("button", { name: "版本历史" }).first().click();
     const entries = page.getByTestId("history-entry");
-    await expect(entries.filter({ hasText: /· 编辑$/ })).toHaveCount(2, { timeout: 10_000 });
+    await expect(entries.filter({ has: page.getByText("编辑", { exact: true }) })).toHaveCount(2, { timeout: 10_000 });
     await expect(entries.filter({ hasText: /· 命名版本$/ })).toHaveCount(2);
     await expect(page.getByTestId("history-content")).toContainText("第二版");
     await page.getByTestId("history-entry").filter({ hasText: "第一版" }).click();
@@ -3084,16 +3113,6 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20000 });
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
-    const add = async (name: string, directory: string) => {
-      await page.getByTestId("space-new").click();
-      await page.getByLabel("工作空间名称").fill(name);
-      await page.getByLabel("工作目录").fill(directory);
-      await page.getByTestId("space-save").click();
-      await expect(page.getByTestId("homecli-space-item").filter({ hasText: name })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-    };
     const trigger = page.getByRole("button", { name: "工作区工具", exact: true });
     const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
     const verify = async (directory: string, contents: string) => {
@@ -3112,17 +3131,16 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
       await expect(files).toBeHidden();
       await expect(trigger).toBeFocused();
     };
-    await add("第一仓库", first);
-    await trigger.click();
+    const primarySpace = await createLocalSpace(page, "第一仓库", first);
+    await openWorkspaceTool(page, "文件");
     await verify(first, "第一 Space 的实际内容");
-    await add("第二目录", second);
-    await trigger.click();
+    await createLocalSpace(page, "第二目录", second);
+    await openWorkspaceTool(page, "文件");
     await verify(second, "第二 Space 的实际内容");
 
-    const primarySpace = page.getByTestId("homecli-space-item").filter({ hasText: "第一仓库" });
     const newWorktree = files.getByRole("button", { name: "新建 Git 工作树", exact: true });
     await primarySpace.click();
-    await trigger.click();
+    await openWorkspaceTool(page, "文件");
     await newWorktree.click();
     const worktrees = files.getByRole("region", { name: "Git 工作树", exact: true });
     await expect(worktrees).toContainText(realpathSync(first));
@@ -3138,7 +3156,7 @@ test("Agent 文件面板按两个 Space 开文件，并从授权仓库建立和�
     await verify(checkout, "第一 Space 的实际内容");
 
     await primarySpace.click();
-    await trigger.click();
+    await openWorkspaceTool(page, "文件");
     await newWorktree.click();
     const linked = worktrees
       .locator(".homecli-tools-worktree")
@@ -3486,33 +3504,37 @@ test("homecli：shell 里 exit 之后，会话标记为已结束（带退出码�
       await expect(page.getByTestId("workspace-tab")).toHaveCount(i + 1, { timeout: 15_000 });
       await expectHomecliCoreConnected(page);
     }
-    await page.getByTestId("workspace-tab").first().click();
-    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute(
-      "data-state",
-      "open",
-      { timeout: 15_000 },
-    );
-    await page.getByTestId("workspace-pane").locator(".xterm-helper-textarea").focus();
+    const tabs = page.getByTestId("workspace-tab");
+    const pane = page.getByTestId("workspace-pane");
+    const terminal = pane.getByTestId("terminal-view");
+    await tabs.first().click();
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect(terminal).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+    const original = await pane.getAttribute("data-session-id");
+    expect(original).toBeTruthy();
+    if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u);
+    await pane.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("exit 7");
     await page.keyboard.press("Enter");
-    // 切走再回来触发会话列表刷新（对账）
-    await expect(async () => {
-      await page.getByRole("button", { name: "工作台", exact: true }).first().click();
-      await page.getByRole("button", { name: "HomeCLI" }).first().click();
-      await expect(page.getByTestId("workspace-tab").filter({ hasText: "已结束" })).toHaveCount(1, { timeout: 2000 });
-    }).toPass({ timeout: 20_000, intervals: [2500] });
-    const ended = page.getByTestId("workspace-tab").filter({ hasText: "已结束" });
-    const endedStatus = ended.getByText("已结束", { exact: true });
+    // 切走再回来核对原会话。标签用带名称的状态图标，退出码在分栏正文中。
+    await railButton(page, "工作台").click();
+    await expect(page.getByTestId("home-module")).toBeVisible();
+    await railButton(page, "HomeCLI").click();
+    const ended = tabs.filter({ has: page.getByRole("img", { name: "已结束", exact: true }) });
+    await expect(ended).toHaveCount(1, { timeout: 20_000 });
+    const endedStatus = ended.getByRole("img", { name: "已结束", exact: true });
     await expect(endedStatus).toBeVisible();
     await expect(endedStatus).toHaveCSS("white-space", "nowrap");
     await ended.click();
-    await expect(page.getByText("这个会话已经结束（退出码 7）")).toBeVisible();
-    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(0);
-    const remaining = page.getByTestId("workspace-tab").filter({ hasText: "运行中" });
+    await expect(pane).toHaveAttribute("data-session-id", original!);
+    await expect(pane.getByText("这个会话已经结束（退出码 7）")).toBeVisible();
+    await expect(terminal).toHaveCount(0);
+    const remaining = tabs.filter({ has: page.getByRole("img", { name: "运行中", exact: true }) });
     await expect(remaining).toHaveCount(1);
-    await expect(remaining.getByText("运行中", { exact: true })).toBeVisible();
+    await expect(remaining.getByRole("img", { name: "运行中", exact: true })).toBeVisible();
     await remaining.click();
-    await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    await expect(pane).not.toHaveAttribute("data-session-id", original!);
   } finally {
     await app.close();
     await stopVaultCore(vault);
@@ -4053,6 +4075,9 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
     await editor.getByRole("button", { name: "保存计划" }).click();
     await page.getByTestId("rule-detail").getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
+    const plan = page.getByTestId("plan-pane");
+    await plan.getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(plan).toBeHidden();
     await page
       .getByRole("navigation", { name: "自动化导航" })
       .getByRole("button", { name: "运行结果", exact: true })
@@ -4142,6 +4167,9 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await call(page, "tasks.folders.create", { parentId: null, name: "工作" });
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     const editor = page.getByTestId("task-editor");
+    const detail = page.getByTestId("task-detail");
+    const active = page.locator('.tasks-views > [data-layer="active"]');
+    const rows = active.getByTestId("task-row");
 
     // 新建今天到期的分类任务。
     await page.getByTestId("task-new").click();
@@ -4150,16 +4178,23 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await editor.getByLabel("分类", { exact: true }).selectOption({ label: "工作" });
     await editor.getByTestId("task-body").locator(".ProseMirror").fill("整理本周完成的事项");
     await page.getByTestId("task-save").click();
-    await expect(page.getByTestId("task-detail")).toContainText("写周报"); // 保存后自动打开详情
-    await expect(page.getByTestId("task-detail").getByTestId("task-body")).toContainText("整理本周完成的事项");
+    await expect(detail.getByTestId("detail-title")).toHaveValue("写周报");
+    await expect(detail.getByTestId("task-body")).toContainText("整理本周完成的事项");
+    await detail.getByTestId("detail-close").click();
+    await expect(detail).toHaveCount(0);
 
     // 新建 2：无截止日，空标题不能保存
     await page.getByTestId("task-new").click();
     await page.getByTestId("task-save").click();
-    await expect(editor.getByRole("alert").first()).toContainText("请填写任务名称");
+    await expect(editor.getByRole("alert").filter({ hasText: "请填写任务名称" })).toBeVisible();
+    await expect(editor.getByLabel("任务名称")).toHaveAccessibleDescription("请填写任务名称");
+    await expect(editor.getByLabel("任务名称")).toBeFocused();
     await editor.getByLabel("任务名称").fill("买咖啡豆");
     await page.getByTestId("task-save").click();
-    await expect(page.getByTestId("task-row")).toHaveCount(2);
+    await expect(detail.getByTestId("detail-title")).toHaveValue("买咖啡豆");
+    await detail.getByTestId("detail-close").click();
+    await expect(detail).toHaveCount(0);
+    await expect(rows).toHaveCount(2);
 
     // 缺少 Space 和 CLI 时，Agent 表单保留输入并聚焦首个无效字段。
     await page.getByTestId("task-new").click();
@@ -4170,7 +4205,8 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     await expect(spaceField).toBeVisible();
     await expect(cliField).toBeVisible();
     await page.getByTestId("task-save").click();
-    await expect(spaceField).toHaveAccessibleDescription("Agent 执行需要选择 Space");
+    await expect(editor.getByRole("alert").filter({ hasText: "Agent 执行需要选择 Space" })).toBeVisible();
+    await expect(spaceField).toHaveAccessibleDescription(/Agent 执行需要选择 Space$/);
     await expect(cliField).toHaveAccessibleDescription("Agent 执行需要选择 CLI");
     await expect(spaceField).toBeFocused();
     await editor.getByRole("button", { name: "取消", exact: true }).click();
@@ -4183,19 +4219,25 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     expect(await call(page, "tasks.list", { category: "all" })).toHaveLength(2);
 
     // 接下来显示可行动数；今日分组只包含有截止时间的任务。
-    const active = page.locator('.tasks-views > [data-layer="active"]');
     await expect(page.getByTestId("task-nav-next").locator(".tasks-count")).toHaveText("2");
     await expect(active.locator('[data-group="today"]').getByTestId("task-row")).toHaveCount(1);
 
     // 搜索标题、正文和分类路径。
-    await page.getByTestId("task-search").fill("咖啡");
-    await expect(page.getByTestId("task-row")).toHaveCount(1);
-    await page.getByTestId("task-search").fill("工作");
-    await expect(page.getByTestId("task-row")).toHaveCount(1);
-    await page.getByTestId("task-search").fill("");
+    const search = page.getByTestId("task-search");
+    await search.fill("咖啡");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("买咖啡豆");
+    await search.fill("完成的事项");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("写周报");
+    await search.fill("工作");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("写周报");
+    await search.fill("");
+    await expect(rows).toHaveCount(2);
 
     // 勾选后等待撤销期结束，再从已完成历史核对同一项。
-    const coffee = active.getByTestId("task-row").filter({ hasText: "买咖啡豆" });
+    const coffee = rows.filter({ hasText: "买咖啡豆" });
     await coffee.getByTestId("task-status").click();
     await expect(coffee).toHaveCount(0, { timeout: 10_000 });
     await page.getByTestId("task-nav-completed").click();
@@ -4204,7 +4246,6 @@ test("任务界面：分类计数、搜索、新建对话框（截止日 / 分�
     // 月历：今天的任务出现在选中日期的日列表。
     await page.getByTestId("task-nav-calendar").click();
     await active.getByTestId("calendar-day").getByRole("button", { name: "打开任务 写周报", exact: true }).click();
-    const detail = page.getByTestId("task-detail");
     await expect(detail.getByTestId("detail-title")).toHaveValue("写周报");
 
     const inline = detail.getByTestId("task-detail-editor");
@@ -4549,11 +4590,16 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "MCP 管理" }).first().click();
-    await expect(page.getByTestId("mcp-module")).toBeVisible();
-    const filter = page.getByRole("textbox", { name: "筛选能力", exact: true });
+    await page.getByTestId("rail-module-mcp").click();
+    const mcp = page.getByTestId("mcp-module");
+    await expect(mcp).toBeVisible();
+    const directory = mcp.getByRole("tab", { name: "工具目录", exact: true });
+    await directory.click();
+    const tools = mcp.getByTestId("mcp-tools");
+    const filter = tools.getByRole("textbox", { name: "筛选能力", exact: true });
     await filter.fill("tasks.create");
-    const row = page.getByTestId("cap-row").filter({ hasText: "tasks.create" }).first();
+    const row = tools.locator('[data-cap="tasks.create"]');
+    await expect(row.getByRole("switch")).not.toBeChecked();
     const policyFile = path.join(vault, ".huhu/gateway/tool-access.json");
     expect(JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
     await row.getByRole("switch").click();
@@ -4562,18 +4608,18 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(row.getByRole("switch")).toBeEnabled();
     await row.getByRole("switch").click();
     await expect.poll(() => JSON.parse(readFileSync(policyFile, "utf8")).choices["tasks.create"]).toBe(false);
+    await expect(row.getByRole("switch")).not.toBeChecked();
     await filter.fill("access.keys.create");
-    await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" }).getByRole("switch")).toHaveCount(
-      0,
-    );
-    await expect(page.getByTestId("cap-row").filter({ hasText: "access.keys.create" })).toContainText("不可开放");
+    const internal = tools.locator('[data-cap="access.keys.create"]');
+    await expect(internal).toContainText("不可开放");
+    await expect(internal.getByRole("switch")).toHaveCount(0);
     await filter.fill("safe.accounts.reveal");
-    const revealRow = page.locator('[data-cap="safe.accounts.reveal"]');
+    const revealRow = tools.locator('[data-cap="safe.accounts.reveal"]');
     await expect(revealRow).toContainText("逐项开放");
     await expect(revealRow.getByRole("switch")).not.toBeChecked();
     await revealRow.getByRole("checkbox").check();
     await expect(page.getByRole("button", { name: "开放所选" })).toBeDisabled();
-    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await tools.getByRole("button", { name: "更多", exact: true }).click();
     await page
       .getByRole("menu", { name: "批量策略" })
       .getByRole("menuitem", { name: "开启插件全部 · safe", exact: true })
@@ -4652,7 +4698,8 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(page.getByTestId("bench-result")).toHaveAttribute("data-ok", "true");
     await expect(page.getByTestId("bench-result")).toContainText("name");
     await page.getByTestId("rail-module-mcp").click();
-    const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });
+    await mcp.getByRole("tab", { name: "服务与策略", exact: true }).click();
+    const mcpToggle = mcp.getByRole("switch", { name: "启用 MCP 服务" });
     await expect(mcpToggle).not.toBeChecked();
     await mcpToggle.click();
     await page
@@ -4665,14 +4712,17 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     for (const capability of ["vault.indexEntries", "notes.list", "notes.read"]) {
       await call(page, "gateway.update", { capability, exposed: true });
     }
-    await page.getByRole("tab", { name: "Resources" }).click();
+    await directory.click();
+    await mcp.getByRole("tab", { name: "资源", exact: true }).click();
     await expect(page.getByTestId("mcp-resources")).toContainText("huhu://notes/recent");
-    await page.getByRole("tab", { name: "Templates" }).click();
+    await mcp.getByRole("tab", { name: "资源模板", exact: true }).click();
     await expect(page.getByTestId("mcp-templates")).toContainText("huhu://notes/{id}");
-    await page.getByRole("tab", { name: "Prompts" }).click();
+    await mcp.getByRole("tab", { name: "提示词", exact: true }).click();
     await expect(page.getByTestId("mcp-prompts")).toContainText("knowledge-synthesis");
-    await page.getByRole("tab", { name: "Tools" }).click();
-    await expect(page.getByTestId("cap-row").first()).toBeVisible();
+    await mcp.getByRole("tab", { name: "工具", exact: true }).click();
+    await filter.fill("tasks.create");
+    await expect(row).toBeVisible();
+    await expect(row.getByRole("switch")).not.toBeChecked();
   } finally {
     await app.close();
     rmTree(vault);
@@ -4868,7 +4918,7 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
     const defaults = (await pluginList(fresh)).filter(({ origin }) => origin === "builtin");
     expect(defaults.map(({ id }) => id).sort()).toEqual(ids);
     for (const plugin of defaults) {
-      const enabled = ["tasks", "automations", "notes"].includes(plugin.id);
+      const enabled = ["tasks", "automations", "notes", "mcp"].includes(plugin.id);
       expect(plugin).toMatchObject({
         defaultEnabled: enabled,
         desiredEnabled: enabled,
