@@ -246,6 +246,7 @@ const dispatchReasons = new Map<string, string>([
   ["SPACE_INVALID", "工作目录已失效，请在原机器重新选择。"],
   ["PERMISSION_DENIED", "当前身份没有该目录的执行权限。"],
   ["NOT_FOUND", "原会话或工作目录已不存在。"],
+  ["session_unavailable", "所选会话已失效或无法使用"],
   ["session_ended", "所选会话已结束。"],
   ["input_owned", "会话忙，正在等待释放输入权。"],
   ["binding_unverified", "正在核实原会话的进程和受理能力。"],

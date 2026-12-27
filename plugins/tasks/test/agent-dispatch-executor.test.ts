@@ -277,7 +277,12 @@ test("an ended bound session is unavailable while an unverified binding remains 
   expect(await executor.ready(work, signal)).toBe("busy");
   call.mockResolvedValueOnce([{ ...target, reason: "session_ended" }]);
   expect(await executor.ready(work, signal)).toEqual({ state: "unavailable", detail: "所选会话已结束。" });
+  const initial = { ...work };
+  delete initial.agentTarget;
+  call.mockResolvedValueOnce([]);
+  expect(await executor.ready(initial, signal)).toEqual({ state: "unavailable", detail: "所选会话已失效或无法使用" });
   expect(call.mock.calls.map(([capability]) => capability)).toEqual([
+    "homecli.workspaces.targets",
     "homecli.workspaces.targets",
     "homecli.workspaces.targets",
   ]);
