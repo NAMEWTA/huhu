@@ -223,24 +223,29 @@ test.each([{ purpose }, { includeProtected: true }])(
     put(dir.path, file);
     put(dir.path, ordinary);
     const read = f.as(web);
-    const input = { dir: "", limit: 1, ...projection };
+    // 通用受保护列表还包含 .huhu，工作台文件列表不包含。
+    const other = "includeProtected" in projection ? [{ path: ".huhu" }] : [];
+    const limit = 1 + other.length;
+    const input = { dir: "", limit, ...projection };
     f.policy.active = false;
     const first = await read("vault.list", input);
     assert(first.ok);
-    expect(first.data).toMatchObject({ entries: [{ path: ".agents" }], nextCursor: "0:.agents" });
+    const cursor = other.length ? "0:.huhu" : "0:.agents";
+    expect(first.data).toMatchObject({ entries: [{ path: ".agents" }, ...other], nextCursor: cursor });
     expect(first.data).not.toHaveProperty("total");
     expect(first.data).not.toHaveProperty("counts");
-    const page = { ...input, cursor: "0:.agents" };
+    const page = { ...input, cursor };
+    const total = limit + 1;
     expect(await read("vault.list", page)).toMatchObject({
       ok: true,
-      data: { entries: [{ path: "Projects" }], total: 2, counts: { dirs: 2, files: 0 } },
+      data: { entries: [{ path: "Projects" }], total, counts: { dirs: total, files: 0 } },
     });
     const pending = read("vault.list", page);
     f.policy.active = true;
     denied(await pending);
     expect(await read("vault.list", input)).toMatchObject({
       ok: true,
-      data: { entries: [{ path: "Projects" }], total: 1, counts: { dirs: 1, files: 0 } },
+      data: { entries: [...other, { path: "Projects" }], total: limit, counts: { dirs: limit, files: 0 } },
     });
   },
 );
