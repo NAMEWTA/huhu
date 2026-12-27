@@ -122,4 +122,84 @@
   .hu-btn[data-button-layout="pill"] {
     border-radius: 999px;
   }
+
+  /* 模块变体排在共享色调和触控尺寸之前，基础布局由 :where() 提供。 */
+  .hu-control-content[data-content-variant="link"][data-content-link-layout="full-row"] {
+    display: flex;
+    align-items: start;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: var(--space-1);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hu-control-content[data-content-variant="link"][data-content-link-layout="full-row"] > svg {
+    flex: none;
+  }
+  .hu-control-content:is([data-content-variant="chip"], [data-content-variant="compact-chip"]) {
+    gap: 5px;
+    max-inline-size: 100%;
+    min-block-size: var(--control-min);
+    padding: 2px 7px;
+    background: var(--muted-bg);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    line-height: 1.25;
+  }
+  .hu-control-content[data-content-variant="compact-chip"] {
+    gap: 3px;
+    padding: 1px 3px;
+    font-size: inherit;
+  }
+  .hu-control-content:is([data-content-variant="chip"], [data-content-variant="compact-chip"]) > span:last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .hu-control-content[data-content-variant="chip"]:where([data-content-tone="accent"]) {
+    min-block-size: var(--control-compact-h);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--accent-soft);
+  }
+  .hu-control-content[data-content-variant="sample"] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 7px;
+    overflow-wrap: anywhere;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .hu-control-content[data-content-variant="sample"]:hover {
+    border-color: var(--line-strong);
+  }
+  .hu-control-content[data-content-variant="sample"][aria-pressed="true"] {
+    border: 2px solid var(--focus);
+    padding: 6px;
+  }
+  .hu-control-content[data-content-variant="selectable"] {
+    display: flex;
+    inline-size: 100%;
+    transition: background-color var(--motion-opacity-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .hu-control-content[data-content-variant="selectable"]:hover:not(:disabled) {
+      background: var(--sidebar);
+    }
+  }
+  .hu-control-content[data-content-variant="selectable"][aria-current="true"] {
+    background: var(--accent-soft);
+  }
+  .hu-control-content[data-content-variant="selectable"]:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+  @media (forced-colors: active) {
+    .hu-control-content[data-content-variant="selectable"][aria-current="true"] {
+      text-decoration: underline;
+    }
+  }
 }

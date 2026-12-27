@@ -243,6 +243,12 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     [".hu-control-action-row:hover", 22],
     [".hu-disclosure > .hu-btn", 22],
     ['[data-button-layout="preview"] > span', 22],
+    ['[data-content-link-layout="full-row"]', 22],
+    ['.hu-control-content:is([data-content-variant="chip"], [data-content-variant="compact-chip"])', 22],
+    ['.hu-control-content[data-content-variant="compact-chip"]', 22],
+    ['[data-content-variant="chip"]:where([data-content-tone="accent"])', 22],
+    ['[data-content-variant="sample"]', 22],
+    ['[data-content-variant="selectable"]', 22],
     ["[data-tree-row]", 24],
     [".hu-switch", 27],
     [".hu-metric-cell", 78],
@@ -254,6 +260,17 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     expect(slotsFor(a, selector), selector).toEqual([]);
     expect(slotsFor(w, selector), selector).toEqual([]);
     expect(slotsFor("packages/workbench-app/src/feature-skin.ts", selector), selector).toEqual([slot]);
+  }
+  // 普通链接、卡片指标和导航在模块按钮加载前已可操作。色调和触控尺寸仍排在模块变体之后。
+  for (const selector of [
+    ":where(.hu-control-content, .hu-control-completion, .hu-control-round-submit)",
+    '.hu-control-content[data-content-variant="link"]',
+    '.hu-control-content[data-content-variant="property"]',
+    '.hu-control-content[data-content-variant="navigation"]',
+    '.hu-control-content[data-content-tone="accent"]',
+    ".hu-control-content[data-content-variant]",
+  ]) {
+    expect(slotsFor(a, selector), selector).toEqual([25]);
   }
   for (const selector of [
     ".hu-drop-actions",
