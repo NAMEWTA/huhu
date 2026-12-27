@@ -84,8 +84,13 @@ export function RawMdxViewOwner(props: NodeViewProps) {
     if (useBrowserSelection) {
       const { anchorNode, focusNode } = selection;
       if (!anchorNode || !focusNode || !source.contains(anchorNode) || !source.contains(focusNode)) return null;
-      const anchor = view.posAtDOM(anchorNode, selection.anchorOffset);
-      const head = view.posAtDOM(focusNode, selection.focusOffset);
+      // The contentDOM is a child of PRE. PM maps both PRE offsets to its
+      // beginning, even when the browser has selected through its last child.
+      const position = (node: Node, offset: number) => node === source
+        ? offset === 0 ? start : end
+        : view.posAtDOM(node, offset);
+      const anchor = position(anchorNode, selection.anchorOffset);
+      const head = position(focusNode, selection.focusOffset);
       if (Math.min(anchor, head) < start || Math.max(anchor, head) > end) return null;
       range = TextSelection.create(view.state.doc, anchor, head);
     }
@@ -134,8 +139,30 @@ export function RawMdxViewOwner(props: NodeViewProps) {
         onKeyDownCapture={(event) => {
           if (!isRawPmSource(event.target)) return;
           markUserTyping();
-          if (composing.current || event.nativeEvent.isComposing || event.key === 'Process') return;
+          if (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.key === 'Process') return;
           const key = event.key.toLowerCase(), mod = event.metaKey || event.ctrlKey;
+          if (mod && !event.altKey && !event.shiftKey && key === 'a') {
+            event.preventDefault(); event.stopPropagation();
+            const now = activeRange(true);
+            if (!now) return;
+            const start = now.pos + 1;
+            const range = TextSelection.create(now.view.state.doc, start, start + now.active.content.size);
+            now.view.dispatch(now.view.state.tr.setSelection(range));
+            restoreSourceSelection();
+            return;
+          }
+          if (key === 'backspace' || key === 'delete') {
+            // Leave native grapheme/word deletion to the editing host, never
+            // to a stale outer PM selection. Shift+Delete may dispatch a cut.
+            event.stopPropagation();
+            if (key === 'delete' && event.shiftKey) return;
+            const now = activeRange(true);
+            if (!now || !now.range.empty) {
+              event.preventDefault();
+              if (now) insertLiteral('');
+            }
+            return;
+          }
           if (mod && !event.altKey && (key === 'z' || key === 'y')) {
             event.preventDefault(); event.stopPropagation();
             const changed = key === 'y' || event.shiftKey ? editor.commands.redo() : editor.commands.undo();
@@ -164,7 +191,20 @@ export function RawMdxViewOwner(props: NodeViewProps) {
             event.preventDefault(); event.stopPropagation();
           }
         }}
-        onDropCapture={markUserTyping} onCutCapture={markUserTyping}
+        onDropCapture={markUserTyping}
+        onCopyCapture={(event) => {
+          if (isRawPmSource(event.target)) event.stopPropagation();
+        }}
+        onCutCapture={(event) => {
+          if (!isRawPmSource(event.target)) return;
+          markUserTyping();
+          event.preventDefault(); event.stopPropagation();
+          if (composing.current) return;
+          const now = activeRange(true);
+          if (!now || now.range.empty) return;
+          event.clipboardData.setData('text/plain', now.view.state.doc.textBetween(now.range.from, now.range.to));
+          insertLiteral('');
+        }}
       >
         <NodeViewContent<'pre'> as="pre" data-raw-pm-source="" role="textbox" aria-label={labels.content}
           aria-multiline="true" aria-readonly={!editor.isEditable} contentEditable={editor.isEditable}
