@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Hint, MOTION_TOKENS, MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
+import { ContextMenu, Hint, MOTION_TOKENS, MotionProvider, SlideDrawer, type SlideDrawerProps } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -436,6 +436,52 @@ test("导航抽屉将当前项滚入视口，并在原生归焦后回到指定�
   await settle();
   expect(document.activeElement).toBe(trigger);
   expect(onClosed).toHaveBeenCalledTimes(1);
+});
+
+test("导航抽屉的提示仍挂载时，第一次 Escape 只退子菜单并回到原行", async () => {
+  const current = createRef<HTMLButtonElement>();
+  const closeDrawer = vi.fn();
+  const change = vi.fn();
+  const mount = (open: boolean) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <SlideDrawer {...base} open variant="navigation" initialFocusRef={current} onClose={closeDrawer}>
+            <Hint label="当前会话">
+              <button type="button" ref={current}>
+                原会话
+              </button>
+            </Hint>
+            <ContextMenu
+              anchor={current.current}
+              open={open}
+              onOpenChange={change}
+              aria-label="会话操作"
+              autoFocus={false}
+            >
+              <button type="button" role="menuitem">
+                编辑
+              </button>
+            </ContextMenu>
+          </SlideDrawer>
+        </MotionProvider>,
+      ),
+    );
+  await mount(false);
+  expect(dialog()!.querySelector('[role="tooltip"]')?.textContent).toBe("当前会话");
+  await mount(true);
+  expect(dialog()!.querySelector('[role="menu"]')).not.toBeNull();
+  await act(() => {
+    current.current!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(closeDrawer).not.toHaveBeenCalled();
+  expect(change).toHaveBeenCalledExactlyOnceWith(false);
+  await mount(false);
+  expect(document.activeElement).toBe(current.current);
+  await act(() => {
+    current.current!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(closeDrawer).toHaveBeenCalledOnce();
 });
 
 test("导航抽屉的当前项显示提示时，Esc 仍请求关闭抽屉", async () => {

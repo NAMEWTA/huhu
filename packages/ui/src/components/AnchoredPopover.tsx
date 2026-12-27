@@ -286,7 +286,13 @@ export function AnchoredPopover({
       doc.addEventListener("pointerdown", outside, true);
       doc.addEventListener("focusin", outside, true);
     }
-    if (dismissOnEscape) doc.addEventListener("keydown", escape, true);
+    // A navigation hint also listens at document capture and forwards Escape to
+    // its drawer. An open child surface must handle it before that listener.
+    const navigationWindow = node.closest('dialog[open][data-variant="navigation"]') ? win : null;
+    if (dismissOnEscape) {
+      if (navigationWindow) navigationWindow.addEventListener("keydown", escape, true);
+      else doc.addEventListener("keydown", escape, true);
+    }
     win?.addEventListener("resize", position);
     win?.addEventListener("scroll", position, true);
     visual?.addEventListener("resize", position);
@@ -302,7 +308,8 @@ export function AnchoredPopover({
       }
       doc.removeEventListener("pointerdown", outside, true);
       doc.removeEventListener("focusin", outside, true);
-      doc.removeEventListener("keydown", escape, true);
+      if (navigationWindow) navigationWindow.removeEventListener("keydown", escape, true);
+      else doc.removeEventListener("keydown", escape, true);
       win?.removeEventListener("resize", position);
       win?.removeEventListener("scroll", position, true);
       visual?.removeEventListener("resize", position);
