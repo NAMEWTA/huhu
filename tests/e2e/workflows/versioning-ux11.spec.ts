@@ -445,7 +445,13 @@ for (const refused of [true, false]) {
       checkRemote();
 
       // A second send would now succeed. Receipt inspection must leave the rejected branch absent.
+      const parent = git(vault, "rev-parse", initial.head + "^");
       if (refused) git(remote, "config", "--unset", "receive.hideRefs");
+      else {
+        // Move the local bare fixture back one commit. A duplicate fast-forward would now be observable.
+        git(remote, "update-ref", "refs/heads/main", parent, initial.head);
+        expect(refs()).toBe(parent + " refs/heads/main");
+      }
       const inspect = preview.getByRole("button", { name: "回查原推送", exact: true });
       await inspect.click();
       await expect.poll(() => outcomes).toEqual([outcome, outcome]);
@@ -459,7 +465,9 @@ for (const refused of [true, false]) {
         await expect(message).toContainText("远端已回读 " + initial.head.slice(0, 12));
         await expect(preview).toHaveCount(0);
       }
-      checkRemote();
+      // A completed receipt describes the original delivery, not a live refresh of the remote branch.
+      expect(refs()).toBe(refused ? "" : parent + " refs/heads/main");
+      expect(local()).toEqual(initial);
     } finally {
       await close();
       rmSync(remote, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -491,7 +499,12 @@ test("B04 纯推送预览遇到远端认证失败，保留本地内容且不进�
       const { capability } = request.postDataJSON();
       if (capability === "sync.pushHead" || capability === "sync.run") sends.push(capability);
     });
+    const preview = page.waitForResponse((response) => {
+      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST") return false;
+      return response.request().postDataJSON().capability === "sync.pushHead.preview";
+    });
     await openPushHead(page, remote);
+    expect(await (await preview).json()).toMatchObject({ ok: false, error: { code: "GIT_AUTH_FAILED" } });
     const message = page.getByTestId("sync-message");
     await expect(message).toContainText("认证失败");
     await expect(message).toHaveAttribute("role", "alert");
