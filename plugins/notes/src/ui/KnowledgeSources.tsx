@@ -23,7 +23,7 @@ import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryCl
 import { Database, Plus, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import type { WikiPages } from "../shared/wiki.js";
-import { KnowledgeReference } from "./KnowledgeSearch.js";
+import { KnowledgeReference } from "./KnowledgeSearchResults.js";
 import { KnowledgeVaultPurposes, knowledgePurposeLabels as purposes } from "./KnowledgeVaultPurposes.js";
 import { SourceMemories } from "./SourceMemories.js";
 
