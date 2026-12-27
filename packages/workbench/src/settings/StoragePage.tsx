@@ -1,7 +1,7 @@
 import "./date-format-samples.css";
 import { StorageFileBrowser } from "./StorageFileBrowser.js";
 import { formatStorageSize, type ManagedFile } from "./storage-file-projection.js";
-import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { StoragePendingOperations } from "./StoragePendingOperations.js";
 import {
   useCrossfadePaneActive,
   SettingsGroup,
@@ -19,7 +19,6 @@ import { CheckCircle2, Database, Download, Folder, PackageOpen, RefreshCw, Shiel
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { takePackageTransferEntry } from "./transfer-navigation.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
-import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrowserPackages } from "./BrowserPackages.js";
 import { useSettingsData } from "./settings-data.js";
@@ -38,7 +37,6 @@ type StorageTab = "files" | "index" | "export" | "rules";
 
 /** 设置 → 数据与存储：索引重建（可取消，取消后旧索引继续使用）、导出受管数据包、导入数据包到新目录。 */
 export function StoragePage() {
-  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const qc = useQueryClient();
   const mounted = useRef(true);
@@ -46,9 +44,6 @@ export function StoragePage() {
   viewEngine.current = engine;
   const info = useCapability<Info & { name: string }>("vault.info", {});
   const { s: settings, update } = useSettingsData();
-  const pending = useCapability<
-    { opId: string; kind: string; state: string; createdAt: string; attention: string[] }[]
-  >("vault.pendingOperations", {});
   const files = useCapability<{ files: ManagedFile[]; truncated: boolean }>("vault.managedFiles", {});
   const c = t.settings.storage;
   const [tab, setTab] = useState<StorageTab>("files");
@@ -327,32 +322,8 @@ export function StoragePage() {
                       <p>搜索将暂时没有结果，可从原始文件重建索引。</p>
                     </Dialog>
 
-                    <SettingsGroup title="未完成的操作" data-testid="storage-pending-ops">
-                      {pending.isError ? (
-                        <div role="alert">
-                          无法读取未完成的操作。 <Button onClick={() => void pending.refetch()}>重试读取</Button>
-                        </div>
-                      ) : pending.isPending ? (
-                        <p role="status">正在读取未完成的操作…</p>
-                      ) : (pending.data ?? []).length === 0 ? (
-                        <p className="hu-hint-text">没有未完成的操作。</p>
-                      ) : (
-                        <ul>
-                          {(pending.data ?? []).map((o) => (
-                            <li key={o.opId} data-testid="storage-pending-op">
-                              <code>{o.kind}</code> · {o.state === "needs_attention" ? "需要人工处理" : "写入中断"} ·{" "}
-                              {formatVaultInstant(o.createdAt, zone)}
-                              {o.attention.length > 0 ? (
-                                <small className="hu-hint-text">（{o.attention.join("、")}）</small>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <p className="hu-hint-text">
-                        多文件操作（如重命名带链接的笔记）写到一半被中断时会记在这里；启动时会尝试回滚，无法回滚的需要你确认文件内容。
-                      </p>
-                    </SettingsGroup>
+                    <StoragePendingOperations />
+
                     <SettingsGroup title="保存与恢复的边界" className="shell-storage-recovery-boundary">
                       <ol className="shell-storage-steps">
                         <li>
