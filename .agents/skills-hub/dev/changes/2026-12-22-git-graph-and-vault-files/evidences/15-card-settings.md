@@ -53,3 +53,7 @@
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
 [桌面、Web 与关窗冲突](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)和[Windows 非发布包](../../2026-12-22-workbench-delivery-program/source/windows-journeys-packaged-42f069a1e.json)通过。编辑两张原有卡片后移除概览，取消后整板未改。重做两项编辑，仅一次整板保存，刷新并重开两卡读回。独立关窗用例由另一端制造修订冲突，保留看板草稿和未结算笔记。 独立审查指出只核宽度可能漏掉窗口限高，8f5ba26df 同时核实宽高。1280×900、390×568 和 320×568 见[工作台复测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eaf77a8f0.json)、[实包复测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-packaged-eaf77a8f0.json)和[检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-eaf77a8f0.json)。
+
+## 2026-12-27 · 17:11 · 提交图和存储规则的窄屏复验
+
+0cab6fd60 [触控结果](../../2026-12-22-workbench-delivery-program/source/windows-storage-appearance-0cab6fd60.json)及[Windows 旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0cab6fd60.json)逐组核对看板和未执行写入。Windows 独立桌面启动宿主，合成资料库。八组取样覆盖四主题明暗、320 至 1920 六档宽度、568 和 800 高度、字号 12/14/18、三密度和降动效。仅证明这些组合及所跑操作，同版的 U、P 与跨场景验收仍开放。

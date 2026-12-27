@@ -1,0 +1,67 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v203-storage",
+      "sha256": "9585c16735c1601eb8441c07ddc621add75003b2069b6d5c2cb157264afafe2b",
+      "file": "packages/workbench/test/storage-layout.test.tsx",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "blob": "208a1163c6abe4824c7fc04e3635a46a30b2530b",
+      "counts": {
+        "passed": 6
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c203-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/workbench/src/settings/StoragePage.tsx packages/workbench/src/settings/StorageRules.tsx tests/e2e/workflows/storage-appearance.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c203-format",
+      "sha256": "12f50d2393d3681e3ed1c6e071c490fd4321f7fac8b567a2844df41636fc7070",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/workbench/src/settings/StoragePage.tsx packages/workbench/src/settings/StorageRules.tsx tests/e2e/workflows/storage-appearance.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c203-size",
+      "sha256": "0cca24f2a7e97be631c6bdea91f8862d2e6a90393dafdfba7b84d4cdb887232e",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c203-workbench",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/workbench/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-203",
+      "sha256": "0c0ed8e69267f141e733ff5792025e77e0dc00ef3d74efc10b49eef98ab39538",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-203",
+      "sha256": "ac370cb3c902596224723f9aa6e3c64448fc2274def537a77aa3d095775f8988",
+      "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

@@ -71,3 +71,7 @@
 ## 2026-12-27 · 16:49 · 深目录保存与图谱外观首测
 
 [4051bdf42 本机构建与检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4051bdf42.json)通过，含桌面编辑器样式、Web、根 tsconfig 工程、lint、格式和行数。1897e6f70 增加八个受邀 Web 组合。[首跑失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4051bdf42.json)在首个浅色场景，预期颜色 #ffffff，生产构建的自定义属性序列化为等值 #fff。按实际色值修正后重验，不能据此确认余下场景。
+
+## 2026-12-27 · 17:11 · 提交图和存储规则的窄屏复验
+
+[实取](../../2026-12-22-workbench-delivery-program/source/windows-graph-appearance-aa1cab194.json)与[旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-aa1cab194.json)记录换父、选文件、返回与非写入检查。Windows 独立桌面启动宿主，合成资料库。八组取样覆盖四主题明暗、320 至 1920 六档宽度、568 和 800 高度、字号 12/14/18、三密度和降动效。仅证明这些组合及所跑操作，同版的 U、P 与跨场景验收仍开放。

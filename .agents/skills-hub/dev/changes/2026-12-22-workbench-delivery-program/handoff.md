@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-27 17:11 · 提交图和存储规则的窄屏复验
+
+整合线 0cab6fd60。已补[图与父版本](source/windows-graph-appearance-aa1cab194.json)和[存储及看板](source/windows-storage-appearance-0cab6fd60.json)八组触控取样。首败和复测见[Windows 台账](source/delivery-20261226.md)。[405 项分支记录](source/delivery-branches-20261226.tsv)均可从整合线到达，尚未推送。接续 A14 编辑器未用样式、SSH 随库凭据说明，再补 B 同版场景。A12、A14、E3 超标项未关闭。
+
 ## 2026-12-27 16:49 · 深目录保存与图谱外观首测
 
 整合线 `4051bdf42`。[400 项来源](source/delivery-branches-20261226.tsv)含直接第二父 373 项和经其祖先合入 27 项，尚未推主线。72e459533 [原深目录长文](source/windows-l3-typing-72e459533.json)20/20，API 与磁盘完成回读，最长心跳间隔仍为 15.64 秒。A12 其余性能预算不变。桌面与 Web 构建通过。图谱八组外观首测遇 CSS 等值缩写，继续按正式颜色复验。

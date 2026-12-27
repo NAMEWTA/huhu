@@ -1,0 +1,71 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v200-ownership",
+      "sha256": "456901bee98466c0ebbd05cc43906c5f06abeda206d68a73a4b45dca6fa04fed",
+      "file": "packages/ui/test/feature-css-ownership.test.ts",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "blob": "338fce5d487ee99cf106666ad05bc96fdf60a528",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v200-selection",
+      "sha256": "7e3fd937ae4a4ee4a0cfb48738f08993cbd72125c205227524ce78d618698fb5",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "blob": "4385c17e2b77a416133cd95ddfb9837cec48959a",
+      "counts": {
+        "passed": 12
+      }
+    },
+    {
+      "label": "v200-selection-repeat",
+      "sha256": "4036f5a9b5bf486ffd3f3f74e80549ec24b9595aa583a54e51f42d2401a26639",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "blob": "4385c17e2b77a416133cd95ddfb9837cec48959a",
+      "counts": {
+        "passed": 12
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c200-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/ui/test/feature-css-ownership.test.ts packages/ui/test/commit-graph-selection.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c200-format",
+      "sha256": "2846752ed5ac7fe6db57baf4235432549268e59c0866a328e863264a6d5ad982",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/ui/test/feature-css-ownership.test.ts packages/ui/test/commit-graph-selection.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c200-size",
+      "sha256": "feee9d1365d4353f4fab132adabc098f6b8cc70fd0c5437386c3a4295b42322e",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c200-ui",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "3958409134c52f3d4171a5078617a10a12a032fc",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/ui/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

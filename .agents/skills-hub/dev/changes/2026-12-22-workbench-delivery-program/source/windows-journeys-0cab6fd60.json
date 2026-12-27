@@ -1,0 +1,40 @@
+{
+  "commit": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+  "build": "0cab6fd604f3fa193433e0d225c58b1bb6c93870",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w203-storage",
+      "stats": {
+        "startTime": "2026-12-27T09:10:30.749Z",
+        "duration": 48441.711,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "bf80733bd4f0dec65cf198450d92ca9a4e963cfe48f1863d9647191e975ec6d6",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/storage-appearance.spec.ts",
+          "specBlob": "911568ad4b2926ad0e01d533fc28635c93a7348e",
+          "line": 261,
+          "name": "B14 B15 受邀 Web 八组外观下触控存储四区与首页卡片设置，滚动、键盘回焦和取消回读",
+          "result": "passed",
+          "ms": 37962,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/storage-layout.spec.ts",
+          "specBlob": "f111e05098fd997afaa47ff0f2b38a2fe9b68f4d",
+          "line": 49,
+          "name": "四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件",
+          "result": "passed",
+          "ms": 8496,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

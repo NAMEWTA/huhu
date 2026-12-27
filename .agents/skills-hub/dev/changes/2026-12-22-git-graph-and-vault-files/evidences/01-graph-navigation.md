@@ -87,3 +87,11 @@
 ## 2026-12-27 · 16:49 · 深目录保存与图谱外观首测
 
 [4051bdf42 本机构建与检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4051bdf42.json)通过，含桌面编辑器样式、Web、根 tsconfig 工程、lint、格式和行数。1897e6f70 增加八个受邀 Web 组合。[首跑失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4051bdf42.json)在首个浅色场景，预期颜色 #ffffff，生产构建的自定义属性序列化为等值 #fff。按实际色值修正后重验，不能据此确认余下场景。
+
+## 2026-12-27 · 17:11 · 提交图和存储规则的窄屏复验
+
+4051bdf42 的首测先遇到白色表示法差异，改用既有 hex 归一后，Notion 浅色 320×568、18px 触控档仍失败。[首行顶部 536.95、行高 63，中心超出屏幕](../../2026-12-22-workbench-delivery-program/source/windows-graph-appearance-boundary-4051bdf42.json)。5d44fbb47 经 aa1cab194 合入，窄窗的范围和检索同行，实测首行顶部回到 488.95。受邀 Web 核对[八组外观及 123 处命中](../../2026-12-22-workbench-delivery-program/source/windows-graph-appearance-aa1cab194.json)，包括长中文、换父版本、选文件、键盘返回、滚动恢复和窄窗检索清除。另有[桌面 1001 条双档缩放与 Web 两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-aa1cab194.json)。普通浏览未改变 HEAD、暂存区与草稿。
+
+[首轮门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-aa1cab194.json)中，样式归属规则仍指定 SyncPage.tsx，实际消费方为 SyncComparisonView.tsx。图选择 12 条断言虽通过，销毁后仍有虚拟滚动防抖回调访问 window，进程失败。2190af309 经 395840913 合入，更新消费方断言，等偏移量稳定再卸载。[归属 4/4、选择两轮各 12/12 与类型、格式、行数](../../2026-12-22-workbench-delivery-program/source/windows-unit-395840913.json)通过。
+
+Windows 独立桌面启动宿主，合成资料库。八组取样覆盖四主题明暗、320 至 1920 六档宽度、568 和 800 高度、字号 12/14/18、三密度和降动效。仅证明这些组合及所跑操作，同版的 U、P 与跨场景验收仍开放。
