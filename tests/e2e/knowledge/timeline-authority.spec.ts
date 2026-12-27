@@ -164,7 +164,7 @@ test("B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文�
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     await connectWebWorkbench(web, access.link);
-    const { writes, reads, saved, compare, editor } = await inspect(web);
+    const { writes, reads, saved, compare, editor, doc } = await inspect(web);
     await saved.click();
     await expect(compare).toContainText(before);
     await expect(compare).toContainText(disk);
@@ -191,6 +191,12 @@ test("B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文�
     };
     expect(await webRead("history.read", input)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await webRead("notes.read", { path: file })).toMatchObject({ ok: true, data: { text: disk } });
+    // The policy boundary remounts the workbench. Check the visible document before re-entering source mode.
+    await expect(doc.getByTestId("markdown-editor").locator(".ProseMirror:visible, .cm-content:visible")).toContainText(
+      disk,
+    );
+    await expect(web.locator("body")).not.toContainText(before);
+    await doc.getByTestId("note-toolbar").getByRole("tab", { name: "源码", exact: true }).click();
     await expect(editor).toContainText(disk);
     await expect(web.locator("body")).not.toContainText(before);
     expect(reads).toEqual([input]);

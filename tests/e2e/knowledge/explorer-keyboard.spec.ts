@@ -496,6 +496,14 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await expect(child).toHaveCount(0); // after focus handoff even the parked physical row is gone
     const middle = treeItem(page, nameAt(82));
     await reach(middle, -280);
+    // The wheel can still move the virtual window after a row first appears in the viewport.
+    // Record the baseline once the real list has settled, before the original modifier click.
+    await expect
+      .poll(() =>
+        middle.evaluate((row) => row.closest("[data-file-tree-virtualized-list]")?.hasAttribute("data-is-scrolling")),
+      )
+      .toBe(false);
+    await expect(middle).toBeInViewport({ ratio: 1 });
     // Observe the original physical gesture, not a replay or a second click. Raw
     // paths, text, coordinates and logs are never attached; the five fixtures
     // are represented only by stable labels and bounded DOM counts.
