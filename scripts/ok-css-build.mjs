@@ -188,8 +188,8 @@ css = css.replace(
 `,
 );
 // Tailwind's default scanner follows the Vite root, which differs between the
-// workbench, standalone Web and the two editor harnesses. Keep production
-// sources whole (including variant tables, renderer extensions and lazy views).
+// workbench, standalone Web and the two editor harnesses. Scan variant
+// tables, renderer extensions and lazy views regardless of the build root.
 // The runtime-closure test guards exclusions against newly reachable imports.
 const app = "../vendor/open-knowledge/app/src";
 const sources = [
@@ -208,7 +208,7 @@ const excluded = [
   app + "/components/{DocPanel,GraphPanel,GraphLegend,GraphView,LinksPanel,OutlinePanel,PanelScopeHeader}.tsx",
   app + "/components/{ActivityModeContent,ActivityPanelBurstRow,ActivityPanelFileRow,ProblemsPanel,TimelinePanel}.tsx",
   app + "/components/{OkFileTree,PropertyPanel,ReadonlyPropertyPanel}.tsx",
-  app + "/components/ui/{input-group,pane-card,toggle-group,toggle}.tsx",
+  app + "/components/ui/{input-group,pane-card,sidebar,toggle-group,toggle}.tsx",
   app + "/components/handoff/{OpenInAgentContextSubmenu,TerminalLaunchContext}.tsx",
   app + "/comments/{CommentsTab,CommentProjectPanel}.tsx",
   app + "/editor/find-replace/{FindReplaceBar,FindReplaceController}.tsx",
@@ -216,6 +216,9 @@ const excluded = [
 const scan = [
   ...sources.map((pattern) => '@source "' + pattern + '";'),
   ...excluded.map((pattern) => '@source not "' + pattern + '";'),
+  // The file tree uses useSidebar and SidebarProvider only. Keep the full
+  // provider class list without generating the upstream rail, menus and inset.
+  '@source inline("group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-desk");',
 ].join("\n");
 const start = css.indexOf("/*\n * Explicit source root for Tailwind");
 const end = css.indexOf("@custom-variant dark", start);

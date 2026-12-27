@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import tailwindcss from "@tailwindcss/vite";
 import postcss from "postcss";
+import ts from "typescript";
 import { build } from "vite";
 import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
 import { readAuthorSources } from "./check-ui-authors.mjs";
@@ -15,6 +17,7 @@ const editor = "packages/editor";
 const source = editor + "/src";
 const sheet = source + "/ok/ok-globals.css";
 const vendor = "vendor/open-knowledge/app/src/";
+const sidebar = source + "/" + vendor + "components/ui/sidebar.tsx";
 
 test("the OK utility scan retains every local module reached by the renderer, lazy editors and harness", () => {
   const { sources } = readAuthorSources(root, [
@@ -26,11 +29,36 @@ test("the OK utility scan retains every local module reached by the renderer, la
     editor + "/harness/tree.tsx",
   ]);
   const patterns = [];
-  postcss.parse(readFileSync(path.resolve(root, sheet), "utf8")).walkAtRules("source", (rule) => {
+  const globals = readFileSync(path.resolve(root, sheet), "utf8");
+  postcss.parse(globals).walkAtRules("source", (rule) => {
     const match = /^(not )?"([^"]+)"/.exec(rule.params);
     if (match) patterns.push({ exclude: !!match[1], glob: path.posix.join(path.posix.dirname(sheet), match[2]) });
   });
   const reached = [...sources.keys()].filter((file) => file.startsWith(editor + "/") && /\.[cm]?[jt]sx?$/.test(file));
+  // Only this module is scanned partially. Re-review its sole provider class
+  // list on upstream changes, including helpers used by the provider.
+  const sidebarText = sources.get(sidebar).text;
+  assert.equal(
+    createHash("sha256").update(sidebarText).digest("hex"),
+    "a16d2358bc812f4ef97dae44fd218b05a9b2c24411652f59a73bad15e5602b3f",
+  );
+  const provider = sidebarText.match(/'(group\/sidebar-wrapper [^']+)'/)[1];
+  assert.ok(globals.includes('@source inline("' + provider + '");'));
+  // Disallow namespace/default imports, re-exports and lazy access that
+  // could reach sidebar controls outside the reviewed pair of exports.
+  for (const file of reached) {
+    function visit(node) {
+      if (ts.isStringLiteralLike(node) && /\/sidebar(?:\.[cm]?[jt]sx?)?(?:[?#].*)?$/i.test(node.text)) {
+        assert.ok(ts.isImportDeclaration(node.parent), file);
+        const clause = node.parent.importClause;
+        assert.ok(!clause?.name && clause?.namedBindings && ts.isNamedImports(clause.namedBindings), file);
+        for (const item of clause.namedBindings.elements)
+          assert.ok(["SidebarProvider", "useSidebar"].includes((item.propertyName ?? item.name).text), file);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sources.get(file));
+  }
   for (const name of [
     "components/FileTree.tsx",
     "components/PageHeaderWidgets.tsx",
@@ -73,6 +101,7 @@ test("the OK utility scan retains every local module reached by the renderer, la
     );
   }
   const missing = reached.filter((file) => {
+    if (file === sidebar) return false;
     const matching = patterns.filter(({ glob }) => path.matchesGlob(file, glob));
     return !matching.some(({ exclude }) => !exclude) || matching.some(({ exclude }) => exclude);
   });
@@ -123,7 +152,10 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, 'export const variants = "' + classes + '";\n');
   }
-  write(vendor + "components/FileTree.tsx", "w-[151px] scrollbar-thin");
+  write(vendor + "components/FileTree.tsx", "w-[151px] scrollbar-thin bg-sidebar-foreground/10");
+  const sidebarFixture = path.join(temp.path, path.posix.relative(editor, sidebar));
+  mkdirSync(path.dirname(sidebarFixture), { recursive: true });
+  copyFileSync(path.join(root, sidebar), sidebarFixture);
   write(vendor + "editor/components/CodePreviewEditModal.tsx", "w-[152px] hover:w-[153px]");
   write(vendor + "comments/ThreadCard.tsx", "w-[154px]");
   write("host/explorer.tsx", "w-[155px]");
@@ -160,6 +192,10 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
   for (const width of [151, 152, 153, 154, 155, 156, 157])
     assert.ok(generated.includes(width + "px"), "missing control variant " + width);
   assert.ok(generated.includes(".scrollbar-thin"));
+  assert.ok(generated.includes(".min-h-svh"));
+  assert.ok(generated.includes("var(--desk)"));
+  assert.ok(generated.includes("var(--sidebar-foreground)"));
+  assert.doesNotMatch(generated, /collapsible|--sidebar-width-icon|--sidebar-ring/);
   assert.ok(generated.includes(":where(.ok-root, .ok-root *)"));
   assert.ok(css.includes(".ProseMirror"));
   // @visimer/dom adds mw-canvas only at runtime. Keep its theme, PDF and text selection.

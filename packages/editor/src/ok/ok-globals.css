@@ -30,10 +30,11 @@
 @source not "../vendor/open-knowledge/app/src/components/{DocPanel,GraphPanel,GraphLegend,GraphView,LinksPanel,OutlinePanel,PanelScopeHeader}.tsx";
 @source not "../vendor/open-knowledge/app/src/components/{ActivityModeContent,ActivityPanelBurstRow,ActivityPanelFileRow,ProblemsPanel,TimelinePanel}.tsx";
 @source not "../vendor/open-knowledge/app/src/components/{OkFileTree,PropertyPanel,ReadonlyPropertyPanel}.tsx";
-@source not "../vendor/open-knowledge/app/src/components/ui/{input-group,pane-card,toggle-group,toggle}.tsx";
+@source not "../vendor/open-knowledge/app/src/components/ui/{input-group,pane-card,sidebar,toggle-group,toggle}.tsx";
 @source not "../vendor/open-knowledge/app/src/components/handoff/{OpenInAgentContextSubmenu,TerminalLaunchContext}.tsx";
 @source not "../vendor/open-knowledge/app/src/comments/{CommentsTab,CommentProjectPanel}.tsx";
 @source not "../vendor/open-knowledge/app/src/editor/find-replace/{FindReplaceBar,FindReplaceController}.tsx";
+@source inline("group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-desk");
 
 @custom-variant dark (&:is([data-mode="dark"] *, .dark *));
 
