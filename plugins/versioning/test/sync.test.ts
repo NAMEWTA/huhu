@@ -169,6 +169,45 @@ test("B07 已跟踪和远端引入的显示偏好不能自动从索引移除、�
   expect(git(b.root, "for-each-ref", "refs/heads/")).toBe("");
 });
 
+test("B07 拉取拒绝以同名目录占据显示偏好文件，保留本地索引和偏好写入能力", async () => {
+  const { a, b, remote } = await twoVaults();
+  const file = ".huhu/notes/ui-preferences.json";
+  const child = file + "/nested/unwanted.md";
+  put(a.root, child, "foreign");
+  git(a.root, "add", "-f", "--", child);
+  git(a.root, "commit", "-qm", "external directory");
+  git(a.root, "push", "-q", remote, "HEAD:main");
+  const index = git(b.root, "ls-files", "--stage", "-z");
+  await expect(b.sync.run("pull")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(git(b.root, "ls-files", "--stage", "-z")).toBe(index);
+  expect(git(b.root, "for-each-ref", "refs/heads/")).toBe("");
+  expect(existsSync(path.join(b.root, file))).toBe(false);
+  const preferences = new NotesDisplayPreferences(new VaultFiles(b.root), file);
+  const saved = await preferences.replace("/private/", "missing", () => {});
+  expect(preferences.get()).toEqual(saved);
+});
+
+test("B07 默认同步跳过显示偏好同名目录，保留相近目录和 SSH 凭据", async () => {
+  const { a, b } = await twoVaults();
+  const reserved = ".huhu/notes/UI-Preferences.json";
+  const child = reserved + "/nested/unwanted.md";
+  const sibling = ".huhu/notes/ui-preferences.json.notes/nested/keep.md";
+  const shared = sshFiles(await sshCredentials());
+  put(a.root, child, "local");
+  put(a.root, sibling, "keep");
+  for (const [file, bytes] of shared) put(a.root, file, bytes.toString("utf8"));
+  const preview = await a.sync.preview();
+  expect(preview.push).not.toContain(child);
+  expect(preview.skipped.map((entry) => entry.path)).not.toContain(child);
+  expect(preview.push).toContain(sibling);
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  expect(readFileSync(path.join(a.root, child), "utf8")).toBe("local");
+  expect(existsSync(path.join(b.root, reserved))).toBe(false);
+  expect(readFileSync(path.join(b.root, sibling), "utf8")).toBe("keep");
+  for (const [file, bytes] of shared) expect(readFileSync(path.join(b.root, file))).toEqual(bytes);
+});
+
 test("B04 保存后台历史不改变同步边界，主机信任记录不会跟随密码推送", async () => {
   const { a, remote } = await twoVaults();
   put(a.root, "Notes/draft.md", "saved");

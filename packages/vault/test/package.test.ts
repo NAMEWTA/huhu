@@ -290,6 +290,19 @@ describe("数据包", () => {
     expect(existsSync(path.join(target, source))).toBe(false);
     expect(readFileSync(path.join(target, sibling), "utf8")).toBe("keep");
   });
+  test("B07 外来包不能用同名目录占据显示偏好文件，保留相近目录的普通文件", () => {
+    const reserved = ".huhu/notes/UI-Preferences.json";
+    const sibling = ".huhu/notes/ui-preferences.json.notes/nested/keep.md";
+    const target = path.join(tmp(), "restored");
+    const zip = evilZip({
+      ".huhu/vault.json": VJ,
+      [reserved + "/nested/unwanted.md"]: "foreign",
+      [sibling]: "keep",
+    });
+    importPackage(zip, target);
+    expect(existsSync(path.join(target, reserved))).toBe(false);
+    expect(readFileSync(path.join(target, sibling), "utf8")).toBe("keep");
+  });
   test("SSH 凭证随库，主机指纹不进入包也不从包恢复", async () => {
     const root = makeVault();
     const trust = ".huhu/ssh/known_hosts";
