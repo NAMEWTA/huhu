@@ -1,5 +1,14 @@
 import { chromium, expect, test, type Browser, type CDPSession, type Locator, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { openApp, openOwnedApp, stubSystemTrash } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
@@ -149,12 +158,37 @@ test("A06/A10：三种入口显示同一限制，右键保留多选，空白菜�
     await newFolder.focus();
     await newFolder.dispatchEvent("keydown", { key: "Enter", code: "Enter", isComposing: true });
     await expect(menu).toBeVisible();
+    const directories = () =>
+      readdirSync(vault, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+    const before = directories();
     await newFolder.click();
     const rename = page.getByTestId("notes-resource-tree").locator("input:visible");
     await expect(rename).toBeFocused({ timeout: 15_000 });
+    expect(directories()).toEqual(before);
+    await rename.fill("取消目录");
+    await rename.press("Escape");
+    await expect(rename).toHaveCount(0);
+    expect(directories()).toEqual(before);
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    await newFolder.click();
+    await expect(rename).toBeFocused({ timeout: 15_000 });
+    await rename.fill("输入中");
+    await rename.dispatchEvent("keydown", {
+      key: "Enter",
+      code: "Enter",
+      isComposing: true,
+      bubbles: true,
+      composed: true,
+    });
+    await expect(rename).toBeFocused();
+    expect(directories()).toEqual(before);
     await rename.fill("根目录新建");
     await rename.press("Enter");
     await expect.poll(() => existsSync(path.join(vault, "根目录新建")), { timeout: 15_000 }).toBe(true);
+    expect(directories()).toEqual([...before, "根目录新建"].sort());
     for (const name of ["甲.md", "乙.md"]) expect(readFileSync(path.join(vault, name), "utf8")).toBe("保留原字节");
   } finally {
     await close();
