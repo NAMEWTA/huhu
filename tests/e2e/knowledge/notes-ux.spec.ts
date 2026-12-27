@@ -23,11 +23,10 @@ test("文件树隐藏系统目录并保留用户项目", async () => {
     await engineReady(page);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeSettled(page);
-    for (const name of ["Tasks", "Archives", "Wiki"]) await expect(treeFolder(page, name)).toBeVisible();
+    for (const name of ["Tasks", "Archives", "Wiki", ".agents"]) await expect(treeFolder(page, name)).toBeVisible();
     await treeFolder(page, "普通").click();
     await expect(treeItem(page, "普通/.笔记.md")).toBeVisible();
-    for (const name of [".custom", ".huhu", ".agents", ".internal"])
-      await expect(treeFolder(page, name)).toHaveCount(0);
+    for (const name of [".custom", ".huhu", ".internal"]) await expect(treeFolder(page, name)).toHaveCount(0);
   } finally {
     await close();
   }
