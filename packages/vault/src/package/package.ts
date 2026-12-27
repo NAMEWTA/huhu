@@ -66,13 +66,17 @@ export type PreparePackageStaging = (
   files: VaultFiles,
   vaultId: string,
 ) => z.infer<typeof PackageKnowledgeRestore> | undefined;
-const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json"]);
+const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json", "agent-cli", "writer.pid", "writer.lock"]);
 const HOMECLI_LOCAL_STATE = new Set([
   "sessions",
   "launch-requests",
   "dispatches",
   "dispatch-input-intents",
   "dispatch-stop-intents",
+  "codex-dispatch",
+  "claude-dispatch",
+  "pi-dispatch",
+  "agy-dispatch",
 ]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
@@ -80,16 +84,9 @@ function localState(relative: string): boolean {
   if (isVaultLocalPath(relative)) return true;
   const [root, directory, detail] = relative.toLowerCase().split("/");
   if (root !== HUHU_DIR) return false;
-  if (
-    directory === "writer.pid" ||
-    directory === "writer.lock" ||
-    /^writer\.(?:pid|lock)\.[a-f0-9-]+\.tmp$/.test(directory ?? "")
-  )
-    return true;
-  // Skip the retired namespace without opening files that can contain machine paths or credentials.
-  if (directory === "agent-cli") return true;
   return (
     EXCLUDED_HUHU.has(directory ?? "") ||
+    /^writer\.(?:pid|lock)\.[a-f0-9-]+\.tmp$/.test(directory ?? "") ||
     (directory === "history" && detail !== undefined && detail !== "managed-versions") ||
     (directory === "homecli" && HOMECLI_LOCAL_STATE.has(detail ?? "")) ||
     (directory === "automations" && isAutomationDatabasePath(relative))
