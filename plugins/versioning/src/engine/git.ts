@@ -11,6 +11,8 @@ export interface RunOpts {
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
   privateNetwork?: boolean;
+  /** Runs synchronously after earlier commands settle, immediately before starting Git. */
+  beforeStart?: (() => void) | undefined;
   /** 这些非零退出码视为正常结果（如 merge-tree 有冲突时退出 1）。 */ okCodes?: number[];
 }
 
@@ -197,6 +199,7 @@ export class GitRunner {
           ),
         );
       };
+      opts.beforeStart?.();
       const p = privatePosixGroup
         ? spawnGitGroup(file, argv, env, complete)
         : execFile(

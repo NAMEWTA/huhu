@@ -48,7 +48,10 @@ test("纯推送在取得凭据时失权，交给 Git 前拒绝，不误报为已
     args,
     opts,
   ) {
-    if (args.includes("push")) sends++;
+    if (args.includes("push")) {
+      opts?.beforeStart?.();
+      sends++;
+    }
     if (args.includes("push") || args.includes("--refs")) return { code: 0, stdout: "", stderr: "" };
     return run.call(this, args, opts);
   });
@@ -105,7 +108,10 @@ test.each(["未发送", "结果未知"])(
     ) {
       if (args.includes("push")) {
         sends++;
-        if (outcome === "结果未知") throw new Error("transport interrupted after admission");
+        if (outcome === "结果未知") {
+          opts?.beforeStart?.();
+          throw new Error("transport interrupted after admission");
+        }
       }
       return run.call(this, args, opts);
     });

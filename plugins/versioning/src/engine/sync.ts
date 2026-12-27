@@ -752,32 +752,32 @@ export class VaultSync {
         const fetchUrl = (await this.git.run(["remote", "get-url", "origin"])).stdout;
         const pushUrl = (await this.git.run(["remote", "get-url", "--push", "--all", "origin"])).stdout;
         await this.content.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal, policy);
-        policy?.assertCurrent();
-        check?.();
-        if (review || resolved) {
-          const id = randomUUID();
-          const beforeSend = async () => {
-            const latest = await this.pushHeadOwner.readPushHeadRemote({ config: c, auth }, id, signal);
-            if (latest !== upstream || (await this.head()) !== source) throw errors.versionConflict("Git 同步");
-            if (review) await this.candidates.assertSend(review, signal);
-            else await resolved!.assert();
-          };
-          await this.transport.network(
-            c,
-            auth,
-            signal,
-            source,
-            Boolean(expected),
-            { id, operation: "send" },
-            beforeSend,
-            this.git,
-            undefined,
-            () => {
-              policy?.assertCurrent();
-              check?.();
-            },
-          );
-        } else await this.transport.network(c, auth, signal, source, Boolean(expected));
+        const authorize = () => {
+          policy?.assertCurrent();
+          check?.();
+          if (signal.aborted) throw gitCancelled();
+        };
+        authorize();
+        const id = review || resolved ? randomUUID() : undefined;
+        await this.transport.network(
+          c,
+          auth,
+          signal,
+          source,
+          Boolean(expected),
+          id ? { id, operation: "send" } : undefined,
+          id
+            ? async () => {
+                const latest = await this.pushHeadOwner.readPushHeadRemote({ config: c, auth }, id, signal);
+                if (latest !== upstream || (await this.head()) !== source) throw errors.versionConflict("Git 同步");
+                if (review) await this.candidates.assertSend(review, signal);
+                else await resolved!.assert();
+              }
+            : undefined,
+          this.git,
+          undefined,
+          authorize,
+        );
         pushed = true;
       }
       this._status = { name: "idle", detail: "" };

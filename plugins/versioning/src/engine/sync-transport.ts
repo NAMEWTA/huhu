@@ -61,8 +61,12 @@ export class SyncTransport {
     if (process.platform === "win32") {
       const askpass = await openAskpass(target, login);
       try {
-        finalAuthorize?.();
-        return await runner.run([...askpass.args, ...args], { env: askpass.env, signal, privateNetwork: true });
+        return await runner.run([...askpass.args, ...args], {
+          env: askpass.env,
+          signal,
+          privateNetwork: true,
+          beforeStart: finalAuthorize,
+        });
       } finally {
         askpass.close();
       }
@@ -72,8 +76,8 @@ export class SyncTransport {
       const script = path.join(dir, "askpass.sh");
       writeFileSync(script, POSIX_ASKPASS, { mode: 0o700 });
       const command = askpassCommand(target, script);
-      finalAuthorize?.();
       return await runner.run([...command.args, ...args], {
+        beforeStart: finalAuthorize,
         env: {
           ...command.env,
           HUHU_GIT_USER: login.username,
@@ -183,10 +187,11 @@ export class SyncTransport {
       }
     }
     if (!auth) {
+      const command = args(headRemote ?? (tool ? toolRemote(config.remote) : "origin"));
+      if (beforeSend) await beforeSend();
       if (headRemote) {
-        await beforeSend?.();
-        finalAuthorize?.();
-        return runner.run(args(headRemote), {
+        return runner.run(command, {
+          beforeStart: finalAuthorize,
           signal,
           privateNetwork: true,
           ...(invocation
@@ -195,13 +200,14 @@ export class SyncTransport {
         });
       }
       if (tool) {
-        return runner.run(args(toolRemote(config.remote)), {
+        return runner.run(command, {
+          beforeStart: finalAuthorize,
           env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: "ssh" },
           signal,
           privateNetwork: true,
         });
       }
-      return runner.run(args("origin"), { signal });
+      return runner.run(command, { signal, beforeStart: finalAuthorize });
     }
     const { scope, summary } = auth;
     const target = scope.target;
@@ -240,8 +246,8 @@ export class SyncTransport {
         );
       } else {
         await beforeSend?.();
-        finalAuthorize?.();
         return await runner.run(networkArgs, {
+          beforeStart: finalAuthorize,
           env: { ...scrubEnvironment(), GIT_ASKPASS: "", GIT_ALLOW_PROTOCOL: new URL(target).protocol.slice(0, -1) },
           signal,
           privateNetwork: true,
