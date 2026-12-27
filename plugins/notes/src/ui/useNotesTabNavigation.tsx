@@ -265,7 +265,7 @@ export function useNotesTabNavigation({
   ) => {
     setKnowledgeView("files");
     if (!folder) return openLinked(path);
-    const folderNote = (currentNotes ?? []).find((x) => x.path.toLowerCase() === `${path.toLowerCase()}/index.md`);
+    const folderNote = currentNotes?.find((x) => x.path === `${path}/index.md`);
     if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
     if (archiveFolderRoute(path)) return openArchiveFolder(path);
     setSection("all");
