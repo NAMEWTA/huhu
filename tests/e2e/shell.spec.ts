@@ -1457,14 +1457,14 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
   try {
     let page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await expect(page.getByRole("button", { name: "知识库" }).first()).toBeVisible();
-    await page.getByRole("button", { name: "插件中心" }).first().click();
+    await expect(railButton(page, "知识库")).toBeVisible();
+    await railButton(page, "插件中心").click();
     await page.locator('[data-plugin="notes"]').click();
     const notesPane = page.getByTestId("plugin-center").locator('[data-pane="plugin:notes"][data-layer="active"]');
     await expect(notesPane.getByTestId("plugin-capabilities")).toContainText("notes.create");
     await expect(notesPane.getByTestId("plugin-open")).toBeVisible();
     await page.getByRole("switch", { name: "在此资料库启用" }).click();
-    await expect(page.getByRole("button", { name: "知识库", exact: true })).toHaveCount(0, { timeout: 5000 });
+    await expect(railButton(page, "知识库")).toHaveCount(0, { timeout: 5000 });
     await expect
       .poll(() => JSON.parse(readFileSync(path.join(vault, ".huhu/plugins.json"), "utf8")).overrides?.notes?.enabled)
       .toBe(false);
@@ -1472,12 +1472,12 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
     app = await launch(vault);
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await expect(page.getByRole("button", { name: "插件中心" }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "知识库", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "插件中心" }).first().click();
+    await expect(railButton(page, "插件中心")).toBeVisible();
+    await expect(railButton(page, "知识库")).toHaveCount(0);
+    await railButton(page, "插件中心").click();
     await page.locator('[data-plugin="notes"]').click();
     await page.getByRole("switch", { name: "在此资料库启用" }).click();
-    await expect(page.getByRole("button", { name: "知识库", exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(railButton(page, "知识库")).toBeVisible({ timeout: 5000 });
   } finally {
     await app.close().catch(() => undefined);
     rmTree(vault);

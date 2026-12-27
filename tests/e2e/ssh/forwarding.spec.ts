@@ -358,7 +358,12 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     await ruleAction(local, "断线恢复计划…");
     const plan = page.getByTestId("rule-detail");
     await expect(plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true })).toBeVisible();
-    await expect(plan).toContainText("目标：测试 Local");
+    await expect(
+      plan
+        .locator("dt")
+        .filter({ hasText: /^执行目标$/u })
+        .locator("+ dd"),
+    ).toHaveText("测试 Local");
     await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     await plan.getByLabel("重连间隔").fill("90");
     await plan.getByRole("button", { name: "保存调整", exact: true }).click();

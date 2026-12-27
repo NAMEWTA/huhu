@@ -101,9 +101,13 @@ test("插件停用：模块入口消失，页面不报错", async () => {
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "插件中心" }).first().click();
+    const ledgerEntry = page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "账本", exact: true });
+    await expect(ledgerEntry).toBeVisible();
     await page.locator('[data-plugin="ledger"]').click();
     await page.getByRole("switch", { name: "在此资料库启用", exact: true }).click();
-    await expect(page.getByRole("button", { name: "账本", exact: true })).toHaveCount(0, { timeout: 5000 });
+    await expect(ledgerEntry).toHaveCount(0, { timeout: 5000 });
     const ledgerPane = page.getByTestId("plugin-center").locator('[data-pane="plugin:ledger"][data-layer="active"]');
     await expect(ledgerPane.getByTestId("plugin-detail")).toContainText("已停用");
   } finally {

@@ -17,6 +17,7 @@ import {
   confirmCandidate,
   disposeCandidate,
 } from "../helpers/candidate-package.js";
+import { openWorkspaceTool } from "../helpers/homecli-tools.js";
 import { desktopCall } from "../ssh/workbench.js";
 import type { Space } from "../../../plugins/homecli/src/shared/space.js";
 import type { MachineStatus } from "../../../plugins/homecli/src/shared/machines.js";
@@ -330,11 +331,8 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await expect(actions).toBeVisible();
       await expect(actions.getByRole("menuitem", { name: "新建 Git 工作树…" })).toHaveCount(0);
       await page.keyboard.press("Escape");
-      if (name === "box") {
-        const toggle = workbench.getByRole("button", { name: "工作区工具", exact: true });
-        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-        await workbench.getByRole("tab", { name: "历史", exact: true }).click();
-      }
+      await expect(workbench.locator(".homecli-space-heading")).toHaveAttribute("data-machine", name);
+      await openWorkspaceTool(page, "历史");
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
       await expect(history.getByRole("tablist", { name: "历史提供方" })).toHaveCount(0);
       await history.getByRole("button", { name: "筛选历史" }).click();
@@ -355,7 +353,11 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
     await expect(resume).toBeDisabled();
     await confirmation.getByRole("button", { name: "确认已核对目标机，原会话未运行" }).click();
     await resume.click();
-    await expect(workbench.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel")).toContainText(/lab\/t/);
+    const canvas = workbench.getByRole("region", { name: "目标终端画布" });
+    await expect(canvas.getByRole("tabpanel").getByTestId("workspace-pane")).toHaveAttribute(
+      "data-terminal-address",
+      /^lab\/t\d+$/u,
+    );
     expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params).toMatchObject({
       on: "host-lab",
       cwd: "/srv/app",
@@ -501,7 +503,12 @@ test("自动化中心切换 HC 观察草稿的机器，并恢复、暂停和删�
     });
     const row = plans.locator(`[data-plan-id="${planId}"]`);
     const detail = page.getByTestId("rule-detail");
-    await expect(detail).toContainText("目标：lab");
+    await expect(
+      detail
+        .locator("dt")
+        .filter({ hasText: /^执行目标$/u })
+        .locator("+ dd"),
+    ).toHaveText("lab");
     for (const [operation, state] of [
       ["恢复", "scheduled"],
       ["暂停", "paused"],
@@ -1019,7 +1026,7 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     await boxMenu.click();
     await menu.getByRole("menuitem", { name: "从侧栏隐藏" }).click();
     await expect(boxRow.getByTestId("homecli-space-item")).toHaveCount(0);
-    await boxRow.getByText("已隐藏 1", { exact: true }).click();
+    await boxRow.getByRole("button", { name: /^已隐藏\s*1$/u, expanded: false }).click();
     const restore = boxRow.getByRole("button", { name: "重新显示 同名项目" });
     await expect(restore.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(box.colorSlot));
     await restore.click();
@@ -1193,6 +1200,9 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     await narrowRow.press("Shift+F10");
     await expect(menu.getByRole("menuitem", { name: "删除 Space 配置…" })).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(drawer).toBeVisible();
+    await expect(narrowRow).toBeFocused();
     await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
     await narrowRemotes.getByRole("button", { name: "同名 的 Space 操作" }).click();
     await menu.getByRole("menuitem", { name: "管理机器 box" }).click();
@@ -1276,7 +1286,9 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     const start = module.getByRole("button", { name: "在此工作树启动", exact: true });
     await expect(start).toHaveCount(1);
     await expect(start).toBeEnabled();
-    await expect(module.locator(".homecli-workspace-empty")).toHaveCount(0);
+    const canvas = module.getByRole("region", { name: "目标终端画布" });
+    await expect(canvas.getByText("这个工作树还没有活跃会话", { exact: true })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "启动会话", exact: true })).toHaveCount(0);
     expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toBe(listBefore);
     expect(core.terminals.size).toBe(initialRuns);
     const saved = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
@@ -1519,6 +1531,7 @@ test("hc03 A2 主树 Shell 与关联检出 Agent 在原 Space 分别落位", asy
     await expect(form.locator("code")).toHaveText("/srv/review");
     await form.getByRole("radio", { name: "Codex", exact: true }).check();
     await form.getByLabel("会话名称（可选）").fill("审查进程");
+    await form.getByRole("button", { name: "追加参数", exact: true, expanded: false }).click();
     await form.getByLabel("追加参数（可选）").fill("--fixture\nliteral words");
     await form.getByRole("button", { name: "启动会话", exact: true }).click();
     await expect(module.getByTestId("workspace-pane").filter({ hasText: "审查进程" })).toBeVisible();
