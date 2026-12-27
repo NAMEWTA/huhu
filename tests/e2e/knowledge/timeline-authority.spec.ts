@@ -2,6 +2,8 @@ import { chromium, expect, test, type Browser, type Page } from "@playwright/tes
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { WebBootstrap } from "../../../packages/contracts/src/public-host.js";
+import { initGraphRepository, runGraphGit } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
@@ -39,10 +41,15 @@ async function prepare(page: Page) {
 async function inspect(page: Page) {
   const writes: string[] = [];
   const reads: unknown[] = [];
+  const projectReads: unknown[] = [];
   page.on("request", (request) => {
     if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
     const { capability, input } = request.postDataJSON() as { capability: string; input: unknown };
     if (capability === "history.read") reads.push(input);
+    if (capability === "git.history") {
+      const { request } = input as { request?: { kind?: string } };
+      if (request?.kind === "document-file") projectReads.push(request);
+    }
     if (["notes.save", "history.restore", "history.checkpoint"].includes(capability)) writes.push(capability);
   });
   await page.getByRole("button", { name: "知识库", exact: true }).first().click();
@@ -58,7 +65,33 @@ async function inspect(page: Page) {
   await inspector.getByRole("button", { name: "版本历史", exact: true }).click();
   const saved = inspector.getByRole("button", { name: /^原位比较保存版本 撤权检查点 / });
   const compare = page.getByTestId("note-timeline-comparison");
-  return { writes, reads, doc, editor, inspector, saved, compare };
+  return { writes, reads, projectReads, doc, editor, inspector, saved, compare };
+}
+
+async function grantTimeline(page: Page, subject: string, scope: { scopeId: string }, purposes: string[]) {
+  const { revision } = await call<{ revision: string }>(page, "knowledge.policy.read", {});
+  await call(page, "knowledge.policy.update", {
+    expectedRevision: revision,
+    grants: [{ subject, scope, purposes }],
+  });
+  const resources = { "knowledge.scopes": [scope.scopeId] };
+  const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+    resources,
+  });
+  await call(page, "gateway.policy.update", {
+    resources,
+    expectedRevision: preview.revision,
+    catalogRevision: preview.catalogRevision,
+  });
+}
+
+async function invitedRead(web: Page, origin: string, capability: string, input: object) {
+  const response = await web.request.post(origin + "/api/v1/call", {
+    headers: { origin },
+    data: { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+  });
+  expect(response.ok()).toBe(true);
+  return response.json();
 }
 
 test("B05 桌面比较中停用版本插件保留新输入，重新选择后切换文档不接收迟到正文", async () => {
@@ -147,20 +180,7 @@ test("B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文�
     const input = await prepare(page);
     const scope = { scopeId: "scope-timeline" };
     const access = await createWebAccess(page, await startLocalHost(page), "原位比较");
-    const { revision } = await call<{ revision: string }>(page, "knowledge.policy.read", {});
-    await call(page, "knowledge.policy.update", {
-      expectedRevision: revision,
-      grants: [{ subject: access.id, scope, purposes: ["recall", "evidence"] }],
-    });
-    const resources = { "knowledge.scopes": [scope.scopeId] };
-    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
-      resources,
-    });
-    await call(page, "gateway.policy.update", {
-      resources,
-      expectedRevision: preview.revision,
-      catalogRevision: preview.catalogRevision,
-    });
+    await grantTimeline(page, access.id, scope, ["recall", "evidence"]);
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     await connectWebWorkbench(web, access.link);
@@ -181,14 +201,7 @@ test("B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文�
       "timeline-origin",
     );
     await expect(compare).toHaveCount(0);
-    const webRead = async (capability: string, body: object) => {
-      const response = await web.request.post(access.origin + "/api/v1/call", {
-        headers: { origin: access.origin },
-        data: { capability, input: body, requestId: randomUUID(), idempotencyKey: randomUUID() },
-      });
-      expect(response.ok()).toBe(true);
-      return response.json();
-    };
+    const webRead = (capability: string, body: object) => invitedRead(web, access.origin, capability, body);
     expect(await webRead("history.read", input)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await webRead("notes.read", { path: file })).toMatchObject({ ok: true, data: { text: disk } });
     // The policy boundary remounts the workbench. Check the visible document before re-entering source mode.
@@ -202,6 +215,199 @@ test("B05 邀请 Web 在原位比较中撤回证据权限，清除历史正文�
     expect(reads).toEqual([input]);
     expect(writes).toEqual([]);
     expect(readFileSync(path.join(vault, file), "utf8")).toBe(disk);
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
+
+// Hold the actual decoded reply so cancelling the old fetch cannot turn this into a network error.
+async function holdProjectFile(web: Page, id: string, old: string, subject: string) {
+  return web.evaluateHandle(
+    ({ id, old, subject, before }) => {
+      const decode = Response.prototype.json;
+      const gate = Promise.withResolvers<void>();
+      let received: number | undefined;
+      let delivered = false;
+      let flashed = false;
+      const stale = [old, subject, id.slice(0, 8), before];
+      const containsOld = (value: string | null) => stale.some((token) => value?.includes(token));
+      const check = () => {
+        if (containsOld(document.body.textContent)) flashed = true;
+        for (const node of document.querySelectorAll("[title], [aria-label]")) {
+          if (containsOld(node.getAttribute("title")) || containsOld(node.getAttribute("aria-label"))) flashed = true;
+        }
+      };
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (containsOld(record.oldValue)) flashed = true;
+          for (const node of record.addedNodes) if (containsOld(node.textContent)) flashed = true;
+        }
+        check();
+      });
+      Response.prototype.json = async function (this: Response) {
+        const result = await decode.call(this);
+        const data = result?.data;
+        if (
+          this.url.endsWith("/api/v1/call") &&
+          result?.ok &&
+          data?.kind === "document-file" &&
+          data.id === id &&
+          data.content?.kind === "text" &&
+          data.content.text === before
+        ) {
+          received = performance.now();
+          await gate.promise;
+          delivered = true;
+        }
+        return result;
+      };
+      return {
+        ready: () => received !== undefined && performance.now() - received >= 500,
+        monitor() {
+          check();
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            characterDataOldValue: true,
+            attributeOldValue: true,
+            attributeFilter: ["title", "aria-label"],
+          });
+        },
+        async finish() {
+          Response.prototype.json = decode;
+          gate.resolve();
+          await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+          check();
+          observer.disconnect();
+          return { delivered, flashed };
+        },
+      };
+    },
+    { id, old, subject, before },
+  );
+}
+
+test("B05 受邀 Web 项目提交读取在途撤权，同页换主体不回闪旧路径与正文", async () => {
+  test.setTimeout(120_000);
+  const old = "改名前的项目稿.md";
+  const subject = "仅首位受邀者可见的提交";
+  let id = "";
+  const { page, vault, close } = await openOwnedApp(
+    {},
+    withPluginChoices({ notes: true, versioning: true }, (root) => {
+      const git = initGraphRepository(root);
+      git("config", "core.autocrlf", "false");
+      writeFileSync(path.join(root, old), before);
+      git("add", "--", old);
+      git("commit", "-qm", subject);
+      id = git("rev-parse", "HEAD");
+      git("mv", "--", old, file);
+      git("commit", "-qm", "项目稿改名");
+      writeFileSync(path.join(root, file), disk);
+      git("add", "--", file);
+      git("commit", "-qm", "当前项目稿");
+    }),
+  );
+  let browser: Browser | undefined;
+  try {
+    await engineReady(page);
+    const listener = await startLocalHost(page);
+    const owner = await createWebAccess(page, listener, "比较项目稿");
+    const snapshot = () => ({
+      head: runGraphGit(vault, ["rev-parse", "HEAD"]),
+      refs: runGraphGit(vault, ["show-ref"]),
+      index: readFileSync(path.join(vault, ".git", "index")),
+      original: existsSync(path.join(vault, old)),
+      text: readFileSync(path.join(vault, file), "utf8"),
+    });
+    const initial = snapshot();
+    expect(initial).toMatchObject({ original: false, text: disk });
+    const list = { kind: "document-commits", path: file, limit: 25 };
+    const selection = { ...list, kind: "document-file", id, head: initial.head };
+    browser = await chromium.launch({ headless: true });
+    const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
+    await connectWebWorkbench(web, owner.link);
+    const identity = async () => {
+      const response = await web.request.get(owner.origin + "/api/v1/bootstrap");
+      expect(response.status()).toBe(200);
+      return (await response.json()) as WebBootstrap;
+    };
+    const first = await identity();
+    const { writes, inspector, compare, editor, projectReads: reads } = await inspect(web);
+    const project = inspector.getByTestId("note-project-timeline");
+    const choice = project.getByRole("button", {
+      name: "原位比较项目提交 " + id.slice(0, 8) + " " + subject,
+      exact: true,
+    });
+    await expect(choice).toContainText("历史路径：" + old);
+    await choice.click();
+    await expect(compare).toContainText(before);
+    await expect(compare).toContainText(disk);
+    await compare.getByRole("button", { name: "返回文稿", exact: true }).click();
+    await expect(compare).toHaveCount(0);
+    await expect(editor).toContainText(disk);
+    expect(reads).toEqual([selection]);
+
+    const pending = await holdProjectFile(web, id, old, subject);
+    let observed;
+    try {
+      await choice.click();
+      await expect(compare).toContainText("正在读取所选版本");
+      await expect.poll(() => pending.evaluate((probe) => probe.ready()), { timeout: 12_000 }).toBe(true);
+      expect(await call(page, "access.keys.revoke", { id: owner.id })).toEqual({ revoked: true });
+      await expect(web.getByRole("alert").filter({ hasText: "浏览器会话已失效" })).toBeVisible({ timeout: 12_000 });
+      await expect(compare).toHaveCount(0);
+      await expect(project).toHaveCount(0);
+      expect((await web.request.get(owner.origin + "/api/v1/bootstrap")).status()).toBe(401);
+      await pending.evaluate((probe) => probe.monitor());
+
+      const second = await createWebAccess(page, listener, "只读当前项目稿");
+      const scope = { scopeId: "scope-projectnote" };
+      await call(
+        page,
+        "knowledge.sources.configure",
+        {
+          registration: { kind: "vault", path: file },
+          expectedRevision: "r0",
+          scope,
+          permissions: { recall: true, evidence: true },
+        },
+        "timeline-project-scope",
+      );
+      await grantTimeline(page, second.id, scope, ["recall"]);
+      const key = web.getByLabel("网页访问密钥", { exact: true });
+      const token = new URLSearchParams(new URL(second.link).hash.slice(1)).get("key");
+      if (!token) throw new Error("缺少测试邀请");
+      await key.fill(token);
+      await key.press("Enter");
+      await engineReady(web);
+      const current = await identity();
+      expect(first.vaultInstance === current.vaultInstance && first.generation === current.generation).toBe(true);
+      expect(first.draftScopeId !== current.draftScopeId).toBe(true);
+      await inspect(web);
+      await expect(project).toContainText("无法读取当前文件的项目历史");
+      await expect(choice).toHaveCount(0);
+      for (const request of [list, selection]) {
+        const denied = await invitedRead(web, owner.origin, "git.history", { request });
+        expect(denied).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+        for (const hidden of [old, subject, before]) expect(JSON.stringify(denied)).not.toContain(hidden);
+      }
+    } finally {
+      observed = await pending.evaluate((probe) => probe.finish());
+      await pending.dispose();
+    }
+    expect(observed).toEqual({ delivered: true, flashed: false });
+    await expect(compare).toHaveCount(0);
+    await expect(project).toContainText("无法读取当前文件的项目历史");
+    await expect(editor).toHaveText(disk);
+    expect(await invitedRead(web, owner.origin, "notes.read", { path: file })).toMatchObject({
+      ok: true,
+      data: { text: disk },
+    });
+    expect(reads).toEqual([selection, selection]);
+    expect(writes).toEqual([]);
+    expect(snapshot()).toEqual(initial);
   } finally {
     await browser?.close();
     await close();
