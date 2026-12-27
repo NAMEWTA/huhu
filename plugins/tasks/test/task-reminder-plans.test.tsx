@@ -952,6 +952,120 @@ test("B12 切换资料库后旧请求成功，不回读或清空同名任务的�
   expect(otherCall).not.toHaveBeenCalled();
 });
 
+test.each(["创建", "改期"])("B13 周期提醒%s未决，跨实例重开后先确认新时区，再用同一意图核对", async (operation) => {
+  const original = planFor("calendar", "2026-12-17T01:30:00.000Z");
+  const updating = operation === "改期";
+  if (updating) fixture.plans.set(original.planId, original);
+  fixture.call
+    .mockRejectedValueOnce(new Error("连接中断"))
+    .mockResolvedValueOnce({ outcome: "completed", plan: original });
+  const peer = document.body.appendChild(document.createElement("div"));
+  const second = createRoot(peer);
+  const refresh = (writable = true) =>
+    act(async () =>
+      second.render(
+        <MotionProvider preference="reduced">
+          <TaskReminderPlans task={task} writable={writable} onNavigate={fixture.navigate} />
+        </MotionProvider>,
+      ),
+    );
+  try {
+    await render();
+    await refresh();
+    if (updating) {
+      await click(row(original.planId).querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]')!);
+      await fillPart("day", "18");
+    } else {
+      await click(button("添加提醒"));
+      await fillSchedule("18");
+    }
+    const rule = panel().querySelector("select")!;
+    await act(() => {
+      rule.value = "daily";
+      rule.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(updating ? "应用更改" : "保存提醒"));
+    expect(fixture.call).toHaveBeenCalledOnce();
+    const [capability, input, options] = fixture.call.mock.calls[0]!;
+    expect(capability).toBe("automations.plans." + (updating ? "update" : "createUser"));
+    expect(input).toMatchObject(
+      updating
+        ? {
+            planId: original.planId,
+            expectedRevision: original.revision,
+            patch: { "trigger.kind": "calendar", "trigger.time": "09:30" },
+          }
+        : { trigger: { kind: "calendar", frequency: "daily", time: "09:30" } },
+    );
+    expect(options.idempotencyKey).toBe(input.intentId);
+    expect(JSON.stringify(input)).not.toContain("Asia/Taipei");
+    await render(true, "reduced", null);
+    fixture.zone = null;
+    await refresh();
+    await click(peer.querySelector<HTMLButtonElement>('[data-testid="task-reminders"]')!);
+    expect(button("核对原请求").disabled).toBe(true);
+    await click(button("核对原请求"));
+    fixture.zone = "America/New_York";
+    await refresh();
+    await click(button("核对原请求"));
+    expect(fixture.call).toHaveBeenCalledOnce();
+    expect(panel().textContent).toContain("Asia/Taipei");
+    expect(panel().textContent).toContain("America/New_York");
+    expect(panel().textContent).toContain("09:30");
+    const confirm = () => button("确认按当前时区核对");
+    expect(confirm()).toBeTruthy();
+    await click(button("取消"));
+    expect(confirm()).toBeUndefined();
+    await click(button("核对原请求"));
+    await refresh(false);
+    await refresh();
+    expect(confirm()).toBeUndefined();
+    await click(button("核对原请求"));
+    fixture.zone = "Europe/London";
+    await refresh();
+    expect(confirm()).toBeUndefined();
+    expect(fixture.call).toHaveBeenCalledOnce();
+    if (updating) {
+      fixture.zone = "Asia/Taipei";
+      await refresh();
+      await click(button("核对原请求"));
+    } else {
+      await click(button("核对原请求"));
+      expect(panel().textContent).toContain("Europe/London");
+      await click(confirm());
+    }
+    expect(fixture.call.mock.calls).toEqual([
+      [capability, input, options],
+      [capability, input, options],
+    ]);
+    expect(button("核对原请求")).toBeUndefined();
+  } finally {
+    await act(() => second.unmount());
+    peer.remove();
+  }
+});
+
+test("B13 一次性 UTC 改期未决，切换时区仍按原绝对时刻核对", async () => {
+  const original = planFor("absolute", "2026-12-17T01:30:00.000Z");
+  fixture.plans.set(original.planId, original);
+  fixture.call
+    .mockRejectedValueOnce(new Error("响应中断"))
+    .mockResolvedValueOnce({ outcome: "completed", plan: original });
+  await render();
+  await click(row(original.planId).querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]')!);
+  await fillPart("day", "18");
+  await click(button("应用更改"));
+  fixture.zone = "America/New_York";
+  await render();
+  await click(button("核对原请求"));
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+  expect(fixture.call.mock.calls[1]).toEqual(fixture.call.mock.calls[0]);
+  expect(fixture.call.mock.calls[1]![1].patch).toEqual({
+    "trigger.kind": "once",
+    "trigger.at": "2026-12-18T01:30:00.000Z",
+  });
+});
+
 test("B12 失权时改期回执丢失，恢复后手动核对原意图，核对在途再失权仍能结算", async () => {
   const original = planFor("update", "2026-12-17T01:30:00.000Z");
   const saved = { ...original, revision: "rev-2", nextAt: "2026-12-18T01:30:00.000Z" };

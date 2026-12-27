@@ -6,7 +6,12 @@ import { useEngine, useQueryClient } from "./engine-client/react.js";
 import { createPlanIntentId } from "./state/automation-navigation.js";
 
 type Result = z.infer<typeof PlanMutationResultSchema>;
-type Request = { capability: string; input: Record<string, unknown> & { intentId: string } };
+type Request = {
+  capability: string;
+  input: Record<string, unknown> & { intentId: string };
+  // Local review context only. Calendar schedules use the Vault zone on first acceptance.
+  calendar?: { zone: string; time: string };
+};
 type Engine = ReturnType<typeof useEngine>;
 
 type Submission = { original: Request; busy: boolean };
@@ -58,10 +63,15 @@ export function usePlanSubmission(scope: string) {
   const store = useMemo(() => submissionStore(engine, scope), [engine, scope]);
   const current = useSyncExternalStore(store.subscribe, store.snapshot);
   const [feedback, setFeedback] = useState<{ store: typeof store; message: string }>();
-  async function submit(capability: string, input: Record<string, unknown>) {
+  async function submit(capability: string, input: Record<string, unknown>, calendar?: Request["calendar"]) {
     const active = store.snapshot();
-    if (active?.busy) return;
-    const request = active?.original ?? { capability, input: { ...input, intentId: createPlanIntentId() } };
+    // Another mounted control may have claimed or settled this slot since render.
+    if (active !== current || active?.busy) return;
+    const request = active?.original ?? {
+      capability,
+      input: { ...input, intentId: createPlanIntentId() },
+      ...(calendar && { calendar }),
+    };
     store.publish({ original: request, busy: true });
     setFeedback(undefined);
     const setMessage = (message: string) => setFeedback({ store, message });
