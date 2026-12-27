@@ -1,7 +1,7 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
@@ -32,84 +32,94 @@ test("quotes only a completed path in the target shell and refuses terminal cont
   expect(quoteTerminalPath("/tmp/escape\u001b", "posix")).toBeUndefined();
 });
 
-test("desktop Changes mounts its capabilities, rejects stale confirmation and commits only the selected file", async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "huhu-workbench-changes-"));
-  let engine: RunningEngine | undefined;
-  const git = (...args: string[]) =>
-    execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-    });
-  try {
-    git("init", "-b", "main");
-    git("config", "user.name", "Fixture");
-    git("config", "user.email", "workbench@example.invalid");
-    await writeFile(path.join(root, "picked.txt"), "first");
-    await writeFile(path.join(root, "staged.txt"), "first");
-    git("add", "picked.txt", "staged.txt");
-    git("commit", "-m", "initial");
-    seedPluginPreferences(root, { homecli: true });
-    engine = await boot({ vaultPath: root, create: true });
-    const call = async <T>(capability: string, input: unknown): Promise<T> => {
-      const result = await engine!.dispatcher.call("desktop", {
-        capability,
-        input,
-        requestId: randomUUID(),
-        idempotencyKey: randomUUID(),
-      });
-      if (!result.ok) throw Object.assign(new Error(result.error.message), { code: result.error.code });
-      return result.data as T;
-    };
-    const [space] = await call<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
-    const scope = { spaceId: space!.id, spaceRevision: space!.revision };
-    await writeFile(path.join(root, "picked.txt"), "selected by user");
-    const first = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
-    await writeFile(path.join(root, "staged.txt"), "still staged separately");
-    git("add", "staged.txt");
-    await expect(
-      call("homecli.workspaces.local.commit", {
-        ...scope,
-        paths: ["picked.txt"],
-        message: "selected",
-        revision: first.revision,
-      }),
-    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    const reviewed = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
-    const base = git("rev-parse", "HEAD");
-    await writeFile(path.join(root, "picked.txt"), "changed once more");
-    await expect(
-      call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision }),
-    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    await expect(
-      call("homecli.workspaces.local.commit", {
-        ...scope,
-        paths: ["picked.txt"],
-        message: "selected",
-        revision: reviewed.revision,
-      }),
-    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect(git("rev-parse", "HEAD")).toBe(base);
-    await writeFile(path.join(root, "picked.txt"), "selected by user");
-    const now = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
-    await expect(
-      call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: now.revision }),
-    ).resolves.toContain("selected by user");
-    await call("homecli.workspaces.local.commit", {
-      ...scope,
-      paths: ["picked.txt"],
-      message: "selected",
-      revision: now.revision,
-    });
-    expect(git("show", "--name-only", "--format=", "HEAD").trim()).toBe("picked.txt");
-    expect(git("diff", "--cached", "--name-only").trim()).toBe("staged.txt");
-  } finally {
-    await engine?.shutdown();
-    await rm(root, { recursive: true, force: true });
-  }
-});
+// These are engine integrations. Each uses real Git index snapshots, a guarded
+// commit and disk readback.
+const gitIntegration = { timeout: 30_000 };
 
-test("Git file previews and confirmation revisions are bound to the verified checkout", async () => {
+test(
+  "desktop Changes mounts its capabilities, rejects stale confirmation and commits only the selected file",
+  gitIntegration,
+  async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "huhu-workbench-changes-"));
+    let engine: RunningEngine | undefined;
+    const git = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+      });
+    try {
+      git("init", "-b", "main");
+      git("config", "user.name", "Fixture");
+      git("config", "user.email", "workbench@example.invalid");
+      await writeFile(path.join(root, "picked.txt"), "first");
+      await writeFile(path.join(root, "staged.txt"), "first");
+      git("add", "picked.txt", "staged.txt");
+      git("commit", "-m", "initial");
+      seedPluginPreferences(root, { homecli: true });
+      engine = await boot({ vaultPath: root, create: true });
+      const call = async <T>(capability: string, input: unknown): Promise<T> => {
+        const result = await engine!.dispatcher.call("desktop", {
+          capability,
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        });
+        if (!result.ok) throw Object.assign(new Error(result.error.message), { code: result.error.code });
+        return result.data as T;
+      };
+      const [space] = await call<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
+      const scope = { spaceId: space!.id, spaceRevision: space!.revision };
+      await writeFile(path.join(root, "picked.txt"), "selected by user");
+      const first = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
+      await writeFile(path.join(root, "staged.txt"), "still staged separately");
+      git("add", "staged.txt");
+      await expect(
+        call("homecli.workspaces.local.commit", {
+          ...scope,
+          paths: ["picked.txt"],
+          message: "selected",
+          revision: first.revision,
+        }),
+      ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+      const reviewed = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
+      const base = git("rev-parse", "HEAD");
+      await writeFile(path.join(root, "picked.txt"), "changed once more");
+      await expect(
+        call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: reviewed.revision }),
+      ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+      await expect(
+        call("homecli.workspaces.local.commit", {
+          ...scope,
+          paths: ["picked.txt"],
+          message: "selected",
+          revision: reviewed.revision,
+        }),
+      ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+      expect(git("rev-parse", "HEAD")).toBe(base);
+      await writeFile(path.join(root, "picked.txt"), "selected by user");
+      const now = await call<{ revision: string }>("homecli.workspaces.local.changes", scope);
+      await expect(
+        call<string>("homecli.workspaces.local.diff", { ...scope, path: "picked.txt", revision: now.revision }),
+      ).resolves.toContain("selected by user");
+      await call("homecli.workspaces.local.commit", {
+        ...scope,
+        paths: ["picked.txt"],
+        message: "selected",
+        revision: now.revision,
+      });
+      expect(git("show", "--name-only", "--format=", "HEAD").trim()).toBe("picked.txt");
+      expect(git("diff", "--cached", "--name-only").trim()).toBe("staged.txt");
+      expect(git("show", ":staged.txt")).toBe("still staged separately");
+      expect(git("show", "HEAD:picked.txt")).toBe("selected by user");
+    } finally {
+      await engine?.shutdown();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test("Git file previews and confirmation revisions are bound to the verified checkout", gitIntegration, async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-pane-scope-"));
   const checkout = `${root}-review`;
   let engine: RunningEngine | undefined;
@@ -121,6 +131,7 @@ test("Git file previews and confirmation revisions are bound to the verified che
     ).trim();
   try {
     git(root, "init", "-b", "main");
+    git(root, "config", "core.autocrlf", "false");
     // The engine commits with the repository's own identity; CI runners have no global Git user.
     git(root, "config", "user.name", "Fixture");
     git(root, "config", "user.email", "fixture@example.invalid");
@@ -174,7 +185,11 @@ test("Git file previews and confirmation revisions are bound to the verified che
     await expect(call("homecli.workspaces.local.commit", { ...main, ...write })).rejects.toMatchObject({
       code: "VERSION_CONFLICT",
     });
+    expect(git(root, "show-ref")).toBe(refs);
+    expect(git(checkout, "ls-files", "--stage")).toBe(index);
     await call("homecli.workspaces.local.commit", { ...review, ...write });
+    expect(await readFile(path.join(root, "same.md"), "utf8")).toBe("主树的草稿\n");
+    expect(git(checkout, "rev-parse", "HEAD^")).toBe(reviewHead);
     expect(git(root, "rev-parse", "HEAD")).toBe(mainHead);
     expect(git(checkout, "show", "HEAD:same.md")).toBe("审查树的草稿");
   } finally {
