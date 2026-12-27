@@ -15,7 +15,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ImageView } from "../src/ui/viewers/ImageAndUnknown.js";
+import { ImageView } from "../src/ui/viewers/ImageView.js";
 import { recallImage, rememberImage } from "../src/ui/viewers/image-handoff.js";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 

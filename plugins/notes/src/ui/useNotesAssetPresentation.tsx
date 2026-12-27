@@ -10,7 +10,7 @@ import {
 } from "./viewers/document-image-intents.js";
 
 const DocumentImageViewer = lazy(() =>
-  import("./viewers/ImageAndUnknown.js").then(({ ImageView }) => ({ default: ImageView })),
+  import("./viewers/ImageView.js").then(({ ImageView }) => ({ default: ImageView })),
 );
 
 interface NotesAssetPresentationOptions {

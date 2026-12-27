@@ -19,7 +19,7 @@ import {
 } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
-import { KnowledgeReference, SearchStatus, visibleHits } from "./KnowledgeSearch.js";
+import { KnowledgeReference, SearchStatus, visibleHits } from "./KnowledgeSearchResults.js";
 
 type Gateway = { mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean };
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;

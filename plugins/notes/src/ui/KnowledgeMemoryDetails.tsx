@@ -6,7 +6,7 @@ import { ArrowUpRight, Check, Pencil, Quote, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { ForgetMemory, MemoryTimeline } from "./KnowledgeLifecycle.js";
 import { ProposeSkill } from "./KnowledgeSkills.js";
-import { KnowledgeReference } from "./KnowledgeSearch.js";
+import { KnowledgeReference } from "./KnowledgeSearchResults.js";
 import { KnowledgeTabs, MemoryStateBadge, MemoryTypeBadge } from "./KnowledgeControls.js";
 import { MemoryEvidence } from "./KnowledgeMemoryEvidence.js";
 import { type Details, type Source, message } from "./knowledge-memory-view-model.js";

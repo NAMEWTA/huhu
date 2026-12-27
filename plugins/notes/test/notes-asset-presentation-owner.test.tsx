@@ -63,7 +63,7 @@ type ViewerProbe = {
   onOpenFile(path: string): void;
 };
 let shown: ViewerProbe | undefined;
-vi.mock("../src/ui/viewers/ImageAndUnknown.js", () => ({
+vi.mock("../src/ui/viewers/ImageView.js", () => ({
   // Only the lazy image surface is replaced. Routing, the owning hook, real
   // document-image-intents, DOM references, metadata and React commits are not.
   ImageView: (props: ViewerProbe) => {
