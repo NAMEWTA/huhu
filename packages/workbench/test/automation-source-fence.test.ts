@@ -97,6 +97,9 @@ test("discarding an instantaneous source never edits durable automation URL link
     expect(takeAutomationSource(owner, "notes")).toBeUndefined();
     expect(location.href).toBe(url);
     expect(readAutomationPlanLink(vaultId)).toBe(plan.planId);
+    expect(readAutomationPlanLink("different-vault")).toBeNull();
+    expect(readAutomationOccurrenceLink("different-vault")).toBeNull();
+    expect(location.href).toBe(url);
     expect(readAutomationOccurrenceLink(vaultId)).toEqual(occurrence);
   } finally {
     stop();

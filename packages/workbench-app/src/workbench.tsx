@@ -18,6 +18,7 @@ import {
   CommandPalette,
   writeAutomationOccurrenceLink,
   readAutomationOccurrenceLink,
+  readAutomationPlanLink,
   QuickActionsProvider,
   EngineClient,
   NotificationBell,
@@ -349,9 +350,17 @@ function WorkbenchShell({
     };
   }, [registry]);
 
+  // 桌面从恢复页回到原 URL 时没有 Web 路径。只在首个端点消费计划深链，
+  // 不能因后台重连、换库或旧页签留存的参数再次抢走当前页面。
+  const initialPlanPending = useRef(!browser);
   useEffect(() => {
-    if (endpoint && readAutomationOccurrenceLink(endpoint.vaultId) && ui.getState().activeModule !== "automations") {
-      void ui.getState().openModule("automations");
+    if (!endpoint) return;
+    const state = ui.getState();
+    const restorePlan =
+      initialPlanPending.current && state.activeModule === "home" && readAutomationPlanLink(endpoint.vaultId);
+    initialPlanPending.current = false;
+    if ((restorePlan || readAutomationOccurrenceLink(endpoint.vaultId)) && state.activeModule !== "automations") {
+      void state.openModule("automations");
     }
   }, [endpoint, ui]);
 
