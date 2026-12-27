@@ -8,7 +8,7 @@
 
 [分支登记表](branches.tsv)仅登记名称、完整提交、合并点及进入主线或整合线的节点。按名称和提交共同识别，重复检出同一提交计一次。用 `git show -s --format="%H %P" <merge>` 检查双亲。早期组合分支应沿第二亲回查原头，不能将祖先关系误报成直接双亲。表内仅作起点的提交用短横标出。
 
-2026-12-27 以实际父链逐行核对 836 个登记头，778 个直接作为第二亲，57 个经后继提交进入第二亲，基点 `92e02850a` 在第一亲链。整合线 `68b364e8d` 与回读的远端整合线 `546575934` 各含 836/836。本地及远端 main 均在 `e39ebed98`，各含 396/836，余下 440 个须在整合线验收、双亲合入及主线推送后再核对。最终刷新远端，逐条执行 `git merge-base --is-ancestor <tip> main` 和 `git merge-base --is-ancestor <tip> origin/main`。
+2026-12-27 以实际父链逐行核对 836 个登记头，778 个直接作为第二亲，57 个经后继提交进入第二亲，基点 `92e02850a` 在第一亲链。整合线 `87247535e` 与回读的远端整合线 `546575934` 各含 836/836。本地及远端 main 均在 `e39ebed98`，各含 396/836，余下 440 个须在整合线验收、双亲合入及主线推送后再核对。最终刷新远端，逐条执行 `git merge-base --is-ancestor <tip> main` 和 `git merge-base --is-ancestor <tip> origin/main`。
 
 ## 39 票开发核对
 
@@ -27,18 +27,18 @@
 | [A09 MCP 脱敏 stderr、按源网络策略、配置指纹重授与三页签精修](../2026-12-22-product-perfection-overhaul/tasks/09-mcp-redacted-stderr-policy-and-reauth.md) | 3/3 | 定向通过。f02392ae8 桌面回环 OAuth、窄窗和大字号 2/2，工具目录、停用与恢复 5/5。分享和显式同步已核对，待同版。 |
 | [A10 内核、Vault 与传输底座等价加固](../2026-12-22-product-perfection-overhaul/tasks/10-engine-vault-and-transport-hardening.md) | 3/3 | 部分。d3ba3add8 连续创建崩溃与回放 4/4、操作 98/98、技能 1/1。首次安装 11 份文件，日志刷盘 50→39，数据刷盘仍为 11，耗时未证明改善。 |
 | [A11 应用层内置插件统一登记契约、离线清单校验与 120 列格式基线](../2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md) | 4/4 | 部分。注册、清单和启动 108/108。10 插件 684 能力无漂移。待全量门禁。 |
-| [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 3/4 | 部分。72e459533 大树首筛分片和检索 7/7，深目录输入 20/20，双路读回通过。五档热查和 2000 文件监听仍超预算。 |
+| [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 3/4 | 部分。72e459533 大树首筛分片和检索 7/7，深目录输入 20/20，双路读回通过。3c69901c8 及相应差异检索与内核 58/58，五档热查和 2000 文件监听仍须达标。 |
 | [A13 首连 WS 订阅先行去重、细粒度订阅与 4 槽安全保活 LRU](../2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md) | 3/3 | 定向通过。d3ba3add8 四槽、SSH 与 HomeCLI 和保险箱快返 11/11，e22cac033 清敏、换身份等单测 13/13。六态桌面工作集仍超限，归入 E3 继续处理。 |
-| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 1/4 | 部分。68b364e8d 双端构建、四入口、正文和 MDX 通过，恢复 Home CSS 167802，直达 Notes JS gzip 1393701、CSS 454677 字节。两项入口超预算。 |
+| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 1/4 | 部分。fd68e1c6c 双端构建与四入口采集通过，恢复 Home CSS 167802，直达 Notes JS gzip 1393777、CSS 439821 字节。两项入口超预算。 |
 | [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 3/3 | Windows 定向通过。c516846b8 主题 79/79、生成一致、250 份 CSS 审计、两端三字号与 SSH 回环，桌面与 Web 构建和样式检查通过。 |
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 分项。dfe301542 修复 15 处控件职责冲突，CSS 重复为 0，职责、层、类名与归属通过。待同版全量。 |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。待同版。 |
 | [A18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核](../2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md) | 2/3 | 部分。5c00656c8 菜单回调隔离，双端固定轮各 16/16，单轮 INP 96 和 40 ms 均超标。 |
-| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 部分。73cfca816 树和标签、关联栏、任务千条轨道、自动化暂停和审批等 6 项实际旅程及定向单测通过。待三插件全量、行数终验。 |
-| [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 部分。692473640 补放核对保留状态。68b364e8d 超时冲突不重复启动及 SSH 真实窄窗通过。双机测试有超时后通过的记录，其他宿主旧失败复验中。 |
+| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 部分。73cfca816 树和标签、关联栏、任务千条轨道、自动化暂停和审批等 6 项实际旅程及定向单测通过。87247535e 慢桥和逆序属性保存 2/2。待三插件全量、行数终验。 |
+| [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 部分。692473640 补放核对保留状态。68b364e8d 超时冲突不重复启动及 SSH 真实窄窗通过。87247535e HomeCLI 和历史 5/5，SSH 5/6，监控菜单待修。双机测试另有超时后通过记录。 |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 2/3 | 部分。d6dcebef4 卸载绑定安装实例。68b364e8d 插件中心开关、旧擦除确认、真实到期交付等 6/6，粗指针及邮件 2/2。待同版全量。 |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 分项核对齐备。真实遗忘、二进制冲突、日志保护、计划库排除、同名拒绝和导入字节进度有记录，待终验。 |
-| [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 1/3 | 部分。大清单与类型项目检查 16/16、分片 21/21，68b364e8d 八包类型及源码规模通过。Windows 历史首败复验中，全仓门禁待验。 |
+| [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 1/3 | 部分。大清单与类型项目检查 16/16、分片 21/21，68b364e8d 八包类型及源码规模通过。截至 87247535e，126 个 Windows 待核旧例中 51 通过、1 失败、74 未复跑。余项和全仓门禁待验。 |
 | [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 分项。02d0e5692 替换旧版标签和日期截图，更新手册。目录包与离线手册分项已验。待同版全套、平台和发行。 |
 | [B01 进入项目提交图并浏览拓扑](../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 分项。aa1cab194 桌面千条双档和受邀 Web 八组可达，含 320 窄窗首行。待同版 G、U、P。 |
 | [B02 从提交选文件和比较父版本](../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | 分项。受限改名、换行、空文件有双端证据。aa1cab194 补八组切父、选文件、回焦及不写校验。待同版合验。 |

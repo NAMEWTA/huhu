@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-27 22:10 · 属性保存与宿主回归
+
+Windows 干净检出 `87247535ee71e31c4aa9842be56ac6c6804bad9b` 已通过 `pnpm build`、`pnpm --filter @huhu/web run build` 及独立桌面 C04 两个相反编辑顺序，0 失败、0 跳过。实际末字丢失已复现并修复。详见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。同一检出 SSH 5/6，HomeCLI 和历史 5/5，工具栏 15/15。源码规模通过。监控侧栏切换周期后重新打开操作菜单失败。
+
+旧例按文件和用例名归并。至 `fd68e1c6c` 的 126 个待核场景中，31 个最近一次通过、9 个失败或超时、86 个未复跑。至 `87247535e` 为 51 通过、1 失败、74 未复跑，后续回执另计。受限检索和内核检查 58/58，四入口采集 1/1，性能仍未达标。整合线及远端整合线各含 836/836 个登记头，主线各含 396/836。两轮主线交付、补丁发行和终验仍在后续阶段。
+
 ## 2026-12-27 21:30 · 整合线复验
 
 在 `68b364e8df6a4809ffb547b00bf06f87a89b08b9` 干净 Windows 检出上串行完成双端构建、8 个包的类型检查和源码规模检查。独立桌面 6 组 16 项通过，0 失败、0 跳过。覆盖目标机补放、SSH 窄窗、插件启停和换包、自动化交付、四入口、粗指针、正文附件、MDX 和启动页导览。见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)、[A20](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md)、[A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md) 与 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md)。恢复 Home CSS 167802，直达 Notes JS gzip 1393701、CSS 454677 字节。继续按实取口径处理超额。
