@@ -147,6 +147,16 @@ function project() {
     boundary: "complete",
   };
 }
+function commits(subject: string, oldPath: string | null = null, next: string | null = null) {
+  const id = "a".repeat(40);
+  return {
+    ...project(),
+    state: "ready",
+    head: id,
+    entries: [{ id, path, oldPath, subject, at: "2026-12-25T00:00:00Z" }],
+    next,
+  };
+}
 function beginSavedRead() {
   fireEvent.click(screen.getByRole("button", { name: /原位比较保存版本 上午检查点/ }));
 }
@@ -186,6 +196,69 @@ test("版本插件停用立即取消原位读取，不等插件列表刷新，�
   expect(session.currentText()).toBe("等待期间的新输入");
   expect(calls).toEqual([]);
 });
+test("B05 项目提交列表停用版本插件立即取消，恢复后迟到的摘要和改名路径不能回填", async () => {
+  const pending = delayed<ReturnType<typeof commits>>();
+  read.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(commits("重新授权后的提交"));
+  render(timeline());
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  const signal: AbortSignal = read.mock.calls[0]?.[2].signal;
+  act(() => changePlugin("tasks", "disabled"));
+  expect(signal.aborted).toBe(false);
+  act(() => {
+    changePlugin("versioning", "disabled");
+    expect(signal.aborted).toBe(true);
+  });
+  await act(async () => {
+    changePlugin("versioning", "active");
+    pending.resolve(commits("迟到的摘要", "失效路径.md"));
+  });
+  const list = screen.getByTestId("note-project-timeline");
+  expect(list.textContent).not.toMatch(/迟到的摘要|失效路径/);
+  expect(read).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "重新读取项目提交" }));
+  await screen.findByText("重新授权后的提交");
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(calls).toEqual([]);
+});
+test("B05 项目提交列表撤去知识权限时清空已显示的路径、摘要与比较，重读从第一页开始", async () => {
+  const history = delayed<unknown>();
+  read
+    .mockResolvedValueOnce(commits("首屏摘要", null, "older"))
+    .mockResolvedValueOnce(commits("改名前摘要", "私有路径.md"))
+    .mockReturnValueOnce(history.promise)
+    .mockResolvedValueOnce(commits("可见摘要"));
+  render(timeline());
+  fireEvent.click(await screen.findByRole("button", { name: "较早提交" }));
+  fireEvent.click(await screen.findByRole("button", { name: /原位比较项目提交 .*改名前摘要/ }));
+  expect(screen.getByTestId("note-project-timeline").textContent).toContain("私有路径.md");
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+  const documentSignal: AbortSignal = read.mock.calls[2]?.[2].signal;
+  act(() => {
+    session.setText("未保存的新输入", "source");
+    client.observeSession({
+      id: "timeline-access",
+      vaultId: client.vaultId,
+      at: new Date(0).toISOString(),
+      type: "knowledge.policyChanged",
+      payload: {},
+    });
+    expect(documentSignal.aborted).toBe(true);
+  });
+  expect(screen.queryByTestId("note-timeline-comparison")).toBeNull();
+  expect(screen.getByTestId("note-project-timeline").textContent).not.toMatch(/私有路径|改名前摘要|较新提交/);
+  expect(read).toHaveBeenCalledTimes(3);
+  fireEvent.click(screen.getByRole("button", { name: "重新读取项目提交" }));
+  await screen.findByText("可见摘要");
+  expect(read.mock.calls[3]?.[1]).toEqual(read.mock.calls[0]?.[1]);
+  await act(async () =>
+    history.resolve({ kind: "document-file", id: "a".repeat(40), content: { kind: "text", text: "迟到旧正文" } }),
+  );
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(screen.queryByTestId("note-timeline-comparison")).toBeNull();
+  expect(session.currentText()).toBe("未保存的新输入");
+  expect(calls).toEqual([]);
+});
+
 test("保存版本列表拒绝后即使同一条目重新可见，也必须显式再次选择才读取正文", async () => {
   read
     .mockResolvedValueOnce(project())
@@ -210,12 +283,7 @@ test("切换文件使在途项目版本失效，迟到的旧文件不得出现�
   const history = delayed<unknown>();
   const id = "a".repeat(40);
   read
-    .mockResolvedValueOnce({
-      ...project(),
-      state: "ready",
-      head: id,
-      entries: [{ id, path, oldPath: null, subject: "旧目录提交", at: "2026-12-25T00:00:00Z" }],
-    })
+    .mockResolvedValueOnce(commits("旧目录提交"))
     .mockReturnValueOnce(history.promise)
     .mockResolvedValueOnce(project());
   const view = render(timeline());
