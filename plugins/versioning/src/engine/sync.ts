@@ -425,12 +425,11 @@ export class VaultSync {
     return this.pushHeadOwner.inspectPushHead(approval, signal, check);
   }
 
-  pushHead(
-    approval: PushHeadApproval,
-    signal?: AbortSignal,
-    check?: () => void,
-    owner = "local",
-  ): Promise<PushHeadResult> {
+  isPushHeadApproved(approval: PushHeadApproval, owner: string): boolean {
+    return this.pushHeadOwner.isApproved(approval, owner);
+  }
+
+  pushHead(approval: PushHeadApproval, signal?: AbortSignal, check?: () => void, owner = "local") {
     return this.pushHeadOwner.pushHead(approval, signal, check, owner);
   }
 
