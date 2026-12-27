@@ -8,6 +8,7 @@ import {
   SettingsRow,
   Badge,
   Button,
+  ChoiceSegmented,
   ChoiceSwitch,
   CrossfadeSwitch,
   Dialog,
@@ -17,18 +18,13 @@ import {
 import { CheckCircle2, Database, Download, Folder, PackageOpen, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { takePackageTransferEntry } from "./transfer-navigation.js";
-import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
-import { CapabilityError, randomUuidV4 } from "../engine-client/client.js";
-import {
-  PackageTransferProgress,
-  usePackageTransferProgress,
-  type PackageTransferOperation,
-} from "./PackageTransferProgress.js";
+import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrowserPackages } from "./BrowserPackages.js";
 import { useSettingsData } from "./settings-data.js";
-import { host } from "./host.js";
+import { PackageTransferProgress } from "./PackageTransferProgress.js";
+import { useDesktopPackages } from "./useDesktopPackages.js";
 import "./storage.css";
 
 interface Info {
@@ -37,32 +33,13 @@ interface Info {
   indexing: boolean;
   readOnly: boolean;
 }
-interface Exported {
-  path: string;
-  size: number;
-  sha256: string;
-  files: number;
-}
-type PackageRun = { operation: PackageTransferOperation; controller: AbortController };
 type StorageTab = "files" | "index" | "export" | "rules";
-interface Imported {
-  vaultId: string;
-  files: number;
-  targetDir: string;
-  knowledge?: { warning?: string };
-}
 
 /** 设置 → 数据与存储：索引重建（可取消，取消后旧索引继续使用）、导出受管数据包、导入数据包到新目录。 */
 export function StoragePage() {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const qc = useQueryClient();
-  const discovered = useDiscoveredCapabilities();
-  const progressSupported =
-    !discovered.isError && discovered.data?.some((entry) => entry.name === "vault.packageProgress") === true;
-  const [packageOperation, setPackageOperation] = useState<PackageTransferOperation>();
-  const pkgProgress = usePackageTransferProgress(engine, progressSupported, packageOperation);
-  const packageRun = useRef<PackageRun | null>(null);
   const mounted = useRef(true);
   const viewEngine = useRef(engine);
   viewEngine.current = engine;
@@ -82,41 +59,50 @@ export function StoragePage() {
   const reindexRun = useRef(0);
   const [cancelling, setCancelling] = useState(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
-  const exporting = useRef(false);
   const promptRun = useRef<{ engine: typeof engine } | null>(null);
   const [promptSaving, setPromptSaving] = useState<typeof promptRun.current>(null);
   useEffect(() => {
     mounted.current = true;
-    exporting.current = false;
     promptRun.current = null;
     setPromptSaving(null);
-    setPackageOperation(undefined);
-    setExported(null);
-    setImported(null);
     setMsg((previous) =>
       previous?.testid === "storage-export-msg" || previous?.testid === "storage-import-msg" ? null : previous,
     );
     setBusy((previous) => (previous === "export" || previous === "import" ? null : previous));
     return () => {
-      // Do not claim an abandoned durable package operation has been reversed.
-      // Leaving this view merely detaches its display from the original caller.
       mounted.current = false;
-      packageRun.current = null;
       promptRun.current = null;
     };
   }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string; testid: string } | null>(null);
-  const [exported, setExported] = useState<Exported | null>(null);
-  const [imported, setImported] = useState<Imported | null>(null);
-  const [attachments, setAttachments] = useState(true);
-  const [purpose, setPurpose] = useState<"backup" | "share">("backup");
-  const [zipPath, setZipPath] = useState("");
-  const [targetDir, setTargetDir] = useState("");
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
   const fail = (e: unknown, testid: string) =>
     setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e), testid });
 
+  const {
+    exported,
+    imported,
+    purpose,
+    attachments,
+    zipPath,
+    targetDir,
+    changePurpose,
+    changeAttachments,
+    changePath,
+    doExport,
+    doImport,
+    checkPackage,
+    cancelPackage,
+    packageOperation,
+    progressSupported,
+    pkgProgress,
+    h,
+    exportLocked,
+    importLocked,
+    previousExport,
+    previousImport,
+  } = useDesktopPackages({ busy, setBusy, setMsg, fail });
   async function setPrompt(v: boolean) {
     if (promptRun.current?.engine === engine) return;
     const run = { engine };
@@ -187,104 +173,6 @@ export function StoragePage() {
       if (run === reindexRun.current) setCancelling(false);
     }
   }
-  function beginPackage(kind: "export" | "import") {
-    const controller = new AbortController();
-    const operation: PackageTransferOperation = {
-      engine,
-      operationId: randomUuidV4(),
-      kind,
-      signal: controller.signal,
-    };
-    const run = { operation, controller };
-    packageRun.current = run;
-    setPackageOperation(operation);
-    return run;
-  }
-  const currentPackage = (run: PackageRun) =>
-    mounted.current && viewEngine.current === engine && packageRun.current === run;
-  function finishPackage(run: PackageRun) {
-    if (!currentPackage(run)) return;
-    packageRun.current = null;
-    setPackageOperation(undefined);
-    setBusy(null);
-  }
-  function cancelPackage() {
-    const run = packageRun.current;
-    if (!run) return;
-    run.controller.abort();
-    setPackageOperation(undefined);
-  }
-  function packageFailure(e: unknown, run: PackageRun, testid: string) {
-    if (!currentPackage(run)) return;
-    const unknown = e instanceof CapabilityError && e.details?.["outcome"] === "unknown";
-    const message = e instanceof Error ? e.message : String(e);
-    setMsg({
-      kind: "error",
-      testid,
-      text: run.controller.signal.aborted
-        ? "请求已取消。已发表的包或已完成的恢复可能仍存在，请核对原目标后再试。"
-        : unknown
-          ? message + " 操作结果未知，请核对原目标后再试。"
-          : message,
-    });
-  }
-  async function doExport() {
-    if (busy || exporting.current || packageRun.current || !h?.pickSavePath) return;
-    exporting.current = true;
-    setBusy("export");
-    setMsg(null);
-    setExported(null);
-    let run: PackageRun | undefined;
-    try {
-      const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
-      if (!dest || !mounted.current || viewEngine.current !== engine) return;
-      run = beginPackage("export");
-      const result = await engine.call<Exported>(
-        "vault.exportPackage",
-        { dest, includeAttachments: attachments, purpose },
-        {
-          write: true,
-          signal: run.controller.signal,
-          idempotencyKey: run.operation.operationId,
-        },
-      );
-      if (currentPackage(run)) setExported(result);
-    } catch (e) {
-      if (run) packageFailure(e, run, "storage-export-msg");
-      else if (mounted.current && viewEngine.current === engine) fail(e, "storage-export-msg");
-    } finally {
-      if (mounted.current && viewEngine.current === engine) {
-        exporting.current = false;
-        if (run) finishPackage(run);
-        else setBusy(null);
-      }
-    }
-  }
-  async function doImport() {
-    if (busy || packageRun.current) return;
-    setBusy("import");
-    setMsg(null);
-    setImported(null);
-    const run = beginPackage("import");
-    try {
-      const result = await engine.call<Imported>(
-        "vault.importPackage",
-        { zipPath: zipPath.trim(), targetDir: targetDir.trim() },
-        {
-          write: true,
-          signal: run.controller.signal,
-          idempotencyKey: run.operation.operationId,
-        },
-      );
-      if (currentPackage(run)) setImported(result);
-    } catch (e) {
-      packageFailure(e, run, "storage-import-msg");
-    } finally {
-      finishPackage(run);
-    }
-  }
-  const h = host();
-
   if (info.isError)
     return (
       <div role="alert" className="shell-storage-status-danger">
@@ -480,7 +368,7 @@ export function StoragePage() {
                     <>
                       <p className="hu-hint-text">{c.packageBoundary}</p>
                       <p className="hu-hint-text">网页导出的数据包不含模块凭据。</p>
-                      <BrowserPackages readOnly={info.data.readOnly} />
+                      <BrowserPackages key={engine.connectionGeneration} readOnly={info.data.readOnly} />
                     </>
                   ) : (
                     <div className="hu-settings-stack">
@@ -510,13 +398,15 @@ export function StoragePage() {
                             <p>保险箱内容只导出密文，解锁仍需原主密码。</p>
                           </div>
                         </div>
-                        <Segmented<"backup" | "share">
+                        <ChoiceSegmented
                           label="导出用途"
                           value={purpose}
-                          onChange={setPurpose}
-                          options={[
-                            { value: "backup", label: "本机备份" },
-                            { value: "share", label: "对外分享" },
+                          onChange={(id) => {
+                            if (id === "backup" || id === "share") changePurpose(id);
+                          }}
+                          items={[
+                            { id: "backup", label: "本机备份", disabled: exportLocked },
+                            { id: "share", label: "对外分享", disabled: exportLocked },
                           ]}
                         />
                         {purpose === "share" ? (
@@ -530,7 +420,12 @@ export function StoragePage() {
                           </p>
                         )}
                         <SettingsRow title={c.attachments}>
-                          <ChoiceSwitch checked={attachments} onChange={setAttachments} label={c.attachments} />
+                          <ChoiceSwitch
+                            checked={attachments}
+                            disabled={exportLocked}
+                            onChange={changeAttachments}
+                            label={c.attachments}
+                          />
                         </SettingsRow>
                         <SettingsRow
                           title="关闭前提示导出数据包"
@@ -552,12 +447,15 @@ export function StoragePage() {
                           variant="primary"
                           icon={Download}
                           onClick={() => void doExport()}
-                          disabled={busy !== null || !h?.pickSavePath}
+                          disabled={busy !== null || previousExport || !h?.pickSavePath}
                           loading={busy === "export"}
                           data-testid="storage-export"
                         >
                           导出数据包
                         </Button>
+                        {previousExport && !busy && (
+                          <Button onClick={() => void checkPackage("export")}>核对原导出</Button>
+                        )}
                         {!h?.pickSavePath && <p className="hu-hint-text">当前宿主不支持选择导出位置。</p>}
                         {packageOperation?.engine === engine && packageOperation.kind === "export" && (
                           <>
@@ -595,13 +493,15 @@ export function StoragePage() {
                               aria-label={c.zipPath}
                               data-testid="storage-import-zip"
                               value={zipPath}
-                              onChange={(e) => setZipPath(e.target.value)}
+                              disabled={importLocked}
+                              onChange={(e) => changePath("zip", e.target.value)}
                             />
                             {h?.pickOpenPath ? (
                               <Button
+                                disabled={importLocked}
                                 onClick={() =>
                                   void h.pickOpenPath("zip").then((p) => {
-                                    if (p) setZipPath(p);
+                                    if (p) changePath("zip", p);
                                   })
                                 }
                               >
@@ -616,13 +516,15 @@ export function StoragePage() {
                               aria-label={c.targetDir}
                               data-testid="storage-import-target"
                               value={targetDir}
-                              onChange={(e) => setTargetDir(e.target.value)}
+                              disabled={importLocked}
+                              onChange={(e) => changePath("directory", e.target.value)}
                             />
                             {h?.pickOpenPath ? (
                               <Button
+                                disabled={importLocked}
                                 onClick={() =>
                                   void h.pickOpenPath("directory").then((p) => {
-                                    if (p) setTargetDir(p);
+                                    if (p) changePath("directory", p);
                                   })
                                 }
                               >
@@ -632,7 +534,7 @@ export function StoragePage() {
                             <Button
                               icon={Upload}
                               onClick={() => void doImport()}
-                              disabled={busy !== null || !zipPath.trim() || !targetDir.trim()}
+                              disabled={busy !== null || previousImport || !zipPath.trim() || !targetDir.trim()}
                               loading={busy === "import"}
                               data-testid="storage-import"
                             >
@@ -640,6 +542,9 @@ export function StoragePage() {
                             </Button>
                           </div>
                         </Field>
+                        {previousImport && !busy && (
+                          <Button onClick={() => void checkPackage("import")}>核对原导入</Button>
+                        )}
                         {packageOperation?.engine === engine && packageOperation.kind === "import" && (
                           <>
                             {progressSupported && <PackageTransferProgress value={pkgProgress} kind="import" />}
