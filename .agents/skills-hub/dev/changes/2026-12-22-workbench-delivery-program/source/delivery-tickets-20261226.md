@@ -17,7 +17,7 @@
 | [A11 应用层内置插件统一登记契约、离线清单校验与 120 列格式基线](../../2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md) | 4/4 | 部分。注册、清单和启动 108/108。10 插件 684 能力无漂移。待全量门禁。 |
 | [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 3/4 | 部分。五类存储矩阵与进程、占用共 88 项通过，扩展的搜索崩溃恢复首次超时后 6/6。L3 搜索仍超目标。 |
 | [A13 首连 WS 订阅先行去重、细粒度订阅与 4 槽安全保活 LRU](../../2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md) | 3/3 | 定向通过。d3ba3add8 四槽、SSH 与 HomeCLI 和保险箱快返 11/11，e22cac033 清敏、换身份等单测 13/13。六态桌面工作集仍超限，归入 E3 继续处理。 |
-| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 1/4 | 部分。3f7ecf09e 非发布 Windows ASAR 17103079 B，共享资源 870，5 个检查、实包 4 项通过。首页 CSS 和直达笔记仍超预算，Linux 服务端未验。 |
+| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 1/4 | 部分。dde45812b 双端构建、样式、入口观测通过，Web 直达笔记 CSS 467421 字节，桌面恢复首页 167490，仍超限。3f7ecf09e 实包已验，Linux 待验。 |
 | [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 3/3 | Windows 定向通过。c516846b8 主题 79/79、生成一致、250 份 CSS 审计、两端三字号与 SSH 回环，桌面与 Web 构建和样式检查通过。 |
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 分项。694d9a9aa 逐条查 27 处，撤 11 个旧豁免，结构、类名、构建、级联和外缘滚动通过。习惯场景三轮超时后原断言复跑通过，仍需最终同版。 |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。待同版。 |
@@ -27,12 +27,12 @@
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 2/3 | 部分。补验 Mail 内搜与日期边界、账本金额和图表、Safe 清敏。待四插件全量。 |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 分项核对齐备。真实遗忘、二进制冲突、日志保护、计划库排除、同名拒绝和导入字节进度有记录，待终验。 |
 | [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 0/3 | 部分。行数首败两处在 480551510 定向复核通过。73cfca816 本地枚举 256 份 spec 共 1592 例，四分片不重不漏。新用例和终验待重算。 |
-| [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 部分。CLI 离线技能、桌面未发布目录包四项实跑通过。缺同一候选全量、平台和正式交付。 |
+| [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 部分。Windows 非发布目录包补验 CLI 与 HTTP MCP、邮件、备份与原生文件监听。跨平台、同版终验与正式交付待办。 |
 | [B01 进入项目提交图并浏览拓扑](../../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 部分。34a815b94 重验 1001 条可见窗口及双档缩放，7f80b880d 组合图谱通过。万条旧回执另列，待终验。 |
 | [B02 从提交选文件和比较父版本](../../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | 部分。两端受限改名、同名异目录、空文件和仅换行的窗口、字节及禁止写入核对均通过。待同版矩阵。 |
 | [B03 在图和右栏暂存并提交](../../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 部分。7f80b880d 取消暂存再暂存、同路径后续编辑、只提交确认版本通过。已修正观察者刷新 stat 的副作用。待撤权和回执组合。 |
 | [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 部分。合成 bare 纯推送、普通同步独立文稿、范围取消和分叉冲突取消通过。拒收与发出后断线还需合验。 |
-| [B05 在原编辑器比较当前文件](../../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | 部分。晚到列表与撤权清理已修复。Web 权限变化后回读两种模式，双端 2/2。待整体验收矩阵。 |
+| [B05 在原编辑器比较当前文件](../../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | 分项。4387bc1c4 受邀 Web 在项目历史读取期间撤权、换主体与释放迟到成功响应通过。待同版矩阵。 |
 | [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | 部分。末页权限复核、路径隔离 8/8 和授权选区回读已通过。待 F、P 合验。 |
 | [B07 在插件设置维护逐行忽略规则](../../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | 部分。规则、万项树、只读和外部越界、隐藏后的搜索和引用已有回读。待整体验收矩阵。 |
 | [B08 标签按需上浮并精简工具栏](../../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 部分。星标、模板、档案、日记、普通导入与重名拒绝已核。待整体验收矩阵。 |

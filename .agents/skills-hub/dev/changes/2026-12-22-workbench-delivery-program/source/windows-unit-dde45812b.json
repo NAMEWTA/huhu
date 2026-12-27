@@ -1,0 +1,72 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [],
+  "gates": [
+    {
+      "label": "c183-css",
+      "sha256": "6c52e94c3469ad67a518c0cda9ab4f75b8c0677b99a53caa52e7ef611f92f6b2",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "node --test --test-concurrency=1 scripts/ok-css-build.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c183-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json scripts/ok-css-build.mjs scripts/ok-css-build.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c183-format",
+      "sha256": "d2ad9e0ef035bbcfc5e25a51b1799ebdb203f400b517d1cfdf172ad544c13c8d",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check scripts/ok-css-build.mjs scripts/ok-css-build.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c183-vendor",
+      "sha256": "0ed412c2c5b38a779a5ff54a6b859ba09259002431cee13985545a76398e3a60",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "node scripts/ok-patches.mjs --check-vendor-directories",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c183-size",
+      "sha256": "b867117d5f9faffe7520c769b7cb18a813d98d407d56ab8d7032b7b26a6f3941",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c183-ownership",
+      "sha256": "bdfa8a4e64110eace062c5df974f4efcf53dfbf72f9126b837c185a881c02f6e",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "node --test --test-concurrency=1 scripts/ui-author-vendor.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-183",
+      "sha256": "46b377f3f1c119ed6ff6b8cce5d78db83213e994d0a366d1431a3442dd671a19",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-183",
+      "sha256": "29f839ddc9b46b460cfc0aff66b76c06ab3de8c432e31f3f2e5c4bdde95a8632",
+      "commit": "dde45812b893dc3612c7da8bd3d3390f73056b32",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

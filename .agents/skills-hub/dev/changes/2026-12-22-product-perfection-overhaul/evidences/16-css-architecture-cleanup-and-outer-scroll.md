@@ -79,3 +79,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
 [旧标记反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-480551510.json)后逐项查对[27 处冲突和豁免](../../2026-12-22-workbench-delivery-program/source/windows-css-map-694d9a9aa.json)。17 处保留在用行为，10 处已退役，清除 11 个无用豁免。694d9a9aa 的[结构测试、CSS 门禁和两端构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-694d9a9aa.json)通过。[桌面和 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-694d9a9aa.json)首轮 8 过 1 超时，[重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-repeat-694d9a9aa.json)在习惯检查处超时，[再跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-69e4d81a6.json)在启动时超时。保持 694d9a9aa 构建、原断言与时限，仅换系统临时目录，[同场景通过](../../2026-12-22-workbench-delivery-program/source/windows-journeys-system-temp-69e4d81a6.json)。未断言慢因。通知点击另见 B12。
+
+## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
+
+[生成器和来源检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-6741545b7.json)与[独立重放](../../2026-12-22-workbench-delivery-program/source/windows-unit-db65c20b0.json)。保留运行时生成的画布和批注选择样式。第一次测试发现独立重放环境没有 postcss、作用域包装使断言不匹配，清单亦待刷新。按固定源摘要校验后还有一处未挂载布局。4cd5e8bc0 删除余下 45 行，按实际选择器核对。 [构建、CSS 2/2、归属 4/4 与来源检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dde45812b.json)通过。

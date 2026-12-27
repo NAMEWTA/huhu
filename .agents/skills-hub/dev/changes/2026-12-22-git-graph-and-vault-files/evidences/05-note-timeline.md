@@ -62,3 +62,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [比较页和丢权时的旧内容](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)及[晚到列表](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-3aca0383a.json)促成会话失效即取消读取、清空选择。[初轮单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)和[第二轮](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)保留旧 mock 缺订阅接口的失败。5d0d59af0 验证退订，[保存历史 7/7 与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-482d949e7.json)通过。[桌面通过、Web 找不到源码框](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)后，[重挂载现场](../../2026-12-22-workbench-delivery-program/source/windows-policy-reload-482d949e7.json)确认工作台恢复实时预览并保留当前正文。5277c7359 增验切回源码，[双端 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e1d56f28f.json)。另见[受控还原](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json)。
+
+## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
+
+[用例检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4387bc1c4.json)、[在途撤权](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4387bc1c4.json)。受邀 Web 在成功读到项目提交后暂缓第二次真实响应，撤回访问并在原页切换主体。旧路径、摘要和正文没有闪回。新主体仍可读当前稿，旧提交列表与详情均拒绝，Git 引用、暂存区与原稿未变。受管路径会触发整库 Git 约束，未据此推断单个文件的证据权限足以恢复项目历史。

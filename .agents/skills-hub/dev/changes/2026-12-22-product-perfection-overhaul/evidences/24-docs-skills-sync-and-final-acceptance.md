@@ -28,3 +28,7 @@
 [9f7099917 的 CLI 手册](../../2026-12-22-workbench-delivery-program/source/windows-unit-9f7099917.json)补文件投影、索引计数、操作范围和版本核对。CLI 构建及离线 `--skill` 与技能正文、CLI、MCP 源文逐字匹配。便捷命令首次 5000 ms 超时，仅改临时目录后原限 1 过、17 未选。桌面包在此前生成，随包结果另验。
 
 [3f7ecf09e 本地未发布目录包](../../2026-12-22-workbench-delivery-program/source/windows-journeys-3f7ecf09e.json)四项均过。离线脚本读取手册并逐文件对比 Vault 内随包技能，`vault.info` 先开放再实调。SSH 使用合成回环主机，未连接用户设备。
+
+## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
+
+3f7ecf09e Windows 仓库外目录包补验。[锁定时的邮件和 MCP、备份还原](../../2026-12-22-workbench-delivery-program/source/windows-journeys-credentials-3f7ecf09e.json)和[原生监听](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f33f55882.json)通过。外写笔记可检索，改名后原路径消失，新路径及文件正文与 API 一致。 [夹具检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-f33f55882.json)覆盖 d61c8d944。独立引擎夹具改为提供随包技能目录，Linux 仍须最终工作流实跑。
