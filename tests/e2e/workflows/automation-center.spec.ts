@@ -481,8 +481,43 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     const plan = plans[0]!;
     expect(plan.state).toBe("blocked");
     expect(await call(page, "home.summary", {})).toMatchObject({ plansEnabled: initial.enabled + 1 });
+    const review = () =>
+      call<{ target: string; approvalId: string | null }>(page, "automations.terminal.approval.review", {
+        planId: plan.planId,
+      });
+    const pending = await review();
+    expect(pending).toMatchObject({
+      revision: plan.revision,
+      command,
+      space: { id: space.id, root: space.root },
+      approved: false,
+      rejected: false,
+      approvalId: null,
+    });
+    const rejected = await test.step("首次拒绝后仍受阻，立即运行不产生触发记录或终端", async () => {
+      await approval.getByRole("button", { name: "拒绝此命令", exact: true }).click();
+      await expect(approval.getByRole("status")).toHaveText("本机已拒绝此命令。");
+      await expect(approval.getByRole("button", { name: "拒绝此命令", exact: true })).toHaveCount(0);
+      const decision = await review();
+      expect(decision).toEqual({ ...pending, rejected: true, approvalId: expect.any(String) });
+      const blocked = await readPlan(page, plan.planId);
+      expect(blocked).toMatchObject({ revision: plan.revision, state: "blocked" });
+      expect(blocked.policy.allowedOperations).not.toContain("runNow");
+      expect(await call(page, "automations.plans.runNow", operation(plan))).toMatchObject({
+        outcome: "not-accepted",
+        error: { kind: "forbidden" },
+      });
+      expect(await history(page, plan)).toHaveLength(0);
+      const sessions = await call<{ id: string }[]>(page, "homecli.sessions.list", {});
+      expect(sessions.filter(({ id }) => !originalSessions.has(id))).toHaveLength(0);
+      return decision;
+    });
+    expect(await review()).toEqual(rejected);
     await approval.getByRole("button", { name: "批准此命令" }).click();
     await expect(approval.getByRole("status")).toHaveText("本机已批准此命令。");
+    const approved = await review();
+    expect(approved).toEqual({ ...pending, approved: true, approvalId: expect.any(String) });
+    expect(approved.approvalId).not.toBe(rejected.approvalId);
     await call(page, "plugins.setEnabled", { id: "safe", enabled: false });
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
@@ -546,6 +581,7 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
       .toContain("fixed-plan-ready");
     await approval.getByRole("button", { name: "撤销本机批准" }).click();
     await expect(approval.getByRole("status")).toHaveText("此命令待本机批准。");
+    expect(await review()).toEqual(pending);
     expect(await call(page, "automations.plans.runNow", operation(plan))).toMatchObject({ outcome: "not-accepted" });
     expect(await history(page, plan)).toHaveLength(1);
     expect((await detail()).effects[0]?.domainRef?.id).toBe(sessionId);
