@@ -79,10 +79,38 @@ export async function entryReceipt(
       }
       return [name];
     });
-    const inlineBytes = [...document.querySelectorAll("style")].reduce(
-      (n, el) => n + new TextEncoder().encode(el.textContent ?? "").byteLength,
-      0,
-    );
+    const encoder = new TextEncoder();
+    const styleBytes = (root: Document | ShadowRoot) =>
+      [...root.querySelectorAll("style")].reduce(
+        (total, el) => total + encoder.encode(el.textContent ?? "").byteLength,
+        0,
+      );
+    const inlineBytes = styleBytes(document);
+    // Only the document's literal style text is comparable with earlier receipts.
+    // A constructed stylesheet can be adopted by multiple roots. Count it once and
+    // keep CSSOM serialization separate from both source bytes and transfer size.
+    const adopted = new Set(document.adoptedStyleSheets);
+    const roots: (Document | ShadowRoot)[] = [document];
+    let shadowStyleTextBytes = 0;
+    for (const root of roots) {
+      for (const element of root.querySelectorAll("*")) {
+        const shadow = element.shadowRoot;
+        if (!shadow) continue;
+        roots.push(shadow);
+        shadowStyleTextBytes += styleBytes(shadow);
+        for (const sheet of shadow.adoptedStyleSheets) adopted.add(sheet);
+      }
+    }
+    let adoptedCssomBytes = 0;
+    for (const sheet of adopted) {
+      for (const rule of sheet.cssRules) adoptedCssomBytes += encoder.encode(rule.cssText).byteLength;
+    }
+    const embeddedStyles = {
+      openShadowRoots: roots.length - 1,
+      shadowStyleTextBytes,
+      distinctAdoptedSheets: adopted.size,
+      adoptedCssomBytes,
+    };
     const policies = [...document.querySelectorAll<HTMLMetaElement>('meta[http-equiv="Content-Security-Policy" i]')];
     const directives = policies.flatMap((meta) => meta.content.split(";").map((part) => part.trim()));
     const scripts = [...document.scripts];
@@ -106,6 +134,7 @@ export async function entryReceipt(
       entries,
       sheets,
       inlineBytes,
+      embeddedStyles,
       visibleMs: performance.now(),
     };
   }, known);
@@ -184,6 +213,7 @@ export async function entryReceipt(
     jsGzip9: assets.reduce((n, a) => n + (a.gzip9 ?? 0), 0),
     fontRaw: size("font"),
     injectedStyleTextBytes: obs.inlineBytes,
+    embeddedStyles: obs.embeddedStyles,
     assets,
   };
   await info.attach("a14-" + group + "-" + scenario, { contentType: "application/json", body: JSON.stringify(result) });
