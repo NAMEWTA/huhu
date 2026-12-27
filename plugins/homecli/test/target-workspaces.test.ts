@@ -75,7 +75,7 @@ function capabilityFixture(files: Vault["files"], root: string, vaultId = "fixtu
   return { api, capabilities };
 }
 
-async function workspaceFixture() {
+async function workspaceFixture(binding: "discover" | "existing" = "discover") {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-target-vault-"));
   const vault = await Vault.open(root, { create: true });
   const fake = await startHcTargetWorkspaces(undefined, repositorySeed);
@@ -108,8 +108,17 @@ async function workspaceFixture() {
   try {
     await machines.add({ kind: "via", name: "box", command: "/fixture" }, requestId(1), false);
     await machines.add({ kind: "via", name: "lab", command: "/fixture" }, requestId(2), false);
-    const box = await workspaces.save({ name: "Box", machineId: "host-box", directory: "/srv/app" });
-    const lab = await workspaces.save({ name: "Lab", machineId: "host-lab", directory: "/srv/app" });
+    // History and placement operate on already-bound checkouts. Discovery has its own real Git cases.
+    const bind = async (name: string) => {
+      const machine = name.toLowerCase();
+      const machineId = `host-${machine}`;
+      if (binding === "discover") return workspaces.save({ name, machineId, directory: "/srv/app" });
+      const platform = await machines.inspect({ id: machineId, name: machine });
+      const coreId = (await identifyCore(await core.ensure())).id;
+      return spaces.saveRemote({ name }, { machineId, coreId, root: "/srv/app", ...platform });
+    };
+    const box = await bind("Box");
+    const lab = await bind("Lab");
     return { root, vault, core, fake, machines, spaces, workspaces, box, lab, deviceId, close };
   } catch (error) {
     await close();
@@ -152,7 +161,7 @@ test("远端普通目录保存和重新打开后可读文件和启动 Shell，�
 });
 
 test("目标工作区同一选定检出的普通两页历史完整并且浏览不写仓库", async () => {
-  const { fake, workspaces, box, close } = await workspaceFixture();
+  const { fake, workspaces, box, close } = await workspaceFixture("existing");
   try {
     fake.runGit("host-box", ["commit", "--allow-empty", "-qm", "普通第二个提交"]);
     const refs = fake.runGit("host-box", ["show-ref"]);
@@ -178,11 +187,12 @@ test("目标工作区同一选定检出的普通两页历史完整并且浏览�
 });
 
 test("两个目标的同名检出保持独立提交历史，查询不创建终端或改写引用", async () => {
-  const fixture = await workspaceFixture();
+  const fixture = await workspaceFixture("existing");
   try {
     const { box, lab, fake, workspaces } = fixture;
+    const references = () => [box, lab].map(({ machineId }) => fake.runGit(machineId, ["show-ref"]));
+    const before = references();
     const read = async (space: typeof box) => {
-      const refs = fake.runGit(space.machineId, ["show-ref"]);
       const history = await workspaces.gitHistory(
         scope(space),
         { kind: "history", ref: "*", limit: 10 },
@@ -214,10 +224,10 @@ test("两个目标的同名检出保持独立提交历史，查询不创建终�
         before: { kind: "absent" },
         after: { kind: "text", text: `${space.machineId} content\n` },
       });
-      expect(fake.runGit(space.machineId, ["show-ref"])).toBe(refs);
       return history.head;
     };
     expect(await read(box)).not.toBe(await read(lab));
+    expect(references()).toEqual(before);
     const queries = fake.calls.filter(
       ({ method, params }) =>
         method === "machine.exec" && Array.isArray(params.argv) && params.argv.includes("--no-replace-objects"),
@@ -415,7 +425,7 @@ test("同一启动请求并发和布局冲突取回原回执，保留检出和�
 });
 
 test("补放只保存一次布局，保留结果未知按原代次和权限回读、重试，丢回执不重发", async () => {
-  const { workspaces, core, machines, box, fake, close } = await workspaceFixture();
+  const { workspaces, core, machines, box, fake, close } = await workspaceFixture("existing");
   try {
     createTerminalBridge({ core, machines, sessions: { list: () => [] } as never });
     const input = scope(box);

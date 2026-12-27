@@ -91,7 +91,7 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     await expect(rows).toHaveCount(24);
     const chosen = panel.getByTestId("history-view").nth(17);
     const name = (await chosen.getAttribute("aria-label"))!;
-    const viewport = panel.locator(".hu-swipe-viewport");
+    const viewport = panel.locator(".homecli-history-results");
     await chosen.evaluate((node) => node.scrollIntoView({ block: "center" }));
     const scroll = await viewport.evaluate((node) => node.scrollTop);
     expect(scroll).toBeGreaterThan(0);
@@ -122,12 +122,15 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     const project = panel.getByRole("tab", { name: "项目", exact: true });
     await project.press("Enter");
     await expect(project).toBeFocused();
+    await expect(project).toHaveAttribute("aria-selected", "true");
     await panel.getByRole("searchbox").fill("u09-history-53");
     await panel.getByRole("button", { name: "查看记录 原生指令 53" }).click();
     await expect(panel.getByTestId("history-transcript")).toContainText(linked);
     await panel.getByTestId("history-resume").click();
     await expect(page.getByTestId("history-launch")).toContainText("u09-history-53");
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("history-launch")).toBeHidden();
+    expect(await sessions()).toEqual(initial);
     await panel.getByRole("button", { name: "返回历史" }).click();
     const linkedEntry = panel.getByRole("button", { name: "查看记录 原生指令 53" });
     await expect(linkedEntry).toBeFocused();

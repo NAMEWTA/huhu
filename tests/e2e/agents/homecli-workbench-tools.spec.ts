@@ -221,12 +221,17 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("右栏未提交");
     await changes.getByRole("button", { name: "打开图谱" }).click();
     const graph = page.getByRole("region", { name: "Git 提交图谱" });
+    const rightCommit = graph.getByRole("button", { name: "右侧提交", exact: true });
+    const sharedCommit = graph.getByRole("button", { name: "共同提交", exact: true });
+    const backToGraph = graph.getByRole("button", { name: "返回图谱", exact: true });
     await expect(changes).toBeHidden();
-    await graph.getByRole("button", { name: "右侧提交", exact: true }).click();
+    await rightCommit.click();
     await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
     await graph.getByRole("treeitem", { name: /review\.md/ }).press("Enter");
     await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
-    await graph.getByRole("button", { name: "共同提交", exact: true }).click();
+    await backToGraph.click();
+    await expect(rightCommit).toBeFocused();
+    await sharedCommit.click();
     await graph.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
     await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
     await graph.getByRole("button", { name: "返回工作区变更" }).click();
@@ -235,8 +240,10 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("左栏未提交");
     await focus(right);
     await changes.getByRole("button", { name: "打开图谱" }).click();
-    await expect(graph.getByRole("button", { name: "共同提交", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(graph.getByRole("region", { name: "差异 src/same.md" })).toContainText("共同版本");
+    await backToGraph.click();
+    await expect(sharedCommit).toHaveAttribute("aria-pressed", "true");
+    await expect(sharedCommit).toBeFocused();
     await graph.getByRole("button", { name: "返回工作区变更" }).click();
     const reviewPanel = page.getByTestId("review-panel");
     const reviewToggle = page
@@ -371,15 +378,14 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     const pane = (id: string) => page.getByTestId("workspace-pane").and(page.locator('[data-session-id="' + id + '"]'));
     await expect(pane(shell.sessionId).getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await pane(shell.sessionId).locator(".xterm-helper-textarea").focus();
-    const [reply] = await Promise.all([
+    const historyReply = (capability: string) =>
       page.waitForResponse((response) => {
         const request = response.request();
         if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return false;
         const call = request.postDataJSON();
-        return call?.capability === "homecli.history.local.list" && call.input?.spaceId === space.id;
-      }),
-      openWorkspaceTool(page, "历史"),
-    ]);
+        return call?.capability === capability && call.input?.spaceId === space.id;
+      });
+    const [reply] = await Promise.all([historyReply("homecli.history.local.list"), openWorkspaceTool(page, "历史")]);
     expect(reply.request().postDataJSON().input.checkoutRoot).toBe(review);
     expect(await reply.json()).toMatchObject({
       ok: true,
@@ -398,42 +404,50 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     const historyEntry = history.getByRole("button", { name: `查看记录 ${historyTitle}`, exact: true });
     await historyEntry.click();
     await history.getByTestId("history-resume").click();
-    await page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click();
+    const [launched] = await Promise.all([
+      historyReply("homecli.history.workspaceLaunch"),
+      page.getByTestId("history-launch").getByRole("button", { name: "恢复会话" }).click(),
+    ]);
+    const { data: resumed } = (await launched.json()) as { data: WorkspaceLaunchView };
+    expect(resumed.receipt.checkoutRoot).toBe(review);
+    expect(resumed.placement).toMatchObject({ tab: expect.any(String), leaf: expect.any(String) });
     const sessions = () =>
       desktopCall<{ id: string; nativeSessionId?: string; cwd: string }[]>(page, "homecli.sessions.list");
     await expect
       .poll(async () => (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId))
       .toMatchObject({ cwd: path.join(review, "src") });
     const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)!;
+    expect(restored.id).toBe(resumed.sessionId);
     expect(restored.id).not.toBe(shell.sessionId);
     await expect(pane(restored.id).locator(".xterm-rows")).toContainText("hc05 Pi ready");
     const tabs = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab");
     await expect(tabs).toHaveCount(2);
-    await tabs.last().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "收起标签", exact: true }).click();
-    await expect(tabs).toHaveCount(1);
+    const resumedTab = tabs.and(page.locator(`[data-strip-tab="${resumed.placement!.tab}"]`));
+    await expect(resumedTab).toHaveAttribute("aria-selected", "true");
+    // 关闭标签会终止进程。切回 Shell，让恢复的会话留在后台，再从历史定位到原分栏。
+    await tabs.and(page.locator(`[data-strip-tab="${shell.placement!.tab}"]`)).click();
+    await expect(tabs).toHaveCount(2);
+    await expect(resumedTab).toHaveAttribute("aria-selected", "false");
     await expect(pane(shell.sessionId)).toHaveAttribute("data-active", "true");
+    await openWorkspaceTool(page, "历史");
     await historyEntry.click();
     const [located] = await Promise.all([
-      page.waitForResponse((response) => {
-        const request = response.request();
-        if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return false;
-        const call = request.postDataJSON();
-        return call?.capability === "homecli.history.locate" && call.input?.spaceId === space.id;
-      }),
+      historyReply("homecli.history.locate"),
       history.getByTestId("history-locate").click(),
     ]);
+    expect(located.request().postDataJSON().input.checkoutRoot).toBe(review);
     const placement = await located.json();
     expect(placement).toMatchObject({
       ok: true,
       data: {
         sessionId: restored.id,
-        generation: expect.any(String),
-        tab: expect.any(String),
-        leaf: expect.any(String),
+        generation: resumed.receipt.processGeneration,
+        tab: resumed.placement!.tab,
+        leaf: resumed.placement!.leaf,
       },
     });
     await expect(history).toBeHidden();
+    await expect(resumedTab).toHaveAttribute("aria-selected", "true");
     await expect(pane(restored.id)).toHaveAttribute("data-pane-id", placement.data.leaf);
     await expect(pane(restored.id)).toHaveAttribute("data-active", "true");
     await expect(pane(restored.id).locator(".xterm-helper-textarea")).toBeFocused();
@@ -533,13 +547,17 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     const originalHead = git(vault, "rev-parse", "HEAD");
 
     await home.click();
-    await expect(page.getByTestId("versioning-module")).toHaveCount(0);
+    const versionPane = page.locator('[data-pane="versioning"]').filter({ has: page.getByTestId("versioning-module") });
+    await expect(versionPane).toHaveAttribute("data-layer", "hidden");
+    await expect(versionPane).toHaveAttribute("inert", "");
+    await expect(versionPane).toHaveAttribute("aria-hidden", "true");
     await expect(pane).toHaveAttribute("data-session-id", originalSession!);
     await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
     expect(await terminal.evaluate((node, previous) => node === previous, originalTerminal)).toBe(true);
     await expect(localDiff).toContainText("原窗格的本地草稿");
 
     await versioning.click();
+    await expect(versionPane).toHaveAttribute("data-layer", "active");
     await expect(page.getByTestId("versioning-nav-sync")).toHaveAttribute("aria-pressed", "true");
     await expect(pull).toHaveAttribute("aria-selected", "true");
     await expect(selected).toHaveAttribute("aria-selected", "true");
