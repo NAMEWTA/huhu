@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import tailwindcss from "@tailwindcss/vite";
 import postcss from "postcss";
+import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
 import { build } from "vite";
 import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
@@ -17,7 +18,66 @@ const editor = "packages/editor";
 const source = editor + "/src";
 const sheet = source + "/ok/ok-globals.css";
 const vendor = "vendor/open-knowledge/app/src/";
-const sidebar = source + "/" + vendor + "components/ui/sidebar.tsx";
+const ui = source + "/" + vendor + "components/ui/";
+const partial = new Map([
+  [
+    "sidebar",
+    {
+      digest: "a16d2358bc812f4ef97dae44fd218b05a9b2c24411652f59a73bad15e5602b3f",
+      imports: ["SidebarProvider", "useSidebar"],
+    },
+  ],
+  [
+    "field",
+    {
+      digest: "4670e911cd176603929cdb274ee30075acbe490d43889db3312aa7ff9cec7b60",
+      imports: ["Field", "FieldContent", "FieldLegend", "FieldSet", "FieldTitle"],
+    },
+  ],
+  [
+    "command",
+    {
+      digest: "470745ccdc5713876b3ada240eb23436da92caf45f2190c1122fe4b832cdef34",
+      imports: ["Command", "CommandEmpty", "CommandGroup", "CommandInput", "CommandItem", "CommandList"],
+    },
+  ],
+]);
+
+function checkControlImports(sourceFile, used) {
+  function visit(node) {
+    if (ts.isStringLiteralLike(node)) {
+      const name = /\/(sidebar|field|command)(?:\.[cm]?[jt]sx?)?(?:[?#].*)?$/i.exec(node.text)?.[1].toLowerCase();
+      if (name) {
+        const message = sourceFile.fileName + " requires review of " + name + " utilities";
+        // Only static named imports have an audited set of reachable controls.
+        assert.ok(ts.isImportDeclaration(node.parent), message);
+        const clause = node.parent.importClause;
+        assert.ok(!clause?.name && clause?.namedBindings && ts.isNamedImports(clause.namedBindings), message);
+        for (const item of clause.namedBindings.elements) {
+          const imported = (item.propertyName ?? item.name).text;
+          assert.ok(partial.get(name).imports.includes(imported), message + " for " + imported);
+          used.get(name).add(imported);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+}
+
+test("a new control or indirect access to a partially scanned module requires review", () => {
+  for (const statement of [
+    'import { FieldLabel as Field } from "@/components/ui/field";',
+    'import { CommandDialog } from "../../components/ui/command.tsx";',
+    'import * as commands from "./command";',
+    'import Field from "./field";',
+    'export * from "./command.js";',
+    'const load = () => import("@/components/ui/field?lazy");',
+  ]) {
+    const file = ts.createSourceFile("consumer.ts", statement, ts.ScriptTarget.Latest, true);
+    assert.throws(() => checkControlImports(file, new Map()), /requires review/, statement);
+  }
+});
 
 test("the OK utility scan retains every local module reached by the renderer, lazy editors and harness", () => {
   const { sources } = readAuthorSources(root, [
@@ -35,29 +95,31 @@ test("the OK utility scan retains every local module reached by the renderer, la
     if (match) patterns.push({ exclude: !!match[1], glob: path.posix.join(path.posix.dirname(sheet), match[2]) });
   });
   const reached = [...sources.keys()].filter((file) => file.startsWith(editor + "/") && /\.[cm]?[jt]sx?$/.test(file));
-  // Only this module is scanned partially. Re-review its sole provider class
-  // list on upstream changes, including helpers used by the provider.
-  const sidebarText = sources.get(sidebar).text;
-  assert.equal(
-    createHash("sha256").update(sidebarText).digest("hex"),
-    "a16d2358bc812f4ef97dae44fd218b05a9b2c24411652f59a73bad15e5602b3f",
-  );
-  const provider = sidebarText.match(/'(group\/sidebar-wrapper [^']+)'/)[1];
-  assert.ok(globals.includes('@source inline("' + provider + '");'));
-  // Disallow namespace/default imports, re-exports and lazy access that
-  // could reach sidebar controls outside the reviewed pair of exports.
-  for (const file of reached) {
+  const used = new Map([...partial.keys()].map((name) => [name, new Set()]));
+  for (const file of reached) checkControlImports(sources.get(file), used);
+  const partialFiles = new Set();
+  for (const [name, { digest, imports }] of partial) {
+    const file = ui + name + ".tsx";
+    partialFiles.add(file);
+    assert.deepEqual(used.get(name), new Set(imports), file);
+    const owner = sources.get(file);
+    // Re-review helper calls and dynamic recipes on any upstream change.
+    assert.equal(createHash("sha256").update(owner.text).digest("hex"), digest, file);
+    const checkRecipe = (classes) => assert.ok(globals.includes('@source inline("' + classes + '");'), classes);
+    if (name === "sidebar") {
+      checkRecipe(owner.text.match(/'(group\/sidebar-wrapper [^']+)'/)[1]);
+      continue;
+    }
+    // These controls use literal class lists, including fieldVariants outside
+    // the exported functions. Check every list, not just representative tokens.
     function visit(node) {
-      if (ts.isStringLiteralLike(node) && /\/sidebar(?:\.[cm]?[jt]sx?)?(?:[?#].*)?$/i.test(node.text)) {
-        assert.ok(ts.isImportDeclaration(node.parent), file);
-        const clause = node.parent.importClause;
-        assert.ok(!clause?.name && clause?.namedBindings && ts.isNamedImports(clause.namedBindings), file);
-        for (const item of clause.namedBindings.elements)
-          assert.ok(["SidebarProvider", "useSidebar"].includes((item.propertyName ?? item.name).text), file);
-      }
+      if (ts.isStringLiteralLike(node) && node.text.includes(" ")) checkRecipe(node.text);
       ts.forEachChild(node, visit);
     }
-    visit(sources.get(file));
+    for (const statement of owner.statements) {
+      if (ts.isFunctionDeclaration(statement) && !imports.includes(statement.name.text)) continue;
+      visit(statement);
+    }
   }
   for (const name of [
     "components/FileTree.tsx",
@@ -101,7 +163,7 @@ test("the OK utility scan retains every local module reached by the renderer, la
     );
   }
   const missing = reached.filter((file) => {
-    if (file === sidebar) return false;
+    if (partialFiles.has(file)) return false;
     const matching = patterns.filter(({ glob }) => path.matchesGlob(file, glob));
     return !matching.some(({ exclude }) => !exclude) || matching.some(({ exclude }) => exclude);
   });
@@ -153,9 +215,12 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
     writeFileSync(target, 'export const variants = "' + classes + '";\n');
   }
   write(vendor + "components/FileTree.tsx", "w-[151px] scrollbar-thin bg-sidebar-foreground/10");
-  const sidebarFixture = path.join(temp.path, path.posix.relative(editor, sidebar));
-  mkdirSync(path.dirname(sidebarFixture), { recursive: true });
-  copyFileSync(path.join(root, sidebar), sidebarFixture);
+  for (const name of partial.keys()) {
+    const file = ui + name + ".tsx";
+    const fixture = path.join(temp.path, path.posix.relative(editor, file));
+    mkdirSync(path.dirname(fixture), { recursive: true });
+    copyFileSync(path.join(root, file), fixture);
+  }
   write(vendor + "editor/components/CodePreviewEditModal.tsx", "w-[152px] hover:w-[153px]");
   write(vendor + "comments/ThreadCard.tsx", "w-[154px]");
   write("host/explorer.tsx", "w-[155px]");
@@ -196,6 +261,38 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
   assert.ok(generated.includes("var(--desk)"));
   assert.ok(generated.includes("var(--sidebar-foreground)"));
   assert.doesNotMatch(generated, /collapsible|--sidebar-width-icon|--sidebar-ring/);
+  // Exercise the real field recipes and cmdk descendants with the locked
+  // compiler, including variants shared with the unmounted dialog.
+  const classes = new Set();
+  const collect = selectorParser((selectors) => selectors.walkClasses((node) => classes.add(node.value)));
+  postcss.parse(generated).walkRules((rule) => {
+    collect.processSync(rule.selector);
+  });
+  for (const name of [
+    "has-[>[data-slot=checkbox-group]]:gap-3",
+    "data-[variant=label]:text-sm",
+    "has-[>[data-slot=field-content]]:items-start",
+    "@md/field-group:*:data-[slot=field-label]:flex-auto",
+    "group-data-[disabled=true]/field:opacity-50",
+    "max-h-[300px]",
+    "[&_[cmdk-group-heading]]:px-2",
+    "**:[[cmdk-group-heading]]:tracking-wider",
+    "data-[selected=true]:[--foreground:var(--sidebar-hover-foreground)]",
+  ])
+    assert.ok(classes.has(name), "missing field or command variant " + name);
+  const unused = [
+    "@container/field-group",
+    "has-[>[data-slot=field]]:rounded-lg",
+    "group-has-data-horizontal/field:text-balance",
+    "group-data-[variant=outline]/field-group:-mb-2",
+    "top-[12vh]",
+    "[&_[cmdk-item]_svg]:w-5",
+  ];
+  assert.deepEqual(
+    unused.filter((name) => classes.has(name)),
+    [],
+    "utilities exclusive to unmounted controls",
+  );
   assert.ok(generated.includes(":where(.ok-root, .ok-root *)"));
   assert.ok(css.includes(".ProseMirror"));
   // @visimer/dom adds mw-canvas only at runtime. Keep its theme, PDF and text selection.

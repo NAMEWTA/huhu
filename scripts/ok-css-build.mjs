@@ -208,17 +208,40 @@ const excluded = [
   app + "/components/{DocPanel,GraphPanel,GraphLegend,GraphView,LinksPanel,OutlinePanel,PanelScopeHeader}.tsx",
   app + "/components/{ActivityModeContent,ActivityPanelBurstRow,ActivityPanelFileRow,ProblemsPanel,TimelinePanel}.tsx",
   app + "/components/{OkFileTree,PropertyPanel,ReadonlyPropertyPanel}.tsx",
-  app + "/components/ui/{input-group,pane-card,sidebar,toggle-group,toggle}.tsx",
+  app + "/components/ui/{command,field,input-group,pane-card,sidebar,toggle-group,toggle}.tsx",
   app + "/components/handoff/{OpenInAgentContextSubmenu,TerminalLaunchContext}.tsx",
   app + "/comments/{CommentsTab,CommentProjectPanel}.tsx",
   app + "/editor/find-replace/{FindReplaceBar,FindReplaceController}.tsx",
 ];
+// The isolated author replay has only globals.css and this script. Keep the
+// complete recipes of the imported controls here. The closure test checks
+// these against their TSX owners, including every orientation and variant.
+const recipes = [
+  // SidebarProvider (the file tree also imports useSidebar).
+  "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-desk",
+  // AgentConnectionDialogs uses FieldSet, FieldLegend, Field, FieldContent and FieldTitle.
+  "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+  "mb-1.5 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base",
+  "group/field flex w-full gap-2 data-[invalid=true]:text-destructive",
+  "flex-col *:w-full [&>.sr-only]:w-auto",
+  "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+  "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+  "group/field-content flex flex-1 flex-col gap-0.5 leading-snug",
+  "flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50",
+  // File creation, the icon picker and code blocks mount the primitives directly.
+  "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
+  "flex items-center gap-2 border-b px-3",
+  "size-4 shrink-0 opacity-50",
+  "flex w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+  "max-h-[300px] scroll-py-1 overflow-y-auto overflow-x-hidden",
+  "py-6 text-center text-sm",
+  "overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-wider",
+  "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-disabled:pointer-events-none data-disabled:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-sidebar-hover-foreground data-[selected=true]:[--foreground:var(--sidebar-hover-foreground)] data-[selected=true]:[--muted-foreground:var(--sidebar-hover-muted-foreground)] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg:not([class*='text-'])]:text-muted-foreground",
+];
 const scan = [
   ...sources.map((pattern) => '@source "' + pattern + '";'),
   ...excluded.map((pattern) => '@source not "' + pattern + '";'),
-  // The file tree uses useSidebar and SidebarProvider only. Keep the full
-  // provider class list without generating the upstream rail, menus and inset.
-  '@source inline("group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-desk");',
+  ...recipes.map((classes) => '@source inline("' + classes + '");'),
 ].join("\n");
 const start = css.indexOf("/*\n * Explicit source root for Tailwind");
 const end = css.indexOf("@custom-variant dark", start);
