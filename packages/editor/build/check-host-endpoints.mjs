@@ -87,16 +87,34 @@ function requestMethod(init) {
   const object = ts.isObjectLiteralExpression(init) ? init : initializer(init);
   if (!object || !ts.isObjectLiteralExpression(object)) return null;
   for (const prop of object.properties.toReversed()) {
-    if (ts.isSpreadAssignment(prop)) return null;
+    if (ts.isSpreadAssignment(prop) || ts.isComputedPropertyName(prop.name)) return null;
+    if (!ts.isPropertyAssignment(prop) && prop.name.text === "method") return null;
     if (
       ts.isPropertyAssignment(prop) &&
       (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
       prop.name.text === "method"
     ) {
-      return ts.isStringLiteral(prop.initializer) ? prop.initializer.text.toUpperCase() : null;
+      return ts.isStringLiteralLike(prop.initializer) ? prop.initializer.text.toUpperCase() : null;
     }
   }
   return "GET";
+}
+
+// EngineClient.uploadBrowserTransfer uses the public transfer handler in
+// packages/kernel/src/server/transfer-http.ts. Keep other methods and callers
+// visible to the editor route check, even if they use the same URL prefix.
+function isBrowserUpload(url, method, callee) {
+  if (method !== "PUT" || callee !== "this.request") return false;
+  return (
+    ts.isBinaryExpression(url) &&
+    url.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+    ts.isStringLiteralLike(url.left) &&
+    url.left.text === "/api/v1/transfers/" &&
+    ts.isCallExpression(url.right) &&
+    ts.isIdentifier(url.right.expression) &&
+    url.right.expression.text === "encodeURIComponent" &&
+    url.right.arguments.length === 1
+  );
 }
 
 for (const file of chunks) {
@@ -117,7 +135,14 @@ for (const file of chunks) {
         paths.add(apiPath(part));
       }
       for (const path of paths)
-        record(api, path, { chunk: entry, offset: node.getStart(source), kind: "call", callee, method });
+        record(api, path, {
+          chunk: entry,
+          offset: node.getStart(source),
+          kind: "call",
+          callee,
+          method,
+          ...(isBrowserUpload(node.arguments[0], method, callee) ? { transport: "engine-upload" } : {}),
+        });
     }
     if (
       ts.isPropertyAccessExpression(node) &&
@@ -189,14 +214,16 @@ for (const [path, calls] of [...api].sort(([a], [b]) => a.localeCompare(b))) {
   });
   const executable = resolved.filter((call) => call.kind === "call");
   const methods = [...new Set(executable.flatMap((call) => (call.method ? [call.method] : [])))].sort();
-  const unknown = executable.filter((call) => !call.handlers.length);
+  const unknown = executable.filter((call) => !call.handlers.length && call.transport !== "engine-upload");
   const state = reason
     ? "excluded"
     : unknown.length
       ? "unresolved"
-      : methods.length
-        ? "handler-method"
-        : "literal-only";
+      : executable.some((call) => call.transport === "engine-upload")
+        ? "engine-upload"
+        : methods.length
+          ? "handler-method"
+          : "literal-only";
   rows.push({ kind: "api", path, methods, state, ...(reason ? { evidence: reason } : {}), calls: resolved });
 }
 for (const [path, calls] of [...desktop].sort(([a], [b]) => a.localeCompare(b))) {

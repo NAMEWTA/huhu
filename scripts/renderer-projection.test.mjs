@@ -24,6 +24,58 @@ import { projectRendererAssets, rendererGraphModuleSource } from "./renderer-pro
 import { verifyDesktopAsar, verifyServerDirectory, verifyServerArchive } from "./check-asar-contents.mjs";
 import { RENDERER_MANIFEST, loadRendererManifest } from "../packages/contracts/src/renderer-assets.ts";
 
+test("host endpoint signatures follow minified methods and distinguish Engine transfers from editor calls", (t) => {
+  // Use the real checker and TypeScript resolver without depending on a previous desktop build.
+  const temp = path.resolve(import.meta.dirname, "../temp");
+  mkdirSync(temp, { recursive: true });
+  const root = mkdtempSync(path.join(temp, "endpoint-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
+  const write = (relative, source) => {
+    const file = path.join(root, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, source);
+    return file;
+  };
+  const script = "packages/editor/build/check-host-endpoints.mjs";
+  for (const file of [script, "packages/editor/build/offline-emoji.mjs", "scripts/ok-parity-paths.mjs"]) {
+    write(file, readFileSync(path.resolve(import.meta.dirname, "..", file)));
+  }
+  write("packages/editor/src/host/routes/comments.ts", 'const routes = { "POST /api/comments": save };');
+  write("plugins/notes/src/ui/documents/NoteEditorSurface.tsx", "");
+  for (const file of ["main/index.js", "preload/index.cjs"]) write("apps/desktop/out/" + file, "");
+  const chunk = "apps/desktop/out/renderer/assets/host.js";
+  const upload = "this.request(`/api/v1/transfers/`+encodeURIComponent(handle),{method:`PUT`});";
+  const source = [
+    "window.okDesktop.platform;",
+    'host("/api/comments", {method:"POST"});',
+    "host(`/api/comments`, {method:`POST`});",
+    upload,
+  ].join("\n");
+  const check = () =>
+    execFileSync(process.execPath, [path.join(root, script), "--assert"], { cwd: root, encoding: "utf8" });
+  write(chunk, source);
+  assert.match(check(), /0 个待处理/);
+  write(
+    chunk,
+    [
+      source,
+      'host("/api/comments", {method:`P${suffix}`});',
+      'host("/api/comments", {method:"POST", ...options});',
+      'host("/api/missing", {method:`POST`});',
+      upload.replace("this.request", "host"),
+      upload.replace("PUT", "POST"),
+    ].join("\n"),
+  );
+  assert.throws(check, (error) => {
+    assert.equal(error.status, 1);
+    assert.match(error.stdout, /3 个待处理/);
+    for (const endpoint of ["/api/comments", "/api/missing", "/api/v1/transfers/"]) {
+      assert.ok(error.stdout.includes(endpoint));
+    }
+    return true;
+  });
+});
+
 const entry = (kind) =>
   `<!doctype html><script src="/appearance-init.js"></script><script type="module" src="/assets/${kind}.js"></script><link rel="modulepreload" href="/assets/shared.js"><link rel="stylesheet" href="/assets/core.css">`;
 const node = (modules = [], imports = [], dynamicImports = [], assets = []) => ({
