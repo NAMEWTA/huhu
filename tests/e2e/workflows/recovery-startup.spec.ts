@@ -234,30 +234,43 @@ test("已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标�
     const target = page.url();
     expect(new URL(target).searchParams.get("automation-plan")).toBe(plan.planId);
     expect(new URL(target).searchParams.get("automation-vault")).toBeTruthy();
-    const observe = () =>
-      app.evaluate(async ({ BrowserWindow }) => {
-        const contents = BrowserWindow.getAllWindows()[0]?.webContents;
-        if (!contents || contents.isCrashed() || contents.isLoading()) return null;
-        return contents.mainFrame.executeJavaScript(`({
-        recovery: document.querySelector("h1")?.textContent === "HUHU 无法加载界面",
-        bridge: typeof window.huhuHost,
-        retry: document.querySelector("main a")?.href ?? null,
-        engine: document.querySelector('[data-testid="engine-state"]')?.textContent,
-        detail: document.querySelector('[data-testid="rule-detail"]')?.textContent,
-        titlebars: document.querySelectorAll('[data-testid="window-titlebar"]').length,
-        address: location.href,
-      })`);
-      });
+    const observe = (phase: "recovery" | "workbench") =>
+      app.evaluate(
+        ({ BrowserWindow }, { phase, target }) => {
+          const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+          if (!contents || contents.isDestroyed()) return { missing: true };
+          // forcefullyCrashRenderer() can return before isCrashed() changes.
+          // Never send executeJavaScript to the outgoing frame: its reply may never arrive.
+          const url = contents.getURL();
+          const recoveryPage = url.startsWith("data:text/html");
+          const originalTarget = url === target;
+          const crashed = contents.isCrashed();
+          const loading = contents.isLoading();
+          if (crashed || loading || !(phase === "recovery" ? recoveryPage : originalTarget))
+            return { recoveryPage, originalTarget, crashed, loading };
+          return contents.mainFrame.executeJavaScript(`({
+            recovery: document.querySelector("h1")?.textContent === "HUHU 无法加载界面",
+            exited: document.querySelector("main p")?.textContent?.includes("工作台进程已退出"),
+            bridge: typeof window.huhuHost,
+            retry: document.querySelector("main a")?.href ?? null,
+            engine: document.querySelector('[data-testid="engine-state"]')?.textContent,
+            detail: document.querySelector('[data-testid="rule-detail"]')?.textContent,
+            titlebars: document.querySelectorAll('[data-testid="window-titlebar"]').length,
+            address: location.href,
+          })`);
+        },
+        { phase, target },
+      );
+    const expectRecovery = () =>
+      expect
+        .poll(() => observe("recovery"), { timeout: 20_000 })
+        .toMatchObject({ recovery: true, exited: true, bridge: "undefined", retry: target, titlebars: 1 });
     const crash = () =>
       app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.forcefullyCrashRenderer());
     await crash();
-    await expect
-      .poll(observe, { timeout: 20_000 })
-      .toMatchObject({ recovery: true, bridge: "undefined", retry: target, titlebars: 1 });
+    await expectRecovery();
     expect(await chooseClose(app, 0, target)).toEqual(expectedChoice());
-    await expect
-      .poll(observe, { timeout: 20_000 })
-      .toMatchObject({ recovery: true, bridge: "undefined", retry: target });
+    await expectRecovery();
     // Playwright keeps the original Page crashed. Read only the real link geometry
     // and click through Electron's native input, not a DOM .click() or a fake bridge.
     await app.evaluate(async ({ BrowserWindow }) => {
@@ -282,17 +295,17 @@ test("已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标�
       win.webContents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
       win.webContents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
     });
-    await expect.poll(observe, { timeout: 20_000 }).toMatchObject({
-      recovery: false,
-      bridge: "object",
-      engine: "引擎就绪",
-      address: target,
-      detail: expect.stringContaining(task.title),
-    });
-    await crash();
     await expect
-      .poll(observe, { timeout: 20_000 })
-      .toMatchObject({ recovery: true, bridge: "undefined", retry: target });
+      .poll(() => observe("workbench"), { timeout: 20_000 })
+      .toMatchObject({
+        recovery: false,
+        bridge: "object",
+        engine: "引擎就绪",
+        address: target,
+        detail: expect.stringContaining(task.title),
+      });
+    await crash();
+    await expectRecovery();
     const closed = app.waitForEvent("close", { timeout: 10_000 });
     void closed.catch(() => undefined);
     expect(await chooseClose(app, 2, target)).toEqual(expectedChoice());
