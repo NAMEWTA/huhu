@@ -4,7 +4,6 @@ import { useReferenceIndex } from "@huhu/workbench";
 import { Suspense, lazy, useCallback, useRef } from "react";
 import type { DocumentSession } from "../documents/DocumentSession.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
-import { a } from "./i18n.js";
 import { message } from "./archive-view-lifecycle.js";
 
 // 档案正文用紧凑 OK 编辑器，按需加载：档案首屏不带编辑器闭包
@@ -58,7 +57,6 @@ export function ArchiveBodyEditor({
           <CompactInput
             {...document}
             referenceSearch={refs.search}
-            placeholder={a.body}
             onPort={onPort}
             onChange={(body) => {
               const current = session.currentText();

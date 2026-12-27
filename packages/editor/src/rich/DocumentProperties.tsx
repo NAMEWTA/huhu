@@ -18,8 +18,8 @@ export function DocumentProperties({
 }) {
   const heading = chinese ? "笔记属性" : "Note properties";
   const managedHint = chinese ? "由记忆服务维护" : "Managed by the memory service";
-  // 属性提交从 Y.Text 读取整个文件。键盘移入或指针操作前先交付已提交的正文，
-  // 组合候选仍由编辑器的 compositionend 结算。
+  // 属性提交从 Y.Text 读取整个文件。直接激活复选框也可能没有先移动焦点或按下指针。
+  // 已提交的正文先交付，组合候选仍由编辑器的 compositionend 结算。
   const settleBody = () => {
     if (!readOnly && !composing.current) provider.settleNow();
   };
@@ -29,6 +29,7 @@ export function DocumentProperties({
       data-testid="editor-properties"
       onFocusCapture={settleBody}
       onPointerDownCapture={settleBody}
+      onClickCapture={settleBody}
     >
       {readOnly ? (
         <ReadonlyProperties provider={provider} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />
