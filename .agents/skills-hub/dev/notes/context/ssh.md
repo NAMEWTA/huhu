@@ -1,6 +1,6 @@
 # SSH 模块
 
-主机直接保存的登录材料使用独立的资料库口令。定义和绑定密文同写 .huhu/ssh/hosts/index.json，密钥封装在 .huhu/ssh/credentials/key.json。仅本副本的 .huhu/local/ssh/passphrase 受文件权限限制，Huhu 包与同步跳过整棵 local。手工复制整个目录可能同时复制解锁材料。新副本用原口令解锁，错口令或封装损坏均不得重建覆盖。独立密钥与代理沿用原策略。
+主机定义和登录密文同写 `.huhu/ssh/hosts/index.json`。同一资料库中的 `.huhu/ssh/credentials/key.json` 保存密钥封装，`unlock.json` 保存对应的解锁材料。首次保存使用独立口令。完整复制、完整备份恢复及带齐三份文件的 Git 新副本可以直接使用已保存的密码。分享副本没有自动解锁材料，需输入原独立口令。错误口令、损坏或配对不符时应拒绝解锁，保留原件。导入的密钥和代理认证由模块凭据宿主管理。临时输入、外部代理与本机身份文件另行处理。详见[换机和凭据同步](../../../../../docs/workbench.md#换机和凭据同步)。
 
 适用：改 `plugins/ssh`、主机认证、工作区终端、SFTP、转发或监控。2026-12-02 按 main `ff0d8ec3` 核对（含 #20 与 v0.0.1 P05 交付，归档见 [#7](../../archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/evidence.md) · [#20](../../archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/evidence.md) · [P05](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md)）。
 
@@ -26,7 +26,7 @@
 ## 已踩过的坑
 
 - **ssh2 序列化 Ed25519 密钥时丢掉前导零字节**：随机密钥约 1/256 概率触发，SSH CA 用例因此偶发失败。修复在 `fcdd2a37`，回归在 `plugins/ssh/test/host-certificate.test.ts`、`identity-certificate.test.ts`。升级 ssh2 或改证书代码时先跑这两个文件。
-- **macOS 包内测试找不到钥匙串**：测试隔离 `HOME` 导致找不到默认钥匙串，需要保存凭据的包内用例在 macOS 保留真实 `HOME`（`tests/e2e/packaged/packaged.spec.ts` 的 `systemKeychain` 选项）。
+- **换机后的主机信任**。用隔离设备目录和完整备份恢复资料库，核对已保存密码仍可用，再逐跳确认主机指纹和证书签发机构没有随库复制。保留测试进程隔离，避免访问真实用户配置。见[认证与备份](../../../../../plugins/ssh/test/host-auth.engine.test.ts)、[独立桌面 H12.1](../../../../../tests/e2e/ssh/lifecycle.spec.ts)及[设备绑定](../../../../../apps/engine/src/builtin-ssh.ts)。
 - **执行层边界**：单一 `ssh2` 执行层、不并建 Go 执行器（[H1.2](../../archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/evidences/H1.2-executor-boundary.md)），也不依赖或同步 `homecli` 远端机器配置。
 
 ## 历史验证覆盖

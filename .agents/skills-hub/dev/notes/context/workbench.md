@@ -91,7 +91,7 @@ Windows 的原生拖动矩形会先于页面接收点击。左右拖动区在通
 
 ## 模块凭据与邮件通知
 
-- Safe 保存个人网站与应用账号，由主密码保护。Mail、Git HTTPS、Agent CLI、Automations 分别拥有运行凭据。Safe 锁定不阻断模块正常认证。桌面凭据宿主的本机密文在 Vault 之外，绑定本机 Vault 实例，通过系统凭据后端保护密钥，Linux 使用 Secret Service。Vault 包可恢复新版 Safe 密文和模块配置，模块认证须按所属模块重新配置。旧版从 Safe 引用运行凭据的约定已被替代，旧格式迁入不在本批范围。 [Safe 个人记录](../../../../../plugins/safe/src/engine/personal.ts) · [桌面凭据宿主](../../../../../apps/engine/src/module-credential-host.ts) · [模块装配](../../../../../apps/engine/src/boot.ts)
+- 个人保险箱由主密码保护。锁定保险箱时，已授权模块仍可使用自己的登录资料。[模块凭据宿主](../../../../../apps/engine/src/module-credential-host.ts)在当前可写资料库内保存密钥，完整备份随库带走密钥和凭据。验证迁移时，恢复到新的空目录并重建资料库 ID，用隔离设备目录核对认证和原业务操作。完整备份按含可用凭据处理。分享、默认 Git 同步和手动暂存分别按[换机和凭据同步](../../../../../docs/workbench.md#换机和凭据同步)核对范围。SSH 主机信任留在设备，见 [SSH 模块](ssh.md)。[跨设备恢复测试](../../../../../apps/engine/test/module-credential-host.test.ts)覆盖备份和模块授权。
 - Graph 中旧邮件回到邮件接收文件夹时更新列表，用户不会再次收到新信通知。新信通知需要非首扫增量中的到达证据和未读状态。观察身份、待确认与延后通知随同步状态保存，翻页、缓存窗口替换和重启仍可区分旧信回流与新信到达。独立补列可更新列表，通知判断仍以增量为准。 [Graph 增量](../../../../../plugins/mail/src/engine/graph-mail.ts) · [邮件缓存与通知](../../../../../plugins/mail/src/engine/message-cache.ts)
 - Mail 账号行未读与联系人列表使用相同的邮件副本选择规则；可重建缓存损坏时保留账号定义和管理入口，不能把缓存故障显示成账号消失。账号栏和联系人栏宽度保存在 Vault settings 中，窄屏只改变显示投影。[副本选择](../../../../../plugins/mail/src/engine/mail-copies.ts) · [账号摘要](../../../../../plugins/mail/src/engine/message-cache.ts)
 - 模块只注册一个导航离场守卫，Mail 在其中依次结算草稿和分栏偏好。分栏写入必须等待写权限查询，离场时排空包括等待期间新增的写入；失败保留原目标值供重试。成功回执取消同 Vault 的旧设置读取后再更新缓存，避免重挂载恢复旧宽度。2026-11-23 的延迟与失败桌面回归已验证这条约束，最终发布包仍单独验收。[保存协调](../../../../../plugins/mail/src/ui/useMailPaneWidths.ts) · [模块守卫](../../../../../plugins/mail/src/ui/MailModule.tsx) · 本次证据（本机原件 `temp/skills-hub/dev/feature_2026-11-23-closeout-preview-release/integration/legacy-7984bff4/mail-lifecycle.json`）
