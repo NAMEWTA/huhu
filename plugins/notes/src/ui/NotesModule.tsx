@@ -42,7 +42,7 @@ import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
 import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
-import { focusCreatedNote, notesDialogActions } from "./notes-dialog-actions.js";
+import { notesDialogActions, useCreatedNoteFocus } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
@@ -226,18 +226,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const dailyInFlight = useRef(false);
   const flushRef = useRef<(() => Promise<boolean>) | null>(null);
   const [editorPort, setEditorPort] = useState<RichEditorPort | null>(null);
-  const newNote = useRef<{ path: string } | null>(null);
+  const newNote = useCreatedNoteFocus(notesRoot, active && knowledgeView === "files" ? selected : null);
   const creatingNote = useRef(false);
   const permissions = useDiscoveredCapabilities();
   const canCreate = !permissions.error && !!permissions.data?.some((entry) => entry.name === "notes.create");
-  useLayoutEffect(() => {
-    const target = newNote.current;
-    const root = notesRoot.current;
-    if (!active || !root || !target || target.path !== selected || knowledgeView !== "files") return;
-    return focusCreatedNote(root, () => {
-      newNote.current = null;
-    });
-  }, [active, knowledgeView, selected]);
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;
   }, []);

@@ -1,13 +1,23 @@
 import { noteTemplateInput } from "@huhu/contracts";
 import type { useWorkbenchFeedback } from "@huhu/ui";
-import type { ComponentProps, RefObject } from "react";
+import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { validateName } from "../shared/templates.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import type { DialogState } from "./NotesModule.js";
 import type { NotesModuleDialogs } from "./NotesModuleDialogs.js";
 
-/** 仅在新笔记已选中时等待正文和模态框交接。切走时调用返回值取消等待。 */
-export function focusCreatedNote(root: HTMLElement, onFocused: () => void) {
+/** 新建成功后，只有首次选中该笔记的界面有权等正文就绪。切走即取消。 */
+export function useCreatedNoteFocus(root: RefObject<HTMLElement | null>, selected: string | null) {
+  const pending = useRef<{ path: string } | null>(null);
+  useLayoutEffect(() => {
+    if (!root.current || !pending.current || pending.current.path !== selected) return;
+    pending.current = null;
+    return focusCreatedNote(root.current);
+  }, [root, selected]);
+  return pending;
+}
+
+function focusCreatedNote(root: HTMLElement) {
   let observer: MutationObserver | undefined;
   const focus = () => {
     const editor = root.querySelector<HTMLElement>(
@@ -18,7 +28,6 @@ export function focusCreatedNote(root: HTMLElement, onFocused: () => void) {
     if (root.querySelector("dialog[open]")) return false;
     editor.focus();
     if (editor.ownerDocument.activeElement !== editor) return false;
-    onFocused();
     observer?.disconnect();
     return true;
   };
