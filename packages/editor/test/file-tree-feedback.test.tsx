@@ -198,7 +198,7 @@ test("新建目录避开当前标签隐藏的同名文件，写入失败恢复�
 });
 
 test("空目录给首个文件夹命名时拦截外部拖入，取消后仍能再次命名", async () => {
-  const { begin, input, writes, close } = inlineFolderTree([]);
+  const { begin, writes, close } = inlineFolderTree([]);
   // jsdom does not provide DragEvent. Keep the native capture path through the shadow root.
   if (!globalThis.DragEvent) vi.stubGlobal("DragEvent", class extends MouseEvent {});
   try {
