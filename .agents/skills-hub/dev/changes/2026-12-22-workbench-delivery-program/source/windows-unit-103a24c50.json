@@ -1,0 +1,82 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v205-auth",
+      "sha256": "0703975edbc0c72fe472938b2d7c4238748a53f1b590fc3d34b2926c2949b1b5",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "blob": "50b11f53df49be41875157dc12f3b72e68021eb0",
+      "selection": "首次保存需要独立口令|SSH 完整备份换设备",
+      "counts": {
+        "failed": 1,
+        "passed": 1,
+        "skipped": 11
+      }
+    },
+    {
+      "label": "v205-auth-rerun",
+      "sha256": "4b44ba751ff9109e8e8be7723eacdfb7c329be56d7d9e93ca85a259248cc3569",
+      "file": "plugins/ssh/test/host-auth.engine.test.ts",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "blob": "50b11f53df49be41875157dc12f3b72e68021eb0",
+      "selection": "首次保存需要独立口令|SSH 完整备份换设备",
+      "counts": {
+        "passed": 2,
+        "skipped": 11
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c205-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/ssh/src/ui/HostDirectory.tsx plugins/ssh/src/ui/HostRecordActionDialog.tsx plugins/ssh/src/ui/DeviceProxyCommand.tsx plugins/ssh/src/engine/host-intents.ts tests/e2e/ssh/host-records.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c205-format",
+      "sha256": "643b7336e89ac10fc26548ca9feb0d04818b09e5e90919340f78d4911c311eea",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check plugins/ssh/src/ui/HostDirectory.tsx plugins/ssh/src/ui/HostRecordActionDialog.tsx plugins/ssh/src/ui/DeviceProxyCommand.tsx plugins/ssh/src/engine/host-intents.ts tests/e2e/ssh/host-records.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c205-size",
+      "sha256": "34db8c8d82b090e31c330adca81c8c50b37b71457debbf31d400fe4c83796a69",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c205-ssh",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/ssh/tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "desk-205",
+      "sha256": "ba024fabf0cbf2e02d1d1829d1e47179276ea768704526d0802ad9a64106d11d",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-205",
+      "sha256": "22ae16860037e0e11a800d7e342bd2ec2c95ee5071e44533434e60d0a7242f50",
+      "commit": "103a24c50597cfb5429faec7d0f55b98fb92a11d",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

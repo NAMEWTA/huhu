@@ -102,3 +102,9 @@
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
 [HomeCLI 5 组定向](../../2026-12-22-workbench-delivery-program/source/windows-unit-3aca0383a.json)核对空态、观察状态、预附着队列、关闭与 Provider，另验[观察标记](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-482d949e7.json)。结合[四 Provider 调度与模块](../../2026-12-22-workbench-delivery-program/source/windows-unit-c516846b8.json)和[四槽跨 SSH 与 HomeCLI](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)的状态隔离，签收本项。全量另计。
+
+## 2026-12-27 · 17:25 · 编辑器样式实取与随库 SSH 复验
+
+d8030cae4 经 103a24c50 合入。单删、批量删除和凭据不可用提示明确当前资料库的范围。凭据随库，主机指纹继续按设备隔离。本机代理批准依赖 Linux 桌面、可写库和设备状态目录。临时认证、外部 SSH Agent 和外部私钥路径不承诺跟随资料库复制。
+
+[定向测试和检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-103a24c50.json)首次保存 5 秒超时，跨设备备份 1/1 通过。相同提交、原时限，临时目录由 D 盘改到系统临时目录，复跑首次保存 1410 ms，完整备份 5084 ms，2/2 通过，11 项未选。未归因于单一因素。[Windows 独立桌面 3/3](../../2026-12-22-workbench-delivery-program/source/windows-journeys-103a24c50.json)，覆盖无系统钥匙串保存与异副本解锁、排序和部分删除保留在用主机、单项引用阻断、取消与确认。未向真实资料库或外部设备写入。

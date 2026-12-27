@@ -123,3 +123,9 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
 
 [桌面与 Web 构建和检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dde45812b.json)、[真实路由](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dde45812b.json)与[入口字节](../../2026-12-22-workbench-delivery-program/source/windows-a14-dde45812b.json)。桌面无库、Web 登录两项均在预算内。桌面恢复首页的 JS gzip 424171、CSS 原文 167490 字节。Web 直达笔记的 JS gzip 1425272、CSS 467421 字节。对照 34a815b94 同一入口，后者 CSS 减少 5359 字节，首页与直达仍未通过。未豁免后续请求和字体。
+
+## 2026-12-27 · 17:25 · 编辑器样式实取与随库 SSH 复验
+
+f2c51803f 经 66d7925e9 合入。生成器按三段源码摘要排除未挂载的工作头像、窗口外壳与整页横幅，保留属性行图标和封面、协作光标、文件树与弹层。[生成、来源与单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-66d7925e9.json)分别 7/7 和 3/3。双端构建通过。[真实入口与编辑器 5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-66d7925e9.json)。[同一入口口径](../../2026-12-22-workbench-delivery-program/source/windows-a14-66d7925e9.json)中，受邀 Web 直达 Notes 外链 CSS 445702 字节，注入 16245，合计 461947。对照 [dde45812b](../../2026-12-22-workbench-delivery-program/source/windows-a14-dde45812b.json) 合计 467421，净减 5474 字节，包含期间其他功能变动。JS gzip 1425285 字节。桌面恢复 Home 仍为 152574 + 14916，JS gzip 424176。均按单次请求计，不能代作 E1 时延分位数，CSS 与笔记 JS 仍超标。
+
+[全仓界面职责检查 15 处失败](../../2026-12-22-workbench-delivery-program/source/windows-control-style-boundary-66d7925e9.json)，分别涉及专注计时、插件开关、账本、MCP、保险箱与 SFTP。修复在独立分支进行。

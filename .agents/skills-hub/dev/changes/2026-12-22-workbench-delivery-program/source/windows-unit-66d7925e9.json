@@ -1,0 +1,75 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v204-css",
+      "sha256": "dfa8633fa7d4c37fb2a95fc6d7998350c9d423911e9a719090898ef48fbeecac",
+      "file": "packages/editor/test/deferred-editor-owner-css.test.ts",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "blob": "9608597ae04b48647c508bdcf5e7e7e461d9cc84",
+      "counts": {
+        "passed": 3
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c204-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/editor/test/deferred-editor-owner-css.test.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c204-format",
+      "sha256": "1f7cfa3414b7dcb5bf0f16675f6a117afd2d407b43f22a0ed4e10854d98a9167",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check packages/editor/test/deferred-editor-owner-css.test.ts scripts/ok-css-build.mjs scripts/ok-css-build.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c204-size",
+      "sha256": "35402898fc5d79c2c46ef6f3da6e6b9492baae6b0a60be5b3b125a5439f54af0",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c204-upstream",
+      "sha256": "51cb522d14b6c9853de171e5804da1669dd149cf039acd6729cc8cc4ae66c555",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "node --test --test-concurrency=1 scripts/ok-css-build.test.mjs scripts/ui-author-vendor.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c204-authors",
+      "sha256": "c76c4811c83d2eaa74a6317ed98717997c58a8251d421bf718a614359166bcdb",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "node scripts/check-ui-authors.mjs",
+      "status": "failed",
+      "summary": "15 处，计时环、插件开关和保险箱动效，以及账本、工具目录、SFTP 共享控件样式。需另修。"
+    },
+    {
+      "label": "desk-204",
+      "sha256": "aa1f9c3c8a876bfd490c48c4df789e96fa79285f7741a21f9d0121fbf5e06c26",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "web-204",
+      "sha256": "42ad505a592e9ec690282eb7364d088f9f2a667c76501484c4663ca386579087",
+      "commit": "66d7925e9b2f13a521b10db4587e21bfa74e13a1",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

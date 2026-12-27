@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-27 17:25 · 编辑器样式实取与随库 SSH 复验
+
+整合 103a24c50，双端构建成功。[A14 路由](source/windows-a14-66d7925e9.json)直达笔记 CSS 仍有 461947 字节，JS gzip 1425285 字节。[SSH 三项](source/windows-journeys-103a24c50.json)通过。17:22 远端 101 头、23 标签，整合线远端 51ccc1169，main 两端 e39ebed98。尚无本轮新增推送。接续[15 条界面职责违规](source/windows-control-style-boundary-66d7925e9.json)、B06–B10 触控场景、A24 公开说明与旧图，A12、A14 与 E3 仍超标，尚不能冻结。
+
 ## 2026-12-27 17:11 · 提交图和存储规则的窄屏复验
 
 整合线 0cab6fd60。已补[图与父版本](source/windows-graph-appearance-aa1cab194.json)和[存储及看板](source/windows-storage-appearance-0cab6fd60.json)八组触控取样。首败和复测见[Windows 台账](source/delivery-20261226.md)。[405 项分支记录](source/delivery-branches-20261226.tsv)均可从整合线到达，尚未推送。接续 A14 编辑器未用样式、SSH 随库凭据说明，再补 B 同版场景。A12、A14、E3 超标项未关闭。
