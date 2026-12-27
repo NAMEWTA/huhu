@@ -301,46 +301,46 @@ describe("数据包", () => {
     expect(readdirSync(path.join(target, ".huhu/automations"))).toEqual(["scripts.json"]);
     expect(readFileSync(path.join(target, "笔记.md"), "utf8")).toBe("# 哨兵");
   });
-  test("导入只还原业务定义，忽略旧包内的本地 Core 状态与会话回执", () => {
-    const file = evilZip({
-      ".huhu/vault.json": VJ,
-      ".huhu/homecli/spaces/space-fixture.json": "{}",
-      ".huhu/Gateways.json": '{"tokens":[{"id":"local-fixture"}]}',
-      ".huhu/runtime/win/herdr/state/herdr-core/huhu/docs.json": "{}",
-      ".huhu/homecli/sessions/sess-fixture.json": "{}",
-      ".huhu/homecli/launch-requests/fixture.json": "{}",
-    });
+  const dispatch = ["codex", "claude", "pi", "agy"].map((cli) => `.huhu/homecli/${cli}-dispatch`);
+  const portable = [
+    ".huhu/history/managed-versions/fixture.json",
+    ".huhu/homecli/spaces/space-fixture.json",
+    ".huhu/homecli/workspace-layout.snapshot.json",
+    ".huhu/homecli/codex-dispatch-notes/example.json",
+    ".huhu/ssh/credentials/key.json",
+  ];
+  const local = [
+    ".huhu/history/local/fixture.json",
+    ".huhu/runtime/win/herdr/state/herdr-core/huhu/docs.json",
+    ...["sessions", "launch-requests", "dispatches", "dispatch-input-intents", "dispatch-stop-intents"].map(
+      (dir) => `.huhu/homecli/${dir}/fixture.json`,
+    ),
+    ...dispatch.flatMap((dir) => [dir + "/run/control.json", dir.toUpperCase() + "/stop.json"]),
+  ];
+  test("导入只还原业务定义，忽略本地 Core 状态、会话回执与 HomeCLI 执行控制", () => {
+    const files = Object.fromEntries([...portable, ...local].map((name) => [name, name]));
+    const file = evilZip({ ...files, ".huhu/vault.json": VJ, ".huhu/Gateways.json": '{"tokens":[{"id":"local"}]}' });
     const target = path.join(tmp(), "unpacked");
-    expect(importPackage(file, target).files).toBe(2);
-    expect(readFileSync(path.join(target, ".huhu/homecli/spaces/space-fixture.json"), "utf8")).toBe("{}");
-    expect(existsSync(path.join(target, ".huhu/runtime"))).toBe(false);
-    expect(existsSync(path.join(target, ".huhu/homecli/sessions"))).toBe(false);
-    expect(existsSync(path.join(target, ".huhu/homecli/launch-requests"))).toBe(false);
+    expect(importPackage(file, target).files).toBe(portable.length + 1);
+    for (const name of portable) expect(readFileSync(path.join(target, name), "utf8")).toBe(name);
+    for (const name of local) expect(existsSync(path.join(target, name))).toBe(false);
+    for (const dir of ["runtime", "homecli/sessions", "homecli/launch-requests"])
+      expect(existsSync(path.join(target, ".huhu", dir))).toBe(false);
   });
-  test("数据包保留受管版本和工作区定义，排除本机历史和会话状态", async () => {
+  test.each([true, false])("保留工作区和凭据，排除 HomeCLI 执行控制，含附件 %s", async (includeAttachments) => {
     const root = makeVault();
-    const portable = [
-      ".huhu/history/managed-versions/fixture.json",
-      ".huhu/homecli/spaces/space-fixture.json",
-      ".huhu/homecli/workspace-layout.snapshot.json",
-    ];
-    const local = [
-      ".huhu/history/local/fixture.json",
-      ".huhu/homecli/sessions/session-fixture.json",
-      ".huhu/homecli/launch-requests/request-fixture.json",
-      ".huhu/homecli/dispatches/dispatch-fixture.json",
-      ".huhu/homecli/dispatch-input-intents/input-fixture.json",
-      ".huhu/homecli/dispatch-stop-intents/stop-fixture.json",
-    ];
     for (const relative of [...portable, ...local]) {
       const target = path.join(root, relative);
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, relative);
     }
-
     const zip = path.join(tmp(), "exported.zip");
-    const { files } = await exportPackage(root, zip);
+    const computedFiles = new Map([[".huhu/HomeCLI/Pi-Dispatch/start.json", Buffer.from("{}")]]);
+    await expect(exportPackage(root, zip, { computedFiles })).rejects.toThrow(/计算的数据包条目无效/);
+    const { files } = await exportPackage(root, zip, { includeAttachments, includeFile: () => true });
     const entries = files.map((file) => file.path);
+    expect(Object.keys(unzipSync(readFileSync(zip))).sort()).toEqual([...entries, "huhu-package.json"].sort());
+    const names = new Set(entries.map((name) => name.toLowerCase()));
     const imported = path.join(tmp(), "imported");
     importPackage(zip, imported);
     for (const relative of portable) {
@@ -348,7 +348,7 @@ describe("数据包", () => {
       expect(readFileSync(path.join(imported, relative), "utf8")).toBe(relative);
     }
     for (const relative of local) {
-      expect(entries).not.toContain(relative);
+      expect(names.has(relative.toLowerCase())).toBe(false);
       expect(existsSync(path.join(imported, relative))).toBe(false);
     }
   });
