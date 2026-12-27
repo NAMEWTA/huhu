@@ -41,6 +41,7 @@ test("A16 设置和健康保留居中栏，真实滚动区域贴工作区和1920
     size: string;
     before: NonNullable<Awaited<ReturnType<typeof metrics>>>;
     after: number | null;
+    returned: number | null;
   }[] = [];
   let web: Page | undefined;
   let publicHost = false;
@@ -79,7 +80,14 @@ test("A16 设置和健康保留居中栏，真实滚动区域贴工作区和1920
           await page.setViewportSize({ width, height });
           await expect.poll(async () => (await metrics(page, destination))?.viewport).toEqual([width, height]);
           const before = (await metrics(page, destination))!;
-          const sample = { host, destination, size: width + "x" + height, before, after: null as number | null };
+          const sample = {
+            host,
+            destination,
+            size: width + "x" + height,
+            before,
+            after: null as number | null,
+            returned: null as number | null,
+          };
           receipts.push(sample);
           expect(["scroll", "auto", "overlay"]).toContain(before.yMode);
           expect(before.spill).toBeLessThanOrEqual(2);
@@ -108,11 +116,31 @@ test("A16 设置和健康保留居中栏，真实滚动区域贴工作区和1920
             await expect(region).toBeFocused();
             await region.press("Home");
             await expect.poll(async () => (await metrics(page, destination))?.top).toBe(0);
-            await region.press("PageDown");
-            await expect.poll(async () => (await metrics(page, destination))?.top ?? 0).toBeGreaterThan(0);
-            sample.after = (await metrics(page, destination))!.top;
-            await region.press("Home");
-            await expect.poll(async () => (await metrics(page, destination))?.top).toBe(0);
+            // A first nonzero offset may be a partial native PageDown animation.
+            // Only issue the next key once this region reports its final offset.
+            const scroll = await region.evaluateHandle((node) => {
+              let position: number | null = null;
+              const onEnd = () => {
+                position = node.scrollTop;
+              };
+              node.addEventListener("scrollend", onEnd);
+              return { position: () => position, stop: () => node.removeEventListener("scrollend", onEnd) };
+            });
+            try {
+              await region.press("PageDown");
+              await expect.poll(() => scroll.evaluate((state) => state.position() ?? 0)).toBeGreaterThan(0);
+              sample.after = (await metrics(page, destination))!.top;
+              expect(sample.after).toBeGreaterThan(0);
+              await expect(region).toBeFocused();
+              await region.press("Home");
+              await expect.poll(() => scroll.evaluate((state) => state.position())).toBe(0);
+              sample.returned = (await metrics(page, destination))!.top;
+              expect(sample.returned).toBe(0);
+              await expect(region).toBeFocused();
+            } finally {
+              await scroll.evaluate((state) => state.stop());
+              await scroll.dispose();
+            }
           }
         }
       }
