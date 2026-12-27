@@ -5,6 +5,7 @@
   min-inline-size: 0;
   min-block-size: 0;
   block-size: 100%;
+  overflow: auto;
   background: var(--panel);
 }
 .hu-graph-page-heading {
@@ -113,16 +114,20 @@
   margin-inline-start: auto;
 }
 .hu-commit-graph {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  min-block-size: 0;
   --lane-0: var(--accent);
   --lane-1: var(--info);
   --lane-2: var(--tag-3);
   --lane-3: var(--tag-4);
   --lane-4: var(--tag-5);
+}
+/* Keep the sticky heading and a complete row usable when controls wrap. */
+.hu-commit-graph > .hu-graph-layout {
+  contain: size;
+  min-block-size: max(128px, var(--font-size) * 7.5);
 }
 .hu-graph-list,
 .hu-graph-details {
