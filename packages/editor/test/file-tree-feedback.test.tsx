@@ -133,6 +133,12 @@ test("文件夹行内创建只在提交时写一次，取消、切走和文件�
     expect(createFolder).not.toHaveBeenCalled();
     expect(onDelete).not.toHaveBeenCalled();
 
+    const abandoned = await begin();
+    fireEvent.input(abandoned, { target: { value: "未确认" } });
+    fireEvent.blur(abandoned);
+    await waitFor(() => expect(input()).toBeNull());
+    expect(writes).toEqual([]);
+
     const blank = await begin();
     fireEvent.input(blank, { target: { value: "   " } });
     fireEvent.keyDown(blank, { key: "Enter" });

@@ -169,7 +169,26 @@ test("A06/A10：三种入口显示同一限制，右键保留多选，空白菜�
     await expect(rename).toBeFocused({ timeout: 15_000 });
     expect(directories()).toEqual(before);
     await rename.fill("取消目录");
+    const refused = await rename.evaluate((field) => {
+      const target = field.closest<HTMLElement>("[data-item-path]")!;
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["请勿导入"], "未确认.txt", { type: "text/plain" }));
+      const dispatch = (type: string) =>
+        target.dispatchEvent(new DragEvent(type, { dataTransfer, composed: true, bubbles: true, cancelable: true }));
+      const over = dispatch("dragover");
+      const drop = dispatch("drop");
+      return { over, drop, effect: dataTransfer.dropEffect };
+    });
+    expect(refused).toEqual({ over: false, drop: false, effect: "none" });
+    await expect(rename).toBeFocused();
     await rename.press("Escape");
+    await expect(rename).toHaveCount(0);
+    expect(directories()).toEqual(before);
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    await newFolder.click();
+    await expect(rename).toBeFocused({ timeout: 15_000 });
+    await rename.fill("未确认切走");
+    await rename.blur();
     await expect(rename).toHaveCount(0);
     expect(directories()).toEqual(before);
     await page.mouse.click(point.x, point.y, { button: "right" });
@@ -189,6 +208,7 @@ test("A06/A10：三种入口显示同一限制，右键保留多选，空白菜�
     await rename.press("Enter");
     await expect.poll(() => existsSync(path.join(vault, "根目录新建")), { timeout: 15_000 }).toBe(true);
     expect(directories()).toEqual([...before, "根目录新建"].sort());
+    expect(existsSync(path.join(vault, "未确认.txt"))).toBe(false);
     for (const name of ["甲.md", "乙.md"]) expect(readFileSync(path.join(vault, name), "utf8")).toBe("保留原字节");
   } finally {
     await close();
