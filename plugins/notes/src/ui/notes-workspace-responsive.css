@@ -32,18 +32,6 @@
     }
   }
   @media (max-width: 620px) {
-    .notes-reading-pane .markdown h2 {
-      margin-top: 28px;
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-reading-pane .markdown > blockquote {
-      font-size: 12px;
-      padding: 10px 12px;
-      margin: 15px 0 22px;
-    }
-  }
-  @media (max-width: 620px) {
     .notes-document-status {
       padding: 4px 10px;
       gap: 5px;
@@ -57,27 +45,6 @@
   @media (max-width: 620px) {
     .notes-document-status > .row:last-child > button:first-child {
       display: none;
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-editor-body.is-split {
-      flex-direction: column;
-      overflow: auto;
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-editor-body.is-split > .notes-source-pane {
-      flex: 0 0 45%;
-      min-height: 240px;
-      border-right: 0;
-      border-bottom: 1px solid var(--line);
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-editor-body.is-split > .notes-reading-pane {
-      flex: 1;
-      min-height: 280px;
-      padding: 22px;
     }
   }
 }

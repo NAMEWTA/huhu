@@ -39,11 +39,6 @@
     gap: var(--space-2);
     background: var(--panel);
   }
-  .notes-reading-pane .markdown blockquote {
-    border-left-color: var(--line-strong);
-    background: var(--sidebar);
-    padding: 12px 20px;
-  }
   /* 由原型样式按“类名实际被哪个包使用”拆分而来；只使用 token（颜色见 themes.generated.css）。 */
   @media (min-width: 1750px) {
     .notes-inspector {
