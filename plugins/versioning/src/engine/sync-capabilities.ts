@@ -271,21 +271,34 @@ export function registerSyncCapabilities(
   api.defineCapability(
     bindCapability(caps.syncPushHead, async (c, { approval }) => {
       if (external(c)) throw errors.capabilityNotExposed(caps.syncPushHead.name);
-      files.assertWritable();
       const owner = pushHeadOwner(c);
       const capability = caps.syncPushHead.name;
-      const assertCurrent = () => checkPushHead(c, capability);
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkPushHead(c, capability);
+      };
       assertCurrent();
       // A newly fetched preview for exactly the same approved snapshots still refers to the same intent.
       // It must never turn an accepted-but-unknown operation into a new send.
-      const { id: _previewId, ...coordinates } = approval;
+      const { id: previewId, ...coordinates } = approval;
       const intentKey = JSON.stringify(coordinates);
       const claim = pushHeadReceipts.claim(owner, capability, intentKey, coordinates);
       if (claim.mismatch) throw errors.idempotencyMismatch();
-      if (!claim.fresh) {
+      // Resume the same durable intent only after a proven pre-send failure and a new, live approval.
+      // The queued send independently checks and consumes that approval under VaultSync's exclusive lock.
+      const resumed =
+        claim.entry.phase === "paused" &&
+        !claim.entry.result.ok &&
+        claim.entry.result.error.details?.outcome === "not-sent" &&
+        typeof claim.entry.result.error.details.previewId === "string" &&
+        claim.entry.result.error.details.previewId !== previewId &&
+        sync.isPushHeadApproved(approval, owner)
+          ? pushHeadReceipts.resume(claim.entry)
+          : undefined;
+      if (!claim.fresh && !resumed) {
         if (claim.entry.phase === "completed" && claim.entry.result.ok)
           return caps.syncPushHead.output.parse(claim.entry.result.data);
-        if (claim.entry.phase === "failed" && !claim.entry.result.ok) {
+        if (claim.entry.phase === "paused" && !claim.entry.result.ok) {
           const { code, message, retryable, details, recovery } = claim.entry.result.error;
           throw new HuhuError(code, message, {
             retryable,
@@ -315,8 +328,8 @@ export function registerSyncCapabilities(
           publishStatus();
         }
       }
-      if (claim.entry.phase !== "accepted") throw new Error("Invalid push-head operation");
-      const accepted = claim.entry;
+      const accepted = resumed ?? claim.entry;
+      if (accepted.phase !== "accepted") throw new Error("Invalid push-head operation");
       const running = sync.pushHead(approval, c.signal, assertCurrent, owner).then(
         (result) => {
           pushHeadReceipts.complete(accepted, "completed", { ok: true, data: result });
@@ -326,8 +339,8 @@ export function registerSyncCapabilities(
           if (error instanceof HuhuError && error.details?.outcome !== "unknown") {
             auto.noteManualFailure(error);
             const data = error.toJSON();
-            const failure = { ...data, details: { ...data.details, outcome: "not-sent" } };
-            pushHeadReceipts.complete(accepted, "failed", { ok: false, error: failure });
+            const failure = { ...data, details: { ...data.details, outcome: "not-sent", previewId } };
+            pushHeadReceipts.complete(accepted, "paused", { ok: false, error: failure });
             throw new HuhuError(failure.code, failure.message, {
               retryable: failure.retryable,
               details: failure.details,

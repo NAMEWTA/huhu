@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
 import { loadSession } from "./conflicts/session.js";
-import type { GitRunner, GitResult } from "./git.js";
+import type { GitRunner } from "./git.js";
 import { VaultGit } from "./repo.js";
 import { httpTarget, isPlainSyncRemote, toolRemote } from "./remote-auth.js";
 import { gitTree } from "./safe-git.js";
@@ -12,12 +12,12 @@ import type { KnowledgeSyncPolicy, SyncContent } from "./sync-content.js";
 import {
   PushHeadApproval,
   syncOid,
-  type HeadNetwork,
   type NetworkAuth,
   type PushHeadPreview,
   type PushHeadResult,
 } from "./sync-contract.js";
 import type { SyncTreeValidation } from "./sync.js";
+import type { SyncTransport } from "./sync-transport.js";
 
 type PushHeadOwner = {
   root: string;
@@ -29,15 +29,7 @@ type PushHeadOwner = {
   toolConfig(): ReturnType<SyncConfigStore["toolConfig"]>;
   head(ref?: string): Promise<string | null>;
   networkAuth(stored: StoredSyncConfig): Promise<NetworkAuth | null>;
-  network(
-    config: SyncConfig,
-    auth: NetworkAuth | null,
-    signal: AbortSignal,
-    source?: string,
-    tool?: boolean,
-    headNetwork?: HeadNetwork,
-    beforeSend?: () => void | Promise<void>,
-  ): Promise<GitResult>;
+  network: SyncTransport["network"];
   knowledgeSync: () => KnowledgeSyncPolicy | undefined;
   validateCandidate(tree: Awaited<ReturnType<typeof gitTree>>): ReturnType<SyncTreeValidation["validate"]> | undefined;
   exclusive<T>(work: () => Promise<T>): Promise<T>;
@@ -228,6 +220,14 @@ export class SyncPushHead {
     });
   }
 
+  isApproved(approval: PushHeadApproval, owner: string): boolean {
+    const accepted = this.approvedPushHead;
+    return (
+      accepted?.owner === owner &&
+      JSON.stringify(PushHeadApproval.parse(accepted.approval)) === JSON.stringify(PushHeadApproval.parse(approval))
+    );
+  }
+
   pushHead(
     approval: PushHeadApproval,
     signal?: AbortSignal,
@@ -236,13 +236,7 @@ export class SyncPushHead {
   ): Promise<PushHeadResult> {
     return this.owner.exclusive(async () => {
       const active = this.owner.signal(signal);
-      const accepted = this.approvedPushHead;
-      if (
-        !accepted ||
-        accepted.owner !== owner ||
-        JSON.stringify(PushHeadApproval.parse(accepted.approval)) !== JSON.stringify(PushHeadApproval.parse(approval))
-      )
-        throw this.pushHeadChanged();
+      if (!this.isApproved(approval, owner)) throw this.pushHeadChanged();
       this.approvedPushHead = undefined;
       try {
         check?.();
@@ -264,9 +258,12 @@ export class SyncPushHead {
           (await this.readPushHeadRemote(latest, approval.id, active)) !== approval.upstream
         )
           throw this.pushHeadChanged();
-        policy?.assertCurrent();
-        check?.();
-        active.throwIfAborted();
+        const authorize = () => {
+          policy?.assertCurrent();
+          check?.();
+          active.throwIfAborted();
+        };
+        authorize();
         // The fixed full refspec has no '+' prefix, force or merge. Normal Git fast-forward checks apply.
         let mayHaveSent = false;
         try {
@@ -280,9 +277,14 @@ export class SyncPushHead {
             async () => {
               const atSend = await this.pushHeadSource(active);
               if (!this.matchesPushHead(approval, atSend, true)) throw this.pushHeadChanged();
-              policy?.assertCurrent();
-              check?.();
-              active.throwIfAborted();
+              authorize();
+            },
+            undefined,
+            undefined,
+            () => {
+              // Credential access and Windows askpass setup can both yield after preflight.
+              if (this.owner.toolConfig().revision !== approval.revision) throw this.pushHeadChanged();
+              authorize();
               mayHaveSent = true;
             },
           );
