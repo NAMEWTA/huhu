@@ -1,6 +1,6 @@
 # 产品重构审核入口
 
-本轮仍在开发与复验。按[逐票结果](../2026-12-22-workbench-delivery-program/source/delivery-tickets-20261226.md)核对通过、失败和未验范围。每行的原票给出验收条件，同名报告保留首败、修订和实际覆盖的提交。
+本轮仍在开发与复验。按逐票结果核对通过、失败和未验范围。每行的原票给出验收条件，同名报告保留首败、修订和实际覆盖的提交。
 
 [规格](spec.md) · [实施计划](plan.md) · [原型确认](prototype-review.md) · [整批证据](../2026-12-22-workbench-delivery-program/evidence.md) · [最新进度](../2026-12-22-workbench-delivery-program/handoff.md)
 

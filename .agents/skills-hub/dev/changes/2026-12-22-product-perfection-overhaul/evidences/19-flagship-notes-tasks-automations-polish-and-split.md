@@ -52,64 +52,64 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
-[Web 长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-cad96c923.json) 90 秒等正文请求超时，20 键均未执行，无保存。旧 89 秒观察亦超时。[分派器分段](../../2026-12-22-workbench-delivery-program/source/windows-e2-diagnostics-cad96c923.json) 10,000 项列表含目标。vault.info 两次各 26.6 和 24.3 秒，notes.list 20.1 秒，vault.indexSnapshot 29.4 秒，时段有重叠。下一步复核工作台名称和可写性查询不触发无关统计，外部默认契约与实际统计入口保持。
+Web 长文 90 秒等正文请求超时，20 键均未执行，无保存。旧 89 秒观察亦超时。分派器分段 10,000 项列表含目标。vault.info 两次各 26.6 和 24.3 秒，notes.list 20.1 秒，vault.indexSnapshot 29.4 秒，时段有重叠。下一步复核工作台名称和可写性查询不触发无关统计，外部默认契约与实际统计入口保持。
 
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
-[长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-9bec8ab27.json) 的 L3 Web 正文在 58127 ms 打开。20 次原始按键收到输入，notes.save 仅发一次，35758 ms 后传输失败，没有保存回读，20 键均不计有效样本。全阶段 15 成功、21 失败、1 跳过。重复订阅 notes.list 和 vault.indexSnapshot 的响应记录已保留，不能断言它们是保存失败的唯一原因。
+长文 的 L3 Web 正文在 58127 ms 打开。20 次原始按键收到输入，notes.save 仅发一次，35758 ms 后传输失败，没有保存回读，20 键均不计有效样本。全阶段 15 成功、21 失败、1 跳过。重复订阅 notes.list 和 vault.indexSnapshot 的响应记录已保留，不能断言它们是保存失败的唯一原因。
 
 ## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
 
-[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。过滤宿主停用只发重同步，旧能力仍在时 Markdown 与 TXT 延迟保存均误放行；另有 3 种普通文本未停写。接入既有知识权限边界，保留独立技能来源。Web 重查期间的新末字只在当前授权确认后留档，临时失败时提供当前路径的原页重试。复测写条件 19、会话 140、档案 20、插件停用 3，均通过。长文与设备暂未计为成功。
+Windows 分段验证。过滤宿主停用只发重同步，旧能力仍在时 Markdown 与 TXT 延迟保存均误放行；另有 3 种普通文本未停写。接入既有知识权限边界，保留独立技能来源。Web 重查期间的新末字只在当前授权确认后留档，临时失败时提供当前路径的原页重试。复测写条件 19、会话 140、档案 20、插件停用 3，均通过。长文与设备暂未计为成功。
 
 ## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
 
-[Windows 批注与索引](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-obs 10/11。真实双向定位在切换源码后再次选文失败。追踪中首次打开批注成功，切换后即时查询 .count() 未等到源码挂载，第二次调用时源码已被选中。f14952b8e 仅改用模式选中与正文真实可编辑状态同步，保留原超时和浮层清理断言，待合入复验。[L3 长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json) 保存回读已成功，耗时仍长。
+Windows 批注与索引 w30-obs 10/11。真实双向定位在切换源码后再次选文失败。追踪中首次打开批注成功，切换后即时查询 .count() 未等到源码挂载，第二次调用时源码已被选中。f14952b8e 仅改用模式选中与正文真实可编辑状态同步，保留原超时和浮层清理断言，待合入复验。L3 长文 保存回读已成功，耗时仍长。
 
 ## 2026-12-26 · 目录与恢复机制 a0de99d2e
 
-[批注及目录实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-ebb231a20.json) 使用测试 ebb231a20 与产品 af29cfd2e，git 对比仅改动测试与开发记录。D03 等待源就绪后原流程通过。初次打开应只读一次的反例实收两条 notes.list，原实现失败。标签、目录、初读与撤权反例见[逐文件记录](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json)，改动前空标签多查一行、首目录重读与迟到失权共 3 败，改后标签 2/2、资源树 30/30。还需新构建验证实际读取和保存回读。
+批注及目录实机 使用测试 ebb231a20 与产品 af29cfd2e，git 对比仅改动测试与开发记录。D03 等待源就绪后原流程通过。初次打开应只读一次的反例实收两条 notes.list，原实现失败。标签、目录、初读与撤权反例见逐文件记录，改动前空标签多查一行、首目录重读与迟到失权共 3 败，改后标签 2/2、资源树 30/30。还需新构建验证实际读取和保存回读。
 
 ## 2026-12-26 · Windows 整合版 62aff085f
 
-[Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-obs 批注与目录 11/11。首次打开只有一次 notes.list，切换后观察和 D03 再次选择源码都通过。w32-times 3 成，两个需 Linux 固定版本受控 Codex 的任务派遣用例按条件跳过。模板与跟进不能报通过。
+Windows 实机 w32-obs 批注与目录 11/11。首次打开只有一次 notes.list，切换后观察和 D03 再次选择源码都通过。w32-times 3 成，两个需 Linux 固定版本受控 Codex 的任务派遣用例按条件跳过。模板与跟进不能报通过。
 
 ## 2026-12-27 · Windows 工作台定向复核
 
-[首败与修复](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)覆盖卸载后迟写、模块拒绝、批注与正文同页重试。105002 项引擎启动超时仍需定位。[F09 记录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)。
+首败与修复覆盖卸载后迟写、模块拒绝、批注与正文同页重试。105002 项引擎启动超时仍需定位。F09 记录。
 
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
-[大文档、批注、附件和 SSH](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c8b83d02.json)共 17/17。F09 105002 文件库原首启超时，[首建优化后的独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-note-large-e300ddd1b.json) 1/1，冷开、热切换、输入及保存读回完成。只证实这一轮。
+大文档、批注、附件和 SSH共 17/17。F09 105002 文件库原首启超时，首建优化后的独立桌面 1/1，冷开、热切换、输入及保存读回完成。只证实这一轮。
 
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
-`0690ece67` [实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)中任务 7/7，自动化 3 过、3 败、1 超时。首轮 [U11](../../2026-12-22-workbench-delivery-program/source/windows-journeys-8729cab1d.json) 和 [UX09](../../2026-12-22-workbench-delivery-program/source/windows-journeys-be85b2c08.json) 保留原始失败。见[任务来源与撤销](../../2026-12-22-workbench-delivery-program/source/windows-unit-3a6245322.json)和[补验](../../2026-12-22-workbench-delivery-program/source/windows-unit-899a727dc.json)。停用来源仍可紧急暂停，恢复是否可用取决于新修订的操作权限。换库和关抽屉不应恢复旧请求。等新构建确认实际操作。
+`0690ece67` 实机中任务 7/7，自动化 3 过、3 败、1 超时。首轮 U11 和 UX09 保留原始失败。见任务来源与撤销和补验。停用来源仍可紧急暂停，恢复是否可用取决于新修订的操作权限。换库和关抽屉不应恢复旧请求。等新构建确认实际操作。
 
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
-部分。大文档、附件与批注 14/14，待办 7/7。自动化首轮 3 过 3 败 1 超时，复验 9 过 1 败 1 超时。保存完成后关闭、历史返回、筛选撤销及任务插件回挂现已定向通过。830360898 单测 49/49，回程实机 6/6。待同版性能与全量。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+部分。大文档、附件与批注 14/14，待办 7/7。自动化首轮 3 过 3 败 1 超时，复验 9 过 1 败 1 超时。保存完成后关闭、历史返回、筛选撤销及任务插件回挂现已定向通过。830360898 单测 49/49，回程实机 6/6。待同版性能与全量。 本机分轮实录。
 
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
-[编辑器宿主检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-c2dc594a6.json)解决两处 ImportMeta.hot。[终端命令](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)同一版先拒绝、确认无触发无会话，后批准产生新标识、只运行一次，撤销后核对历史。
+编辑器宿主检查解决两处 ImportMeta.hot。终端命令同一版先拒绝、确认无触发无会话，后批准产生新标识、只运行一次，撤销后核对历史。
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-[原检索](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json) 10 过 1 败。隐藏后重连读到两次，撤权时 Notes 还会在提交清空前重置查询。新反例覆盖联合和会话两类检索，显示或隐藏撤权，原实现 4 败。fd960b207 随页面可见性启停读取，只补重置宿主未清的两类历史。夹具与两处真实宿主使用相同的 flushSync。[修复后 15/15](../../2026-12-22-workbench-delivery-program/source/windows-unit-806b95900.json)，[详情、资源树与模块回程](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)另 70 项通过，任务目录、依赖图与派遣 57 项通过。
+原检索 10 过 1 败。隐藏后重连读到两次，撤权时 Notes 还会在提交清空前重置查询。新反例覆盖联合和会话两类检索，显示或隐藏撤权，原实现 4 败。fd960b207 随页面可见性启停读取，只补重置宿主未清的两类历史。夹具与两处真实宿主使用相同的 flushSync。修复后 15/15，详情、资源树与模块回程另 70 项通过，任务目录、依赖图与派遣 57 项通过。
 
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
-核心记忆、检索与诊断停放[原实现 15 过 5 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-057cec1a3.json)。在途移出结果不重发、草稿保留和失权后重读由 ffd31b3e0 修复，[交叉淡入与详情 50 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)。另查任务与提醒 [151 + 35 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)，类型检查和重建单列。
+核心记忆、检索与诊断停放原实现 15 过 5 败。在途移出结果不重发、草稿保留和失权后重读由 ffd31b3e0 修复，交叉淡入与详情 50 过。另查任务与提醒 151 + 35 过，类型检查和重建单列。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-955182913 用现有异步守卫表达延迟确认，保留切库与失权反例。[修复后类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)通过。93e78b192 [运行列表与回执](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 8/8。[隔离桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)已完成任务多日期、自动保存与隐藏反链通过。长列表返回读到平铺正文 191，需分辨是否真实错页。
+955182913 用现有异步守卫表达延迟确认，保留切库与失权反例。修复后类型检查通过。93e78b192 运行列表与回执 8/8。隔离桌面已完成任务多日期、自动保存与隐藏反链通过。长列表返回读到平铺正文 191，需分辨是否真实错页。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[原文回读失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)后固定 240 项、末行正文及可见编辑器。[独立桌面诊断](../../2026-12-22-workbench-delivery-program/source/windows-pressed-row-ff525f345.json)按下与抬起同一路径且 scrollTop 均为 5688，中间 Preact 移除该按钮，未发 click。eb145c6f7 沿用 @pierre/trees 的补丁，将区分流式、吸顶及停放行的路径键交给 jsx 第三参数。独立审查复核了锁定版本的 key 读取和拖动处理。[离线锁定安装与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-fa82b337f.json)后，[回读、自动保存 2/2 和资源树 10/10](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)，无重试。
+原文回读失败后固定 240 项、末行正文及可见编辑器。独立桌面诊断按下与抬起同一路径且 scrollTop 均为 5688，中间 Preact 移除该按钮，未发 click。eb145c6f7 沿用 @pierre/trees 的补丁，将区分流式、吸顶及停放行的路径键交给 jsx 第三参数。独立审查复核了锁定版本的 key 读取和拖动处理。离线锁定安装与双构建后，回读、自动保存 2/2 和资源树 10/10，无重试。
 
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
-[定向单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-73cfca816.json)覆盖千条任务列表、节点与边引用稳定、原生选项、历史和当前名称、暂停撤销、拒绝审批与上游失权。[实际入口 6/6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-73cfca816.json)核对自动化卡片和审批、任务轨道千条窗口、紧凑标签、自动保存和隐藏关联栏。另见[树及标签](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json)和[批注操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json)。三个插件全量与拆分行数终验未签。
+定向单测覆盖千条任务列表、节点与边引用稳定、原生选项、历史和当前名称、暂停撤销、拒绝审批与上游失权。实际入口 6/6核对自动化卡片和审批、任务轨道千条窗口、紧凑标签、自动保存和隐藏关联栏。另见树及标签和批注操作。三个插件全量与拆分行数终验未签。

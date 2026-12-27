@@ -40,44 +40,44 @@
 
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
-[Windows 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 原证据结构失败为 B13 六图放入仅收 Markdown 的报告目录。656f14fbe 逐一复核 SHA-256，将六图原样移动到 B 的 source/13-time-arc，更新六个相对引用。node scripts/check-development-evidence.mjs 再次通过 52 个变更与 730 对票据及报告。CSS 复检见 A16。未触发 Actions。
+Windows 检查 原证据结构失败为 B13 六图放入仅收 Markdown 的报告目录。656f14fbe 逐一复核 SHA-256，将六图原样移动到 B 的 source/13-time-arc，更新六个相对引用。node scripts/check-development-evidence.mjs 再次通过 52 个变更与 730 对票据及报告。CSS 复检见 A16。未触发 Actions。
 
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
-[独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json) 退出和主题 4/4，公开示例及启动页 2/2，两尺寸整页仍在 SSH 入口失败。未用局部试拍替代主页面验收。
+独立桌面 退出和主题 4/4，公开示例及启动页 2/2，两尺寸整页仍在 SSH 入口失败。未用局部试拍替代主页面验收。
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-部分。127、129 个变更文件格式检查分轮通过。网关与 SSH 控件首败已过，两组模块图在 Core 清理时失败。待修正归属验证与全仓门禁。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+部分。127、129 个变更文件格式检查分轮通过。网关与 SSH 控件首败已过，两组模块图在 Core 清理时失败。待修正归属验证与全仓门禁。 见Windows 回执。
 
 ## 2026-12-27 · Windows 工作台定向复核
 
-[独立桌面截图与专属 Core](../../2026-12-22-workbench-delivery-program/source/windows-journeys-59162d3e7.json) 5/5。邮件夹具禁启 Core，模块截图结束核实所有权与退出。
+独立桌面截图与专属 Core 5/5。邮件夹具禁启 Core，模块截图结束核实所有权与退出。
 
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
-[ASAR 反例和发布目录重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)与[后续核验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)。首版行数与清理异常路径检查失败，修复后规模通过，归档写流结束再回读，19/19。仍待同一候选全套与正式制品。
+ASAR 反例和发布目录重试与后续核验。首版行数与清理异常路径检查失败，修复后规模通过，归档写流结束再回读，19/19。仍待同一候选全套与正式制品。
 
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
-73cfca816 [合并门禁和反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-73cfca816.json)中 KnowledgeSearch.tsx 744 超出 738，ImageAndUnknown.tsx 456 超出 450。702848695 分离搜索结果和图片、未知预览职责。[复核](../../2026-12-22-workbench-delivery-program/source/windows-unit-480551510.json)行数、静态检查、笔记界面类型及五份测试 132 项通过。[本地枚举](../../2026-12-22-workbench-delivery-program/source/windows-discovery-73cfca816.json)按四分片各 64 文件，590、350、317、335 例合计 1592，无漏项或重叠。新增用例后需重算。未运行 Actions。
+73cfca816 合并门禁和反例中 KnowledgeSearch.tsx 744 超出 738，ImageAndUnknown.tsx 456 超出 450。702848695 分离搜索结果和图片、未知预览职责。复核行数、静态检查、笔记界面类型及五份测试 132 项通过。本地枚举按四分片各 64 文件，590、350、317、335 例合计 1592，无漏项或重叠。新增用例后需重算。未运行 Actions。
 
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
-[包内用例清单与发布校验](../../2026-12-22-workbench-delivery-program/source/windows-unit-42f069a1e.json)。54900ded7 首测 24 过、4 败。原生监听用例合入后，实际常规 7 项，校验仍要求 6 项。c8efba188 明列监听和两卡整板用例，常规现为 8 项，完整包 9 项，独立凭据 1 项。按严格校验后的实际计数记录 macOS、Windows 结果，Linux 原有脚本按逐条摘要计数。63 项含错漏和重复反例均通过，未触发真实发行。
+包内用例清单与发布校验。54900ded7 首测 24 过、4 败。原生监听用例合入后，实际常规 7 项，校验仍要求 6 项。c8efba188 明列监听和两卡整板用例，常规现为 8 项，完整包 9 项，独立凭据 1 项。按严格校验后的实际计数记录 macOS、Windows 结果，Linux 原有脚本按逐条摘要计数。63 项含错漏和重复反例均通过，未触发真实发行。
 
 ## 2026-12-27 · 16:41 · A01 长文同条件回读与 A23 四分片清点
 
-[Windows 本地门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-gates-eaf77a8f0.json)和[四分片发现](../../2026-12-22-workbench-delivery-program/source/windows-discovery-eaf77a8f0.json)。eaf77a8f0 根 tsconfig 单项目通过。分片、工作流与类型覆盖契约 43/43，行数负例等 5/5，类型归属及 10 插件 684 能力通过。真实 Playwright --list 共 263 文件、1606 项。四组文件 66、66、65、66，分别 284、434、511、377 项，文件互斥、用例身份并集等于全集。两份 YAML 均解析，macos-26 一致。release.yml 的 package、linux-server 分别调用 scripts/verify-release-packaging.mjs，接入 check-asar-contents.mjs 的 verifyDesktopAsar 和 verifyServerArchive，保留三端安装包与 Linux 服务端。仅核查配置和发现，未跑全套或发布。
+Windows 本地门禁和四分片发现。eaf77a8f0 根 tsconfig 单项目通过。分片、工作流与类型覆盖契约 43/43，行数负例等 5/5，类型归属及 10 插件 684 能力通过。真实 Playwright --list 共 263 文件、1606 项。四组文件 66、66、65、66，分别 284、434、511、377 项，文件互斥、用例身份并集等于全集。两份 YAML 均解析，macos-26 一致。release.yml 的 package、linux-server 分别调用 scripts/verify-release-packaging.mjs，接入 check-asar-contents.mjs 的 verifyDesktopAsar 和 verifyServerArchive，保留三端安装包与 Linux 服务端。仅核查配置和发现，未跑全套或发布。
 
 ## 2026-12-27 · 18:38 · 文件树启动探测与目录删除缺口
 
-对 0666ce5e0 产物执行 check-host-endpoints --assert，38 个签名初检 12 个未识别。压缩后静态 POST 使用反引号，浏览器上传是 EngineClient.uploadBrowserTransfer 的 PUT。[检查器反例](../../2026-12-22-workbench-delivery-program/source/windows-host-boundary-c8e9198d3.json)复现。d42694072 经 c8e9198d3 合入，识别无插值方法和特定的引擎上传形态，拒绝无法判断的动态方法、展开、错误接收者、错误方法和缺失路由。[投影 21 项及传输 4 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-c8e9198d3.json)通过。同一产物复核剩余 /api/delete-path 与 /api/trash/cleanup 两项未接入。文件树有一条新建目录预写后尝试删除的真实路径，另有未使用的上游删除逻辑，不能通过放宽检查移除这两项。
+对 0666ce5e0 产物执行 check-host-endpoints --assert，38 个签名初检 12 个未识别。压缩后静态 POST 使用反引号，浏览器上传是 EngineClient.uploadBrowserTransfer 的 PUT。检查器反例复现。d42694072 经 c8e9198d3 合入，识别无插值方法和特定的引擎上传形态，拒绝无法判断的动态方法、展开、错误接收者、错误方法和缺失路由。投影 21 项及传输 4 项通过。同一产物复核剩余 /api/delete-path 与 /api/trash/cleanup 两项未接入。文件树有一条新建目录预写后尝试删除的真实路径，另有未使用的上游删除逻辑，不能通过放宽检查移除这两项。
 
 ## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
 
-[历史失败清单](../../2026-12-22-workbench-delivery-program/source/windows-ci-51ccc1169.json)与[Windows 本机结果](../../2026-12-22-workbench-delivery-program/source/windows-unit-f6ff2aad9.json)。保持四分片、完整发现与执行身份，补齐每片独立 Web 产物。行数按 e39ebed98 比较通过，工作流契约 13/13。剩余失败按实际用例核对。
+历史失败清单与Windows 本机结果。保持四分片、完整发现与执行身份，补齐每片独立 Web 产物。行数按 e39ebed98 比较通过，工作流契约 13/13。剩余失败按实际用例核对。
 
 ## 2026-12-27 · 19:51 · 首次打开、组字和新一轮 Windows 分片
 
-[根项目复验、分片和来源](../../2026-12-22-workbench-delivery-program/source/windows-unit-9301c344e.json)及[外部失败清单](../../2026-12-22-workbench-delivery-program/source/windows-ci-1b0c84e2c.json)。未重新触发。
+根项目复验、分片和来源及外部失败清单。未重新触发。

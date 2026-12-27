@@ -45,28 +45,28 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
-[六态](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 的 OAuth 等待 60 秒内两端都保留相同尝试，未交换、未刷新、未调用，最后确认取消。桌面 54 次状态成功、6 次未收回执，Web 53 次请求成功、10 次状态请求失败。失败均在 mcp.oauth.status。待核对定时重查对上次在途请求的影响。另需恢复隔离凭据服务。
+六态 的 OAuth 等待 60 秒内两端都保留相同尝试，未交换、未刷新、未调用，最后确认取消。桌面 54 次状态成功、6 次未收回执，Web 53 次请求成功、10 次状态请求失败。失败均在 mcp.oauth.status。待核对定时重查对上次在途请求的影响。另需恢复隔离凭据服务。
 
 ## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
 
-[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。缓存后慢查询原实现会取消在途状态。f2d8fb21a 复用既有读，仍保留终态、取消和卸载。模拟时钟使后续键盘焦点失败，改为调用实际轮询回调并核对退出清退，17/17。实机以及凭据仍待验。
+Windows 分段验证。缓存后慢查询原实现会取消在途状态。f2d8fb21a 复用既有读，仍保留终态、取消和卸载。模拟时钟使后续键盘焦点失败，改为调用实际轮询回调并核对退出清退，17/17。实机以及凭据仍待验。
 
 ## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
 
-[Windows 真实登录等待](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json) 使用隔离回环发起，桌面与 Web 各一次等待 60 秒，状态查询各 60/60，同一授权尝试保持、交换/刷新/工具调用均 0，取消回读成功。本轮不包含真实系统凭据写入。
+Windows 真实登录等待 使用隔离回环发起，桌面与 Web 各一次等待 60 秒，状态查询各 60/60，同一授权尝试保持、交换/刷新/工具调用均 0，取消回读成功。本轮不包含真实系统凭据写入。
 
 ## 2026-12-26 · 目录与恢复机制 a0de99d2e
 
-[真实示例库](../../2026-12-22-workbench-delivery-program/source/windows-journeys-ebb231a20.json) 导航、网关和工具目录的两项采集成功，人工核对时发现 1440 像素筛选 tasks.list 后名称逐字竖排，说明挤出操作开关。另有后台页遮罩覆盖前台的问题，自动化两档采集等待空清单失败，实库已有 Git 同步和资料库文本索引两项内置计划。上述样本不用于公开文档。新增几何断言与修复分开复测。
+真实示例库 导航、网关和工具目录的两项采集成功，人工核对时发现 1440 像素筛选 tasks.list 后名称逐字竖排，说明挤出操作开关。另有后台页遮罩覆盖前台的问题，自动化两档采集等待空清单失败，实库已有 Git 同步和资料库文本索引两项内置计划。上述样本不用于公开文档。新增几何断言与修复分开复测。
 
 ## 2026-12-26 · Windows 整合版 62aff085f
 
-[Windows 真实过滤](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 1024 像素下仅留 tasks.list，名称实测 10 行、表格溢出，开关右边界超出滚动区。截图流程另在 1024 与 1440 两档命中两个同名计划。比对 versioning.sync-pull 和 versioning.sync-push，周期分别是 30 秒和 1 分钟。待检两个独立计划标识、文本索引和所有操作。不能通过去掉长描述、缩小开关或仅取第一行解决。
+Windows 真实过滤 1024 像素下仅留 tasks.list，名称实测 10 行、表格溢出，开关右边界超出滚动区。截图流程另在 1024 与 1440 两档命中两个同名计划。比对 versioning.sync-pull 和 versioning.sync-push，周期分别是 30 秒和 1 分钟。待检两个独立计划标识、文本索引和所有操作。不能通过去掉长描述、缩小开关或仅取第一行解决。
 
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
-[MCP 来源](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json) 55/55。独立桌面[网关 4/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)，停用 MCP 后的 CLI 概览仍需定位。按[凭据存储决定](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)继续核对完整副本与临时设备授权。
+MCP 来源 55/55。独立桌面网关 4/5，停用 MCP 后的 CLI 概览仍需定位。按凭据存储决定继续核对完整副本与临时设备授权。
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-定向通过。f02392ae8 桌面回环 OAuth、窄窗和大字号 2/2，工具目录、停用与恢复 5/5。分享和显式同步已核对，待同版。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+定向通过。f02392ae8 桌面回环 OAuth、窄窗和大字号 2/2，工具目录、停用与恢复 5/5。分享和显式同步已核对，待同版。 见Windows 回执。

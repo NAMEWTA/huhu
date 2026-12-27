@@ -25,40 +25,40 @@
 
 ## 2026-12-26 · Windows 实机与故障复核
 
-Windows e67894e5a 的 [B01–03 组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 在 390px 切换到合并节点的另一父、查看改名和正文，再经两台同路径同名合成设备的独立 Git 仓库回 Vault。验证目标机和目录、禁止外取历史、只读操作、选区与焦点。原 index 只提交已确认版本，之后的同路径编辑和未跟踪草稿保留。初次提交后详情 5 秒未出现，关闭超时。同版单独按 90 秒原限复跑通过。未连接用户真实远端。
+Windows e67894e5a 的 B01–03 组合 在 390px 切换到合并节点的另一父、查看改名和正文，再经两台同路径同名合成设备的独立 Git 仓库回 Vault。验证目标机和目录、禁止外取历史、只读操作、选区与焦点。原 index 只提交已确认版本，之后的同路径编辑和未跟踪草稿保留。初次提交后详情 5 秒未出现，关闭超时。同版单独按 90 秒原限复跑通过。未连接用户真实远端。
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-部分。390px 场景已有实机证据。2c6062ebf 另验手工暂存和提交无法带入受管凭据、差异页面不显示密钥。待同版。 见[受控提交与差异](../../2026-12-22-workbench-delivery-program/source/windows-unit-2c6062ebf.json)。
+部分。390px 场景已有实机证据。2c6062ebf 另验手工暂存和提交无法带入受管凭据、差异页面不显示密钥。待同版。 见受控提交与差异。
 
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
-部分。窄屏图谱返回提交、部分暂存、同路径重暂存、基线变化、丢弃取消和晚到保存实机通过。待同版。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+部分。窄屏图谱返回提交、部分暂存、同路径重暂存、基线变化、丢弃取消和晚到保存实机通过。待同版。 本机分轮实录。
 
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
-部分。1c1fae42d 重暂存早于读回，两次失败。9e665ccdf 按回执分隔操作，实机 2/2，刷新失败只重读 1/1。待同版。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [完整回执复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9e665ccdf.json) [重读](../../2026-12-22-workbench-delivery-program/source/windows-unit-9e665ccdf.json)
+部分。1c1fae42d 重暂存早于读回，两次失败。9e665ccdf 按回执分隔操作，实机 2/2，刷新失败只重读 1/1。待同版。 Windows 实机 完整回执复验 重读
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[分组与确认](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9e665ccdf.json)覆盖部分暂存与漂移，[多行提交](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)单列。只读冲突、成功后的单次刷新仍需实机。
+分组与确认覆盖部分暂存与漂移，多行提交单列。只读冲突、成功后的单次刷新仍需实机。
 
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
-[部分暂存和再暂存](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)检查基线漂移后拒绝旧集合并保留提交说明，重新确认后只提交已核对版本。[分离 HEAD](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)有暂存后继续修改的同名文件，查看历史保持两个版本不变。
+部分暂存和再暂存检查基线漂移后拒绝旧集合并保留提交说明，重新确认后只提交已核对版本。分离 HEAD有暂存后继续修改的同名文件，查看历史保持两个版本不变。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[入口与独立刷新](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json)和[重新确认与冲突](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)覆盖拒写后保稿、提交成功只刷新一次、刷新失败只重读。93e78b192 [真实长流程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)分别等待推送和本地提交超时。
+入口与独立刷新和重新确认与冲突覆盖拒写后保稿、提交成功只刷新一次、刷新失败只重读。93e78b192 真实长流程分别等待推送和本地提交超时。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[同版实仓回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)完成同路径不同字节的部分暂存、工作副本和仅提交所选版本核对，结合此前独立刷新、单项和整组、陈旧确认及多行说明用例。
+同版实仓回读完成同路径不同字节的部分暂存、工作副本和仅提交所选版本核对，结合此前独立刷新、单项和整组、陈旧确认及多行说明用例。
 
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
-[新组合检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-00ae2c7c5.json)扩展单文件取消再暂存和成功同步独立文件。[首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-00ae2c7c5.json)在预览后发现 index 摘要变化。用隔离仓库复现相同字节写回但 mtime 改变，[Git 原生对照](../../2026-12-22-workbench-delivery-program/source/windows-index-observer-8923493b8.json)验证单独 `--no-optional-locks diff` 会刷新缓存而 `-c diff.autoRefreshIndex=false` 不会。7cdb8f433 与生产读取策略对齐，每次读取都比对索引原件，保留所有工作区、引用和暂存断言。[静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-8923493b8.json)。 [交叉操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7f80b880d.json)通过。切父核对改名，切 HomeCLI 后目标不变。取消暂存再暂存，只提交已确认版本，保留同路径新编辑。回读本地和 bare 引用、文件及暂存。
+新组合检查扩展单文件取消再暂存和成功同步独立文件。首轮在预览后发现 index 摘要变化。用隔离仓库复现相同字节写回但 mtime 改变，Git 原生对照验证单独 `--no-optional-locks diff` 会刷新缓存而 `-c diff.autoRefreshIndex=false` 不会。7cdb8f433 与生产读取策略对齐，每次读取都比对索引原件，保留所有工作区、引用和暂存断言。静态检查。 交叉操作通过。切父核对改名，切 HomeCLI 后目标不变。取消暂存再暂存，只提交已确认版本，保留同路径新编辑。回读本地和 bare 引用、文件及暂存。
 
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
-[断线和撤权两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)通过。真实提交成功后丢弃响应，第一次自动回查也断开。未决期间保留说明，不能再提交。显式以原意图回查同一操作，核对只新增一个提交、原父提交、暂存版本、工作文件和未跟踪稿。受邀 Web 在确认后、送到宿主前撤销访问，原请求被拒，HEAD、暂存区及工作区不变。此项不代表已在引擎内部落盘瞬间撤权。
+断线和撤权两项通过。真实提交成功后丢弃响应，第一次自动回查也断开。未决期间保留说明，不能再提交。显式以原意图回查同一操作，核对只新增一个提交、原父提交、暂存版本、工作文件和未跟踪稿。受邀 Web 在确认后、送到宿主前撤销访问，原请求被拒，HEAD、暂存区及工作区不变。此项不代表已在引擎内部落盘瞬间撤权。

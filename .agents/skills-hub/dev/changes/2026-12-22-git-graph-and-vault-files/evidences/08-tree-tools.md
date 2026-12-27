@@ -23,28 +23,28 @@
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-部分。按实机复核标签列表、完整标签视图和返回文件树的入口。bccecc338 已更新图文。待同版。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+部分。按实机复核标签列表、完整标签视图和返回文件树的入口。bccecc338 已更新图文。待同版。 见Windows 回执。
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)文件标签、键盘触控、弹层返回与叠加场景。星标、日记、档案模板和降动效覆盖待补。
+d84f7b3a4文件标签、键盘触控、弹层返回与叠加场景。星标、日记、档案模板和降动效覆盖待补。
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-标签和显示规则叠加，独立 Web 暂显不写、恢复再计数，在[c92bc4939](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)与[806b95900](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)各过一次。
+标签和显示规则叠加，独立 Web 暂显不写、恢复再计数，在c92bc4939与806b95900各过一次。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[标签与键盘](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)对照 explorer-keyboard 中的 CDP 触控、长列表滚动、降动效及焦点恢复。与显示规则叠加的重新计数另见 806b95900。
+标签与键盘对照 explorer-keyboard 中的 CDP 触控、长列表滚动、降动效及焦点恢复。与显示规则叠加的重新计数另见 806b95900。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[星标与模板回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f5984a5e6.json)在 93e78b192 构建打开 P7 采集开关，2/2。[资源树回归](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)含标签浮层、键盘触控、折叠定位和逐层列举。日记、档案和普通导入单独回读。
+星标与模板回读在 93e78b192 构建打开 P7 采集开关，2/2。资源树回归含标签浮层、键盘触控、折叠定位和逐层列举。日记、档案和普通导入单独回读。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-[真实拖入、档案标签、日记](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)与[普通导入、同名不覆盖](../../2026-12-22-workbench-delivery-program/source/windows-journeys-3aca0383a.json)补足现有星标和模板证据。窄屏滑动两次缺少 scrollend，[触点诊断](../../2026-12-22-workbench-delivery-program/source/windows-pan-4c5c5cf2e.json)显示已达边界，仅等 touchend 和两帧仍未触发后续点击。5a6577e6b 按实际溢出逐帧移动，保留原滚动结束和点击断言，[5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)。
+真实拖入、档案标签、日记与普通导入、同名不覆盖补足现有星标和模板证据。窄屏滑动两次缺少 scrollend，触点诊断显示已达边界，仅等 touchend 和两帧仍未触发后续点击。5a6577e6b 按实际溢出逐帧移动，保留原滚动结束和点击断言，5/5。
 
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
-[触控矩阵](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)及[工作台旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。
+触控矩阵及工作台旅程通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。

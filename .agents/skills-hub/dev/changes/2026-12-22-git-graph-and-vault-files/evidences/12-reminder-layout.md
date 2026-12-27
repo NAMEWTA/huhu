@@ -22,7 +22,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
   - browser-reminders-narrow：not run；原选择 1 项，实际0；workflows/tasks-layout.spec.ts（源码 SHA256 19729a1f9d619d523f8281158ecafb7b019e40944c1bac280786481494fe92f1）。
 
 ## 历史独立回执（用途受限，不替代当前）
-[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/source/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
+[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。历史原件 SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
 - unit-task-reminders：passed；total=20、passed=20、failed=0、skippedOrOther=0；exactInventory=True。
 - browser-reminders-narrow：passed；原见证 1/1；real Electron two widths 390 and 320; no Web assertion；exactInventory=True。
 
@@ -33,36 +33,36 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 
 ## 2026-12-26 · Windows 整合版 62aff085f
 
-[Windows 桌面提醒组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-times 包含已完成任务不提醒、改期同步、窄屏贴边编辑同一提醒跨 19 点、午夜与纽约夏令时边界后从自动化回读。三条实跑通过。另两条派遣依赖 Linux 受控运行环境，按条件跳过。
+Windows 桌面提醒组合 w32-times 包含已完成任务不提醒、改期同步、窄屏贴边编辑同一提醒跨 19 点、午夜与纽约夏令时边界后从自动化回读。三条实跑通过。另两条派遣依赖 Linux 受控运行环境，按条件跳过。
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[提醒 33/33](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)。写权或列表权变化时忽略已受理请求导致草稿未结算，新增反例原为 1 过 5 败。88c520f4a 保留当前任务与引擎的请求归属，已成功的草稿清空，列表可用后回读。未知仍以原意图核对，切库不回填。[真实桌面与独立 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) B11/B12 通过，含同一计划改期冲突、保留输入、写次数及重新读回。
+提醒 33/33。写权或列表权变化时忽略已受理请求导致草稿未结算，新增反例原为 1 过 5 败。88c520f4a 保留当前任务与引擎的请求归属，已成功的草稿清空，列表可用后回读。未知仍以原意图核对，切库不回填。真实桌面与独立 Web B11/B12 通过，含同一计划改期冲突、保留输入、写次数及重新读回。
 
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
-[提醒回程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-87ba06ff3.json) 4/4。窄屏空态、长列表、日期嵌套和 Esc 回焦、保存及重开，跨 19 点、午夜与重复时间。配合 b68c067b7 撤权、冲突、断线等 33 项及[独立 Web](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)同计划回读。
+提醒回程 4/4。窄屏空态、长列表、日期嵌套和 Esc 回焦、保存及重开，跨 19 点、午夜与重复时间。配合 b68c067b7 撤权、冲突、断线等 33 项及独立 Web同计划回读。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-[任务与提醒 4/4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json)在 fa82b337f 上复核两端真实保存和重开。
+任务与提醒 4/4在 fa82b337f 上复核两端真实保存和重开。
 
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
-[断线改期首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-69e4d81a6.json)保存和原意图核对后，旧断言误查窄屏列表。283d62663 改为检查实际宽表格选中行。[重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-418347f7f.json)窄屏完整通过，宽屏已读取改期和唯一发生，点击通知“知道了”时被详情拦截。未使用强制点击。 [命中栈](../../2026-12-22-workbench-delivery-program/source/windows-modal-f133e1a04.json)中原生详情为模态，外部通知不可点击符合预期。82b257e3e 先关闭原生详情，出现[计划行未获焦点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dd37ed45b.json)。[定向反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f441dadc9.json)发现来源直达后关窗焦点落到搜索框。74404aba7 在同引擎按所示计划查找入口，保留检索回退和活动检查。[两文件合计 47 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-776230f17.json)通过。
+断线改期首轮保存和原意图核对后，旧断言误查窄屏列表。283d62663 改为检查实际宽表格选中行。重跑窄屏完整通过，宽屏已读取改期和唯一发生，点击通知“知道了”时被详情拦截。未使用强制点击。 命中栈中原生详情为模态，外部通知不可点击符合预期。82b257e3e 先关闭原生详情，出现计划行未获焦点。定向反例发现来源直达后关窗焦点落到搜索框。74404aba7 在同引擎按所示计划查找入口，保留检索回退和活动检查。两文件合计 47 项通过。
 
 ## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
 
-[实机宽窄两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)均通过。断线核对同一原请求和修订，唯一发生只产生一条站内提醒，关闭原生抽屉回计划行，确认浮层后仍未读，经铃铛读回原计划、发生、操作及唯一副作用，最终已读。禁用系统通知。
+实机宽窄两项均通过。断线核对同一原请求和修订，唯一发生只产生一条站内提醒，关闭原生抽屉回计划行，确认浮层后仍未读，经铃铛读回原计划、发生、操作及唯一副作用，最终已读。禁用系统通知。
 
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
-[异页直达与回焦](../../2026-12-22-workbench-delivery-program/source/windows-unit-d4d3985b9.json) 47/47。计划所在行不在当前页时 Esc 回搜索框，不跳页抢焦点。 [重载首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-024f243d9.json)180 秒超时。窄屏已恢复任务详情，列表不可操作。8e9392d2b 直接核对恢复的任务、计划 ID、修订、台北时间与 UTC，[重测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5e1288cc2.json)通过，启停、删除、任务和文档回读均通过。
+异页直达与回焦 47/47。计划所在行不在当前页时 Esc 回搜索框，不跳页抢焦点。 重载首轮180 秒超时。窄屏已恢复任务详情，列表不可操作。8e9392d2b 直接核对恢复的任务、计划 ID、修订、台北时间与 UTC，重测通过，启停、删除、任务和文档回读均通过。
 
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
-[dece0fea3 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dece0fea3.json)、[390×568 受邀 Web 触控首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dece0fea3.json)。末行已在视口内，第一次点编辑后未出现表单。增加滚动结束等待后，[a9125f500 静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-a9125f500.json)通过，[复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)在等待滚动结束事件时失败。未到四时段拖动与双端重开。继续按触摸事件与实际滚动位置定位，不以鼠标或重新填值补足。
+dece0fea3 检查、390×568 受邀 Web 触控首败。末行已在视口内，第一次点编辑后未出现表单。增加滚动结束等待后，a9125f500 静态检查通过，复验在等待滚动结束事件时失败。未到四时段拖动与双端重开。继续按触摸事件与实际滚动位置定位，不以鼠标或重新填值补足。
 
 ## 2026-12-27 · 18:09 · 末行提醒、编辑器回焦和批注路由
 
-[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)出现在第二次滑动。受邀 Web 在 390×568 操作 12 条提醒时，列表到了底部 334 px，浏览器发出 touchend，未再发 scrollend。3f5b166fe 合入 13602d6f4。测试按真实末行位置和触摸释放判断，尚有位移时等待滚动完成，抬手前停稳八帧。没有加时或重复点按。[检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-13602d6f4.json)和[原旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-13602d6f4.json)通过，使用 191269eb4 产物。[手势与回读](../../2026-12-22-workbench-delivery-program/source/windows-reminder-touch-13602d6f4.json)含原失败和成功事件。末行取消嵌套日历、取消编辑后回焦。连续一次可信指针拖过 07:15、13:30、18:00 和 19:00，台北资料库、洛杉矶浏览器，一次写入对应 UTC 11:00。其余十一条标识与修订不变。浏览器刷新、桌面重开后回读。只代表这组尺寸和设置。
+首败出现在第二次滑动。受邀 Web 在 390×568 操作 12 条提醒时，列表到了底部 334 px，浏览器发出 touchend，未再发 scrollend。3f5b166fe 合入 13602d6f4。测试按真实末行位置和触摸释放判断，尚有位移时等待滚动完成，抬手前停稳八帧。没有加时或重复点按。检查和原旅程通过，使用 191269eb4 产物。手势与回读含原失败和成功事件。末行取消嵌套日历、取消编辑后回焦。连续一次可信指针拖过 07:15、13:30、18:00 和 19:00，台北资料库、洛杉矶浏览器，一次写入对应 UTC 11:00。其余十一条标识与修订不变。浏览器刷新、桌面重开后回读。只代表这组尺寸和设置。

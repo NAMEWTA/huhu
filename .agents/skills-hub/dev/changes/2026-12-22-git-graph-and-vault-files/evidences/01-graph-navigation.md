@@ -26,7 +26,7 @@
   - browser-workbench-graph：not run；原选择 2 项，实际0；agents/u01-commit-graph.spec.ts（源码 SHA256 1a513e8f8d60a3daf9e03a84751ae2326f517ed70a3d5531d1bd5bf9d6c16dec）。
 
 ## 历史独立回执（用途受限，不替代当前）
-[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/source/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
+[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。历史原件 SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
 - unit-graph-model：passed；total=4、passed=4、failed=0、skippedOrOther=0；exactInventory=True。
 - unit-graph-selection：passed；total=7、passed=7、failed=0、skippedOrOther=0；exactInventory=True。
 - browser-workbench-graph：incomplete；原见证 2/2；real Electron two independent ordinary entry cases；exactInventory=True。
@@ -38,60 +38,60 @@
 
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
-[图谱行数回归](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 首次在 100 条提交时挂满 100 行。e4039df34 复用现有虚拟化依赖和等高行，保留首尾、焦点和选中邻接行、原表头及全量拓扑。图谱选择、调整、拓扑及双父真实仓库共 18/18，其中万条视口测试使用模拟布局。放大字号、深页命中和两端宿主仍须实际运行。
+图谱行数回归 首次在 100 条提交时挂满 100 行。e4039df34 复用现有虚拟化依赖和等高行，保留首尾、焦点和选中邻接行、原表头及全量拓扑。图谱选择、调整、拓扑及双父真实仓库共 18/18，其中万条视口测试使用模拟布局。放大字号、深页命中和两端宿主仍须实际运行。
 
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
-[真实桌面 1001 项](../../2026-12-22-workbench-delivery-program/source/windows-graph-viewport-cad96c923.json) 11 次分页按 Git 核对全部原始 OID 和父序，20 次位置核验，最多 24 行。18px 字号、125% 缩放、三父边、跳至最后一条、390px 搜索和键盘回焦通过。[成本取证与首败](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-cad96c923.json) 1001 项完整，10000 项第 23 个热样本后恢复全部分支时等待 100 项超过 5 秒。[原时限复验](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-retry-cad96c923.json) 10000 项完整。各冷 1、预热 1、热 30，进入和续页热 p95 两档分别 1268.5/669.915 ms、1441.1/753.711 ms，挂载峰值均 25。各轮引用、索引和目标文件前后相同。成本取证只覆盖前两页。100 页深度另验。
+真实桌面 1001 项 11 次分页按 Git 核对全部原始 OID 和父序，20 次位置核验，最多 24 行。18px 字号、125% 缩放、三父边、跳至最后一条、390px 搜索和键盘回焦通过。成本取证与首败 1001 项完整，10000 项第 23 个热样本后恢复全部分支时等待 100 项超过 5 秒。原时限复验 10000 项完整。各冷 1、预热 1、热 30，进入和续页热 p95 两档分别 1268.5/669.915 ms、1441.1/753.711 ms，挂载峰值均 25。各轮引用、索引和目标文件前后相同。成本取证只覆盖前两页。100 页深度另验。
 
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
-[百页原件](../../2026-12-22-workbench-delivery-program/source/windows-graph-viewport-9bec8ab27.json)与[实际用例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json)。真实 1001 条 11 页、10000 条 100 页，按 Git 校验拓扑及逐页请求，37 和 216 个位置全部命中，最多挂载 24 行，中心偏差最大 0.015625 px。首败与热测在 cad96c923 另列。
+百页原件与实际用例。真实 1001 条 11 页、10000 条 100 页，按 Git 校验拓扑及逐页请求，37 和 216 个位置全部命中，最多挂载 24 行，中心偏差最大 0.015625 px。首败与热测在 cad96c923 另列。
 
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
-部分。1c1fae42d 实机 1001 与 10000 条图逐页、窄屏、深页命中通过。待同版终验。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)
+部分。1c1fae42d 实机 1001 与 10000 条图逐页、窄屏、深页命中通过。待同版终验。 Windows 实机
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[图谱和窄屏复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)含 390px 工作区起步、切父与双设备。[跨页](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json)含 1001 与 10000 规模。仍需分离 HEAD、浅克隆、换库和重连实机。
+图谱和窄屏复验含 390px 工作区起步、切父与双设备。跨页含 1001 与 10000 规模。仍需分离 HEAD、浅克隆、换库和重连实机。
 
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
-[1001 条跨页和窄屏](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)通过，万条默认跳过。[显式开启 HUHU_GRAPH_PERF=1](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)通过万条图谱逐页、命中和回返。浅克隆分离 HEAD 缺父与 Esc 回焦通过。
+1001 条跨页和窄屏通过，万条默认跳过。显式开启 HUHU_GRAPH_PERF=1通过万条图谱逐页、命中和回返。浅克隆分离 HEAD 缺父与 Esc 回焦通过。
 
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
-[页边 3 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)，[双宿主和回程首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)。[原产品补反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-graph-red-6b09aa377.json)和[实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-graph-red-6b09aa377.json)证实详情仅有标题，另保留既有 Git 超时。
+页边 3 过，双宿主和回程首败。原产品补反例和实机证实详情仅有标题，另保留既有 Git 超时。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[入口 8 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json)、[实仓图 3 项与选择](../../2026-12-22-workbench-delivery-program/source/windows-unit-93e78b192.json)、[U01 与独立仓库来回切换](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)核对当前目标、换库与多父分页。6590a70e6 只在选择后读正文，保留完整 OID、作者与原时区。5fbc504e6 补非默认编码与首行空白。长场景进入写操作后超时，未算整条通过。
+入口 8 项、实仓图 3 项与选择、U01 与独立仓库来回切换核对当前目标、换库与多父分页。6590a70e6 只在选择后读正文，保留完整 OID、作者与原时区。5fbc504e6 补非默认编码与首行空白。长场景进入写操作后超时，未算整条通过。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[93e78b192 同一版本复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-retry-93e78b192.json)独立桌面通过，时长 54.8 秒，保留此前两轮失败。窄屏首行、切父、改名比较、键盘回焦与工作区交叉覆盖，用例超时与产品无改动。
+93e78b192 同一版本复验独立桌面通过，时长 54.8 秒，保留此前两轮失败。窄屏首行、切父、改名比较、键盘回焦与工作区交叉覆盖，用例超时与产品无改动。
 
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
-1001 条提交在 320×568、18px 下[首次无法点击刷新](../../2026-12-22-workbench-delivery-program/source/windows-journeys-69e4d81a6.json)。[实际高度和命中](../../2026-12-22-workbench-delivery-program/source/windows-short-graph-69e4d81a6.json)显示图谱容器 273px，标题 204px，工具栏 162px，列表为零。 [223a6ee27 的构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-223a6ee27.json)保留版本导航并把列表最小高度提至可滚动，搜索和刷新命中，但[第 851 行中心不在视口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-223a6ee27.json)。[几何对照](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-223a6ee27.json)确认路径把分支挤成 20px 宽、83px 高。92ef665c6 优先分配分支宽度，路径和长分支省略并保留完整提示。[静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-f441dadc9.json)通过，临时样式诊断与构建实测分列。
+1001 条提交在 320×568、18px 下首次无法点击刷新。实际高度和命中显示图谱容器 273px，标题 204px，工具栏 162px，列表为零。 223a6ee27 的构建保留版本导航并把列表最小高度提至可滚动，搜索和刷新命中，但第 851 行中心不在视口。几何对照确认路径把分支挤成 20px 宽、83px 高。92ef665c6 优先分配分支宽度，路径和长分支省略并保留完整提示。静态检查通过，临时样式诊断与构建实测分列。
 
 ## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
 
-[桌面和 Web 构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-63626bb69.json)后，Windows 独立桌面重新运行原用例。[图谱几何](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-63626bb69.json)中 1001 提交、18px、320×568、100% 和 200% 各 8 个命中检查均通过，列表高 134px。分别选择 855、859 后从详情返回，焦点、滚动、选中与真实 Git 读取次数通过，仓库摘要不变。
+桌面和 Web 构建后，Windows 独立桌面重新运行原用例。图谱几何中 1001 提交、18px、320×568、100% 和 200% 各 8 个命中检查均通过，列表高 134px。分别选择 855、859 后从详情返回，焦点、滚动、选中与真实 Git 读取次数通过，仓库摘要不变。
 
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
-[34a815b94 桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-34a815b94.json) 1001 条跨页重验通过。见[视口与缩放命中](../../2026-12-22-workbench-delivery-program/source/windows-graph-window-34a815b94.json)。本次未启用万条开关。
+34a815b94 桌面 1001 条跨页重验通过。见视口与缩放命中。本次未启用万条开关。
 
 ## 2026-12-27 · 16:49 · 深目录保存与图谱外观首测
 
-[4051bdf42 本机构建与检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4051bdf42.json)通过，含桌面编辑器样式、Web、根 tsconfig 工程、lint、格式和行数。1897e6f70 增加八个受邀 Web 组合。[首跑失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4051bdf42.json)在首个浅色场景，预期颜色 #ffffff，生产构建的自定义属性序列化为等值 #fff。按实际色值修正后重验，不能据此确认余下场景。
+4051bdf42 本机构建与检查通过，含桌面编辑器样式、Web、根 tsconfig 工程、lint、格式和行数。1897e6f70 增加八个受邀 Web 组合。首跑失败在首个浅色场景，预期颜色 #ffffff，生产构建的自定义属性序列化为等值 #fff。按实际色值修正后重验，不能据此确认余下场景。
 
 ## 2026-12-27 · 17:11 · 提交图和存储规则的窄屏复验
 
-4051bdf42 的首测先遇到白色表示法差异，改用既有 hex 归一后，Notion 浅色 320×568、18px 触控档仍失败。[首行顶部 536.95、行高 63，中心超出屏幕](../../2026-12-22-workbench-delivery-program/source/windows-graph-appearance-boundary-4051bdf42.json)。5d44fbb47 经 aa1cab194 合入，窄窗的范围和检索同行，实测首行顶部回到 488.95。受邀 Web 核对[八组外观及 123 处命中](../../2026-12-22-workbench-delivery-program/source/windows-graph-appearance-aa1cab194.json)，包括长中文、换父版本、选文件、键盘返回、滚动恢复和窄窗检索清除。另有[桌面 1001 条双档缩放与 Web 两项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-aa1cab194.json)。普通浏览未改变 HEAD、暂存区与草稿。
+4051bdf42 的首测先遇到白色表示法差异，改用既有 hex 归一后，Notion 浅色 320×568、18px 触控档仍失败。首行顶部 536.95、行高 63，中心超出屏幕。5d44fbb47 经 aa1cab194 合入，窄窗的范围和检索同行，实测首行顶部回到 488.95。受邀 Web 核对八组外观及 123 处命中，包括长中文、换父版本、选文件、键盘返回、滚动恢复和窄窗检索清除。另有桌面 1001 条双档缩放与 Web 两项。普通浏览未改变 HEAD、暂存区与草稿。
 
-[首轮门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-aa1cab194.json)中，样式归属规则仍指定 SyncPage.tsx，实际消费方为 SyncComparisonView.tsx。图选择 12 条断言虽通过，销毁后仍有虚拟滚动防抖回调访问 window，进程失败。2190af309 经 395840913 合入，更新消费方断言，等偏移量稳定再卸载。[归属 4/4、选择两轮各 12/12 与类型、格式、行数](../../2026-12-22-workbench-delivery-program/source/windows-unit-395840913.json)通过。
+首轮门禁中，样式归属规则仍指定 SyncPage.tsx，实际消费方为 SyncComparisonView.tsx。图选择 12 条断言虽通过，销毁后仍有虚拟滚动防抖回调访问 window，进程失败。2190af309 经 395840913 合入，更新消费方断言，等偏移量稳定再卸载。归属 4/4、选择两轮各 12/12 与类型、格式、行数通过。
 
 Windows 独立桌面启动宿主，合成资料库。八组取样覆盖四主题明暗、320 至 1920 六档宽度、568 和 800 高度、字号 12/14/18、三密度和降动效。仅证明这些组合及所跑操作，同版的 U、P 与跨场景验收仍开放。

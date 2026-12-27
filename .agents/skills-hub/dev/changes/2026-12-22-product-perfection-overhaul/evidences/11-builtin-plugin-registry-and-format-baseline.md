@@ -54,4 +54,4 @@
 
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
-[登记及启动](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 内置 UI 四文件 18/18，插件清单 75/75，启动回滚 9/9、真实启动 6/6。node scripts/check-plugin-manifests.mjs 实测 10 个内置插件和 684 项能力，无漂移。未代替整仓类型及格式终验。
+登记及启动 内置 UI 四文件 18/18，插件清单 75/75，启动回滚 9/9、真实启动 6/6。node scripts/check-plugin-manifests.mjs 实测 10 个内置插件和 684 项能力，无漂移。未代替整仓类型及格式终验。

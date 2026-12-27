@@ -32,7 +32,7 @@
 - #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
 
 ## 历史独立回执（用途受限，不替代当前）
-[历史 Linux #473](https://github.com/NAMEWTA/huhu/actions/runs/51713427666)，源 fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee，总结 incomplete；[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/source/linux-471-475/473.zip) SHA256 65b290ff78c73012b45115807d2e7a075719e052d6a21ad5b57a5373f94b55be。实际 date-fields 24/24、time-arc 4/4、0 skip；原 Web clock 与 native DST 两真实入口均 incomplete，不签票。
+[历史 Linux #473](https://github.com/NAMEWTA/huhu/actions/runs/51713427666)，源 fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee，总结 incomplete；历史原件 SHA256 65b290ff78c73012b45115807d2e7a075719e052d6a21ad5b57a5373f94b55be。实际 date-fields 24/24、time-arc 4/4、0 skip；原 Web clock 与 native DST 两真实入口均 incomplete，不签票。
 
 ## 后续真实验收与限制
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/ui/test/date-fields.test.tsx 与原tasks-motion-combo 真实驱动，已有专门QA。
@@ -61,7 +61,7 @@
 本次只读对照 `f6ac40bfe`，没有运行测试或取图。与 `fe0c94cc` 相比，`TimeArc.tsx`、`time-arc.css`、`time-arc-palette.ts`、下列两个单测和组合 spec 相同。日期控件已拆出月历组件，启动夹具和工作台也有变动。历史结果仅适用于历史产品。
 
 - #502 的 06／12／18 浅色标签已有针对性修正。`time-arc.css` 在强制颜色下将轴的文字色设为 `CanvasText`，让 SVG 的 `text` 以 `currentColor` 覆盖时段填色。原生滑尺与焦点轮廓保留，降动效时直接显示读数。
-- [#578 的历史反例及六图](../../2026-12-22-workbench-delivery-program/source/ci-578/original-native-web-and-unit-receipt-boundary.json)记录旧产品 `e212521f9` 在快捷项布局断言失败。新产品 `fe0c94cc` 的 Electron 和 Web 各一次通过，五标签计算填色匹配轴文字色，强色 PNG 的特定栅格诊断通过。该轮单测报告不完整，整轮失败。后续 [#582 同产品回执](../../2026-12-22-workbench-delivery-program/source/ci-582/exact-ordinary-and-development-integration.json)补齐 24＋4 项。未据此推断系统色数值或所有环境的对比度。
+- #578 的历史反例及六图记录旧产品 `e212521f9` 在快捷项布局断言失败。新产品 `fe0c94cc` 的 Electron 和 Web 各一次通过，五标签计算填色匹配轴文字色，强色 PNG 的特定栅格诊断通过。该轮单测报告不完整，整轮失败。后续 #582 同产品回执补齐 24＋4 项。未据此推断系统色数值或所有环境的对比度。
 
 ### 重验命令
 
@@ -83,40 +83,40 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
-`0690ece67` 在 Windows [w49-tasks](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)中再次覆盖 4 个时段、夜间、准确输入、原时钟框、DST 和两端保存，相关用例 2/2。
+`0690ece67` 在 Windows w49-tasks中再次覆盖 4 个时段、夜间、准确输入、原时钟框、DST 和两端保存，相关用例 2/2。
 
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
-部分。0690ece67 四时段、夜间、精确输入、原时钟框及 DST 双端读回 2/2。dbc229898 补全天边界、反向拖动和窄屏触控滚动断言，待实跑。 [双端读回](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)
+部分。0690ece67 四时段、夜间、精确输入、原时钟框及 DST 双端读回 2/2。dbc229898 补全天边界、反向拖动和窄屏触控滚动断言，待实跑。 双端读回
 
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
-部分。2cd52c811 真实四时段、分钟边界、反向和降动效共 2/2，动效令牌和时间弧单测 6/6。旧版 12 个残留颜色过渡已修。待最终同版。 [初次失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [补充观测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json) [修后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2cd52c811.json)
+部分。2cd52c811 真实四时段、分钟边界、反向和降动效共 2/2，动效令牌和时间弧单测 6/6。旧版 12 个残留颜色过渡已修。待最终同版。 初次失败 补充观测 修后
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-补核 [2cd52c811 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2cd52c811.json)与[当前单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-806b95900.json)。同一指针越四时段、19 点月牙、反向与不吸附、键盘、边界、丢捕获、强制颜色、双实例与真实日期重开均有覆盖。[六张原件复核](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811.json)四张逐字节相同。按 RGBA 查看另外两张，[13:30 拖动](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811-B2-13-30-web-day-drag.png)中 32884 像素有变化，279 像素最大通道差超过 5，时刻、投影、快捷项及布局一致。[桌面重开](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811-B13-desktop-19-03-reopen.png)一像素一通道级差。保留 d84f7b3a4 原图。
+补核 2cd52c811 实机与当前单测。同一指针越四时段、19 点月牙、反向与不吸附、键盘、边界、丢捕获、强制颜色、双实例与真实日期重开均有覆盖。六张原件复核四张逐字节相同。按 RGBA 查看另外两张，13:30 拖动中 32884 像素有变化，279 像素最大通道差超过 5，时刻、投影、快捷项及布局一致。桌面重开一像素一通道级差。保留 d84f7b3a4 原图。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[只读和失权反例 8 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-reminder-93e78b192.json)后 d335f3990 禁止旧草稿在失权时送出，[40+27 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)通过。[时区重发反例 2 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-f5984a5e6.json)后，18019b33a 跨重开保留原时区及业务键，[提醒 43 与自动化 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)通过。[核对被拒再现 2 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-ea1aabcba.json)后，c56865b84 区分首次明确拒绝与已受理但核对受阻，阻塞时不换键重发。[提醒 47 和自动化 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)通过。真实两端复验单列。
+只读和失权反例 8 败后 d335f3990 禁止旧草稿在失权时送出，40+27 项通过。时区重发反例 2 败后，18019b33a 跨重开保留原时区及业务键，提醒 43 与自动化 1 项通过。核对被拒再现 2 败后，c56865b84 区分首次明确拒绝与已受理但核对受阻，阻塞时不换键重发。提醒 47 和自动化 1 项通过。真实两端复验单列。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-在 d335f3990、18019b33a、c56865b84 三次修复后，[两端真实入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-calendar-fa82b337f.json) 4/4，结合先前只读、时区切换、核对受阻的反例和复验，确认首末分钟、跨日约束、DST 和重开回读。
+在 d335f3990、18019b33a、c56865b84 三次修复后，两端真实入口 4/4，结合先前只读、时区切换、核对受阻的反例和复验，确认首末分钟、跨日约束、DST 和重开回读。
 
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
-[真实窄屏组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-418347f7f.json)从提醒贴边编辑跨 19:00、午夜和 DST，回自动化读原计划。通知回程的宽屏失败见 B12，不能合计为通过。
+真实窄屏组合从提醒贴边编辑跨 19:00、午夜和 DST，回自动化读原计划。通知回程的宽屏失败见 B12，不能合计为通过。
 
 ## 2026-12-27 · 14:39 短窗与回焦复验、存储权限首败
 
-[实机 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-63626bb69.json)含改期断线和窄屏跨 19:00、午夜及 DST 的任务与自动化回读。
+实机 2/2含改期断线和窄屏跨 19:00、午夜及 DST 的任务与自动化回读。
 
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
-[dece0fea3 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-dece0fea3.json)、[390×568 受邀 Web 触控首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dece0fea3.json)。末行已在视口内，第一次点编辑后未出现表单。增加滚动结束等待后，[a9125f500 静态检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-a9125f500.json)通过，[复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)在等待滚动结束事件时失败。未到四时段拖动与双端重开。继续按触摸事件与实际滚动位置定位，不以鼠标或重新填值补足。
+dece0fea3 检查、390×568 受邀 Web 触控首败。末行已在视口内，第一次点编辑后未出现表单。增加滚动结束等待后，a9125f500 静态检查通过，复验在等待滚动结束事件时失败。未到四时段拖动与双端重开。继续按触摸事件与实际滚动位置定位，不以鼠标或重新填值补足。
 
 ## 2026-12-27 · 18:09 · 末行提醒、编辑器回焦和批注路由
 
-[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a9125f500.json)出现在第二次滑动。受邀 Web 在 390×568 操作 12 条提醒时，列表到了底部 334 px，浏览器发出 touchend，未再发 scrollend。3f5b166fe 合入 13602d6f4。测试按真实末行位置和触摸释放判断，尚有位移时等待滚动完成，抬手前停稳八帧。没有加时或重复点按。[检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-13602d6f4.json)和[原旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-13602d6f4.json)通过，使用 191269eb4 产物。[手势与回读](../../2026-12-22-workbench-delivery-program/source/windows-reminder-touch-13602d6f4.json)含原失败和成功事件。末行取消嵌套日历、取消编辑后回焦。连续一次可信指针拖过 07:15、13:30、18:00 和 19:00，台北资料库、洛杉矶浏览器，一次写入对应 UTC 11:00。其余十一条标识与修订不变。浏览器刷新、桌面重开后回读。只代表这组尺寸和设置。
+首败出现在第二次滑动。受邀 Web 在 390×568 操作 12 条提醒时，列表到了底部 334 px，浏览器发出 touchend，未再发 scrollend。3f5b166fe 合入 13602d6f4。测试按真实末行位置和触摸释放判断，尚有位移时等待滚动完成，抬手前停稳八帧。没有加时或重复点按。检查和原旅程通过，使用 191269eb4 产物。手势与回读含原失败和成功事件。末行取消嵌套日历、取消编辑后回焦。连续一次可信指针拖过 07:15、13:30、18:00 和 19:00，台北资料库、洛杉矶浏览器，一次写入对应 UTC 11:00。其余十一条标识与修订不变。浏览器刷新、桌面重开后回读。只代表这组尺寸和设置。

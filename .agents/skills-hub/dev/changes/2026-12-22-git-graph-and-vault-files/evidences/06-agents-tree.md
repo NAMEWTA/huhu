@@ -21,28 +21,28 @@
 
 ## 2026-12-26 · Windows 实机与故障复核
 
-初次随包和个人技能的目录已返回子项，但旧树将技能包内部条目全部过滤。三条新增反例均在修前失败。只为宿主授权、显示隐藏、非链接、无嵌套点段的文件树行开放例外，未改全局文档识别。f1ac428cd 的 host-files 24/24，来源重放 1594 项字节一致。Windows 运行 tests/e2e/knowledge/agents-files.spec.ts 和 agents-display-scope.spec.ts。[e67894e5a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 的四项直接操作通过，组合的来源断言同时碰到将离开的保存状态。[686fd6eaf](../../2026-12-22-workbench-delivery-program/source/windows-journeys-686fd6eaf.json) 补齐随包正文比对后，发现返回设置时仍打开的个人技能回到磁盘正文。eef63659a 新建双端产物后[五项 5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json)，含来源只读、刷新、外改、受控栅格、个人保存重开、完整草稿和受限检索与 MCP 集合复核。仍须最终同版验收。
+初次随包和个人技能的目录已返回子项，但旧树将技能包内部条目全部过滤。三条新增反例均在修前失败。只为宿主授权、显示隐藏、非链接、无嵌套点段的文件树行开放例外，未改全局文档识别。f1ac428cd 的 host-files 24/24，来源重放 1594 项字节一致。Windows 运行 tests/e2e/knowledge/agents-files.spec.ts 和 agents-display-scope.spec.ts。e67894e5a 的四项直接操作通过，组合的来源断言同时碰到将离开的保存状态。686fd6eaf 补齐随包正文比对后，发现返回设置时仍打开的个人技能回到磁盘正文。eef63659a 新建双端产物后五项 5/5，含来源只读、刷新、外改、受控栅格、个人保存重开、完整草稿和受限检索与 MCP 集合复核。仍须最终同版验收。
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[eef63659a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json)技能树、自建和受管来源、外部改写及组合场景 5/5。早期 e67894e5a 和 686fd6eaf 首败保留。[bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)覆盖父子权限失效。待同版权限与无索引证明。
+eef63659a技能树、自建和受管来源、外部改写及组合场景 5/5。早期 e67894e5a 和 686fd6eaf 首败保留。bed9c957b覆盖父子权限失效。待同版权限与无索引证明。
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-[真实目录、可写文本及受控预览](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json) 4/4。包含保存、重开、外部修改后重列、来源只读，以及后续新增同目录条目。仍需合并核对禁止路径与撤权矩阵。
+真实目录、可写文本及受控预览 4/4。包含保存、重开、外部修改后重列、来源只读，以及后续新增同目录条目。仍需合并核对禁止路径与撤权矩阵。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[入口矩阵首败与修复](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)后，0918a428b 用真实 Web 会话复现前页 A.md 后来受限而末页 B 仍返回旧总数。e4fb4168c 在含游标的末页重新验证计入统计的路径，沿用 Dispatcher 的可见性复核。[引擎复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 2/2。另一个夹具首轮非末页取总数有误，改后仍少算通用列表的 .huhu。
+入口矩阵首败与修复后，0918a428b 用真实 Web 会话复现前页 A.md 后来受限而末页 B 仍返回旧总数。e4fb4168c 在含游标的末页重新验证计入统计的路径，沿用 Dispatcher 的可见性复核。引擎复验 2/2。另一个夹具首轮非末页取总数有误，改后仍少算通用列表的 .huhu。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-4b3057c7e 区分通用投影与工作台对 .huhu 的范围，保留末页撤权断言。[路径矩阵 8/8](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json)覆盖相近前缀、受保护目录、硬链接、MCP、CLI 与冷建和增量索引。[桌面授权选区](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)验证移走一项后整批拒绝。
+4b3057c7e 区分通用投影与工作台对 .huhu 的范围，保留末页撤权断言。路径矩阵 8/8覆盖相近前缀、受保护目录、硬链接、MCP、CLI 与冷建和增量索引。桌面授权选区验证移走一项后整批拒绝。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-[完整旅程的首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-52290eca1.json)来自两处仍把根 .agents 当普通隐藏目录的断言。1d3f643b9 改验根 .agents 可见，保留 .huhu 与其他隐藏目录检查。[两项通过，完整路径进入 PDF 时等待超过 5 秒](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1558a7300.json)。现场为已选中手册并显示正在读取。原版原超时改用 D 盘暂存，[完整旅程和独立 PDF 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-reading-1558a7300.json)。未确认首次等待原因。
+完整旅程的首败来自两处仍把根 .agents 当普通隐藏目录的断言。1d3f643b9 改验根 .agents 可见，保留 .huhu 与其他隐藏目录检查。两项通过，完整路径进入 PDF 时等待超过 5 秒。现场为已选中手册并显示正在读取。原版原超时改用 D 盘暂存，完整旅程和独立 PDF 2/2。未确认首次等待原因。
 
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
-[触控矩阵](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)及[工作台旅程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。
+触控矩阵及工作台旅程通过。首败、测试修订和未覆盖组合见[B09 证据](09-batch-paths.md)。

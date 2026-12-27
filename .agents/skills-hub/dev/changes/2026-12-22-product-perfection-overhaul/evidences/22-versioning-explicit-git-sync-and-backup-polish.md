@@ -29,52 +29,52 @@
 
 ## 2026-12-26 · Windows 实机与故障复核
 
-Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.ts 和 agents/homecli-machines.spec.ts 的同路径双机用例。[首次与单跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 双机独立通过。组合首轮在提交后 5 秒未看到详情，关闭时到 90 秒总限。同提交同用例原时限复跑约 42.75 秒通过。双亲比较和改名、两台同路径合成 Core 的 Git 只读访问与回到原选择、暂存后同路径再编辑、只提交原 index、纯推送、禁止历史拒绝、默认关闭项、范围取消和冲突取消都核对。实际 Git 只接临时裸库。另有 [bed9c957b 双库收发](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)，尚待最终同提交串联。
+Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.ts 和 agents/homecli-machines.spec.ts 的同路径双机用例。首次与单跑 双机独立通过。组合首轮在提交后 5 秒未看到详情，关闭时到 90 秒总限。同提交同用例原时限复跑约 42.75 秒通过。双亲比较和改名、两台同路径合成 Core 的 Git 只读访问与回到原选择、暂存后同路径再编辑、只提交原 index、纯推送、禁止历史拒绝、默认关闭项、范围取消和冲突取消都核对。实际 Git 只接临时裸库。另有 bed9c957b 双库收发，尚待最终同提交串联。
 
 ## 2026-12-26 · 凭据存储、计划与 Windows 独立桌面复核
 
-按[最新存放决定](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)核验整库复制、备份、分享和 Git。桌面真实写入器 ZIP 重建 ID 后仍取得相同凭据，原副本清除不影响新副本，见[首轮回读](../../2026-12-22-workbench-delivery-program/source/windows-unit-c4bf15152.json)。同版 Git、SSH 和分享还待通过。
+按最新存放决定核验整库复制、备份、分享和 Git。桌面真实写入器 ZIP 重建 ID 后仍取得相同凭据，原副本清除不影响新副本，见首轮回读。同版 Git、SSH 和分享还待通过。
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-部分。完整备份换设备、换库 ID、SSH、分享排除、同步缺键拒绝、并发冲突成组择取与手工提交隔离已通过，待同版联验。 见[凭据边界](../../2026-12-22-workbench-delivery-program/source/vault-credentials-20261226.md)。
+部分。完整备份换设备、换库 ID、SSH、分享排除、同步缺键拒绝、并发冲突成组择取与手工提交隔离已通过，待同版联验。 见凭据边界。
 
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
-部分。830360898 显式范围 2/2、版本包 2/2。完整备份、分享排除、缺键拒绝、冲突整组择取、手工提交隔离有回执。待普通同步确认改动后组合复验。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+部分。830360898 显式范围 2/2、版本包 2/2。完整备份、分享排除、缺键拒绝、冲突整组择取、手工提交隔离有回执。待普通同步确认改动后组合复验。 本机分轮实录。
 
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
-[手动同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-44d1d67be.json)在图谱和更改区打开同一预览，三项勾选取消后重开均关闭，普通同步确认和合并冲突本地提交号可回读。换仓后须重新确认目标。[认证与预览](../../2026-12-22-workbench-delivery-program/source/windows-unit-44d1d67be.json) 11 过，行数另案。
+手动同步在图谱和更改区打开同一预览，三项勾选取消后重开均关闭，普通同步确认和合并冲突本地提交号可回读。换仓后须重新确认目标。认证与预览 11 过，行数另案。
 
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
-部分。1c1fae42d 实机同步与纯推送组 4/4。d3ba3add8 加测暴露同步预览、地址和冲突续推缺口，dbc229898 已整合修复，待复验。 [首败和对照](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8-regressions.json)
+部分。1c1fae42d 实机同步与纯推送组 4/4。d3ba3add8 加测暴露同步预览、地址和冲突续推缺口，dbc229898 已整合修复，待复验。 首败和对照
 
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
-部分。dbc229898 同步引擎、界面和冲突 60/60。实际工作区推送清单和图谱在 9f2b16efc 定向通过。待合并验收。 [三组单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-dbc229898.json) [首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)
+部分。dbc229898 同步引擎、界面和冲突 60/60。实际工作区推送清单和图谱在 9f2b16efc 定向通过。待合并验收。 三组单测 首轮 复验
 
 ## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
 
-[导入导出](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)首轮三项失败。a28746692 对四个完整派遣目录名不分大小写执行双向排除，包括计算条目。保留工作空间与 SSH 密码。整文件 59/59。Git 同步计划主库和伴随文件由[推拉](../../2026-12-22-workbench-delivery-program/source/windows-a12-a16-c516846b8.json)单独验证。
+导入导出首轮三项失败。a28746692 对四个完整派遣目录名不分大小写执行双向排除，包括计算条目。保留工作空间与 SSH 密码。整文件 59/59。Git 同步计划主库和伴随文件由推拉单独验证。
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[Web 持久意图](../../2026-12-22-workbench-delivery-program/source/windows-unit-ebcdeb2e6.json)最初被服务器拒绝。保存和服务器还原现支持原键核对。上传在实际领取 PUT 后，以原句柄核对 restore，隔离不同主体，拒绝二次领取。[不完整上传](../../2026-12-22-workbench-delivery-program/source/windows-unit-37a01d7fa.json)首轮收到 400 但查不到失败回执，现核实已领取但未提交时记录失败，目标不创建。未领取、授权失效或回执不可用仍不能推断结果。[存储与双端](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) 4/4。原 Git 定向 60 项通过，另 111 项未选。
+Web 持久意图最初被服务器拒绝。保存和服务器还原现支持原键核对。上传在实际领取 PUT 后，以原句柄核对 restore，隔离不同主体，拒绝二次领取。不完整上传首轮收到 400 但查不到失败回执，现核实已领取但未提交时记录失败，目标不创建。未领取、授权失效或回执不可用仍不能推断结果。存储与双端 4/4。原 Git 定向 60 项通过，另 111 项未选。
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-[范围检查和预览](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 15/15，历史分页 UI 5/5。[分页、历史、传输进度及投影](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)共 30/30。[只推送和按范围同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)逐项核对账本与 MCP 初始未选、选后预览、取消重开，冲突后检查引用、草稿和索引。
+范围检查和预览 15/15，历史分页 UI 5/5。分页、历史、传输进度及投影共 30/30。只推送和按范围同步逐项核对账本与 MCP 初始未选、选后预览、取消重开，冲突后检查引用、草稿和索引。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[历史探针](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json) 3/3，包含重启后遗忘墓碑。[数据包与 SSH](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json) 60+2 通过。0e4940e6a 仅排除本机 SSH 信任文件。完整备份换机与 Git 新副本都可使用库内密码，需再次确认指纹。
+历史探针 3/3，包含重启后遗忘墓碑。数据包与 SSH 60+2 通过。0e4940e6a 仅排除本机 SSH 信任文件。完整备份换机与 Git 新副本都可使用库内密码，需再次确认指纹。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-sync.ts 888 行，VersioningModule.tsx 264 行，buildDiffRows 单一实现位于 packages/ui/src/components/review-diff-model.ts。复核 [Shadow Git 历史 18 项与分页 6 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)、[历史页 5 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)及[引用锁与重启 2 项、范围恢复 1 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-ea1aabcba.json)。保留运行日志和二进制的跨场景核对。
+sync.ts 888 行，VersioningModule.tsx 264 行，buildDiffRows 单一实现位于 packages/ui/src/components/review-diff-model.ts。复核 Shadow Git 历史 18 项与分页 6 项、历史页 5 项及引用锁与重启 2 项、范围恢复 1 项。保留运行日志和二进制的跨场景核对。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-[真实 HTTP 与二进制冲突](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json)验证遗忘后同 entryId、跨普通笔记回填与逐块二进制合并均被拒绝，整文件选择保真。结合[运行日志](../../2026-12-22-workbench-delivery-program/source/windows-unit-9235d33f4.json)、[计划库排除](../../2026-12-22-workbench-delivery-program/source/windows-unit-1ea5c16e5.json)、[取消与目标同名拒绝](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)。首次运行的空参数解构未通过 lint，1d3f643b9 改用 test.info()，[复查](../../2026-12-22-workbench-delivery-program/source/windows-unit-1558a7300.json)通过。[两次独立桌面导入](../../2026-12-22-workbench-delivery-program/source/windows-unpack-1558a7300.json)每次按 ZIP 清单核对 33582597 字节，核对处理中四个采样时刻、12 点填充数、引擎回执，完成后进度消失且末文件逐字节一致。
+真实 HTTP 与二进制冲突验证遗忘后同 entryId、跨普通笔记回填与逐块二进制合并均被拒绝，整文件选择保真。结合运行日志、计划库排除、取消与目标同名拒绝。首次运行的空参数解构未通过 lint，1d3f643b9 改用 test.info()，复查通过。两次独立桌面导入每次按 ZIP 清单核对 33582597 字节，核对处理中四个采样时刻、12 点填充数、引擎回执，完成后进度消失且末文件逐字节一致。

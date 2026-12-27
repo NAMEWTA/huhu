@@ -24,7 +24,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
   - browser-versioning-saved：not run；原选择 1 项，实际0；workflows/versioning-ux11.spec.ts（源码 SHA256 39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17）。
 
 ## 历史独立回执（用途受限，不替代当前）
-[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/source/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
+[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。历史原件 SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
 - unit-saved-timeline：incomplete；total=7、passed=7、failed=0、skippedOrOther=0；exactInventory=False。
 - browser-versioning-saved：passed；原见证 1/1；real Electron ordinary saved versions；exactInventory=True。
 
@@ -45,24 +45,24 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[无仓检查点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-20261226.json)对应 ffeb8be8d。[历史对照](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)中阅读模式只证明已保存文稿。窗口、撤权、迟到读和还原边界留待同版。
+无仓检查点对应 ffeb8be8d。历史对照中阅读模式只证明已保存文稿。窗口、撤权、迟到读和还原边界留待同版。
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-[原位历史](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json) 5/5。非 Git 文档检查点，Git 实时预览、源码、阅读三模式与任务关联跳转。对照未保存稿，保留原选区和落盘边界。未替代历史还原的权限及墓碑检查。
+原位历史 5/5。非 Git 文档检查点，Git 实时预览、源码、阅读三模式与任务关联跳转。对照未保存稿，保留原选区和落盘边界。未替代历史还原的权限及墓碑检查。
 
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
-[改名首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-6b09aa377.json)由 Windows 不能创建控制字符文件名触发，未到 Git。实盘按平台选名，再统一核对 NUL 流、控制字符与拒绝旧名，[修复后 3 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)。
+改名首败由 Windows 不能创建控制字符文件名触发，未到 Git。实盘按平台选名，再统一核对 NUL 流、控制字符与拒绝旧名，修复后 3 过。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[三种模式与非仓检查点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)结合[改名、原文档定位](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)验证原位对照。[历史探针](../../2026-12-22-workbench-delivery-program/source/windows-unit-5cc836079.json) 3/3。仍需把原文稿与历史恢复后的权限、遗忘操作一起核对。
+三种模式与非仓检查点结合改名、原文档定位验证原位对照。历史探针 3/3。仍需把原文稿与历史恢复后的权限、遗忘操作一起核对。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-[比较页和丢权时的旧内容](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)及[晚到列表](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-3aca0383a.json)促成会话失效即取消读取、清空选择。[初轮单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)和[第二轮](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)保留旧 mock 缺订阅接口的失败。5d0d59af0 验证退订，[保存历史 7/7 与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-482d949e7.json)通过。[桌面通过、Web 找不到源码框](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)后，[重挂载现场](../../2026-12-22-workbench-delivery-program/source/windows-policy-reload-482d949e7.json)确认工作台恢复实时预览并保留当前正文。5277c7359 增验切回源码，[双端 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e1d56f28f.json)。另见[受控还原](../../2026-12-22-workbench-delivery-program/source/windows-unit-52290eca1.json)。
+比较页和丢权时的旧内容及晚到列表促成会话失效即取消读取、清空选择。初轮单测和第二轮保留旧 mock 缺订阅接口的失败。5d0d59af0 验证退订，保存历史 7/7 与双构建通过。桌面通过、Web 找不到源码框后，重挂载现场确认工作台恢复实时预览并保留当前正文。5277c7359 增验切回源码，双端 2/2。另见受控还原。
 
 ## 2026-12-27 · 15:45 · 桌面包原生文件监听、编辑器样式重放与项目历史撤权
 
-[用例检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4387bc1c4.json)、[在途撤权](../../2026-12-22-workbench-delivery-program/source/windows-journeys-4387bc1c4.json)。受邀 Web 在成功读到项目提交后暂缓第二次真实响应，撤回访问并在原页切换主体。旧路径、摘要和正文没有闪回。新主体仍可读当前稿，旧提交列表与详情均拒绝，Git 引用、暂存区与原稿未变。受管路径会触发整库 Git 约束，未据此推断单个文件的证据权限足以恢复项目历史。
+用例检查、在途撤权。受邀 Web 在成功读到项目提交后暂缓第二次真实响应，撤回访问并在原页切换主体。旧路径、摘要和正文没有闪回。新主体仍可读当前稿，旧提交列表与详情均拒绝，Git 引用、暂存区与原稿未变。受管路径会触发整库 Git 约束，未据此推断单个文件的证据权限足以恢复项目历史。

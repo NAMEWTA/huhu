@@ -52,42 +52,42 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 
 ## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
 
-[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。源码及富文本撤权、末字交接与普通文本写保护。Web 当前文件临时失败的旧实现可编辑却不能保存，已在原页重试并按 v1 送出一次完整草稿，确认后清退本地草稿。真实渲染待核。
+Windows 分段验证。源码及富文本撤权、末字交接与普通文本写保护。Web 当前文件临时失败的旧实现可编辑却不能保存，已在原页重试并按 v1 送出一次完整草稿，确认后清退本地草稿。真实渲染待核。
 
 ## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
 
-[Windows 真实编辑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-bridge 11/11，覆盖并发手动保存、停放后组合输入、档案未知草稿恢复或丢弃、三种模式切换、重开、迟到回执。w30-zh 1/1。另见 [L3 实际写回](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json)，草稿与文件核对通过。
+Windows 真实编辑 w30-bridge 11/11，覆盖并发手动保存、停放后组合输入、档案未知草稿恢复或丢弃、三种模式切换、重开、迟到回执。w30-zh 1/1。另见 L3 实际写回，草稿与文件核对通过。
 
 ## 2026-12-26 · Windows 整合版 62aff085f
 
-[Windows 桌面编辑及退出](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 35 过 2 败。[200 轮切换附表](../../2026-12-22-workbench-delivery-program/source/windows-editor-resources-62aff085f.json) 12 份笔记依次与 PDF、HTML、文本互切。第 12/200 轮监听数 643/643、节点 2355/2366、堆 34152380/35735860 字节。末轮 201 个累计 Worker、0 个存活，未观察到意外请求。C06 结算待定退出时，自动写入和手动保存两种模式的关窗磁盘均符合预期，重开后两者均未看到保存回执，后续草稿回读不能计入。主窗比通知组件先挂载，待 5b3d32578 延后到工作台加载成功、再重验原限。
+Windows 桌面编辑及退出 35 过 2 败。200 轮切换附表 12 份笔记依次与 PDF、HTML、文本互切。第 12/200 轮监听数 643/643、节点 2355/2366、堆 34152380/35735860 字节。末轮 201 个累计 Worker、0 个存活，未观察到意外请求。C06 结算待定退出时，自动写入和手动保存两种模式的关窗磁盘均符合预期，重开后两者均未看到保存回执，后续草稿回读不能计入。主窗比通知组件先挂载，待 5b3d32578 延后到工作台加载成功、再重验原限。
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-部分。62aff085f 的输入和保存回读 37/37，打开与保存仍慢。92d56b457 实机退出重开、落盘和提示 2/2。待同版。 见[退出回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)。
+部分。62aff085f 的输入和保存回读 37/37，打开与保存仍慢。92d56b457 实机退出重开、落盘和提示 2/2。待同版。 见退出回执。
 
 ## 2026-12-27 · Windows 工作台定向复核
 
-[首开拒绝与同页重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)核对当前会话可保存、批注不重放旧选区和同名重绑。长文与批注各一份有效样本，105002 项大库未启动，见[桌面记录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)。
+首开拒绝与同页重试核对当前会话可保存、批注不重放旧选区和同名重绑。长文与批注各一份有效样本，105002 项大库未启动，见桌面记录。
 
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
-大文档在首个会话快照选择默认模式，显式切换保留。[边界反例与复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)及[独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c8b83d02.json)的 1 MiB 和 5000 段 2/2、附件批注 12/12，后者保留原页失败重试。
+大文档在首个会话快照选择默认模式，显式切换保留。边界反例与复验及独立桌面的 1 MiB 和 5000 段 2/2、附件批注 12/12，后者保留原页失败重试。
 
 ## 2026-12-27 · 18:09 · 末行提醒、编辑器回焦和批注路由
 
-b8f099d28 经 5c00656c8 合入。连接、路径和会话代次隔离回调，菜单与弹窗改用已提交的动作，保留原文、撤权、选区和端口。旧实现中菜单切到弹窗再关闭，子树渲染四次，挂起草稿也会拿到新回调。[单测与构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-5c00656c8.json)10/10。Windows [首轮实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-5c00656c8.json)文件树八组通过，三条笔记旅程两过一败。新建后可编辑的正文未获焦点。独立审查还发现重命名挂起时旧批注提前指向新文件。[回归与焦点时序](../../2026-12-22-workbench-delivery-program/source/windows-editor-boundary-5c00656c8.json)保留了两类反例。
+b8f099d28 经 5c00656c8 合入。连接、路径和会话代次隔离回调，菜单与弹窗改用已提交的动作，保留原文、撤权、选区和端口。旧实现中菜单切到弹窗再关闭，子树渲染四次，挂起草稿也会拿到新回调。单测与构建10/10。Windows 首轮实机文件树八组通过，三条笔记旅程两过一败。新建后可编辑的正文未获焦点。独立审查还发现重命名挂起时旧批注提前指向新文件。回归与焦点时序保留了两类反例。
 
-三次请求均早于原生弹窗解除模态，早了 90、108 和 55 ms。44a06c05a 经 bee0697fb 合入，等 open 移除并确认正文获得焦点。新建操作检查实际表单关闭，保留正文焦点断言。[10 项通过，行数 859 超过 856](../../2026-12-22-workbench-delivery-program/source/windows-unit-bee0697fb.json)。981d7e0bc 经 b21f263db 合入，批注、页面和文档列表使用同一批已提交路径和保存回调。[单测 7 过 1 败](../../2026-12-22-workbench-delivery-program/source/windows-unit-b21f263db.json)，挂起期路径已正确，测试尚未等到 React 恢复新稿。6f7bd658f 经 ccebc2cfd 合入，等待渲染及恢复，聚焦和取消观察放入现有新建操作模块。[18 项、行数、类型与双构建](../../2026-12-22-workbench-delivery-program/source/windows-unit-ccebc2cfd.json)通过。[Windows 独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-ccebc2cfd.json)新建、撤销、菜单、批注、只读、切库等 10/10。[原时序复测](../../2026-12-22-workbench-delivery-program/source/windows-editor-focus-ccebc2cfd.json)3/3，均在解除模态后请求正文焦点。
+三次请求均早于原生弹窗解除模态，早了 90、108 和 55 ms。44a06c05a 经 bee0697fb 合入，等 open 移除并确认正文获得焦点。新建操作检查实际表单关闭，保留正文焦点断言。10 项通过，行数 859 超过 856。981d7e0bc 经 b21f263db 合入，批注、页面和文档列表使用同一批已提交路径和保存回调。单测 7 过 1 败，挂起期路径已正确，测试尚未等到 React 恢复新稿。6f7bd658f 经 ccebc2cfd 合入，等待渲染及恢复，聚焦和取消观察放入现有新建操作模块。18 项、行数、类型与双构建通过。Windows 独立桌面新建、撤销、菜单、批注、只读、切库等 10/10。原时序复测3/3，均在解除模态后请求正文焦点。
 
 ## 2026-12-27 · 18:38 · 文件树启动探测与目录删除缺口
 
-6ef9fc504 经 4bfaa66ee 合入。新建请求仅由首次选中目标的界面接手，切走取消等待。严格模式从 A 切至 B 再回 A 不再抢焦点，新建 C 后接续 D 仍可聚焦。独立审查复核了交接和取消。[12 项单测、笔记和根工程类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-4bfaa66ee.json)通过。0666ce5e0 的[新建、源码、菜单和关联任务](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0666ce5e0.json)通过。
+6ef9fc504 经 4bfaa66ee 合入。新建请求仅由首次选中目标的界面接手，切走取消等待。严格模式从 A 切至 B 再回 A 不再抢焦点，新建 C 后接续 D 仍可聚焦。独立审查复核了交接和取消。12 项单测、笔记和根工程类型检查通过。0666ce5e0 的新建、源码、菜单和关联任务通过。
 
 ## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
 
-[目录提前写入](../../2026-12-22-workbench-delivery-program/source/windows-journeys-folder-boundary-c8e9198d3.json)对照[确认后目录与首次列举](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6ff2aad9.json)，Windows 桌面 6/6。独立复核新增空树与标签过滤边界，尚待验证。
+目录提前写入对照确认后目录与首次列举，Windows 桌面 6/6。独立复核新增空树与标签过滤边界，尚待验证。
 
 ## 2026-12-27 · 19:51 · 首次打开、组字和新一轮 Windows 分片
 
-[空树及同名反例](../../2026-12-22-workbench-delivery-program/source/windows-input-investigation-8125fba52.json)和[首次列举与原目录操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9301c344e.json)。首次取消时空树卸载，改验实际 DOM 缺席。
+空树及同名反例和首次列举与原目录操作。首次取消时空树卸载，改验实际 DOM 缺席。

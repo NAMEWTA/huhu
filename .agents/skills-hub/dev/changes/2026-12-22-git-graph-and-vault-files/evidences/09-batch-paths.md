@@ -26,30 +26,30 @@
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-[d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)覆盖定位、Web 与拒绝，两个首败在 [bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)复验。仍需检查换库撤权、触控、取消删除与页签入口。
+d84f7b3a4覆盖定位、Web 与拒绝，两个首败在 bed9c957b复验。仍需检查换库撤权、触控、取消删除与页签入口。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[跨屏五项、锚点、原目录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)与[父子同选和批量失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)保留选区语义。93e78b192 [路径动作](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json) 3/3。
+跨屏五项、锚点、原目录与父子同选和批量失败保留选区语义。93e78b192 路径动作 3/3。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[修复虚拟树节点后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fa82b337f.json)跨屏选择、同选父子、拒绝剪贴板、真实 Web、根技能目录和中段控制键通过，仍需核对在途换库、多选删除与单项标签。
+修复虚拟树节点后跨屏选择、同选父子、拒绝剪贴板、真实 Web、根技能目录和中段控制键通过，仍需核对在途换库、多选删除与单项标签。
 
 ## 2026-12-27 · 13:29 历史授权、附件重试和解包字节
 
-[撤权与剪贴板首败](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-4c5c5cf2e.json)后分开检查相对与绝对路径授权，[第一轮复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-33a3b7759.json)。[定位撤权](../../2026-12-22-workbench-delivery-program/source/windows-unit-boundary-3aca0383a.json)后，核对每次调用所属会话，[树 39 过](../../2026-12-22-workbench-delivery-program/source/windows-unit-19bb9ec06.json)。[首次真实批选](../../2026-12-22-workbench-delivery-program/source/windows-journeys-482d949e7.json)有就绪超时和滚动偏差。[原版复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-recheck-482d949e7.json)覆盖触控、单标签、批删取消和确认。[滚动现场](../../2026-12-22-workbench-delivery-program/source/windows-tree-482d949e7.json)显示按下前滚动还未结束。5277c7359 在虚拟列表停止后取起点，[4/4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e1d56f28f.json)。
+撤权与剪贴板首败后分开检查相对与绝对路径授权，第一轮复验。定位撤权后，核对每次调用所属会话，树 39 过。首次真实批选有就绪超时和滚动偏差。原版复验覆盖触控、单标签、批删取消和确认。滚动现场显示按下前滚动还未结束。5277c7359 在虚拟列表停止后取起点，4/4。
 
 ## 2026-12-27 · 14:34 图谱短窗、计划回焦和直达笔记实取
 
-bb108dedc [定向检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-bb108dedc.json)及[跨页复制与定位](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bb108dedc.json)通过。482d949e7 构建，10000 文件、200 条规则，跨五页乱序选四个子项及父目录，分别核对相对路径和完整路径。选区外右键仅定位锚点，原文件和显示规则未变。真实 IPC 到宿主边界截获，未操作用户剪贴板或打开目录。
+bb108dedc 定向检查及跨页复制与定位通过。482d949e7 构建，10000 文件、200 条规则，跨五页乱序选四个子项及父目录，分别核对相对路径和完整路径。选区外右键仅定位锚点，原文件和显示规则未变。真实 IPC 到宿主边界截获，未操作用户剪贴板或打开目录。
 
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
-[桌面和受邀 Web 2/2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)。五项选区内、选区外行分别右键定位，每次仅一项目标。Web 截住实际目录回查后撤回一项授权，释放旧成功响应时整批复制失败，无新增剪贴板写入和成功提示。授权恢复后原受限项未选中，重选才复制两项。沿用截获的宿主定位与剪贴板接口。
+桌面和受邀 Web 2/2。五项选区内、选区外行分别右键定位，每次仅一项目标。Web 截住实际目录回查后撤回一项授权，释放旧成功响应时整批复制失败，无新增剪贴板写入和成功提示。授权恢复后原受限项未选中，重选才复制两项。沿用截获的宿主定位与剪贴板接口。
 
 ## 2026-12-27 · 17:48 · 文件树抽屉菜单、界面职责和手册
 
-[Windows 探测](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-boundary-dfe301542.json)在 320×568 受邀 Web 上超时。区分已展开抽屉与打开按钮，区分同名前缀点目录的引擎授权和界面隐藏后复测。键盘唤出的“复制路径”菜单挂在原生抽屉外，画面有矩形，中心命中的却是抽屉内元素。2063c530e 经 191269eb4 合入，文件树把本树作用域节点提供给菜单和子菜单。宽窗保留公共浮层。[定向单测 13/13 及构建、类型](../../2026-12-22-workbench-delivery-program/source/windows-unit-191269eb4.json)、[宽屏选区](../../2026-12-22-workbench-delivery-program/source/windows-journeys-191269eb4.json)通过。
+Windows 探测在 320×568 受邀 Web 上超时。区分已展开抽屉与打开按钮，区分同名前缀点目录的引擎授权和界面隐藏后复测。键盘唤出的“复制路径”菜单挂在原生抽屉外，画面有矩形，中心命中的却是抽屉内元素。2063c530e 经 191269eb4 合入，文件树把本树作用域节点提供给菜单和子菜单。宽窗保留公共浮层。定向单测 13/13 及构建、类型、宽屏选区通过。
 
-[修后窄屏第一组](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-boundary-191269eb4.json)菜单与子菜单可用，第二组长目录可见性报告 0.9856。比较观察器和元素矩形后，18px 三组父级与行起点在同一小数坐标，观察器仅将行顶取整，顶边差 0.375px。8ebe00814 经 89b593d64 合入，保留 99% 断言，只有树行与父级实际齐顶、可见区上界等于行顶、观察器按整像素取整且仅顶边至多半像素差时按真实矩形核对。[脚本检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-89b593d64.json)、[重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-89b593d64.json)及[八组实测](../../2026-12-22-workbench-delivery-program/source/windows-vault-files-appearance-89b593d64.json)通过。逐组核对点目录授权、规则草稿取消与暂显、长标签滚动、键盘菜单、目录与子项选区、原图、无预览、焦点、存量文件和规则。多选用修饰键，剪贴板只截获本页写入。未覆盖纯触摸建立选区、系统剪贴板和 200% 缩放。
+修后窄屏第一组菜单与子菜单可用，第二组长目录可见性报告 0.9856。比较观察器和元素矩形后，18px 三组父级与行起点在同一小数坐标，观察器仅将行顶取整，顶边差 0.375px。8ebe00814 经 89b593d64 合入，保留 99% 断言，只有树行与父级实际齐顶、可见区上界等于行顶、观察器按整像素取整且仅顶边至多半像素差时按真实矩形核对。脚本检查、重跑及八组实测通过。逐组核对点目录授权、规则草稿取消与暂显、长标签滚动、键盘菜单、目录与子项选区、原图、无预览、焦点、存量文件和规则。多选用修饰键，剪贴板只截获本页写入。未覆盖纯触摸建立选区、系统剪贴板和 200% 缩放。

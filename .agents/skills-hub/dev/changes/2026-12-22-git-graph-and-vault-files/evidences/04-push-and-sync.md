@@ -24,56 +24,56 @@
 
 ## 2026-12-26 · Windows 实机与故障复核
 
-Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 重跑通过。纯推送只更新离线裸库预期引用，检查禁止路径历史、工作副本、index、账本与 MCP 默认排除、预览取消和一般冲突取消。首次超时及双机合成环境见 [B03](03-working-tree.md)。双库显式收发已在 [bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json) 定向通过。待同候选全部复验。
+Windows 实机 e67894e5a 图谱组合 重跑通过。纯推送只更新离线裸库预期引用，检查禁止路径历史、工作副本、index、账本与 MCP 默认排除、预览取消和一般冲突取消。首次超时及双机合成环境见 [B03](03-working-tree.md)。双库显式收发已在 bed9c957b 定向通过。待同候选全部复验。
 
 ## 2026-12-26 · Windows 实机与边界复验
 
-部分。纯推送与同步原行为有回归，2c6062ebf 另验缺键拒绝和冲突时整组选择。待同版组合。 见[冲突与同步](../../2026-12-22-workbench-delivery-program/source/windows-unit-2c6062ebf.json)。
+部分。纯推送与同步原行为有回归，2c6062ebf 另验缺键拒绝和冲突时整组选择。待同版组合。 见冲突与同步。
 
 ## 2026-12-27 · Windows 回程、SSH 与 Git 复验
 
-在验。8f4a691b2 纯推送通过。普通同步仍可直接提交的缺口已在 b41232fff 接入预览与一次确认。范围、分支、远端漂移单测 2/2，界面 14/14。首次类型及行数检查失败，需复验和同版组合。 [本机分轮实录](../../2026-12-22-workbench-delivery-program/source/delivery-20261226.md)。
+在验。8f4a691b2 纯推送通过。普通同步仍可直接提交的缺口已在 b41232fff 接入预览与一次确认。范围、分支、远端漂移单测 2/2，界面 14/14。首次类型及行数检查失败，需复验和同版组合。 本机分轮实录。
 
 ## 2026-12-27 · 同步确认与跨进程存储回读
 
-[首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-a1b36eaf5.json) 0/4，[中途复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e9950dbae.json) 2/4，两个消息重名及取消前跟踪引用被改写。[44d1d67be](../../2026-12-22-workbench-delivery-program/source/windows-journeys-44d1d67be.json) 4/4，取消后核对引用、索引和文件原样，冲突后核对本地提交及远端。另见[目标与授权反例](../../2026-12-22-workbench-delivery-program/source/windows-unit-44d1d67be.json)。
+首败 0/4，中途复验 2/4，两个消息重名及取消前跟踪引用被改写。44d1d67be 4/4，取消后核对引用、索引和文件原样，冲突后核对本地提交及远端。另见目标与授权反例。
 
 ## 2026-12-27 · 08:22 存储与 Git 回执复验
 
-部分。1c1fae42d 纯推送、同步组 4/4 和冲突回读通过。33fe24f34 定向单测 16/16。待候选及包验。 [Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c1fae42d.json) [单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-33fe24f34.json) [手册](../../2026-12-22-workbench-delivery-program/source/windows-unit-bca6a65cf.json)
+部分。1c1fae42d 纯推送、同步组 4/4 和冲突回读通过。33fe24f34 定向单测 16/16。待候选及包验。 Windows 实机 单测 手册
 
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
-部分。d3ba3add8 加测 16 败 1 过，含误发目标和撤权。dbc229898 已整合在途历史、分叉回执、目标和续推修正，待复验。 [首败和对照](../../2026-12-22-workbench-delivery-program/source/windows-unit-d3ba3add8-regressions.json)
+部分。d3ba3add8 加测 16 败 1 过，含误发目标和撤权。dbc229898 已整合在途历史、分叉回执、目标和续推修正，待复验。 首败和对照
 
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
-部分。dbc229898 修正普通确认、排除历史、分叉和续推，三组定向 60/60。9f2b16efc 长路径经列表核对，图谱推送超时原限重跑通过。待最终同版。 [三组单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-dbc229898.json) [首轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json)
+部分。dbc229898 修正普通确认、排除历史、分叉和续推，三组定向 60/60。9f2b16efc 长路径经列表核对，图谱推送超时原限重跑通过。待最终同版。 三组单测 首轮 复验
 
 ## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
 
-[数据包边界](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)排除四种设备派遣控制目录，保留库内持久凭据。普通 Git 同步与用户主动完整备份范围不同。未改普通推送的排除历史与确认条件。
+数据包边界排除四种设备派遣控制目录，保留库内持久凭据。普通 Git 同步与用户主动完整备份范围不同。未改普通推送的排除历史与确认条件。
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-纯推送的授权检查早于凭据读取及 Windows 辅助程序准备。失权后仍尝试发送，未发送的旧批准又会永久挡住同坐标新批准。[先败后验](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)。e2cac1026 在最终交给 Git 前复核，已证明未发送且当前批准为同一主体的新批准时才在原操作号恢复。未知和已完成不重发。新增认证测试 3/3，原同步文件筛选 6/6，另 41 项未选。
+纯推送的授权检查早于凭据读取及 Windows 辅助程序准备。失权后仍尝试发送，未发送的旧批准又会永久挡住同坐标新批准。先败后验。e2cac1026 在最终交给 Git 前复核，已证明未发送且当前批准为同一主体的新批准时才在原操作号恢复。未知和已完成不重发。新增认证测试 3/3，原同步文件筛选 6/6，另 41 项未选。
 
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
-[双端回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)本地 bare 只推既有提交，检查 index 与工作文件。账本和 MCP 三项勾选、取消、重开全关。范围同步预览显示本地提交，分叉冲突后核实各端与取消效果。
+双端回读本地 bare 只推既有提交，检查 index 与工作文件。账本和 MCP 三项勾选、取消、重开全关。范围同步预览显示本地提交，分叉冲突后核实各端与取消效果。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[后台与手动同步竞争](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)在 9d3e91bfe 后 2/2，使用真实 bare 远端。前台排队时后台已经推送，陈旧批准不能再发，核对原意图、index 与未跟踪文件。桌面拉取的测试改为预览后提交确认号，保留 GIT_CONFLICT 的核对。
+后台与手动同步竞争在 9d3e91bfe 后 2/2，使用真实 bare 远端。前台排队时后台已经推送，陈旧批准不能再发，核对原意图、index 与未跟踪文件。桌面拉取的测试改为预览后提交确认号，保留 GIT_CONFLICT 的核对。
 
 ## 2026-12-27 · 12:48 树返回、历史分页与受阻回执
 
-[同步实仓](../../2026-12-22-workbench-delivery-program/source/windows-unit-f5984a5e6.json) 48 过，Windows 文件名含星号用例 1 跳。核对历史已删、临门更换目标、远端前移和纯推送保留本地内容。[授权与发送中断](../../2026-12-22-workbench-delivery-program/source/windows-unit-5156453d2.json)先 2 败后 3 过，明确未发送与结果未知分别恢复。结合[后台并发](../../2026-12-22-workbench-delivery-program/source/windows-unit-acdd76c07.json)及两端真实操作。未触发线上推送。
+同步实仓 48 过，Windows 文件名含星号用例 1 跳。核对历史已删、临门更换目标、远端前移和纯推送保留本地内容。授权与发送中断先 2 败后 3 过，明确未发送与结果未知分别恢复。结合后台并发及两端真实操作。未触发线上推送。
 
 ## 2026-12-27 · 15:29 受限索引、同步观察与 Windows 目录包
 
-[同库提交、纯推送和同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7f80b880d.json)通过。纯推送只发送已提交历史，随后仅同步一份独立文稿，核对两端 HEAD、文件和暂存。恢复临时排除规则后各项范围默认仍关闭，全部勾选后取消无回执。第二客户端制造分叉，冲突取消后确认工作区、暂存和两端历史。初次预览的索引观察副作用见 [Git 对照](../../2026-12-22-workbench-delivery-program/source/windows-index-observer-8923493b8.json)。
+同库提交、纯推送和同步通过。纯推送只发送已提交历史，随后仅同步一份独立文稿，核对两端 HEAD、文件和暂存。恢复临时排除规则后各项范围默认仍关闭，全部勾选后取消无回执。第二客户端制造分叉，冲突取消后确认工作区、暂存和两端历史。初次预览的索引观察副作用见 Git 对照。
 
 ## 2026-12-27 · 16:23 · 工作区和推送回查、目录撤权与实包看板
 
-[工作台 3 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-42f069a1e.json)和[引擎 3 项](../../2026-12-22-workbench-delivery-program/source/windows-unit-42f069a1e.json)通过。合成 bare 拒收后解除限制，再回查仍没有新分支。另一组真实写入后丢弃响应，将合成远端引用退到原提交的父提交。回查给出原回执，新位置保持不变。两次业务批准完全一致，未重新发送。HTTP 回环端返回 401，预览返回 GIT_AUTH_FAILED，未请求推送，HEAD、暂存与原稿未变。
+工作台 3 项和引擎 3 项通过。合成 bare 拒收后解除限制，再回查仍没有新分支。另一组真实写入后丢弃响应，将合成远端引用退到原提交的父提交。回查给出原回执，新位置保持不变。两次业务批准完全一致，未重新发送。HTTP 回环端返回 401，预览返回 GIT_AUTH_FAILED，未请求推送，HEAD、暂存与原稿未变。

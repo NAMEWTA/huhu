@@ -41,4 +41,4 @@ Windows 独立桌面 `tests/e2e/knowledge/i18n-zh-hans.spec.ts` 的 H03 三例�
 
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
-[Windows 构建与门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-cad96c923.json) 在 cad96c923 双宿主生成成功。保留原构建告警。实际请求和原始体积见 [A14](../../2026-12-22-workbench-delivery-program/source/windows-a14-cad96c923.json)。
+Windows 构建与门禁 在 cad96c923 双宿主生成成功。保留原构建告警。实际请求和原始体积见 A14。

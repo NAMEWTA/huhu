@@ -22,24 +22,24 @@
 
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
-产品 dbb40d82c，Windows 独立桌面。[组合 4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 的工作室、卡片、存储回读通过，首页 U03 首败 4 项。按日期前缀和实际快捷菜单限定检查，新增第二次取消后的空写回读。[下一轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7fd56c9a3.json) 引擎首屏超时，保存流水后没有首页标题。改为显式回到首页，断言菜单打开后再点标题关闭。[1722d505b 的五项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1722d505b.json) 按原时限全过，含跨断点触控、回焦和单次提交。
+产品 dbb40d82c，Windows 独立桌面。组合 4 的工作室、卡片、存储回读通过，首页 U03 首败 4 项。按日期前缀和实际快捷菜单限定检查，新增第二次取消后的空写回读。下一轮 引擎首屏超时，保存流水后没有首页标题。改为显式回到首页，断言菜单打开后再点标题关闭。1722d505b 的五项 按原时限全过，含跨断点触控、回焦和单次提交。
 
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
-`0690ece67` [两端实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 4/4。受管示例与重启、窄屏导航、首页工作室整板冲突、Web 深链登录及恢复均有命中。
+`0690ece67` 两端实机 4/4。受管示例与重启、窄屏导航、首页工作室整板冲突、Web 深链登录及恢复均有命中。
 
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
-看板订正见 B15。[草稿 13/13](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)与[关窗、卡片和首页工作室 3/3](../../2026-12-22-workbench-delivery-program/source/windows-journeys-838038060.json)。失去写权限、暂时读不到本库视图时阻止提交，继续修改保留冲突标记。
+看板订正见 B15。草稿 13/13与关窗、卡片和首页工作室 3/3。失去写权限、暂时读不到本库视图时阻止提交，继续修改保留冲突标记。
 
 ## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
 
-[首次实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)全屏按旧侧栏多计 45 px，浅色 #fff 未匹配 #ffffff，崩溃后读旧帧超时。按合并顶栏同帧核对几何，主题仍逐字段匹配，先确认崩溃后新文档。[标题栏 6/6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)，深链回到地址后未显示原计划。19f3c02ec 首次连接同库时消费计划链接，[回程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-86e0d7ddd.json)两次通过。另查驻留页签、离开、换库和真实可见性。
+首次实机全屏按旧侧栏多计 45 px，浅色 #fff 未匹配 #ffffff，崩溃后读旧帧超时。按合并顶栏同帧核对几何，主题仍逐字段匹配，先确认崩溃后新文档。标题栏 6/6，深链回到地址后未显示原计划。19f3c02ec 首次连接同库时消费计划链接，回程两次通过。另查驻留页签、离开、换库和真实可见性。
 
 ## 2026-12-27 · 11:31 计划导航、文档时间线与双仓库回程
 
-[旧构建首败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cca859536.json)有 3 项。[修复后 6+3 项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-6b09aa377.json)包括无库重载失败再试、恢复页三种关窗选择、崩溃后可见计划、停放页、历史与 A→B→A 切库。准入拒绝和旧连接晚到另见[定向测试](../../2026-12-22-workbench-delivery-program/source/windows-unit-plan-5cc836079.json)，工作台类型仍待复验。
+旧构建首败有 3 项。修复后 6+3 项包括无库重载失败再试、恢复页三种关窗选择、崩溃后可见计划、停放页、历史与 A→B→A 切库。准入拒绝和旧连接晚到另见定向测试，工作台类型仍待复验。
 
 ## 2026-12-27 · 12:13 图谱回焦、目录末页与随库凭证
 
-[壳层、受管副本、首页和独立 Web 深链](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)与[Windows 标题栏](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)覆盖真实宿主。另核 [u17-02 切身份](../../2026-12-22-workbench-delivery-program/source/windows-journeys-20261226.json)、[双页草稿退出](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json)和[工作室冲突与重开](../../2026-12-22-workbench-delivery-program/source/windows-journeys-838038060.json)。93e78b192 [示例 5、浏览器草稿 19](../../2026-12-22-workbench-delivery-program/source/windows-unit-supplement-93e78b192.json)、[恢复 6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-93e78b192.json)通过。
+壳层、受管副本、首页和独立 Web 深链与Windows 标题栏覆盖真实宿主。另核 u17-02 切身份、双页草稿退出和工作室冲突与重开。93e78b192 示例 5、浏览器草稿 19、恢复 6通过。
