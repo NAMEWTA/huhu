@@ -26,3 +26,7 @@
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [eef63659a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json)技能树、自建和受管来源、外部改写及组合场景 5/5。早期 e67894e5a 和 686fd6eaf 首败保留。[bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)覆盖父子权限失效。待同版权限与无索引证明。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[真实目录、可写文本及受控预览](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json) 4/4。包含保存、重开、外部修改后重列、来源只读，以及后续新增同目录条目。仍需合并核对禁止路径与撤权矩阵。

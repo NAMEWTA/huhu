@@ -17,7 +17,7 @@
 - 历史还原遇到并发修改冲突后点击取消，必须回读验证工作区原版本字节未变化。
 
 ## 验收
-- [ ] 默认配置下执行 Git 同步绝不纳入账本与 MCP；显式勾选账本正文/附件与 MCP 后，预览准确展示目标远端、纳入项与跳过的本机字段/秘密，取消后复原原范围；由 `plugins/versioning` 单测及拟新增 Playwright spec 验证。
+- [x] 默认配置下执行 Git 同步绝不纳入账本与 MCP；显式勾选账本正文/附件与 MCP 后，预览准确展示目标远端、纳入项与跳过的本机字段/秘密，取消后复原原范围；由 `plugins/versioning` 单测及拟新增 Playwright spec 验证。
 - [ ] 受控历史还原拦截遗忘墓碑、拒绝覆盖运行日志与二进制误合并、冲突取消后回读原版本不变；数据包导出排除 `PlanDatabase` 且导入遇同名目录拒绝覆盖（带 `dot-progress` 真实字节进度）；由单测与 E2E spec 验证。
 - [ ] `sync.ts`(1,025 LF) 与 `VersioningModule.tsx`(916 LF) 拆解完成，重复 `buildDiffRows` 与历史错类清除，Shadow Git 分页单测全绿。
 

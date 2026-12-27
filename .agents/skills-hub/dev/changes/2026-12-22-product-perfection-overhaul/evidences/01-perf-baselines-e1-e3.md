@@ -351,3 +351,7 @@ A01 与 A14 [旧端](../../2026-12-22-workbench-delivery-program/source/windows-
 ## 2026-12-27 · 09:04 桌面六态、技能安装与同步反例
 
 部分。d3ba3add8 三档桌面冷启与恢复 6/6，L3 恢复到首次操作 13339.4 ms。现行浮层探针双端各 16 步通过，单轮 INP 88/40 ms。超目标，未作提速判断。 [Windows 单轮](../../2026-12-22-workbench-delivery-program/source/windows-e13-d3ba3add8.json)
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[旧版和中间版逐段复核](../../2026-12-22-workbench-delivery-program/source/windows-e1-pair-81ed9dc1d.json)确认原始 f5f3dffdc 和 v0.0.23（81ed9dc1d）除 .agents 外一致。保留原始 E1/E2 文件摘要。旧端 L3 首次未启动，补跑后桌面 L1 至 L3 的空库、恢复、可搜、后台、编辑保存读盘、暖重连均有读数。桌面空库及首页、独立 Web 登录及首页和直达笔记共 5 条适用入口实取脚本、样式与字体。进程树工作集重复计共享页，未清系统缓存。单轮恢复到首个有效操作为 7691.17、13179.70、10886.75 ms。d3ba3add8 中间样本为 7716.90、8447.94、13339.36 ms，未推断趋势。[原任务单读重采](../../2026-12-22-workbench-delivery-program/source/windows-e2-reads-81ed9dc1d.json)30/30，但长文阶段仍有 20 败、2 超时与 1 跳过。两次失败不靠单读成功抵消。

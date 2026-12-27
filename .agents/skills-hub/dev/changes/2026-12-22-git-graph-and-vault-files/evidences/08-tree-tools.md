@@ -28,3 +28,7 @@
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)文件标签、键盘触控、弹层返回与叠加场景。星标、日记、档案模板和降动效覆盖待补。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+标签和显示规则叠加，独立 Web 暂显不写、恢复再计数，在[c92bc4939](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)与[806b95900](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)各过一次。

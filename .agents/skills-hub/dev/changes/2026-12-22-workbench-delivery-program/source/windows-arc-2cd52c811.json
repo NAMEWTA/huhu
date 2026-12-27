@@ -1,0 +1,80 @@
+{
+  "commit": "2cd52c8111d8b48b7b983b36278e60eff96126a1",
+  "reference": "d84f7b3a44f833b7e6be5757fed1ef92dd63831c",
+  "platform": "Windows，独立桌面，Web 拖动与静止、桌面重开，Asia/Taipei",
+  "method": "直接比较 Playwright 附件与 B13 已存的原始 PNG。文件字节不同则用 System.Drawing.Bitmap.GetPixel，逐像素比较 RGBA 四通道，记录最大绝对差。overFivePixels 仅为差值分布，未作为容差验收。",
+  "shots": [
+    {
+      "filename": "B13-desktop-19-03-reopen.png",
+      "stored": "39f5aaea232bebbab659710a168db30d95f50daa8ac198564cc085b6b7f4d143",
+      "captured": "86d9135c8f4bc7b02d621b7e1f00d9054bd7c8b4fa934f24addd6b8d24198eb3",
+      "identical": false,
+      "changedPixels": 1,
+      "maxChannelDelta": 1,
+      "overFivePixels": 0,
+      "changedBounds": [
+        241,
+        133,
+        241,
+        133
+      ],
+      "laterImage": "windows-arc-2cd52c811-B13-desktop-19-03-reopen.png"
+    },
+    {
+      "filename": "B13-web-native-slider-forced-colors-reduced.png",
+      "stored": "f600a00015b11f7d05a69ad53397fc66258b055152fbfed49825a955f29f6f3d",
+      "captured": "f600a00015b11f7d05a69ad53397fc66258b055152fbfed49825a955f29f6f3d",
+      "identical": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "overFivePixels": 0,
+      "changedBounds": null
+    },
+    {
+      "filename": "B2-07-15-web-morning-idle.png",
+      "stored": "df44950a40f09373035c2df8e06aa9f7205c246dcc33092a3fa93acae366ebaf",
+      "captured": "df44950a40f09373035c2df8e06aa9f7205c246dcc33092a3fa93acae366ebaf",
+      "identical": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "overFivePixels": 0,
+      "changedBounds": null
+    },
+    {
+      "filename": "B2-13-30-web-day-drag.png",
+      "stored": "3aaba9066b949ba1c586220d12b3ddfbb1af846786d4a1929930d53067b95714",
+      "captured": "9754c934225ca690fc2037945d865e00a38dd5d6d15038913cc0838046807194",
+      "identical": false,
+      "changedPixels": 32884,
+      "maxChannelDelta": 41,
+      "overFivePixels": 279,
+      "changedBounds": [
+        40,
+        26,
+        312,
+        221
+      ],
+      "laterImage": "windows-arc-2cd52c811-B2-13-30-web-day-drag.png"
+    },
+    {
+      "filename": "B2-18-00-web-evening-idle.png",
+      "stored": "ce7a43b7abb195e0a6226de8313c9ac697d71a26fd28ac197a17bb430e38de22",
+      "captured": "ce7a43b7abb195e0a6226de8313c9ac697d71a26fd28ac197a17bb430e38de22",
+      "identical": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "overFivePixels": 0,
+      "changedBounds": null
+    },
+    {
+      "filename": "B2-19-00-web-night-idle.png",
+      "stored": "0a29e221357724ecf70b7226558b352b140ae667deee22a22ec6d9c76ee1ffbe",
+      "captured": "0a29e221357724ecf70b7226558b352b140ae667deee22a22ec6d9c76ee1ffbe",
+      "identical": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "overFivePixels": 0,
+      "changedBounds": null
+    }
+  ]
+}

@@ -31,3 +31,7 @@
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 看板订正见 B15。[草稿 13/13](../../2026-12-22-workbench-delivery-program/source/windows-unit-b68c067b7.json)与[关窗、卡片和首页工作室 3/3](../../2026-12-22-workbench-delivery-program/source/windows-journeys-838038060.json)。失去写权限、暂时读不到本库视图时阻止提交，继续修改保留冲突标记。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[首次实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)全屏按旧侧栏多计 45 px，浅色 #fff 未匹配 #ffffff，崩溃后读旧帧超时。按合并顶栏同帧核对几何，主题仍逐字段匹配，先确认崩溃后新文档。[标题栏 6/6](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)，深链回到地址后未显示原计划。19f3c02ec 首次连接同库时消费计划链接，[回程](../../2026-12-22-workbench-delivery-program/source/windows-journeys-86e0d7ddd.json)两次通过。另查驻留页签、离开、换库和真实可见性。

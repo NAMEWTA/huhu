@@ -62,3 +62,7 @@ Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.t
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [Web 持久意图](../../2026-12-22-workbench-delivery-program/source/windows-unit-ebcdeb2e6.json)最初被服务器拒绝。保存和服务器还原现支持原键核对。上传在实际领取 PUT 后，以原句柄核对 restore，隔离不同主体，拒绝二次领取。[不完整上传](../../2026-12-22-workbench-delivery-program/source/windows-unit-37a01d7fa.json)首轮收到 400 但查不到失败回执，现核实已领取但未提交时记录失败，目标不创建。未领取、授权失效或回执不可用仍不能推断结果。[存储与双端](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b68c067b7.json) 4/4。原 Git 定向 60 项通过，另 111 项未选。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[范围检查和预览](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 15/15，历史分页 UI 5/5。[分页、历史、传输进度及投影](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)共 30/30。[只推送和按范围同步](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)逐项核对账本与 MCP 初始未选、选后预览、取消重开，冲突后检查引用、草稿和索引。

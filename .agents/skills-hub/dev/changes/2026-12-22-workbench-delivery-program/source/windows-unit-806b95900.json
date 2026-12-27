@@ -1,0 +1,95 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v112-chrome-red",
+      "sha256": "b037f4e53e0ab4f135e08ffe0f3067cec74183cd9203c03cae4bd9eaf1ea95ca",
+      "file": "apps/desktop/test/window-chrome.test.ts",
+      "commit": "c92bc493950dcb92daeafaf3dcbcbd6b5a476760",
+      "blob": "7bfbae95680bb733d83792e5cfa5b19c6ca40ec3",
+      "testRef": "a96c2b4353ed8f9f24a1a6d0299cea444be60f63",
+      "counts": {
+        "failed": 1,
+        "passed": 5
+      }
+    },
+    {
+      "label": "v112-notes-red",
+      "sha256": "f123563ff9870bca47f80b4643cf53836e0d4ef44c82406c2c889804efd1a423",
+      "file": "plugins/notes/test/crossfade-views.test.tsx",
+      "commit": "c92bc493950dcb92daeafaf3dcbcbd6b5a476760",
+      "blob": "c9243b2fe149e8e2416c64d972e2413a221944f0",
+      "testRef": "fd960b207dca8e98b7ec2d354755df43d6924a4a",
+      "counts": {
+        "failed": 4,
+        "passed": 11
+      }
+    },
+    {
+      "label": "v112-chrome",
+      "sha256": "da7e55cc2084bd16da1703c9789ce0c856d4bada7fa6c28ed4839d693edbf6f4",
+      "file": "apps/desktop/test/window-chrome.test.ts",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "7bfbae95680bb733d83792e5cfa5b19c6ca40ec3",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v112-notes",
+      "sha256": "4e0faf1034744782426939b0d17a92ec966b10149a37e4104c61e254cc40ba62",
+      "file": "plugins/notes/test/crossfade-views.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "c9243b2fe149e8e2416c64d972e2413a221944f0",
+      "counts": {
+        "passed": 15
+      }
+    },
+    {
+      "label": "v112-arc",
+      "sha256": "66780ef79df1155872b3993d3259af008b24f38c92721cf918d69e6cff8ad02a",
+      "file": "packages/ui/test/time-arc.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "d980c701038cbb2dda919952313338fe6d8f9f17",
+      "counts": {
+        "passed": 4
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c112-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json apps/desktop/test/window-chrome.test.ts tests/e2e/window-chrome.spec.ts apps/desktop/src/main/window-chrome.ts plugins/notes/src/ui/KnowledgeMemory.tsx plugins/notes/src/ui/KnowledgeSearch.tsx plugins/notes/src/ui/NotesModuleExplorer.tsx plugins/notes/test/crossfade-views.test.tsx tests/e2e/workflows/recovery-startup.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c112-e2e",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "command": "node node_modules/typescript/lib/tsc.js -p tsconfig.json --noEmit --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c112-notes",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/plugin-notes run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c112-desktop",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/desktop run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

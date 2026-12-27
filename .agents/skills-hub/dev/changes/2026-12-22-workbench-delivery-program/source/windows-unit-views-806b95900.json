@@ -1,0 +1,178 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v113-1",
+      "sha256": "8208e4ab07ee87609af9ec3b4d7c7e363fa04ffc18548def6659838ef0ffb95d",
+      "file": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "16db88e7f5c3d5c1982253785dd73609fe4b90c4",
+      "counts": {
+        "passed": 30
+      }
+    },
+    {
+      "label": "v113-2",
+      "sha256": "3f0a35c502e6e5a54c3b50ef2fa683df1e4156339ca5e2be0afa86b62053a23d",
+      "file": "plugins/notes/test/resource-tree-events.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "f27e266068ffa1fd8f21dfa371e3453b200e9ad8",
+      "counts": {
+        "passed": 30
+      }
+    },
+    {
+      "label": "v113-3",
+      "sha256": "ec094450e9726079abfe2395d245900358ad87e7438b4d313c1e7a9e5a708083",
+      "file": "plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "1cd0a750c8fa99e1723838f0f15d40c1576d353e",
+      "counts": {
+        "passed": 10
+      }
+    },
+    {
+      "label": "v113-4",
+      "sha256": "2ebd7b97677ca94354d1e40e80d807e0a161835de10c366c216c8e1b3d26d9f1",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "136d6b4628ff183aa507a386c70f02d2c001d736",
+      "counts": {
+        "passed": 50
+      }
+    },
+    {
+      "label": "v113-5",
+      "sha256": "c2bbec692850c3cc947d9bed24f9448f0b9638bebff6469b5a286ba07e503aed",
+      "file": "plugins/notes/test/display-ignore-settings.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "07ca23c24e67ab417f8310a10701ee0c7d772e79",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v113-6",
+      "sha256": "5f9204742e7d825dd3af81ee53b8b480a62b6a47123c5c8439c1ebb35e76374f",
+      "file": "plugins/notes/test/display-ignore.test.ts",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "1d617a1fd2083b71c8827bd06ebf343e81a2ac77",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "v113-7",
+      "sha256": "9a081bb5964cd6ee56f11dc11d2595d2ea1358a588a6eeeb365b078940d06738",
+      "file": "packages/workbench/test/command-palette-search.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "e6198c942c61437a6d6cd6a42b458cc5ac130d35",
+      "counts": {
+        "passed": 24
+      }
+    },
+    {
+      "label": "v113-8",
+      "sha256": "3e35c5d521287b68d364895576a62be6d647e5d663906cfda8c6c7ea161b979c",
+      "file": "packages/workbench/test/app-shell-motion.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "f29355070979658dbc9b395858541d8761d11647",
+      "counts": {
+        "passed": 43
+      }
+    },
+    {
+      "label": "v113-9",
+      "sha256": "bf660b649659b34addf82a0046e552c491009d6b315d0432b6813dec3de89a06",
+      "file": "packages/workbench/test/tour-entries.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "f059612697036e4ff8dd2acfa97fd1e5f62c1495",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v113-10",
+      "sha256": "e9000e24b37e2e9f7163d67eccc7ae90fc4bc6f4f5c8ab684aadca71edb01f0b",
+      "file": "packages/workbench/test/shortcuts.test.ts",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "fd51161291bf42aa13219fc24369b9d80e0f1b1e",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v113-11",
+      "sha256": "8e971d60fb5ab3fbcf605b0aa685d1633d16ca10b9f5c1bd3e30557e795e78b2",
+      "file": "packages/workbench/test/save-demo.test.ts",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "4dee814100bc97b3e39e635bfba82561ba4261c1",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v113-12",
+      "sha256": "74be1a89d96d137c6f0732e40a7b63a162c9f81c9c60e7d86d209e93da640b14",
+      "file": "packages/workbench/test/vault-switch.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "8afe7ecaae574fbad96262870d7569238aafa9ae",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v113-13",
+      "sha256": "98c059319acb2c21f389bbf2c706a79a690bc547c2eff15324356511dd597eaa",
+      "file": "packages/workbench-app/test/web-logout.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "2d2224c27a27643e654bbf717a41c0fdc02c509e",
+      "counts": {
+        "passed": 40
+      }
+    },
+    {
+      "label": "v113-14",
+      "sha256": "e067f1a6019f8765dc56c581bdc269781e98752238dbacb0d00658f1e217fe0c",
+      "file": "packages/workbench-app/test/notification-panel-intent.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "cef394f1c7298e70eb83ed70aa445ec97a5b3df4",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v113-15",
+      "sha256": "37901571965e72d90f7ccf756e5460308cd73952e0f36488465931d08abe9b1c",
+      "file": "plugins/versioning/test/sync-scope-preview-ui.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "0473870026ed5ac3b6ae5bc7f8e0c94383981eb0",
+      "counts": {
+        "passed": 12
+      }
+    },
+    {
+      "label": "v113-16",
+      "sha256": "600ecb8c1981e48a7b1d4a3aae2d3c2146c9f3b34e1bef6bbe1c5835002c525e",
+      "file": "plugins/versioning/test/sync-scope-preview.test.ts",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "1ad0ef0923cf134777797d66c8bcd2cb58934780",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v113-17",
+      "sha256": "4263e3d0979599b3a1af570dfca3f8aa28a5800cea8194189eafd05a9b4f3b05",
+      "file": "plugins/versioning/test/history-pages-ui.test.tsx",
+      "commit": "806b9590030c215f6bbf30d7744c1f0ebce0ce8e",
+      "blob": "6d300326074568dfc479bbc24b37e0a051345c48",
+      "counts": {
+        "passed": 5
+      }
+    }
+  ],
+  "gates": []
+}

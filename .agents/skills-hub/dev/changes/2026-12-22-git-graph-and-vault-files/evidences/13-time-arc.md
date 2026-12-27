@@ -92,3 +92,7 @@ pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与�
 ## 2026-12-27 · 09:26 四槽、同步确认和减少动效
 
 部分。2cd52c811 真实四时段、分钟边界、反向和降动效共 2/2，动效令牌和时间弧单测 6/6。旧版 12 个残留颜色过渡已修。待最终同版。 [初次失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-916f01b28.json) [补充观测](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9f2b16efc.json) [修后](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2cd52c811.json)
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+补核 [2cd52c811 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-2cd52c811.json)与[当前单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-806b95900.json)。同一指针越四时段、19 点月牙、反向与不吸附、键盘、边界、丢捕获、强制颜色、双实例与真实日期重开均有覆盖。[六张原件复核](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811.json)四张逐字节相同。按 RGBA 查看另外两张，[13:30 拖动](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811-B2-13-30-web-day-drag.png)中 32884 像素有变化，279 像素最大通道差超过 5，时刻、投影、快捷项及布局一致。[桌面重开](../../2026-12-22-workbench-delivery-program/source/windows-arc-2cd52c811-B13-desktop-19-03-reopen.png)一像素一通道级差。保留 d84f7b3a4 原图。

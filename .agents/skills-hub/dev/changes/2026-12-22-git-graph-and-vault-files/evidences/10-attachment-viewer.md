@@ -32,3 +32,7 @@
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [d84f7b3a4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)覆盖 TXT/PDF/HTML、超限及资源释放，[fc5c6590f](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)覆盖两端原图、焦点与在途换图。仍需核对同版换库、删除和解码失败重试。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[新一轮图片组件](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 50/50，核对原图读取、撤权、迟到结果和回收。原 TXT/JSON 实机首败记录仍保留。

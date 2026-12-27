@@ -31,3 +31,7 @@
 ## 2026-12-27 · 09:45 凭据迁移、派遣与界面验收
 
 [设备目录不可用](../../2026-12-22-workbench-delivery-program/source/windows-unit-e6c3e022b.json)仍可使用库内持久凭据。独立复核发现无回执库时报可用却不能开始授权，[邮件 OAuth](../../2026-12-22-workbench-delivery-program/source/windows-unit-6bf1401a4.json)修复后 3/3。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[分文件单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json)插件中心 20 过，邮件 27 过，账本 29 过，保险箱 101 过。插件中心另核对[回执丢失、版本和工具开放](../../2026-12-22-workbench-delivery-program/source/windows-journeys-72c3d2d37.json)、[外部包摘要与启动重试](../../2026-12-22-workbench-delivery-program/source/windows-journeys-830360898.json)及[MCP 停用与入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。

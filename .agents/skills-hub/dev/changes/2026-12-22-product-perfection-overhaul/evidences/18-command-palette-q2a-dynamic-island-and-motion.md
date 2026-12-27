@@ -26,3 +26,7 @@
 ## 2026-12-27 · Windows 进程恢复、来源和界面复验
 
 `0690ece67` [真实交互](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 7/7，含桌面和触控 Web 的命令定位、通知手势与刷新、减动设置和任务提示。见[主题、弹层和动效](../../2026-12-22-workbench-delivery-program/source/windows-wave3-0690ece67.json) 10 文件合计 234/234。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[命令与通知](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)检索 24、快捷键 2、通知意图 3 项通过。比对[双端 375px 实机与桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)和[本轮通知及降动效](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json) 4 项。E3 单轮 88/40 ms 仍超过原目标。

@@ -60,3 +60,7 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [首次与重跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-549f95498.json)均在 journey.spec.ts 第 592 行失败。树已显示 B07-renamed.TMP，偏好仍为 /B07-case.TMP。需同时确认物理改名、规则、隐藏和恢复。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+ed2f483ed 对照树内部先投影、后端先写入显示规则再改名。保留原断言，先核对真实新路径、旧文件消失和原字节，再读偏好、暂显、隐藏、恢复和清空。[c92bc4939](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json)首次复验与[806b95900](../../2026-12-22-workbench-delivery-program/source/windows-journeys-806b95900.json)重建后复验均通过，另有[资源树、规则设置与编译](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json) 39/39。

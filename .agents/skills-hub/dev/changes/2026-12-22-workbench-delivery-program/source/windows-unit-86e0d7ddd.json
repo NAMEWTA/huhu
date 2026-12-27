@@ -1,0 +1,55 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v114-link",
+      "sha256": "119f74f00a6befc522e67d0b9341e3ecb39bd8e15a68f348f0bf9d740a6e2587",
+      "file": "packages/workbench/test/automation-source-fence.test.ts",
+      "commit": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+      "blob": "6c4694c36f2f97b5036bd919976a5d5add82276a",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v114-scope",
+      "sha256": "ab5f4987a8bd03d4b426fe841c2fa46c1e4a9b5e4666dd0ab142713d67f36cdf",
+      "file": "packages/workbench-app/test/workbench-open-request-scope.test.tsx",
+      "commit": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+      "blob": "866c669b438ae3310a711b6466183bcf21b183cd",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v114-intent",
+      "sha256": "076c14053f99628b68e6e5c61834c1f9735cb6b4effa08fed4ae3a50a06d3fb1",
+      "file": "packages/workbench-app/test/workbench-intent-fences.test.tsx",
+      "commit": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+      "blob": "4784862a61f65519516b1fb03f177d77f471b654",
+      "counts": {
+        "passed": 3
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c114-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/workbench-app/src/workbench.tsx packages/workbench/test/automation-source-fence.test.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c114-app",
+      "sha256": "b651d1d56b1a94c028553f3e963408d056ec7b94cb4b0c1cbe61b81069e2eb28",
+      "commit": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/workbench-app run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

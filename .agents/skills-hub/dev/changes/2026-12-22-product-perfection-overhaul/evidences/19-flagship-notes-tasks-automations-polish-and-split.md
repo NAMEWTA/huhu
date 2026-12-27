@@ -93,3 +93,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · 10:41 样式清理、审批与书签、图谱边界
 
 [编辑器宿主检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-c2dc594a6.json)解决两处 ImportMeta.hot。[终端命令](../../2026-12-22-workbench-delivery-program/source/windows-journeys-07d5913e7.json)同一版先拒绝、确认无触发无会话，后批准产生新标识、只运行一次，撤销后核对历史。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[原检索](../../2026-12-22-workbench-delivery-program/source/windows-unit-07d5913e7.json) 10 过 1 败。隐藏后重连读到两次，撤权时 Notes 还会在提交清空前重置查询。新反例覆盖联合和会话两类检索，显示或隐藏撤权，原实现 4 败。fd960b207 随页面可见性启停读取，只补重置宿主未清的两类历史。夹具与两处真实宿主使用相同的 flushSync。[修复后 15/15](../../2026-12-22-workbench-delivery-program/source/windows-unit-806b95900.json)，[详情、资源树与模块回程](../../2026-12-22-workbench-delivery-program/source/windows-unit-views-806b95900.json)另 70 项通过，任务目录、依赖图与派遣 57 项通过。

@@ -46,3 +46,7 @@ Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 四项通过。�
 ## 2026-12-27 · 10:24 派遣目录、上传回执、看板与外部操作
 
 [无仓检查点](../../2026-12-22-workbench-delivery-program/source/windows-journeys-20261226.json)对应 ffeb8be8d。[历史对照](../../2026-12-22-workbench-delivery-program/source/windows-journeys-d84f7b3a4.json)中阅读模式只证明已保存文稿。窗口、撤权、迟到读和还原边界留待同版。
+
+## 2026-12-27 · 11:07 原生标题栏、崩溃恢复和检索停放
+
+[原位历史](../../2026-12-22-workbench-delivery-program/source/windows-journeys-c92bc4939.json) 5/5。非 Git 文档检查点，Git 实时预览、源码、阅读三模式与任务关联跳转。对照未保存稿，保留原选区和落盘边界。未替代历史还原的权限及墓碑检查。

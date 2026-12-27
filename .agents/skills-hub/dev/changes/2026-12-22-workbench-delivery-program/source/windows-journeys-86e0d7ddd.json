@@ -1,0 +1,136 @@
+{
+  "commit": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+  "build": "86e0d7ddd85091aaebcc1ae3012a0589c5cecfc4",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w114-recover",
+      "stats": {
+        "startTime": "2026-12-27T03:01:12.124Z",
+        "duration": 15061.344,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "ccb90561ce3b2d4a880b762a058e9378cae145e52863ddcd335a800f5e078278",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/recovery-startup.spec.ts",
+          "specBlob": "4e73c6d270aaffe51a4e9ae49022f6afb8530d07",
+          "line": 145,
+          "name": "startup failure without an opened vault offers all recovery choices and retries the original real renderer",
+          "result": "passed",
+          "ms": 7961,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/recovery-startup.spec.ts",
+          "specBlob": "4e73c6d270aaffe51a4e9ae49022f6afb8530d07",
+          "line": 210,
+          "name": "已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标，原生关闭只接受明确放弃",
+          "result": "passed",
+          "ms": 5101,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/recovery-startup.spec.ts",
+          "specBlob": "4e73c6d270aaffe51a4e9ae49022f6afb8530d07",
+          "line": 321,
+          "name": "正常无库启动页保持原本的无稿退出，不误归为崩溃恢复",
+          "result": "passed",
+          "ms": 1016,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w114-retry",
+      "stats": {
+        "startTime": "2026-12-27T03:01:28.782Z",
+        "duration": 5850.577,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "cce3de274327cbc89b563e35dd5ecf05b4f581c67c9cd2183c86cea100146199",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/recovery-startup.spec.ts",
+          "specBlob": "4e73c6d270aaffe51a4e9ae49022f6afb8530d07",
+          "line": 210,
+          "name": "已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标，原生关闭只接受明确放弃",
+          "result": "passed",
+          "ms": 5023,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w114-shell",
+      "stats": {
+        "startTime": "2026-12-27T03:01:36.254Z",
+        "duration": 25471.696,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "04cb3f514cbc531247a98c94a0d2a693dbbbf6c072602b5a72828cf9065046a9",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/a17-managed-demo.spec.ts",
+          "specBlob": "227989188b36ca0dd648a620926bf6fba1e510c7",
+          "line": 11,
+          "name": "A17 受管示例首次不选目录，重启和继续保留内容，新副本与失败重试均不覆盖",
+          "result": "passed",
+          "ms": 17497,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a17-web-connection.spec.ts",
+          "specBlob": "06b4d0c2aa159df42dc1c72d7d322d29efa678c5",
+          "line": 9,
+          "name": "A17 独立 Web 深链登录、断连恢复与返回原目标，主动重登保留草稿",
+          "result": "passed",
+          "ms": 7018,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w114-chrome",
+      "stats": {
+        "startTime": "2026-12-27T03:02:03.228Z",
+        "duration": 14959.993,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "98ebf8afb3b5a1a46985dd0d4b87aaa53d1d7e7ec25dc4edb0feb3efd75b88a8",
+      "cases": [
+        {
+          "spec": "tests/e2e/window-chrome.spec.ts",
+          "specBlob": "3352bb1c11371b005f53fcd41c33c138c4072597",
+          "line": 226,
+          "name": "four themes and system mode keep the native caption transparent and send root symbol and canvas colors",
+          "result": "passed",
+          "ms": 4358,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/window-chrome.spec.ts",
+          "specBlob": "3352bb1c11371b005f53fcd41c33c138c4072597",
+          "line": 315,
+          "name": "native caption tracks focus, maximizing, minimizing and system fullscreen",
+          "result": "passed",
+          "ms": 9351,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,372 @@
+{
+  "base": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "original": "f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5",
+  "originalFiles": {
+    "e1-cold-start.json": "e781448b0353e9337637104670b9b8c5b996d6617054d3b5a146024be8797d44",
+    "e2-hot-ops.json": "9e9792622487d751b515de2e12ff6eb600cf59f6a49b9a8d607da3045dcd3c4a"
+  },
+  "condition": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+    "logicalCpus": 20,
+    "totalBytes": 68391653376,
+    "node": "v24.21.0",
+    "deviceHz": null,
+    "renderHost": "isolated-desktop",
+    "cache": "new isolated profile and exact fixture every sample, OS cache not flushed",
+    "memory": "sampled process-tree sum; Windows WorkingSetSize counts shared pages per process; PrivatePageCount separate. Other platforms ps RSS. Steady is final min(10 s, half window); sampler and driver excluded.",
+    "isolatedDesktop": true
+  },
+  "window": "monotonic before electron.launch; blank=vault-tour opens, restore=ready Home + working search. Readiness and confirmation separated. Search and background armed independently at first attached window. First positive observations are upper bounds. Separate post-validation. Edit after Home and observations. Warm=reload through resumed ready UI, new WS hello, same index generation and saved version. Includes driver overhead.",
+  "driver": {
+    "files": 11,
+    "bytes": 150521,
+    "sha256": "cfd1a084ba5e417117969f0f39c31b6b7af120470f80a50f627319db03fa64ff"
+  },
+  "candidateSample": "d3ba3add87302b82cf392671e8c8d62c7630089d",
+  "scope": "此处只确认 A01 基线覆盖，d3ba3add8 是中间样本。未清系统缓存，单轮只记实测，不估 p95 或提速。L3 首次运行未启动两场景，保留上游 failed。入口只统计该宿主存在的启动路径。旧版原探针与补测分开。",
+  "cold": {
+    "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1": {
+      "L1": {
+        "attempts": [
+          "completed"
+        ],
+        "n": 1,
+        "blankAndRestorePeakBytes": {
+          "blank": 585523200,
+          "restore": 1026101248
+        },
+        "measurementsMs": {
+          "blank": {
+            "readyMs": 11582.261800000002,
+            "firstEffectiveActionMs": 11853.9498,
+            "actionMs": 271.6879999999983
+          },
+          "restore": {
+            "readyMs": 7495.237699999998,
+            "firstEffectiveActionMs": 7691.168700000009,
+            "actionMs": 195.9310000000114
+          },
+          "searchable": {
+            "upperBoundMs": 7147.125700000004
+          },
+          "background": {
+            "upperBoundMs": 7658.502699999997,
+            "engineConditionsMs": 7261.208899999998
+          },
+          "editSaveRead": {
+            "editorReadyMs": 1991.6504999999888,
+            "inputFromLaunchMs": 9977.2794,
+            "inputToTextMs": 30.960000000006403,
+            "inputToDirtyMs": 31.525699999998324,
+            "saveToReadbackMs": 608.2577000000019,
+            "openToReadbackMs": 2708.8842999999906,
+            "inputToReadbackMs": 644.7816000000021,
+            "readbackFromLaunchMs": 10622.062099999996
+          },
+          "warm": {
+            "rendererReadyMs": 370.06470000000263,
+            "rendererAndHelloMs": 370.1229000000021,
+            "reconnectMs": 515.6701999999932
+          }
+        },
+        "receiptSHA256": "7a4eb25a05f123ff22fa63f8dc6d9857f124b70d43e204530a9c48b64a39f1ae"
+      },
+      "L2": {
+        "attempts": [
+          "completed"
+        ],
+        "n": 1,
+        "blankAndRestorePeakBytes": {
+          "blank": 582352896,
+          "restore": 1047805952
+        },
+        "measurementsMs": {
+          "blank": {
+            "readyMs": 1458.4863,
+            "firstEffectiveActionMs": 1524.0643999999998,
+            "actionMs": 65.57809999999972
+          },
+          "restore": {
+            "readyMs": 13027.6879,
+            "firstEffectiveActionMs": 13179.699100000002,
+            "actionMs": 152.01120000000083
+          },
+          "searchable": {
+            "upperBoundMs": 12072.7238
+          },
+          "background": {
+            "upperBoundMs": 13151.754700000001,
+            "engineConditionsMs": 12077.686400000002
+          },
+          "editSaveRead": {
+            "editorReadyMs": 2972.0295000000006,
+            "inputFromLaunchMs": 16446.8597,
+            "inputToTextMs": 42.763999999999214,
+            "inputToDirtyMs": 43.05870000000141,
+            "saveToReadbackMs": 801.4435999999987,
+            "openToReadbackMs": 3895.701499999999,
+            "inputToReadbackMs": 852.0496999999996,
+            "readbackFromLaunchMs": 17298.9103
+          },
+          "warm": {
+            "rendererReadyMs": 345.3065999999999,
+            "rendererAndHelloMs": 345.3664000000026,
+            "reconnectMs": 435.69970000000103
+          }
+        },
+        "receiptSHA256": "d7d13f549ccc3d05d9f34221a32039717fdd68c50ff9af9ce95cbe8837fb888d"
+      },
+      "L3": {
+        "attempts": [
+          "failed",
+          "completed"
+        ],
+        "n": 1,
+        "blankAndRestorePeakBytes": {
+          "blank": 583188480,
+          "restore": 1145225216
+        },
+        "measurementsMs": {
+          "blank": {
+            "readyMs": 2149.3796,
+            "firstEffectiveActionMs": 2307.6471,
+            "actionMs": 158.26749999999993
+          },
+          "restore": {
+            "readyMs": 10714.544700000002,
+            "firstEffectiveActionMs": 10886.7545,
+            "actionMs": 172.2097999999969
+          },
+          "searchable": {
+            "upperBoundMs": 14477.300899999998
+          },
+          "background": {
+            "upperBoundMs": 14483.6807,
+            "engineConditionsMs": 14483.6807
+          },
+          "editSaveRead": {
+            "editorReadyMs": 1770.0190000000002,
+            "inputFromLaunchMs": 16328.658899999999,
+            "inputToTextMs": 44.30160000000615,
+            "inputToDirtyMs": 44.489800000003015,
+            "saveToReadbackMs": 851.0593999999983,
+            "openToReadbackMs": 2750.273000000001,
+            "inputToReadbackMs": 906.8839000000007,
+            "readbackFromLaunchMs": 17235.5439
+          },
+          "warm": {
+            "rendererReadyMs": 370.6823000000004,
+            "rendererAndHelloMs": 370.755799999999,
+            "reconnectMs": 501.5781999999963
+          }
+        },
+        "receiptSHA256": "80e7a4f6c4ae3db342fd412ad4f97dd98c1a80579bcbac712bc417e2bcfa6b1a"
+      }
+    },
+    "d3ba3add87302b82cf392671e8c8d62c7630089d": {
+      "L1": {
+        "attempts": [
+          "completed"
+        ],
+        "n": 1,
+        "blankAndRestorePeakBytes": {
+          "blank": 567533568,
+          "restore": 957718528
+        },
+        "measurementsMs": {
+          "blank": {
+            "readyMs": 1191.0986000000003,
+            "firstEffectiveActionMs": 1312.5896000000002,
+            "actionMs": 121.49099999999999
+          },
+          "restore": {
+            "readyMs": 7596.979599999999,
+            "firstEffectiveActionMs": 7716.904200000001,
+            "actionMs": 119.9246000000021
+          },
+          "searchable": {
+            "upperBoundMs": 7007.0736
+          },
+          "background": {
+            "upperBoundMs": 7644.3001,
+            "engineConditionsMs": 7102.5069
+          },
+          "editSaveRead": {
+            "editorReadyMs": 966.0236000000004,
+            "inputFromLaunchMs": 8985.4827,
+            "inputToTextMs": 47.37579999999798,
+            "inputToDirtyMs": 47.62800000000061,
+            "saveToReadbackMs": 480.9246000000021,
+            "openToReadbackMs": 1589.9298999999992,
+            "inputToReadbackMs": 538.1425999999992,
+            "readbackFromLaunchMs": 9523.6263
+          },
+          "warm": {
+            "rendererReadyMs": 271.7379000000001,
+            "rendererAndHelloMs": 271.81470000000263,
+            "reconnectMs": 398.59270000000106
+          }
+        },
+        "receiptSHA256": "b6076dc7f2574b21be84b03b432276279ead91ca3b87821286cb41c00a4c8db9"
+      },
+      "L2": {
+        "attempts": [
+          "completed"
+        ],
+        "n": 1,
+        "blankAndRestorePeakBytes": {
+          "blank": 568328192,
+          "restore": 974446592
+        },
+        "measurementsMs": {
+          "blank": {
+            "readyMs": 1213.9178,
+            "firstEffectiveActionMs": 1347.2825999999998,
+            "actionMs": 133.36479999999983
+          },
+          "restore": {
+            "readyMs": 8294.215900000001,
+            "firstEffectiveActionMs": 8447.938400000001,
+            "actionMs": 153.72249999999985
+          },
+          "searchable": {
+            "upperBoundMs": 8061.306000000002
+          },
+          "background": {
+            "upperBoundMs": 8395.5424,
+            "engineConditionsMs": 8168.419599999999
+          },
+          "editSaveRead": {
+            "editorReadyMs": 1218.7046999999984,
+            "inputFromLaunchMs": 9937.014799999999,
+            "inputToTextMs": 29.379400000001624,
+            "inputToDirtyMs": 29.6859000000004,
+            "saveToReadbackMs": 433.5515000000014,
+            "openToReadbackMs": 1757.3969999999972,
+            "inputToReadbackMs": 471.00580000000264,
+            "readbackFromLaunchMs": 10408.021600000002
+          },
+          "warm": {
+            "rendererReadyMs": 292.1291999999994,
+            "rendererAndHelloMs": 292.1967000000004,
+            "reconnectMs": 450.7527999999984
+          }
+        },
+        "receiptSHA256": "5a048dfb325e90a45f0c51b239f57c9a6ac6f185541f234880c26e090cb3ca2f"
+      },
+      "L3": {
+        "attempts": [
+          "completed"
+        ],
+        "n": 1,
+        "blankAndRestorePeakBytes": {
+          "blank": 566554624,
+          "restore": 1047015424
+        },
+        "measurementsMs": {
+          "blank": {
+            "readyMs": 1090.3566999999998,
+            "firstEffectiveActionMs": 1154.6314000000002,
+            "actionMs": 64.2747000000004
+          },
+          "restore": {
+            "readyMs": 13090.595099999999,
+            "firstEffectiveActionMs": 13339.356499999998,
+            "actionMs": 248.7613999999994
+          },
+          "searchable": {
+            "upperBoundMs": 12814.445199999998
+          },
+          "background": {
+            "upperBoundMs": 13255.350699999999,
+            "engineConditionsMs": 12933.907199999998
+          },
+          "editSaveRead": {
+            "editorReadyMs": 1356.2587999999996,
+            "inputFromLaunchMs": 14991.2192,
+            "inputToTextMs": 32.6252999999997,
+            "inputToDirtyMs": 32.94599999999991,
+            "saveToReadbackMs": 563.1444000000047,
+            "openToReadbackMs": 2033.4789000000019,
+            "inputToReadbackMs": 602.3975999999966,
+            "readbackFromLaunchMs": 15593.618300000002
+          },
+          "warm": {
+            "rendererReadyMs": 318.59440000000177,
+            "rendererAndHelloMs": 318.6481000000058,
+            "reconnectMs": 362.138300000006
+          }
+        },
+        "receiptSHA256": "584dfe5c3361ac54d25f39c0bc06a61a1664f2ce1e52ffb34a7d43e8a5e7efff"
+      }
+    }
+  },
+  "baseRoutes": [
+    {
+      "host": "desktop",
+      "route": "blank",
+      "status": "success",
+      "reason": null,
+      "jsGzipBytes": 2018131,
+      "cssRawBytes": 695099,
+      "fontBytes": 423684
+    },
+    {
+      "host": "desktop",
+      "route": "login",
+      "status": "not-applicable",
+      "reason": "no-desktop-web-login"
+    },
+    {
+      "host": "desktop",
+      "route": "home",
+      "status": "success",
+      "reason": null,
+      "jsGzipBytes": 2018131,
+      "cssRawBytes": 695099,
+      "fontBytes": 549820
+    },
+    {
+      "host": "desktop",
+      "route": "notes",
+      "status": "not-applicable",
+      "reason": "no-desktop-notes-start-route"
+    },
+    {
+      "host": "web",
+      "route": "blank",
+      "status": "not-applicable",
+      "reason": "web-listener-requires-vault"
+    },
+    {
+      "host": "web",
+      "route": "login",
+      "status": "success",
+      "reason": null,
+      "jsGzipBytes": 1362592,
+      "cssRawBytes": 556729,
+      "fontBytes": 428668
+    },
+    {
+      "host": "web",
+      "route": "home",
+      "status": "success",
+      "reason": null,
+      "jsGzipBytes": 1362592,
+      "cssRawBytes": 556729,
+      "fontBytes": 611008
+    },
+    {
+      "host": "web",
+      "route": "notes",
+      "status": "success",
+      "reason": null,
+      "jsGzipBytes": 2772259,
+      "cssRawBytes": 918165,
+      "fontBytes": 612220
+    }
+  ]
+}
