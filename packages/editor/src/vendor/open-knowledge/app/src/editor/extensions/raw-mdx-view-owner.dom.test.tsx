@@ -114,6 +114,27 @@ test('real React NodeView text DOM stays in PM/Yjs during a failed or late CM re
     fireEvent.keyDown(pm, { key: 'z', ctrlKey: true, shiftKey: true });
     await waitFor(() => expect(pm.textContent).toContain('  字面\t空白'));
     undo.stopCapturing();
+    // The nested PRE can hold either endpoint while the PM selection is stale.
+    const browser = pm.ownerDocument.getSelection()!;
+    const original = pm.textContent;
+    browser.collapse(pm, pm.childNodes.length);
+    fireEvent.paste(pm, { clipboardData: { types: ['text/plain'], getData: () => '末尾' } });
+    expect(pm.textContent).toBe(original + '末尾');
+    browser.selectAllChildren(pm);
+    fireEvent.paste(pm, { clipboardData: { types: ['text/plain'], getData: () => '仅此块' } });
+    expect(pm.textContent).toBe('仅此块');
+    fireEvent.keyDown(pm, { key: 'a', metaKey: true });
+    expect(browser.toString()).toBe('仅此块');
+    expect(editor.state.selection.$from.parent.type.name).toBe('rawMdxFallback');
+    const clipboard = { setData: vi.fn() };
+    fireEvent.cut(pm, { clipboardData: clipboard });
+    expect(clipboard.setData).toHaveBeenCalledWith('text/plain', '仅此块');
+    expect(pm.textContent).toBe('');
+    expect(editor.state.doc.firstChild?.textContent).toBe('Before');
+    expect(editor.state.doc.lastChild?.textContent).toBe('After');
+    fireEvent.keyDown(pm, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(pm.textContent).toBe(original));
+    undo.stopCapturing();
     // Move the native caret without dispatching a model selection first.
     const source = document.createTreeWalker(pm, NodeFilter.SHOW_TEXT).nextNode()!;
     const selection = pm.ownerDocument.getSelection()!;

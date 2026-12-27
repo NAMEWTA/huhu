@@ -217,7 +217,7 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
     // Record the actual caret at composition start, without a Playwright round trip
     // between the history command and Chromium's first preedit.
     const preedit = await bridge.evaluateHandle((el) => {
-      const state = { aligned: false };
+      const state = { aligned: false, previous: "", offset: -1 };
       el.addEventListener(
         "compositionstart",
         () => {
@@ -233,8 +233,13 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
           const here = pm.editor.view.posAtDOM(caret.focusNode, caret.focusOffset);
           const anchor = pm.editor.view.posAtDOM(caret.anchorNode, caret.anchorOffset);
           const start = pm.editor.view.posAtDOM(el.querySelector("[data-node-view-content-react]")!, 0);
+          state.previous = el.textContent ?? "";
+          state.offset = here - start;
           state.aligned =
-            here > start && here === pm.editor.state.selection.head && anchor === pm.editor.state.selection.anchor;
+            caret.isCollapsed &&
+            here > start &&
+            here === pm.editor.state.selection.head &&
+            anchor === pm.editor.state.selection.anchor;
         },
         { once: true },
       );
@@ -258,20 +263,28 @@ test("A14 a late raw block accepts CRDT input, undo and real Chromium IME withou
     await cdp.send("Input.insertText", { text: "汉字" });
     await expect(bridge).toContainText("汉字");
     await expect.poll(disk).toContain("汉字");
-    expect((await preedit.jsonValue()).aligned).toBe(true);
+    const { aligned, previous, offset } = await preedit.jsonValue();
     await preedit.dispose();
+    expect(aligned).toBe(true);
+    expect(previous).toBe(offending + "键入");
+    expect(offset).toBeLessThanOrEqual(previous.length);
+    const edited = previous.slice(0, offset) + "汉字" + previous.slice(offset);
+    await expect(bridge).toHaveText(edited);
+    await expect.poll(disk).toBe(rawBody.replace(offending, edited));
     expect(
       await bridge.evaluate(
         (el) =>
           el.contains(el.ownerDocument.activeElement) ||
-          el.contains(el.ownerDocument.getSelection()?.anchorNode ?? null),
+          (el.ownerDocument.activeElement === el.closest(".ProseMirror") &&
+            el.contains(el.ownerDocument.getSelection()?.anchorNode ?? null)),
       ),
     ).toBe(true);
     await rich.locator("h1").click();
     const cm = rich.locator(".raw-mdx-fallback-wrapper .cm-content");
     await expect(cm).toBeVisible();
-    await expect(cm).toContainText("键入");
-    await expect(cm).toContainText("汉字");
+    await expect(cm).toHaveText(edited);
+    await expect(rich.locator("h1")).toHaveText("前文");
+    await expect(rich.locator("strong")).toHaveText("后文");
     expect(await cm.evaluate((el) => el.contains(el.ownerDocument.activeElement))).toBe(false);
     expect({ early, captured, checked, failures }).toEqual({ early: [], captured: 1, checked: 1, failures: [] });
   }, [
@@ -353,6 +366,22 @@ test("A14 a direct cold broken document remains genuinely editable while its act
       .toBe(true);
     const disk = () => readFileSync(path.join(desktop.vault, broken), "utf8");
     await raw.click();
+    await reader.keyboard.press("ControlOrMeta+a");
+    const selected = await raw.evaluate((el) => {
+      const selection = el.ownerDocument.getSelection()!;
+      return {
+        inside: el.contains(selection.anchorNode) && el.contains(selection.focusNode),
+        text: selection.toString(),
+      };
+    });
+    await reader.keyboard.press("Backspace");
+    await expect(rich.locator("h1")).toHaveText("前文");
+    await expect(rich.locator("strong")).toHaveText("后文");
+    expect(selected).toEqual({ inside: true, text: offending });
+    await expect(raw).toHaveText("");
+    await reader.keyboard.press("ControlOrMeta+z");
+    await expect(raw).toHaveText(offending);
+    await expect.poll(disk).toBe(rawBody);
     await reader.keyboard.press("End");
     await reader.keyboard.insertText("冷态真输入");
     await expect.poll(disk).toContain("冷态真输入");
