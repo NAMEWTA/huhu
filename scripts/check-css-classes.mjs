@@ -28,6 +28,7 @@ function checkCssClasses() {
   const THIRD = /^(cm-|ͼ|xterm|katex|mermaid|sonner|atomic-|lucide|radix|react-)/;
   const exceptions = JSON.parse(fs.readFileSync("scripts/css-class-exceptions.json", "utf8"));
   const allowed = new Set(Object.values(exceptions.classes).flat());
+  const unused = new Set(allowed);
 
   const files = execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
     .split("\n")
@@ -64,7 +65,11 @@ function checkCssClasses() {
           if (n.type !== "class") return;
           defined.add(n.value);
           const c = n.value;
-          if (THIRD.test(c) || STATE.test(c) || hasCssClassPrefix(c) || allowed.has(c)) return;
+          if (THIRD.test(c) || STATE.test(c) || hasCssClassPrefix(c)) return;
+          if (allowed.has(c)) {
+            unused.delete(c);
+            return;
+          }
           const line = rule.source?.start?.line;
           if (line === undefined) throw new Error(`${f}: 无法定位 CSS 选择器来源`);
           errors.push(
@@ -127,6 +132,8 @@ function checkCssClasses() {
     visit(sf);
   }
 
+  // Only project selectors consume prefix exceptions. Dependency styles need no exemption.
+  for (const name of unused) errors.push("未使用的项目 CSS 前缀豁免 ." + name);
   if (errors.length) {
     console.error(`check-css-classes：${errors.length} 处问题`);
     for (const e of errors.slice(0, 60)) console.error("  " + e);

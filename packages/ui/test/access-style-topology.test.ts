@@ -239,7 +239,6 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     [".hu-resource-head .row > strong", 36],
     [".hu-resource-list", 36],
     [".hu-capabilities-toolbar", 38],
-    [".data-backup-actions", 38],
     [".hu-system-pane-search .hu-search-box", 38],
     ['[data-dialog-layout="detail-drawer"]', 56],
     [".hu-control-initial", 74],

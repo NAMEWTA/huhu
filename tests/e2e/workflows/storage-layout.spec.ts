@@ -106,7 +106,11 @@ test("四个存储分区重排与回读：测量过渡后的真实包含块、�
           await expect(root.getByTestId("storage-pending-ops")).toBeVisible();
         }
         if (key === "rules") await expect(root.getByTestId("storage-rules")).toContainText("恢复文件");
-        if (key === "export") await expect(root.getByTestId("storage-export")).toBeVisible();
+        if (key === "export") {
+          await expect(root.getByTestId("storage-export")).toBeVisible();
+          await expect(root.getByTestId("storage-import")).toBeVisible();
+          await expect(root.locator(".data-backup-actions")).toHaveCount(0);
+        }
       }
     }
     await expect(root.getByText("已列出的受管文件", { exact: true })).toBeVisible();
