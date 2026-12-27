@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { AutomationPlanSummarySchema, TaskDto } from "@huhu/contracts";
-import type { ModuleEntryIntent } from "@huhu/workbench";
+import { CapabilityError, type ModuleEntryIntent } from "@huhu/workbench";
 import {
   bindOpenRequestSource,
   discardPendingOpenRequests,
@@ -26,21 +26,8 @@ const fixture = vi.hoisted(() => ({
   refetch: vi.fn(),
   navigate: vi.fn(),
 }));
-const CapabilityError = vi.hoisted(
-  () =>
-    class extends Error {
-      constructor(
-        readonly code: string,
-        message: string,
-        readonly details?: Record<string, unknown>,
-      ) {
-        super(message);
-      }
-    },
-);
 vi.mock("@huhu/workbench", async (original) => ({
   ...(await original<typeof import("@huhu/workbench")>()),
-  CapabilityError,
   createPlanIntentId: fixture.intent,
   registerExitParticipant: () => () => undefined,
   useEngine: () => fixture.engine,
@@ -950,6 +937,96 @@ test("B12 切换资料库后旧请求成功，不回读或清空同名任务的�
   expect(button("保存提醒").disabled).toBe(false);
   expect(panel().querySelector('[data-segment="day"]')?.getAttribute("aria-valuenow")).toBe("19");
   expect(otherCall).not.toHaveBeenCalled();
+});
+
+async function prepareNewReminder(recurring: boolean) {
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  if (recurring) {
+    const rule = panel().querySelector("select")!;
+    await act(() => {
+      rule.value = "daily";
+      rule.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+}
+
+test.each(["周期", "一次性 UTC"])("B13 %s提醒已保存但回执丢失，核对被拒时保留原键与时区", async (kind) => {
+  const recurring = kind === "周期";
+  const saved = planFor("saved", "2026-12-18T01:30:00.000Z");
+  fixture.intent.mockReturnValueOnce("once-original");
+  fixture.call.mockImplementationOnce(async () => {
+    fixture.plans.set(saved.planId, saved);
+    throw new CapabilityError("INTERNAL", "回执中断", { outcome: "unknown" });
+  });
+  await prepareNewReminder(recurring);
+  await click(button("保存提醒"));
+  const first = fixture.call.mock.calls[0]!;
+  expect(first[1].intentId).toEqual(expect.any(String));
+  expect(first[2].idempotencyKey).toBe(first[1].intentId);
+  const check = () => button(recurring ? "核对原请求" : "核对原提醒");
+  const failures = [
+    new CapabilityError("PERMISSION_DENIED", "入口失权", { outcome: "not-accepted" }),
+    new CapabilityError("READ_ONLY_VAULT", "资料库只读"),
+    new CapabilityError("CAPABILITY_NOT_EXPOSED", "能力未开放"),
+    new CapabilityError("PLUGIN_DISABLED", "插件停用"),
+    new CapabilityError("CAPABILITY_NOT_FOUND", "能力未就绪"),
+    { outcome: "not-accepted", error: { kind: "read-only" } },
+    { outcome: "not-accepted", error: { kind: "forbidden" } },
+  ];
+  for (const failure of failures) {
+    if (failure instanceof CapabilityError) fixture.call.mockRejectedValueOnce(failure);
+    else fixture.call.mockResolvedValueOnce(failure);
+    await click(check());
+    expect(check()).toBeTruthy();
+    expect(panel().textContent).not.toContain("原提醒未创建");
+    expect(fixture.call.mock.calls.at(-1)).toEqual(first);
+  }
+  await render(true, "reduced", null);
+  fixture.zone = "America/New_York";
+  await render();
+  fixture.call.mockResolvedValueOnce({ outcome: "completed", plan: saved });
+  await click(check());
+  expect(fixture.call).toHaveBeenCalledTimes(1 + failures.length);
+  if (recurring) {
+    expect(panel().textContent).toContain("Asia/Taipei");
+    expect(panel().textContent).toContain("America/New_York");
+    await click(button("确认按当前时区核对"));
+  } else await click(check());
+  expect(fixture.call.mock.calls).toEqual(Array(failures.length + 2).fill(first));
+  expect(check()).toBeUndefined();
+  expect(row(saved.planId)).toBeTruthy();
+});
+
+test.each(["周期", "一次性 UTC"])("B13 %s提醒首次明确拒绝、核对得到字段错误后均可继续编辑", async (kind) => {
+  const recurring = kind === "周期";
+  fixture.intent.mockReturnValueOnce("rejected").mockReturnValueOnce("lost").mockReturnValueOnce("accepted");
+  fixture.call
+    .mockRejectedValueOnce(new CapabilityError("PERMISSION_DENIED", "首次入口受限", { outcome: "not-accepted" }))
+    .mockRejectedValueOnce(new CapabilityError("INTERNAL", "响应丢失", { outcome: "unknown" }))
+    .mockResolvedValueOnce({
+      outcome: "not-accepted",
+      error: {
+        kind: "field-validation",
+        fields: [{ path: recurring ? "trigger.time" : "trigger.at", reason: "out-of-range", message: "请调整时刻" }],
+      },
+    })
+    .mockResolvedValueOnce({ outcome: "completed", plan: planFor("next", "2026-12-18T01:32:00.000Z") });
+  await prepareNewReminder(recurring);
+  await click(button("保存提醒"));
+  expect(button("保存提醒").disabled).toBe(false);
+  await fillPart("minute", "31");
+  await click(button("保存提醒"));
+  await click(button(recurring ? "核对原请求" : "核对原提醒"));
+  expect(panel().textContent).toContain("请调整时刻");
+  expect(button("保存提醒").disabled).toBe(false);
+  await fillPart("minute", "32");
+  await click(button("保存提醒"));
+  const calls = fixture.call.mock.calls;
+  expect(calls).toHaveLength(4);
+  expect(calls[2]).toEqual(calls[1]);
+  expect(new Set(calls.map(([, input]) => input.intentId)).size).toBe(3);
 });
 
 test.each(["创建", "改期"])("B13 周期提醒%s未决，跨实例重开后先确认新时区，再用同一意图核对", async (operation) => {

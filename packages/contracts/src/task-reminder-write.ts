@@ -1,11 +1,32 @@
 import type { z } from "zod";
-import type { AutomationPlanSummarySchema, PlanMutationResultSchema } from "./automation-plan-model.js";
+import type {
+  AutomationPlanSummarySchema,
+  PlanMutationError,
+  PlanMutationResultSchema,
+} from "./automation-plan-model.js";
 import { TASK_AUTOMATION_ACTIONS } from "./task-automation.js";
 type PlanSummary = z.infer<typeof AutomationPlanSummarySchema>;
 
-export function uncertainPlanWriteOutcome(code: string, outcome: unknown): boolean {
-  if (outcome === "not-accepted") return false;
-  return outcome === "unknown" || ["INTERNAL", "UNAUTHENTICATED", "WRITE_PARTIAL"].includes(code);
+export function uncertainPlanWriteOutcome(
+  failure: CapabilityFailure | PlanMutationError,
+  recovering: boolean,
+): boolean {
+  // A read-only Vault rejects before receipt lookup. An existing receipt can
+  // itself be forbidden. Other plan results settle the matching intent.
+  if ("kind" in failure) return recovering && (failure.kind === "read-only" || failure.kind === "forbidden");
+  // A capability rejection describes this call only, never the earlier write.
+  if (recovering) return true;
+  const outcome = failure.details?.["outcome"];
+  if (outcome === "unknown") return true;
+  if (outcome === "not-accepted" || outcome === "rejected") return false;
+  return ![
+    "INVALID_INPUT",
+    "PERMISSION_DENIED",
+    "READ_ONLY_VAULT",
+    "CAPABILITY_NOT_EXPOSED",
+    "CAPABILITY_NOT_FOUND",
+    "PLUGIN_DISABLED",
+  ].includes(failure.code);
 }
 
 export const futureReminderTime = (scheduledFor: string | null) =>
@@ -61,6 +82,10 @@ export function createTaskReminderWrite(
         );
         if (result.outcome !== "completed") {
           const error = result.outcome === "not-accepted" ? result.error : null;
+          if (error && uncertainPlanWriteOutcome(error, !!original)) {
+            update({ error: "暂时无法核对原提醒。请恢复写入权限后再核对。" });
+            return null;
+          }
           update({
             pending: null,
             error:
@@ -73,10 +98,7 @@ export function createTaskReminderWrite(
         update({ pending: null });
         return result.plan;
       } catch (failure) {
-        if (
-          failure instanceof CapabilityError &&
-          !uncertainPlanWriteOutcome(failure.code, failure.details?.["outcome"])
-        )
+        if (failure instanceof CapabilityError && !uncertainPlanWriteOutcome(failure, !!original))
           update({ pending: null });
         update({ error: failure instanceof Error ? failure.message : "暂时无法确认提醒是否已保存。" });
         return null;

@@ -1,4 +1,4 @@
-import type { PlanMutationResultSchema } from "@huhu/contracts";
+import { uncertainPlanWriteOutcome, type PlanMutationResultSchema } from "@huhu/contracts";
 import type { z } from "zod";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { CapabilityError } from "./engine-client/client.js";
@@ -81,15 +81,19 @@ export function usePlanSubmission(scope: string) {
         write: true,
         idempotencyKey: request.input.intentId,
       });
-      settled = true;
       if (result.outcome === "not-accepted") {
         const error = result.error;
-        setMessage(
+        const message =
           error.kind === "field-validation"
             ? error.fields.map((field) => field.message).join("；")
-            : mutationErrors[error.kind],
-        );
+            : mutationErrors[error.kind];
+        if (uncertainPlanWriteOutcome(error, !!active)) {
+          setMessage(message + "原请求的结果仍待核对。");
+          return;
+        }
+        setMessage(message);
       }
+      settled = true;
       if (result.outcome !== "not-accepted" || result.error.kind === "revision-conflict") {
         await cache.invalidateQueries({
           predicate: ({ queryKey }) =>
@@ -99,11 +103,7 @@ export function usePlanSubmission(scope: string) {
       }
       return result;
     } catch (error) {
-      if (
-        error instanceof CapabilityError &&
-        (error.details?.["outcome"] === "not-accepted" ||
-          ["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "CAPABILITY_NOT_EXPOSED"].includes(error.code))
-      ) {
+      if (error instanceof CapabilityError && !uncertainPlanWriteOutcome(error, !!active)) {
         settled = true;
         setMessage(error.message);
       } else setMessage((error instanceof Error ? error.message : "无法确认结果") + "。可核对原请求。");
