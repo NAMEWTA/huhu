@@ -63,7 +63,8 @@ export function createModuleCredentialHost(
 
 /** A dispatch key controls a live process. It is never a portable login. */
 export function homecliDispatchRoots(vault: Vault, host: ModuleCredentialHost) {
-  const base = host.localRoot ? path.dirname(host.localRoot) : vault.runtimeDir;
+  // The same physical Vault must find pending receipts when the device store changes.
+  const base = vault.runtimeDir;
   // Without a stable directory identity there is no proof that an old run belongs to this copy.
   const instance = host.localVaultInstanceId ?? deviceVaultInstance(vault.root, vault.id) ?? randomUUID();
   const directory = (provider: string) => path.join(base, "homecli", provider + "-dispatch", instance);
