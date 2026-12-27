@@ -1,0 +1,286 @@
+{
+  "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+  "build": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w229-folder",
+      "stats": {
+        "startTime": "2026-12-27T11:41:12.690Z",
+        "duration": 67676.341,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "ac81db278636cfc5972faf7642225ee81931b573b6a3e8cbbca0c5f4a56e32b8",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 24,
+          "name": "A06 行内、右键与 Shift+F10 的目标一致，方向键和 Enter 可操作边缘菜单",
+          "result": "passed",
+          "ms": 12413,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 97,
+          "name": "A06/A10：三种入口显示同一限制，右键保留多选，空白菜单在根创建",
+          "result": "passed",
+          "ms": 12154,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 218,
+          "name": "A05：已挂载的树随外部 mkdir/rmdir 更新",
+          "result": "passed",
+          "ms": 10169,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 236,
+          "name": "A07：非 Markdown 副本送入系统回收站，外部还原保留字节",
+          "result": "passed",
+          "ms": 13211,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "3d61519276d85c7b94862374f10a54624556b9b7",
+          "line": 265,
+          "name": "A07 拖到 Pierre 树空白处回到根目录，重名和移入自身保留原文件",
+          "result": "passed",
+          "ms": 18423,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w229-mount",
+      "stats": {
+        "startTime": "2026-12-27T11:42:22.999Z",
+        "duration": 26146.621,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "3aa861e1a5f84e25d70d38f62e8b0f72c691a3a7e5d911f2f3864ed813518dfc",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/explorer-first-listing.spec.ts",
+          "specBlob": "fc1082ce81c3fd3f865d17b903608372983f4652",
+          "line": 197,
+          "name": "首次挂载与新建完成同批时，真实根目录列举和树都显示新笔记",
+          "result": "passed",
+          "ms": 24823,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w229-a14",
+      "stats": {
+        "startTime": "2026-12-27T11:39:30.820Z",
+        "duration": 89685.19600000001,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "99f9a384e56ae69bd7abc6450e84a04a6c2b3f7d6b72727387e2a44a8941dfc3",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+          "specBlob": "4890dce8f4c5c84278866550baf00df260ad909d",
+          "line": 305,
+          "name": "A14 three builds retain actual ordinary Notes + restore, and route memory/wiki/inspector to their real view owners",
+          "result": "passed",
+          "ms": 796,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+          "specBlob": "4890dce8f4c5c84278866550baf00df260ad909d",
+          "line": 341,
+          "name": "A14 actual plain Notes remains editable while a cold view waits, honors the newer file, and first panels are styled on both hosts",
+          "result": "passed",
+          "ms": 23617,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+          "specBlob": "0c2789c27829a059c1926f9de934b0c6a9e59d55",
+          "line": 92,
+          "name": "A14 ordinary raw-looking fenced text never loads the MDX source editor; damaged documents really edit on both hosts",
+          "result": "passed",
+          "ms": 22753,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+          "specBlob": "0c2789c27829a059c1926f9de934b0c6a9e59d55",
+          "line": 145,
+          "name": "A14 a late raw block accepts CRDT input, undo and real Chromium IME without surrendering focus to a late module",
+          "result": "passed",
+          "ms": 23481,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+          "specBlob": "0c2789c27829a059c1926f9de934b0c6a9e59d55",
+          "line": 287,
+          "name": "A14 a direct cold broken document remains genuinely editable while its actual enhanced-module response is in flight",
+          "result": "passed",
+          "ms": 15592,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w229-tree",
+      "stats": {
+        "startTime": "2026-12-27T11:42:51.956Z",
+        "duration": 65328.87699999999,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "0ce3bb3a9d58f70f6e50fe9513a069d7935aef209adcbbc82555ebd0004326e7",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/vault-files-appearance.spec.ts",
+          "specBlob": "a2380c0096a342597dd056d6ded5f60fadb36e3e",
+          "line": 296,
+          "name": "B06–B10 受邀 Web 八组外观下触控文件树、规则、标签、多选与附件",
+          "result": "passed",
+          "ms": 63336,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w229-shards",
+      "stats": {
+        "startTime": "2026-12-27T11:43:59.631Z",
+        "duration": 27325.797,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "980c78fdb4e3a7529e9ea00bb4d72bb6ca5ffb9bc7041652f6d364ba3c113213",
+      "cases": [
+        {
+          "spec": "tests/e2e/ssh/terminal-ownership.spec.ts",
+          "specBlob": "2437cf2d9b6c303c3574f97bfb67fee90dd4e6b5",
+          "line": 84,
+          "name": "A20 SSH 观察端重连仍不可写，弹出窗归位后恢复原终端控制权",
+          "result": "passed",
+          "ms": 13987,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a21-plugin-center-state.spec.ts",
+          "specBlob": "a1c6d2696e45ec688b186713f6d740b131b4ebe6",
+          "line": 89,
+          "name": "外部插件选择已保存但启动失败可重试，摘要变化后仅重新信任的版本在独立进程启动",
+          "result": "passed",
+          "ms": 11305,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w229-mail",
+      "stats": {
+        "startTime": "2026-12-27T11:44:29.352Z",
+        "duration": 36573.062999999995,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "c358d2dc21673bc27a8d00ad09b65dbcaa8d9379b5fdfeaa371b905ae6104f45",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 861,
+          "name": "桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
+          "result": "passed",
+          "ms": 12075,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1057,
+          "name": "添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，关闭不留账号，保存只新增一个邮箱",
+          "result": "passed",
+          "ms": 15486,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w229-mcp",
+      "stats": {
+        "startTime": "2026-12-27T11:45:08.563Z",
+        "duration": 122340.32699999999,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "d395dbbb97c9cb914e18904160557a012d7cd77121505c41738c8336caf2ea75",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "specBlob": "66d88c487325f02a519b2bbf291b4e5322a4f34a",
+          "line": 214,
+          "name": "U08 统一目录多选来源与状态，开关失败回滚，混合批量与 CLI 和 MCP 结果一致",
+          "result": "passed",
+          "ms": 25493,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "specBlob": "66d88c487325f02a519b2bbf291b4e5322a4f34a",
+          "line": 965,
+          "name": "P3 正式来源页面添加服务、预览发布并访问真实资源和提示",
+          "result": "passed",
+          "ms": 28271,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "specBlob": "66d88c487325f02a519b2bbf291b4e5322a4f34a",
+          "line": 1112,
+          "name": "桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊断，键盘可取消并恢复焦点",
+          "result": "passed",
+          "ms": 32684,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "specBlob": "66d88c487325f02a519b2bbf291b4e5322a4f34a",
+          "line": 1295,
+          "name": "P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱敏配置",
+          "result": "passed",
+          "ms": 33506,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

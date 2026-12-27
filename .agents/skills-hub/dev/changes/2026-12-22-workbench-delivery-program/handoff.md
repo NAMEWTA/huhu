@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-27 19:51 · 首次打开、组字和新一轮 Windows 分片
+
+Windows 整合版 9301c344e 在独立桌面通过[七组 20 项](source/windows-journeys-9301c344e.json)，含笔记冷加载、原始 MDX、文件树、插件状态、SSH、邮箱和 MCP。此前组字与空树的[失败和诊断](source/windows-input-investigation-8125fba52.json)单列。继续查加载中用户主动回到正文、块内全选与删除，不改变 A12、A14、E3 预算。19:34 的[远端与本地头](source/windows-ref-inventory-9301c344e.tsv)及[431 条合并关系](source/delivery-branches-20261226.tsv)只证明到整合线，两端 main 均为 e39ebed98。主检出有外部工作，保留原样。
+
+读回外部提交 1b0c84e2c 的[Windows 分片失败](source/windows-ci-1b0c84e2c.json)。两轮共 127 个不同用例，6 项已单列，余下 121 项只确认可发现。先处理 HomeCLI 冲突后按旧版本放置原进程的实测失败和过期控件定位。未新推送、打标签或启动 Actions。
+
 ## 2026-12-27 19:13 · 已切至独立检出，目录提交时机与分片前提复验
 
 本地整合线 f6ff2aad9 现在检出在 `temp/skills-hub/worktree/wt-owner-ssh-26`。主检出由外部同步进程使用，18:56 的外部提交 1b0c84e2c 已保留并双亲合入 bd59d5d2f。两端 main 仍为 e39ebed98。[426 条分支合并记录](source/delivery-branches-20261226.tsv)，[18:56 的 102 个远端头与 330 个本地头](source/windows-ref-inventory-f6ff2aad9.tsv)。执行前重新读取 Git 和其他进程状态，不在主检出混合暂存。

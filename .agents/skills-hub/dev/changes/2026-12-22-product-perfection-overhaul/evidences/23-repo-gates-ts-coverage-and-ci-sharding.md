@@ -77,3 +77,7 @@
 ## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
 
 [历史失败清单](../../2026-12-22-workbench-delivery-program/source/windows-ci-51ccc1169.json)与[Windows 本机结果](../../2026-12-22-workbench-delivery-program/source/windows-unit-f6ff2aad9.json)。保持四分片、完整发现与执行身份，补齐每片独立 Web 产物。行数按 e39ebed98 比较通过，工作流契约 13/13。剩余失败按实际用例核对。
+
+## 2026-12-27 · 19:51 · 首次打开、组字和新一轮 Windows 分片
+
+[根项目复验、分片和来源](../../2026-12-22-workbench-delivery-program/source/windows-unit-9301c344e.json)及[外部失败清单](../../2026-12-22-workbench-delivery-program/source/windows-ci-1b0c84e2c.json)。未重新触发。

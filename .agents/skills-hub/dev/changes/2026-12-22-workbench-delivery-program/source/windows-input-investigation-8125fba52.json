@@ -1,0 +1,134 @@
+{
+  "platform": "Windows x64",
+  "source": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+  "cases": [
+    {
+      "label": "v225-empty-red",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "sha256": "e5c6c93d2583d27ffcf74f6c1cf6a8e044f599378d6510c1814c90804977f866",
+      "observation": "未修复的空树在首个目录命名时允许外部 dragover，1 失败、17 未选。"
+    },
+    {
+      "label": "v225-empty-red-b",
+      "commit": "f6ff2aad9b115eb27311321aef7a1489e8793d2f",
+      "sha256": "476aa4ea2771fcd9ec7fa2e35aea5cd9fc28e88b8bffc1cf795cd5bb83018a94",
+      "observation": "未修复的临时行名与标签隐藏的文件冲突，1 失败、18 未选。"
+    },
+    {
+      "label": "w226-ime",
+      "commit": "ebe4536d6b5dbf12c8bde957b62adc2880bedb37",
+      "sha256": "af5947a7ff280ce028009558df675e3c15c386f36964f0b21e0d66043f52b636",
+      "observation": "临时逐层取证，停在启动读取资料库，未进入组字。",
+      "stats": {
+        "startTime": "2026-12-27T11:15:31.734Z",
+        "duration": 95622.42899999999,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      }
+    },
+    {
+      "label": "w226b-ime",
+      "commit": "ebe4536d6b5dbf12c8bde957b62adc2880bedb37",
+      "sha256": "70fef0ef2934695324c3840efa0815850748d8a3f2cd41b15207a5e88445334e",
+      "observation": "逐次观察输入的副本通过，重做后浏览器选区在文本开头，PM 仍在靠近行尾。附加跨进程读取影响时序，不作通过证据。",
+      "stats": {
+        "startTime": "2026-12-27T11:17:24.520Z",
+        "duration": 102521.509,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "label": "w229-ime",
+      "commit": "8125fba52762e3361b84e60a97eada61c45c9fa6",
+      "sha256": "b8aed509a76a39cdb7e700be073e4c9abf50894329e5f76da1114427b825cf05",
+      "observation": "以闭包记录组合时实际选区。磁盘已出现目标文字，但选区不一致。",
+      "stats": {
+        "startTime": "2026-12-27T11:25:34.352Z",
+        "duration": 46831.509,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "events": [
+        {
+          "event": "keydownz",
+          "time": 6739,
+          "active": "raw",
+          "browser": 23,
+          "editor": 23,
+          "composing": false
+        },
+        {
+          "event": "keydownz",
+          "time": 6758,
+          "active": "raw",
+          "browser": 5,
+          "editor": 21,
+          "composing": false
+        },
+        {
+          "event": "compositionstart",
+          "time": 6773,
+          "active": "raw",
+          "browser": 5,
+          "editor": 21,
+          "composing": false
+        },
+        {
+          "event": "compositionend",
+          "time": 7670,
+          "active": "raw",
+          "browser": 7,
+          "editor": 7,
+          "composing": true
+        }
+      ]
+    },
+    {
+      "label": "d225-prev",
+      "commit": "c186c3aa1259fd85cdf6fa891ad441947d9ffa03",
+      "sha256": "dec8b48d86d90b58a274452ae0fcd8838aba8140ac29c807c80bf2747afe2910",
+      "observation": "发现清单误带 tests/e2e 前缀，未发现用例。",
+      "stats": {
+        "startTime": "2026-12-27T11:20:08.291Z",
+        "duration": 56.719999999999914,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "label": "d227-prev",
+      "commit": "7c8a74cb1486cf7e18f681b1a4a849ec9dec83a5",
+      "sha256": "4084748e1c2a0e8cfeaa6ecf89587d2101c3320d49b9b75187b6bdae9a82eb07",
+      "observation": "改为相对测试根路径，实际发现 89 项，逐项与旧 CI 剩余文件名及标题比对相同。仅列举。",
+      "stats": {
+        "startTime": "2026-12-27T11:22:26.132Z",
+        "duration": 22517.207000000002,
+        "expected": 0,
+        "skipped": 89,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "label": "c229-trial",
+      "commit": "8125fba52762e3361b84e60a97eada61c45c9fa6",
+      "sha256": "13dc6f04b2ecbf96023cf44dbaf3ac62ba47dbdaf7ee4225d9052de39e08bba4",
+      "observation": "工作区覆盖测试中，真实增强编辑模块在一秒轮询期内仍 loading。1 通过，1 失败。"
+    },
+    {
+      "label": "c229b-trial",
+      "commit": "8125fba52762e3361b84e60a97eada61c45c9fa6",
+      "sha256": "08ec2e8da4af9f71cb895fc05a0eb7f47ad1a8dd1c742c14709ed69e177a02f2",
+      "observation": "同一请求在途时订阅该 Promise，解除模拟延迟，实际模块 ready，2 通过。未替代正式测试。"
+    }
+  ]
+}

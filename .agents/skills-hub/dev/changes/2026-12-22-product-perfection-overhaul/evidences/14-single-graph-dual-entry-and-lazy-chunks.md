@@ -141,3 +141,7 @@ f2c51803f 经 66d7925e9 合入。生成器按三段源码摘要排除未挂载�
 ## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
 
 [本机两端构建与宿主签名](../../2026-12-22-workbench-delivery-program/source/windows-unit-f6ff2aad9.json)已重新核验。[知识视图和原始 MDX](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6ff2aad9.json)实跑 3/5，详情关闭按钮未聚焦、真实组字未落盘。
+
+## 2026-12-27 · 19:51 · 首次打开、组字和新一轮 Windows 分片
+
+[原始选区诊断](../../2026-12-22-workbench-delivery-program/source/windows-input-investigation-8125fba52.json)与[真实首用 5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9301c344e.json)。冷开详情在挂载后聚焦，历史恢复后同步嵌套源码区选区。未关闭预算及额外边界。

@@ -1,0 +1,115 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v229-cold",
+      "sha256": "0397744c718ac1217d95971d48a36e1392303abd8abd7400edb57fb260f724f1",
+      "file": "packages/editor/test/direct-raw-mdx-inflight.test.tsx",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "blob": "2d94804d552ae95f6c22f482b3e35e9ee51749c1",
+      "counts": {
+        "passed": 1
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "c229-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c229-format",
+      "sha256": "7c5e9cf0edd4b970c33f850635c0c305156dc5442fe37464ce7967255883fd45",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check tests/e2e/workflows/notes-raw-mdx-first-use.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c229-mdx",
+      "sha256": "6a307cd12ea4c1f8a7090534295f02915c8366132abdf6a11ca738e04d5982d1",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c229-editor",
+      "sha256": "02fb105caf1b3793fb3c36b7466ce17c6669f8bced3b9ef6f155ed639db9d3d3",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/editor run typecheck",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c229-root-ts",
+      "sha256": "17ddd9f8c973cfbb961a47cec5f1a974d9b68dbe57c4d9cd5f43a1255399bac2",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --pretty false",
+      "status": "failed",
+      "summary": "直接启动根项目时缺少上游声明，cordis 56 条、cosmokit 6 条。补跑仓库既有 build:types 后同命令通过。"
+    },
+    {
+      "label": "c230-types",
+      "sha256": "14842b8125fae8bc70e379bc49f0f61772d656c979988a64f248741e3d6983c2",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "pnpm --config.verify-deps-before-run=false --workspace-concurrency=1 --filter \"./vendor/*\" run build:types",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c230-root-ts",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --pretty false",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c230-vendor",
+      "sha256": "0ed412c2c5b38a779a5ff54a6b859ba09259002431cee13985545a76398e3a60",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node scripts/ok-patches.mjs --check-vendor-directories",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c230-replay",
+      "sha256": "f779f37d8216be6054985ab6e39a8d33f6f40b492412d49104aa4c59bc2050e3",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node scripts/ok-patches.mjs --replay",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c230-catalog",
+      "sha256": "d4b3c94394be69a163ca3832ce9ab4db83fd03253b73df23231520080f3cef6e",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node scripts/ok-patches.mjs --check-catalog",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c230-contract",
+      "sha256": "182a34d966b6281653a3a216d2ad99271d8cb3de7dcddfd648ca167c87dafda6",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "node --test --test-concurrency=1 scripts/e2e-shards.test.mjs scripts/check-ordinary-e2e-workflow.test.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "c230-smoke",
+      "sha256": "36e19b3475ca87fd984f690679f69efed576c52453fa3ee172f3736d3562efae",
+      "commit": "9301c344eb3771b06f22ea1e6391208ad41e69ca",
+      "command": "pnpm check:source-size",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

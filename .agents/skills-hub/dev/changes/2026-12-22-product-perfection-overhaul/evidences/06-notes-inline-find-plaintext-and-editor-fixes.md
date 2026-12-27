@@ -87,3 +87,7 @@ b8f099d28 经 5c00656c8 合入。连接、路径和会话代次隔离回调，�
 ## 2026-12-27 · 19:13 · 已切至独立检出，目录提交时机与分片前提复验
 
 [目录提前写入](../../2026-12-22-workbench-delivery-program/source/windows-journeys-folder-boundary-c8e9198d3.json)对照[确认后目录与首次列举](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f6ff2aad9.json)，Windows 桌面 6/6。独立复核新增空树与标签过滤边界，尚待验证。
+
+## 2026-12-27 · 19:51 · 首次打开、组字和新一轮 Windows 分片
+
+[空树及同名反例](../../2026-12-22-workbench-delivery-program/source/windows-input-investigation-8125fba52.json)和[首次列举与原目录操作](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9301c344e.json)。首次取消时空树卸载，改验实际 DOM 缺席。
