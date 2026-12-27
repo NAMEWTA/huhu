@@ -4,7 +4,7 @@ import { EngineProvider, browserSessionLifetime, useEngine } from "@huhu/workben
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FileViewer, UnindexedFileViewer } from "../src/ui/viewers/FileViewer.js";
 import { rememberImage } from "../src/ui/viewers/image-handoff.js";
@@ -200,6 +200,96 @@ it("B10 超限图片从未索引路径重试，受保护的新结果不读字节
   await waitFor(() => expect(container.querySelector('[data-viewer="protected"]')).not.toBeNull());
   expect(container.querySelector('[data-testid="file-open-external"]')).toBeNull();
   expect(reads()).toEqual([]);
+});
+
+it.each(["停放再唤醒", "权限变化"])("B10 超限重读发现受保护文件，%s不复活旧外部操作", async (boundary) => {
+  const path = "pics/huge.png";
+  const entry = { name: "huge.png", path, kind: "file", size: 11 * MIB, mtimeMs: 6 };
+  const external = '[data-testid="file-open-external"]';
+  const openVaultFile = vi.fn();
+  vi.stubGlobal("huhuHost", { openVaultFile });
+  let engine!: ReturnType<typeof useEngine>;
+  let own!: (active: boolean) => void;
+  function View() {
+    const [active, setActive] = useState(true);
+    own = setActive;
+    engine = useEngine();
+    return <UnindexedFileViewer path={path} ownsCommands={active} openIntent={null} />;
+  }
+  handlers["vault.list"] = () => ok({ entries: [entry] });
+  await show(<View />);
+  await waitFor(() => expect(container.querySelector(external)).not.toBeNull());
+  handlers["vault.list"] = () => ok({ entries: [{ ...entry, size: 15, protected: "internal" }] });
+  await retryOversized();
+  await waitFor(() => expect(container.querySelector('[data-viewer="protected"]')).not.toBeNull());
+  const flashes: Element[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (node instanceof Element && (node.matches(external) || node.querySelector(external))) flashes.push(node);
+  });
+  observer.observe(container, { subtree: true, childList: true });
+  try {
+    if (boundary === "停放再唤醒") {
+      await act(() => own(false));
+      expect(container.querySelector(external)).toBeNull();
+      await act(() => own(true));
+    } else {
+      await act(() =>
+        engine.observeSession({
+          id: "scope-change",
+          type: "knowledge.policyChanged",
+          vaultId: vault,
+          payload: {},
+          at: new Date(0).toISOString(),
+        }),
+      );
+    }
+    expect(container.querySelector(external)).toBeNull();
+    expect(flashes).toEqual([]);
+    expect(reads()).toEqual([]);
+    expect(calls.filter((call) => call.capability === "vault.list")).toHaveLength(2);
+    expect(openVaultFile).not.toHaveBeenCalled();
+  } finally {
+    observer.disconnect();
+  }
+  handlers["vault.list"] = () => ok({ entries: [entry] });
+  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "重新读取");
+  expect(retry).toBeDefined();
+  await act(() => retry!.click());
+  await waitFor(() => expect(container.querySelector(external)).not.toBeNull());
+  expect(calls.filter((call) => call.capability === "vault.list")).toHaveLength(3);
+  expect(reads()).toEqual([]);
+});
+
+it("B10 超限缩小后显式重读直接打开详情，不被已消费的树意图挡住", async () => {
+  const path = "pics/a.png";
+  const consume = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+  const intent = { vaultId: vault, path, serial: 1, origin: null, consume };
+  let resize!: (size: number) => void;
+  function View() {
+    const [size, setSize] = useState(35);
+    resize = setSize;
+    return <FileViewer path={path} size={size} mtimeMs={7} ownsCommands openIntent={intent} />;
+  }
+  const image = () => container.querySelector<HTMLImageElement>('[data-testid="file-image"]');
+  handlers["vault.readBinary"] = () => ok({ base64: "OLDD" });
+  handlers["vault.list"] = () => ok({ entries: [{ name: "a.png", path, kind: "file", size: 35, mtimeMs: 7 }] });
+  await show(<View />);
+  await waitFor(() => expectPng(image()?.src, "OLDD"));
+  expect(consume).toHaveBeenCalledOnce();
+  const url = image()!.src;
+  await act(() => resize(12 * MIB));
+  expectRetired(url);
+  const pending = Promise.withResolvers<Response>();
+  handlers["vault.readBinary"] = () => pending.promise;
+  await retryOversized();
+  await waitFor(() => expect(reads()).toEqual([path, path]));
+  expect(image()).toBeNull();
+  await act(() => pending.resolve(ok({ base64: "NEWW" })));
+  await waitFor(() => expectPng(image()?.src, "NEWW"));
+  expect(container.querySelectorAll('dialog[open][data-testid="notes-image-viewer"]')).toHaveLength(1);
+  expect(reads()).toEqual([path, path]);
 });
 
 it("B10 超限图片重读期间切库，旧元信息不能触发新库同名图片读取", async () => {
