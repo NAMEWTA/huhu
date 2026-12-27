@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { MOTION_TOKENS, MotionProvider } from "@huhu/ui";
-import { EngineProvider, onOpenTaskRequest, useQueryClient } from "@huhu/workbench";
-import { createRequire } from "node:module";
+import { EngineProvider, onOpenTaskRequest, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { setTimeout as delay } from "node:timers/promises";
-import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { KnowledgeMemoryPanel } from "../src/ui/KnowledgeMemory.js";
 import { KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
 import { NoteInspector, type InspectorTab } from "../src/ui/NoteInspector.js";
+import { isPolicyScopedNoteRead } from "../src/ui/NotesModuleExplorer.js";
 import { HtmlView } from "../src/ui/viewers/HtmlPreview.js";
 
 // The comments host, the source list and the text editor are other surfaces with their own tests.
@@ -26,18 +28,12 @@ vi.mock("../src/ui/documents/useDocumentSession.js", () => ({
   useDocumentSession: () => ({ session, snap: { baseVersion: "v1", hasUnsaved: false, loaded: true } }),
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
-  "react-dom/client",
-) as {
-  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
-};
-
 const ok = (data: unknown) => Response.json({ ok: true, data });
 type Call = { capability: string; input: Record<string, unknown> };
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
 let calls: Call[];
-let handlers: Record<string, (input: Record<string, unknown>) => Response | Promise<Response>>;
+let handlers: Record<string, (input: Record<string, unknown>, init: RequestInit) => Response | Promise<Response>>;
 let preference: "full" | "reduced" = "full";
 /** Animations stay running until a test releases them, so the "both layers present" state can be observed. */
 const running: (() => void)[] = [];
@@ -92,7 +88,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
-    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input, init));
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -115,6 +111,7 @@ async function waitFor(assert: () => void) {
 const wrap = (node: ReactNode) => (
   <MotionProvider preference={preference}>
     <EngineProvider
+      commitBoundary={flushSync}
       endpoint={{
         baseUrl: "http://crossfade.test",
         vaultId: "crossfade-" + ++serial,
@@ -275,6 +272,14 @@ const sessions = {
   ],
 };
 const searches = () => calls.filter((call) => call.capability === "knowledge.search").map((call) => call.input);
+const revokePolicy = () =>
+  act(async () =>
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }),
+      }),
+    ),
+  );
 const submit = () =>
   click(
     [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.trim() === "检索")!,
@@ -353,13 +358,7 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
   await release();
   expect(layers(results())).toEqual(["active"]);
 
-  await act(async () =>
-    socket.onmessage?.(
-      new MessageEvent("message", {
-        data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }),
-      }),
-    ),
-  );
+  await revokePolicy();
   expect(active().dataset.pane).toBe("idle");
   expect(outgoing()).toBeNull();
   expect(results().textContent).not.toContain("记忆结果");
@@ -401,20 +400,101 @@ test("知识检索：作用域在居中对话框里编辑，「应用」之前�
 
 test("W04 撤权发生在联合请求等待期间时丢弃晚到结果", async () => {
   const waiting = Promise.withResolvers<Response>();
-  handlers["knowledge.search"] = () => waiting.promise;
+  let signal: RequestInit["signal"];
+  handlers["knowledge.search"] = (_, init) => {
+    signal = init.signal;
+    return waiting.promise;
+  };
   await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="项目.md" open={vi.fn()} />)));
   await waitFor(() => expect(searches()).toHaveLength(1));
-  await act(async () =>
-    socket.onmessage?.(
-      new MessageEvent("message", {
-        data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }),
-      }),
-    ),
-  );
+  expect(signal?.aborted).toBe(false);
+  await revokePolicy();
+  expect(signal?.aborted).toBe(true);
+  expect(container.querySelector(".notes-kn-results [data-pane=idle]")).not.toBeNull();
   await act(async () => waiting.resolve(ok(result("不可继续显示的结论"))));
   expect(container.textContent).not.toContain("不可继续显示的结论");
   expect(searches()).toEqual([{ query: "项目.md", view: "auto", freshness: "required" }]);
   expect(container.querySelector(".notes-kn-results [data-pane=idle]")).not.toBeNull();
+
+  handlers["knowledge.search"] = () => ok(result("重新检索的结论"));
+  await submit();
+  await waitFor(() => expect(container.textContent).toContain("重新检索的结论"));
+  expect(searches()).toEqual(Array(2).fill({ query: "项目.md", view: "auto", freshness: "required" }));
+  expect(container.textContent).not.toContain("不可继续显示的结论");
+});
+
+function SearchPanel() {
+  // NotesModule also resets its own projections inside the host's synchronous policy boundary.
+  const { vaultId } = useEngine();
+  const qc = useQueryClient();
+  useEngineEvents(({ type }) => {
+    if (type === "knowledge.policyChanged")
+      void qc.resetQueries({
+        predicate: ({ queryKey: [id, name] }) => id === vaultId && isPolicyScopedNoteRead(name),
+      });
+  });
+  return (
+    <KnowledgeMemoryPanel
+      writable
+      canReview={false}
+      pendingCount={0}
+      sourceAction={vi.fn()}
+      selection={undefined}
+      select={vi.fn()}
+      remember={vi.fn()}
+      open={vi.fn()}
+    />
+  );
+}
+
+const reconnect = () =>
+  act(() => {
+    window.dispatchEvent(new Event("online"));
+  });
+
+test.each([
+  ["联合", "显示"],
+  ["会话", "显示"],
+  ["联合", "隐藏"],
+  ["会话", "隐藏"],
+])("A19 %s检索隐藏时不重读，恢复只补读一次，%s时撤权后不重放", async (mode, state) => {
+  const history = mode === "会话";
+  const capability = history ? "knowledge.sessions.search" : "knowledge.search";
+  const reads = () => calls.filter((call) => call.capability === capability && call.input.query === "项目.md");
+  const title = history ? "dev · s1" : "检索结论";
+  handlers["knowledge.search"] = ({ query }) =>
+    ok(query === "项目.md" ? result(title) : { ...result("列表"), hits: [] });
+  handlers["knowledge.sessions.search"] = () => ok(sessions);
+  await act(async () => root.render(wrap(<SearchPanel />)));
+  await click(tab("检索"));
+  await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "项目.md");
+  if (history) await click(tab("会话"));
+  await click(container.querySelector('form[aria-label="知识检索"] button[type="submit"]')!);
+  await waitFor(() => expect(container.textContent).toContain(title));
+  expect(reads()).toHaveLength(1);
+
+  await click(tab("记忆"));
+  await reconnect();
+  await release();
+  expect(reads()).toHaveLength(1);
+  const waiting = Promise.withResolvers<Response>();
+  const parked = state === "隐藏";
+  if (parked)
+    handlers[capability] = ({ query }) => (query === "项目.md" ? waiting.promise : ok({ ...result("列表"), hits: [] }));
+  await click(tab("检索"));
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  if (parked) await click(tab("记忆"));
+  else await waitFor(() => expect(container.textContent).toContain(title));
+
+  await revokePolicy();
+  expect(container.querySelector(".notes-kn-results [data-pane=idle]")).not.toBeNull();
+  expect(container.textContent).not.toContain(title);
+  if (parked) await act(async () => waiting.resolve(ok(history ? sessions : result(title))));
+  else await click(tab("记忆"));
+  await click(tab("检索"));
+  await reconnect();
+  expect(reads()).toHaveLength(2);
+  expect(container.textContent).not.toContain(title);
 });
 
 test("HTML 查看器模式 03：预览与源码互相淡入淡出，模式按钮的焦点交给新视图里的同一按钮", async () => {

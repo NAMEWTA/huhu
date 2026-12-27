@@ -705,6 +705,7 @@ export function KnowledgeMemoryPanel({
                       <KnowledgeSearch
                         key={searchRequest?.sequence ?? "search"}
                         initialQuery={searchRequest?.query}
+                        visible={visible && page === "search"}
                         open={open}
                       />
                     </div>
