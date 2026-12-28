@@ -1,5 +1,42 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-28 · 新版直达、首屏字节与实际加载
+
+`14bc0a652`，Windows x64 独立桌面。`pnpm build`、`pnpm --filter @huhu/web run build`、`pnpm check:ok-css`、行数检查、笔记包与根测试类型通过。`pnpm e2e` 按文件串行，1 个 worker，0 重试、0 跳过。w439-route 是 home-route-style-first-use，w439-cm 是 editor-deferred-owner-styles、notes-raw-mdx-first-use 和 notes-source-mode-first-use。w439-direct 是 direct-note-entry 与 notes-index-observers。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w439-route | 1 | 0 | 0 | `c5588f39f1964c4bc3de862702ab4db503e9e0b9a739003804335d11fa95dd8b` |
+| w439-cm | 8 | 0 | 0 | `b337f269ce1390c51815a7d4905f1606b80d2d794bd7d72fd25d554ecf7aff3b` |
+| w439-direct | 2 | 0 | 0 | `806b45a0b3bcc16a16d6cfd452361d4ac59dc11deeb00e499a76145066c580bd` |
+
+E13 的 `node run.mjs --root <检出> --suite assets --host <宿主> --case all --mode formal --runs 1 --tier L1 --power unknown --load busy --hz unknown`。5 次成功，0 失败或超时，另外 3 条不适用。单样本只记本次实取。JS 为按文件 gzip 9，CSS 和字体用原字节，时间毫秒。末列为入口内两宿主共享的子集，不与合计相加。
+
+| 宿主与路径 | 可操作 | 首次生效 | JS | CSS | 字体 | JS 解析或编译 | HTML 解析 | 尾段 JS | 其中跨宿主共享 JS / CSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| desktop blank | 2766.91 | 2820.42 | 302269 | 63725 | 542320 | 7.94 | 2.7 | 0 | 297131 / 61262 |
+| desktop home | 1886.06 | 2039.77 | 425312 | 145555 | 549820 | 6.8 | 2.63 | 0 | 414411 / 143092 |
+| web login | 461.97 | 967.48 | 302713 | 63593 | 428668 | 34.95 | 2.78 | 14967 | 296383 / 61262 |
+| web home | 1066.99 | 1186.16 | 405048 | 143901 | 492080 | 69.18 | 5.47 | 0 | 398718 / 141570 |
+| web notes | 2961.66 | 3122.32 | 1296532 | 403001 | 612220 | 202.23 | 4.82 | 0 | 1290202 / 400670 |
+
+所有采集到的 JS 和 CSS 响应正文均与构建字节相同。Web 的 Resource Timing 匹配完整。桌面自定义协议的两轮分别缺 53、96 条 Resource Timing，实取以 CDP 响应和构建核对为准。w439-route 按入口和页面转场独立核对如下，各行表示累计实取，禁止相加。从未启用的六个插件提取的独占资源均为 0。其余包括壳、通用依赖及无法单独归给某插件的资源。七行均无内联脚本与 CSP 违规。
+
+| 宿主及路径 | 笔记独占 JS / CSS | 任务独占 JS / CSS | 其余 JS / CSS | 合计 JS / CSS |
+| --- | ---: | ---: | ---: | ---: |
+| desktop no-vault | 0 / 0 | 0 / 0 | 302269 / 63725 | 302269 / 63725 |
+| desktop vault-to-home | 1251 / 695 | 10066 / 827 | 413995 / 144033 | 425312 / 145555 |
+| desktop restored-home | 1251 / 695 | 10066 / 827 | 413995 / 144033 | 425312 / 145555 |
+| web login | 0 / 0 | 0 / 0 | 302713 / 63593 | 302713 / 63593 |
+| web login-to-home | 1251 / 695 | 10066 / 827 | 408698 / 143901 | 420015 / 145423 |
+| web direct-notes | 6456 / 0 | 3993 / 0 | 1286083 / 403001 | 1296532 / 403001 |
+| web notes-to-home | 7707 / 695 | 10066 / 827 | 1331980 / 419977 | 1349753 / 421499 |
+
+桌面及 Web 首页 CSS、Web 直达正文的 JS 和 CSS 仍超预算。卡片到达时间与入口时点分列。独立 Linux 服务端需在最终发行阶段复核。
+
+- e13-439-desktop-assets-all-l1 的 SHA-256 为 `96f6170078d2bfecf94f68f0a181239a550006c90af6134a41703c75d2a26fe3`。
+- e13-439-web-assets-all-l1 的 SHA-256 为 `285df28c648a1c21427e11d1d009250bbdeef1171e67ccfd444df839d128f60c`。
+
 ## 2026-12-28 · 双宿主逐次请求播放器资源
 
 Windows x64 独立桌面，干净检出 `1b6138f57646dadba8ad434730a49faa45940773`。`pnpm build`、`pnpm --filter @huhu/web run build`、`pnpm check:source-size` 通过。`pnpm e2e tests/e2e/workflows/editor-demand-assets.spec.ts --workers=1`，没有重试或跳过。

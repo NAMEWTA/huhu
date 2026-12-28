@@ -1,5 +1,26 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-28 · Windows 检索命中的文件核对
+
+`6f35f4383` 把已有的 Windows 精确路径核对用于检索命中。只在一次核对内共享末项状态，保留真实路径、文件身份及授权的逐轮重查。目录别名、UNC、设备路径与拼写不一致继续逐段解析。首个文件观察失败时拒绝，不能用第二次成功覆盖异常。该改动只影响命中投影，没有把全体可见语料的三轮复核缩减为只查匹配文件。
+
+Windows x64 独立桌面，主检出增量。`node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`，逐文件，无跳过和超时。首次 `f03118ac2` 加 u440-restrict-red 5 过 2 败，精确路径未走原生分支，另有模拟实现残留。隔离模拟后，`4d18fef49` 加 u441-projection-red 7 过 3 败，首次 EIO、EACCES 与多链接均可被下一次检查掩盖。
+
+| 复验批次 | 文件 | 通过 |
+| --- | --- | ---: |
+| u442-proj | `packages/kernel/test/search-projected-hit-native.test.ts` | 12 |
+| u442-search-restricted | `packages/kernel/test/search-restricted.test.ts` | 23 |
+| u442-search-restricted-stages | `packages/kernel/test/search-restricted-stages.test.ts` | 3 |
+| u442-search-observation-lifetime | `packages/kernel/test/search-observation-lifetime.test.ts` | 3 |
+| u442-search-dynamic-recheck | `packages/kernel/test/search-dynamic-recheck.test.ts` | 1 |
+| u442-knowledge-matched-path-projection | `packages/kernel/test/knowledge-matched-path-projection.test.ts` | 4 |
+| u442-search-confirmed-relative | `packages/kernel/test/search-confirmed-relative.test.ts` | 3 |
+| u442-search-path-policy-parity | `packages/kernel/test/search-path-policy-parity.test.ts` | 1 |
+| u442-search-parent-denial | `packages/kernel/test/search-parent-denial.test.ts` | 5 |
+| u442-vault-search | `packages/vault/test/search-restricted.test.ts` | 14 |
+
+以上 10 文件同基点加修正共 69 过、0 败。再补核对 UNC 与设备路径的 u443-projection 12/12，复跑不累加。u442-kernel 的包类型检查和 u442-tests 的根测试类型检查通过。测量非空语料仍须按完整 dispatcher 计时，不能用命中投影的耗时代替。
+
 ## 2026-12-28 · 单读与拒绝边界复验
 
 Windows x64，独立桌面，`720f96686` 与 `3cd5ddc0f` 使用同一套 11 个模块。`node run.mjs --root <检出> --phase reads,restricted --label e2-427-reads --power unknown --idle shared`。每阶段固定 10000 笔记、2000 任务和 50000 字节长文。两次均按实际命中对照，含拒绝、撤权和关闭工具。各 75 项普通检查及 200 项受限检查通过，无失败、超时和跳过。单位 ms。

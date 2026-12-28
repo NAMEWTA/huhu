@@ -1,5 +1,18 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 从命令行核对正常与违规输入
+
+`d912d701b`。Windows x64，独立桌面，`4d18fef49` 加测试增量，逐文件 `node --test --test-concurrency=1 scripts/<文件>`。按进程退出码、输出及目标错误核对，0 失败、0 超时，Node 报告 0 跳过。
+
+| 批次 | 文件 | 通过 | 覆盖 |
+| --- | --- | ---: | --- |
+| u444-classes | check-css-layers.test.mjs | 19 | 非法前缀、未定义的 JSX、组合类和 classList、错误豁免、跨包私有类、重复集中到 shared.css |
+| u444-size | check-source-size.test.mjs | 7 | 650/651、950/951 边界、未提交变化、证据不符与日志误入 |
+| u444-pack | renderer-projection.test.mjs | 24 | 真实 ASAR、同长度资源篡改、发行目录内嵌技能与辅助文件被改 |
+| u444-okcss | check-ok-class-collisions.test.mjs | 24 | 编辑器与宿主类名冲突及允许范围 |
+
+u444-plugin 的 `node node_modules/vitest/vitest.mjs run apps/engine/test/plugin-manifests.test.mjs --maxWorkers=1` 通过 75/75。行数反例用临时 Git 库只读引用真实 A11 基点 `66549c7b0`，需要检出完整历史。发行夹具的 Linux 服务端压缩包分支有平台条件，在 Windows 未执行。表中计数不能证明该分支、完整候选正向构建或全仓类型已通过。
+
 ## 2026-12-28 · 编辑器可选作用域与检查范围
 
 `956a54915` 加反馈修改，Windows x64 独立桌面。u436-type-host 直接对 `packages/editor/tsconfig.host.json` 跑 `tsc --noEmit`，退出 2。678 条错误中 677 条来自 vendor，另 1 条是 `OkRoot.tsx` 向可选属性显式传 undefined。保留该诊断记录。项目约定的 `node packages/editor/build/check-host-types.mjs`、vendor 类型与根测试类型检查均通过。
