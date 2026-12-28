@@ -1,5 +1,39 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-28 · 扩展命令消失后的键盘定位
+
+`297d488e1`。选中最后一条扩展命令后停用该扩展，界面已将选中行限制到还在显示的最后一项。向上键曾从失效的原下标计算，再次停在“邮件”。现从可见下标上移到“工作台”，活动项、读屏指向和 Enter 提示一致。
+
+Windows x64 独立桌面，`720f96686` 加本次差异。`node node_modules/vitest/vitest.mjs run packages/workbench/test/command-palette-search.test.tsx --maxWorkers=1`。u417-pal-red 先筛选“扩展命令等待”，1 败、25 未选。u420-palette 全文件 26 过、0 败、0 跳过。客户端相关的 25 个文件定向格式与静态检查退出码均为 0。
+
+## 2026-12-28 · 同构建六轮命令与导航
+
+Windows x64，`b8359cfe240e3b187da552f3faedbae6ab313356`，桌面独立、Web 无头。e13-w27，`interactions`、`round`、L1，各 6 轮，设备刷新率与供电未知，系统繁忙。每个成功轮 16 个动作，23 次可信输入，均无丢样、页面异常和非回环请求。单位 ms。
+
+| 动作 | 桌面成功 5 轮的最大值 | Web 6 轮 p95 |
+| --- | ---: | ---: |
+| rail-expand | 20.3 | 16.1 |
+| rail-collapse | 14.1 | 14.8 |
+| switch-tasks | 16.7 | 22.7 |
+| switch-settings | 18.0 | 17.0 |
+| switch-home | 22.6 | 33.1 |
+| palette-open | 33.5 | 30.8 |
+| palette-search | 13.4 | 13.8 |
+| palette-close | 13.9 | 16.0 |
+| island-open | 28.3 | 77.6 |
+| island-close | 15.4 | 15.2 |
+| switch-notes | 13.5 | 16.4 |
+| open-editor | 236.1 | 764.8 |
+| menu-open | 27.9 | 24.5 |
+| menu-dispatch-open-dialog | 46.5 | 32.0 |
+| dialog-close | 12.6 | 10.1 |
+| return-home | 18.0 | 20.3 |
+
+桌面 5 过、0 败、1 超时。第 6 轮停在 `interaction-setup`，连清理共 159588.5 ms，尚未进入动作序列，16 项缺前置。其余 80 项成功。5 个 INP 分别 80、96、80、96、80，最慢输入都在打开编辑器。未形成完整桌面 p95。Web 6 过、0 败、0 超时，共 96 个动作，INP 为 40、40、40、40、40、48，p95 为 48，超过 35。最长交互有 4 轮落在打开命令面板、2 轮落在切回首页。多项首次反馈超过 16。编辑器须正文匹配且可编辑才计时结束，不能把骨架出现算作命中。仪器观察口径与单次按键到 DOM 的 E2 分列。
+
+- e13-413-desktop-interactions-round-l1 `2b05fbb22142011828cbeef1863c3588c24f3aee74007eadca0a4e2791b9a1fd`
+- e13-413-web-interactions-round-l1 `b973de6213596fb6830f2bdc16da0dae36006486389d5fc21b525c71034ac978`
+
 ## 2026-12-28 · 两端首次反馈
 
 Windows 独立桌面 `aadc16aa4`，E3 interactions、round，L1，每端 1 轮。桌面及独立 Web 各 16/16 成功，可信输入各 23 次，无丢样。计时从该项输入到驱动确认的反馈，单位 ms。

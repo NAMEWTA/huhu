@@ -17,7 +17,7 @@
 - [x] `packages/vault/test/search-restricted.test.ts` 及新增 0/1/10/50/100% 五档可见度等价性与撤权清屏测试 100% 通过（隐藏文档对可见文档 BM25 分数影响为 0）。
 - [x] `SemanticRepository` 读模型保留未来 schema 只读保护、`ID_CONFLICT` 与条件写入，外部改写经 watcher 增量失效准确；`PlanDatabase` 现有测试（含 `package.test.ts:92`、`sync.test.ts:270`、`registry-plan-store.test.ts:508`）全绿，`INDEXED BY plans_wall_clock` 与 `pendingOccurrences` 行为不变。
 - [x] 新增 5 类存储 × 7 种故障（可写、只读库、介质只读回退、Windows 句柄占用、磁盘不足、中途崩溃、重启回读）测试矩阵全绿，证明 `OperationReceipts` 不与可删派生缓存混淆。
-- [ ] 核对 K12 安全边界单测：外部包改动内容强制重信、在途失权调用拒绝、写前真实路径不被旧 stat 缓存绕过；并在 L3（10,000 笔记）重跑 E2 与 [01](01-perf-baselines-e1-e3.md) 同条件双侧对照，记录 p95 延迟、成功/失败数与 RSS。
+- [x] 核对 K12 安全边界单测：外部包改动内容强制重信、在途失权调用拒绝、写前真实路径不被旧 stat 缓存绕过；并在 L3（10,000 笔记）重跑 E2 与 [01](01-perf-baselines-e1-e3.md) 同条件双侧对照，记录 p95 延迟、成功/失败数与 RSS。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run packages/vault/test/<文件>` 与 `packages/kernel/test/<文件>`。

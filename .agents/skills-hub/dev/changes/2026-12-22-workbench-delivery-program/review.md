@@ -1,5 +1,11 @@
 # 工作台独立审查
 
+## 2026-12-28 · 客户端启动与隧道保留
+
+独立审查对照了 `f149a72a5` 对应差异。资料库字段、向上查找、机器标识算法及端点根路径与 ID 校验不变。桌面单包和 Linux 拆包入口需各自确认手册可读。版本打印只覆盖模块装载，不能证明真实命令成功。[A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 分列两类复验。
+
+[A20](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) 独立复审确认设置页与文件抽屉各有同名行，静态对照会话标签。`5e9ab9a83` 另查隐藏时规则行精确数量，避免卸载也能命中“隐藏”。
+
 ## 2026-12-28 · 折叠行的间接使用者
 
 独立审查发现通过 SwipeActionRow 退出的行也依赖 CollapsibleRow。只按直接引用拆分会令任务、档案、保险箱、SSH 和设置的首次删除仍占布局位置。授权面板通过 MCP 实际挂载。新独立首开反例在设置页复现，`5b159ba37` 补齐对应加载并通过复审。详见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。

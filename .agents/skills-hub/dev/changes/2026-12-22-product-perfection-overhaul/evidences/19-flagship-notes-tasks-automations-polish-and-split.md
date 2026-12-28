@@ -1,5 +1,15 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 命令行冷进程与真实上下文
+
+`d37181bbc` 干净检出，Windows x64 独立桌面。plnotes-414 继续使用下节的整目录命令，84 文件 1336.00 秒，857 过、1 败、2 跳过。此前的材料预算例通过。本轮 knowledge-context-client.engine 在真实 CLI 的 `confirmTools` 调 `tools` 时收到 `HUHU_CLI_UNAVAILABLE`。用例耗时 34216 ms。这个错误不足以判断是命令超时或进程退出。跳过项在 knowledge-catalog 和 service 两个测试文件。
+
+`f149a72a5` 将资料库发现与写入拆开，客户端直接引用现有协议定义。普通启动保留端点发现，`--skill` 才读取手册。保持每次命令 15 秒和整例 90 秒限制，保留根路径及资料库 ID 双重验证。Windows 主检出 `720f96686` 加本轮命令面板、客户端和 SSH 用例差异，独立桌面串行 `node node_modules/vitest/vitest.mjs run <单文件> --maxWorkers=1`。
+
+- u417-cli-red 1 败，真实端点与写入、全契约目录、手册同时加载。u420-startup 1 过，确认端点仍加载，其余三组已移出。
+- u420-context 真实 CLI 和 MCP SDK 1 过，24932 ms，覆盖失效、到期、重连、换主体与断开。u420-contexts 的 CLI 示例 6 过。u420-cli 的 18 项均通过，包括同 ID 不同根和离线手册。
+- u420 的 calls 1 过，host 1 跳过，files 1 过 1 跳过，endpoint 2 过，metadata 79 过 1 跳过，package 62 过。三处跳过分别要求进程 UID、Linux 和数字 UID。以上复验共 171 过、0 败、3 跳过。仍须在新提交上重跑笔记整目录和打包入口。
+
 ## 2026-12-28 · 同一提交恢复大库回读
 
 Windows x64 独立桌面，`5922b09816e91229fc3bebdaf9923e9b6f666830`，供电未知、共享负载。E2 editor 的 e2-404-editor 首次在构造夹具时超过操作上限，350907.46 ms，0 过、0 败、1 超时、36 跳过，没有输入或保存结果。文件 SHA-256 为 `a9f5ccc523b71add3f5ad481bb7e67c3813e4b16a454fd9959a377fa0a225cfd`。
