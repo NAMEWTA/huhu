@@ -71,14 +71,20 @@ test("Embed 占位符可打开属性，外链不发请求，编辑后关闭重�
     await expect(placeholder).toBeVisible();
 
     const source = page.getByRole("dialog").getByRole("textbox", { name: "来源", exact: true });
-    // 新建块可能自动打开属性。关闭后再用实际占位按钮打开。
-    if (await source.isVisible()) {
-      await page.keyboard.press("Escape");
-      await expect(source).toBeHidden();
-    }
+    // 先完成插入触发的自动打开，再分别验证键盘和指针重新打开。
+    await expect(source).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(source).toBeHidden();
+    await expect(rich).toBeFocused();
+    await placeholder.press("Enter");
+    await expect(source).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(source).toBeHidden();
+    await expect(rich).toBeFocused();
     await placeholder.click();
     await expect(source).toBeFocused();
-    await source.fill(originalUrl);
+    await page.keyboard.insertText(originalUrl);
+    await expect(source).toHaveValue(originalUrl);
     await expect(embed.getByRole("status")).toContainText(originalUrl);
     await page.keyboard.press("Escape");
     await expect(source).toBeHidden();
