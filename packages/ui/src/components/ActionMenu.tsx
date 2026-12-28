@@ -58,6 +58,9 @@ export function ActionMenu({
   const dialogActive = useContext(NativeDialogActive);
   const menuId = useId();
   useLayoutEffect(() => {
+    // A committed close makes the old items inert. A new activation can now cancel
+    // the exit animation, unless a successor is still waiting for onClosed.
+    if (!open && pending.current?.kind === "dispatched") pending.current = null;
     if (open && pending.current) onOpenChange(false);
   }, [open, onOpenChange]);
 
