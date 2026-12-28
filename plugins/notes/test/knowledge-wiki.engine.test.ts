@@ -1245,12 +1245,24 @@ test(
       const independent = (await f.pages()).find(({ title }) => title === "南港")!;
       f.write("Wiki/ordinary.md", "# 普通文件夹内的笔记\n");
       f.write("Evidence/ordinary.md", "# 用户自建目录\n");
-      await f.call("sync.update", { remote, branch: "main", mode: "full" });
-      const preview = await f.call<{ skipped: Array<{ path: string; reason: string }> }>("sync.preview");
+      await f.call("sync.update", { remote, branch: "main", mode: "off" });
+      expect(await f.call("sync.get")).toMatchObject({
+        mode: "off",
+        periodics: { pull: { intent: "paused" }, sync: { intent: "paused" } },
+      });
+      const review = (mode: "push" | "pull") =>
+        f.call<{ push: string[]; skipped: Array<{ path: string; reason: string }>; confirmation: { id: string } }>(
+          "sync.preview",
+          {
+            mode,
+          },
+        );
+      const push = (confirmationId: string) => f.call("sync.run", { mode: "push", confirmationId });
+      const preview = await review("push");
       expect(preview.skipped).toEqual(
         expect.arrayContaining([{ path: authoredPage.path, reason: expect.stringContaining("缺少当前导出许可") }]),
       );
-      await f.call("sync.run", { mode: "push" });
+      await push(preview.confirmation.id);
       const remoteFiles = () => git(remote, "ls-tree", "-r", "--name-only", "main").trim().split("\n");
       expect(remoteFiles()).toEqual(
         expect.arrayContaining(["Wiki/ordinary.md", "Evidence/ordinary.md", independent.path]),
@@ -1271,11 +1283,18 @@ test(
       ).toMatchObject({ sourceId: first.sourceId });
       const config = await f.call<{ exclude: string[] }>("sync.get");
       await f.call("sync.update", { exclude: [...config.exclude, "/" + authoredPage.path] });
-      await f.call("sync.run", { mode: "push" });
+      const filtered = await review("push");
+      expect(filtered.push).toContain("A.md");
+      expect(filtered.skipped).toContainEqual({
+        path: authoredPage.path,
+        reason: "匹配排除规则 /" + authoredPage.path,
+      });
+      await push(filtered.confirmation.id);
       expect(remoteFiles()).not.toContain(authoredPage.path);
+      expect(remoteFiles()).toContain("A.md");
       expect(remoteFiles()).toContain("Wiki/ordinary.md");
       await f.call("sync.update", { exclude: config.exclude });
-      await f.call("sync.run", { mode: "push" });
+      await push((await review("push")).confirmation.id);
       const oldRemote = git(remote, "rev-parse", "main").trim();
       expect(git(remote, "show", `${oldRemote}:${authoredPage.path}`)).toContain(restricted);
       const note = await f.call<{ text: string; version: string }>("notes.read", { path: authoredPage.path });
@@ -1302,7 +1321,7 @@ test(
       await expect
         .poll(f.status, { timeout: publicationWait })
         .toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
-      await f.call("sync.run", { mode: "push" });
+      await push((await review("push")).confirmation.id);
       expect(remoteFiles()).not.toContain(authoredPage.path);
       expect(remoteFiles()).toContain(independent.path);
       expect(readFileSync(path.join(f.vault, authoredPage.path), "utf8")).toContain("这段人工备注保留在本机。");
@@ -1312,7 +1331,11 @@ test(
       git(f.vault, "add", "--", "Archive/renamed.md");
       git(f.vault, "commit", "-m", "unpublished managed draft");
       rmSync(path.join(f.vault, "Archive/renamed.md"));
-      expect(await f.invoke("sync.run", { mode: "push" })).toMatchObject({ ok: false });
+      // Outgoing history is checked before a workbench confirmation can be issued.
+      expect(await f.invoke("sync.preview", { mode: "push" })).toMatchObject({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: expect.stringContaining("Archive/renamed.md") },
+      });
       expect(git(remote, "rev-parse", "main").trim()).toBe(cleanTip);
       const sender = path.join(dir.path, "sender");
       git(dir.path, "clone", "-q", remote, sender);
@@ -1320,7 +1343,11 @@ test(
       git(sender, "add", "remote-wiki.md");
       git(sender, "commit", "-m", "incoming unknown publication");
       git(sender, "push", "origin", "main");
-      expect(await f.invoke("sync.run", { mode: "pull" })).toMatchObject({ ok: false });
+      const incoming = await review("pull");
+      expect(await f.invoke("sync.run", { mode: "pull", confirmationId: incoming.confirmation.id })).toMatchObject({
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: expect.stringContaining("remote-wiki.md") },
+      });
       expect(existsSync(path.join(f.vault, "remote-wiki.md"))).toBe(false);
     } finally {
       await f.close();

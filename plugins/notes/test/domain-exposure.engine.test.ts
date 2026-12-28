@@ -537,7 +537,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
       const catalogEntries = entries.filter(({ plugin }) => plugin === "notes");
       const isKnowledge = ({ name }: { name: string }) => /^(knowledge|memory|wiki)\./.test(name);
-      const internal = ["notes.preview.grant", "archives.createFile"];
+      const internal = ["notes.preview.grant", "archives.createFile", "notes.referenceCreate"];
       for (const name of internal)
         expect(catalogEntries.find((item) => item.name === name)).toMatchObject({
           availability: "active",
@@ -614,8 +614,8 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
         expect(f.engine().registry.getDescriptor(name)).toBeUndefined();
         expect(initialTools.has(entry === "mcp" ? name.replaceAll(".", "_") : name)).toBe(false);
       }
-      expect(initialTools.has(entry === "mcp" ? "notes_preview_grant" : "notes.preview.grant")).toBe(false);
-      expect(initialTools.has(entry === "mcp" ? "archives_createFile" : "archives.createFile")).toBe(false);
+      for (const name of internal)
+        expect(initialTools.has(entry === "mcp" ? name.replaceAll(".", "_") : name)).toBe(false);
       for (const item of knowledge) {
         expect(item).toMatchObject({ availability: "active", exposed: false });
         expect(f.engine().registry.get(item.name)?.defaultExposed).toBe(false);

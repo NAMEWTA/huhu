@@ -44,7 +44,16 @@ test(
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-hot-"));
     // These process-wide parser spies must count only searches. Native directory
     // reconciliation can independently parse both pages during a single correction.
-    const watcher = vi.spyOn(vault.VaultWatcher.prototype, "start").mockResolvedValueOnce(undefined);
+    // start now owns the initial snapshot as well. Stop events only after it
+    // has handed the real snapshot to the index and published the first build.
+    const start = vault.VaultWatcher.prototype.start;
+    const watcher = vi.spyOn(vault.VaultWatcher.prototype, "start").mockImplementationOnce(async function (
+      this: vault.VaultWatcher,
+      ...args
+    ) {
+      await start.apply(this, args);
+      await this.close();
+    });
     const f = await open(dir.path).finally(() => watcher.mockRestore());
     const add = vi.spyOn(KnowledgeLexicalIndex.prototype, "add");
     const remove = vi.spyOn(KnowledgeLexicalIndex.prototype, "removePath");
@@ -56,6 +65,7 @@ test(
     const strip = vi.spyOn(vault, "stripCode");
     const measure = async (query: string, expected: number) => {
       for (const spy of [add, remove, read, hash, parse, frontmatter, links, strip]) spy.mockClear();
+      const before = { indexing: f.engine.index.indexing, incomplete: f.engine.index.searchIncomplete };
       const start = performance.now();
       const result = await f.search(query);
       const elapsed = performance.now() - start;
@@ -67,6 +77,9 @@ test(
       const headers = new Set(frontmatter.mock.calls.map(([text]) => text).filter((text) => text.includes("铜湾")));
       const bodies = new Set(links.mock.calls.map(([text]) => text).filter((text) => text.includes("铜湾")));
       console.info("W09 engine", {
+        before,
+        index: result.index,
+        incomplete: f.engine.index.searchIncomplete,
         elapsed,
         readBytes,
         hashedBytes,
@@ -89,6 +102,8 @@ test(
       return result;
     };
     try {
+      expect(f.engine.index.hasContentIndex).toBe(true);
+      expect(f.engine.index.searchIncomplete).toBe(false);
       const first = await f.save("铜湾北岸提供夜间接驳");
       await f.save("铜湾船班支持英文查询");
       const cold = await measure("铜湾", 2);

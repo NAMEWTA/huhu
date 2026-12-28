@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
+import type {
+  CapabilityResult,
+  KnowledgeCapabilityName,
+  KnowledgeCapabilityOutput,
+  KNOWLEDGE_CAPABILITY_CONTRACTS,
+} from "@huhu/contracts";
+import type { z } from "zod";
 import { expect, test } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 
@@ -30,7 +36,10 @@ test("recall keeps one ranked source order, read budget and current receipt acro
     "# Amber three\nSaffron owner fixture and third observation.\n",
   );
   const engine = await boot({ vaultPath: directory.path, create: true });
-  const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) =>
+  const call = <C extends KnowledgeCapabilityName>(
+    capability: C,
+    input: z.input<(typeof KNOWLEDGE_CAPABILITY_CONTRACTS)[C]["input"]>,
+  ) =>
     engine.dispatcher.call("desktop", {
       capability,
       input,
@@ -38,7 +47,7 @@ test("recall keeps one ranked source order, read budget and current receipt acro
       idempotencyKey: randomUUID(),
     }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
   try {
-    const query = { query: "Saffron", view: "raw" };
+    const query = { query: "Saffron", view: "raw" } as const;
     const whole = success(await call("knowledge.search", { ...query, limit: 3 }));
     expect(whole.hits.map(({ path }) => path).sort()).toEqual(["amber-one.md", "amber-three.md", "amber-two.md"]);
     expect(whole.hits.map(({ relevance }) => relevance.rank)).toEqual([1, 2, 3]);
@@ -63,7 +72,8 @@ test("recall keeps one ranked source order, read budget and current receipt acro
     expect(read.budget.sessionChars).toBeGreaterThan(third.budget.sessionChars);
     const remembered = {
       statement: "Saffron owner fixture and original evidence.",
-      type: "fact",
+      type: "fact" as const,
+      scope: {},
       sourceRefs: [source.ref],
       core: true,
     };
