@@ -481,7 +481,20 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
     expect(form.x + form.width).toBeLessThanOrEqual(track.x);
     await search.press("Escape");
     const collapsed = (await trigger.boundingBox())!;
-    expect(collapsed.x + collapsed.width).toBeLessThanOrEqual(track.x);
+    const closedTrack = (await scrollbar.boundingBox())!;
+    expect(closedTrack.width).toBeGreaterThan(0);
+    expect(collapsed.x + collapsed.width).toBeLessThanOrEqual(closedTrack.x);
+    await scrollbar.hover();
+    const thumb = (await scrollbar.locator(".slider").boundingBox())!;
+    const thumbX = thumb.x + thumb.width / 2;
+    await page.mouse.move(thumbX, thumb.y + thumb.height / 2);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(thumbX, closedTrack.y + 1, { steps: 6 });
+    } finally {
+      await page.mouse.up();
+    }
+    await expect(terminal.locator(".xterm-rows")).toContainText("fixture row 0");
     await find("原终端回滚目标");
     await find(plain);
     for (const [label, href] of [
