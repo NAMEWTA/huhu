@@ -12,21 +12,6 @@
 .hu-app .hu-page-actions {
   flex-wrap: wrap;
 }
-[data-stagger-enter] > :nth-child(-n + 5) {
-  animation: huhu-content-in var(--motion-soft-enter) var(--ease-out) both;
-}
-[data-stagger-enter] > :nth-child(2) {
-  animation-delay: var(--motion-stagger-delay);
-}
-[data-stagger-enter] > :nth-child(3) {
-  animation-delay: calc(2 * var(--motion-stagger-delay));
-}
-[data-stagger-enter] > :nth-child(4) {
-  animation-delay: calc(3 * var(--motion-stagger-delay));
-}
-[data-stagger-enter] > :nth-child(5) {
-  animation-delay: calc(4 * var(--motion-stagger-delay));
-}
 .hu-tooltip {
   z-index: 1600;
   max-width: min(280px, calc(100vw - 24px));

@@ -88,6 +88,35 @@ test("Vite puts the real compiled appearance before named style slots in both pr
         ? [{ name: "/" + asset.fileName, sheet: postcss.parse(String(asset.source)) }]
         : [],
     );
+    // Both hosts compile the same shell and component layers. Keep the status,
+    // navigation, form and page transitions that replaced the former controls.
+    const selectors = new Set<string>();
+    const keyframes = new Set<string>();
+    for (const { sheet } of sheets) {
+      sheet.walkRules((rule) => {
+        for (const selector of rule.selectors) selectors.add(selector);
+      });
+      sheet.walkAtRules("keyframes", (rule) => {
+        keyframes.add(rule.params);
+      });
+    }
+    for (const selector of [
+      ".shell-status-dot",
+      ".shell-section-nav-group",
+      ".hu-field-grid",
+      ".hu-row",
+      ".hu-overdue",
+      ".hu-form",
+      ".hu-form-grid",
+      ".hu-form-primary",
+      ".hu-tooltip",
+    ])
+      expect(selectors.has(selector), selector).toBe(true);
+    const emitted = [...selectors].join("\n");
+    expect(emitted).not.toMatch(/\.(?:hu-v9-core-note|shell-note-symbol|hu-module-sidebar|hu-nav-item)(?![\w-])/);
+    expect(emitted).not.toMatch(/\.hu-(?:preview|wikilink(?:-missing)?|form-actions)(?![\w-])|\[data-stagger-enter\]/);
+    expect(keyframes.has("huhu-content-in")).toBe(false);
+    for (const name of ["huhu-hint-in", "huhu-hint-out", "hu-page-enter"]) expect(keyframes.has(name), name).toBe(true);
     const owner = (selector: string, prop: string, value: string) => {
       const hits = sheets.filter(({ sheet }) => {
         let found = false;

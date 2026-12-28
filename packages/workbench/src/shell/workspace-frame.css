@@ -1,12 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
-  .hu-v9-core-note .shell-status-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--muted);
-  }
   .shell-tw-empty-group {
     font-size: var(--fs-label);
     color: var(--muted);
