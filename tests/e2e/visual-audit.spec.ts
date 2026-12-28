@@ -954,7 +954,10 @@ test.describe("#19 homecli", () => {
         await confirm(page.getByRole("complementary", { name: "会话历史" }));
       } else if (state === "agent-terminal") {
         await button(spaces(page).getByRole("region", { name: "box", exact: true }), /原 Agent 的子项/).click();
-        await confirm(home(page).getByTestId("homecli-live-terminal"));
+        const preview = dialog(page, "预览终端").getByRole("region", { name: "当前终端", exact: true });
+        await expect(preview).toContainText("box/t9");
+        await confirm(preview.getByText("外部 · 只读观察", { exact: true }));
+        await expect(preview.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
       } else if (state === "worktree") {
         const item = home(page).getByTestId("homecli-space-item").filter({ hasText: "项目 box" });
         await item.click({ button: "right" });
@@ -965,9 +968,7 @@ test.describe("#19 homecli", () => {
         await confirm(page.getByRole("complementary", { name: "工作区文件" }));
         await confirm(page.getByLabel(/新分支|分支名称/));
       } else if (state === "files" || state === "changes" || state === "changes-confirm") {
-        await home(page)
-          .getByRole("tab", { name: state === "files" ? "文件" : "变更", exact: true })
-          .click();
+        await openWorkspaceTool(page, state === "files" ? "文件" : "变更");
         const panel = page.getByRole("complementary", { name: state === "files" ? "工作区文件" : "工作区变更" });
         await confirm(panel);
         if (state === "changes-confirm") {
