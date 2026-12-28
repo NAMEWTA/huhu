@@ -84,6 +84,7 @@ test("H07：首次与后续富文本单字替换只改变目标字节，关闭�
       const expected = original.replace("单字甲", `单字${after}`);
       await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toContain(`单字${after}`);
 
+      await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
       await page.getByRole("button", { name: "关闭 局部编辑", exact: true }).click();
       await expect(editor).toHaveCount(0);
       expect(readFileSync(file, "utf8")).toBe(expected);

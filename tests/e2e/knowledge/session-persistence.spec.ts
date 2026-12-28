@@ -38,6 +38,7 @@ test("H01 关闭无编辑笔记零次保存，单次输入只保存一次，重�
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.insertText("单次输入");
     await expect.poll(() => readFileSync(file, "utf8")).toContain("单次输入");
+    await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
     const saved = readFileSync(file, "utf8");
     await closeTab.click();
     await expect(prose).toHaveCount(0);
@@ -75,7 +76,10 @@ test("C05 坏 YAML 保留原文，使用源码入口修好并关闭重开后属�
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.insertText(repaired);
     await expect.poll(() => readFileSync(file, "utf8")).toBe(repaired);
-    await page.getByRole("button", { name: "关闭 坏属性", exact: true }).click();
+    await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
+    const closeTab = page.getByRole("button", { name: "关闭 坏属性", exact: true });
+    await closeTab.click();
+    await expect(closeTab).toHaveCount(0);
     await doc.click();
     await page.getByRole("tab", { name: "实时预览", exact: true }).click();
     const properties = await openNoteProperties(page);
@@ -120,6 +124,7 @@ test("日期属性打开时定位今天，返回已选日期不改原文，快�
     await quick.press("Enter");
     await expect(panel).toHaveCount(0);
     await expect.poll(() => readFileSync(file, "utf8")).toContain("2024-02-29");
+    await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
     await closeTab.click();
     await expect(properties).toHaveCount(0);
     await doc.click();
