@@ -216,6 +216,54 @@ test("an ordinary menu action runs in its original click once without waiting fo
   expect(document.activeElement).toBe(successor);
 });
 
+test("普通操作关闭后立即重开，上一轮退场不能吞掉新点击或抢走焦点", async () => {
+  const run = vi.fn();
+  const closed = vi.fn();
+  let finish!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  function Fixture() {
+    const [open, setOpen] = useState(false);
+    const anchor = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <button ref={anchor} onClick={() => setOpen(!open)}>
+          知识库视图
+        </button>
+        <ActionMenu
+          label="知识库视图"
+          anchor={anchor.current}
+          open={open}
+          onOpenChange={setOpen}
+          onClosed={closed}
+          items={[
+            { id: "wiki", label: "Wiki", run: () => run("wiki") },
+            { id: "memory", label: "记忆", run: () => run("memory") },
+          ]}
+        />
+      </>
+    );
+  }
+  await act(() => root.render(<Fixture />));
+  const trigger = host.querySelector("button")!;
+  await act(() => trigger.click());
+  const wiki = document.querySelector<HTMLButtonElement>('[data-menu-action="wiki"]')!;
+  const layer = wiki.closest<HTMLElement>(".hu-anchored-popover")!;
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  await act(() => wiki.click());
+  expect(layer.hasAttribute("inert")).toBe(true);
+  await act(() => trigger.click());
+  expect(layer.hasAttribute("inert")).toBe(false);
+  await act(() => finish());
+  expect(closed).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(wiki);
+  const memory = document.querySelector<HTMLButtonElement>('[data-menu-action="memory"]')!;
+  await act(() => memory.click());
+  expect(run.mock.calls).toEqual([["wiki"], ["memory"]]);
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
 test("A18 菜单退场后只打开一次后继弹层，旧层不夺焦，Esc 回到共同入口", async () => {
   let finish!: () => void;
   const exit = new Promise<void>((resolve) => {
