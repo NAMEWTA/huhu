@@ -2,7 +2,6 @@ import {
   linkSync,
   fstatSync,
   lstatSync,
-  realpathSync,
   openSync,
   utimesSync,
   mkdtempDisposableSync,
@@ -16,6 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { VaultIndex } from "@huhu/vault";
+import * as storage from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 
 vi.mock("node:fs", async (original) => {
@@ -25,7 +25,6 @@ vi.mock("node:fs", async (original) => {
     openSync: vi.fn(fs.openSync),
     lstatSync: vi.fn(fs.lstatSync),
     fstatSync: vi.fn(fs.fstatSync),
-    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
 import { GatewayAudit } from "../src/index.js";
@@ -51,7 +50,7 @@ test("检索身份逐次通过原生实际路径查询并保留普通文件核�
   const target = f.docs[0]!;
   const absolute = path.join(dir.path, target.path);
   const guard = f.gate.guard(cli);
-  const native = vi.mocked(realpathSync.native);
+  const native = vi.spyOn(storage, "resolveSearchIdentityPath");
   native.mockClear();
   vi.mocked(lstatSync).mockClear();
   for (let n = 0; n < 2; n++) {
@@ -63,6 +62,33 @@ test("检索身份逐次通过原生实际路径查询并保留普通文件核�
   }
   expect(native.mock.calls.map(([file]) => file)).toEqual([absolute, dir.path, absolute, dir.path]);
   expect(vi.mocked(lstatSync).mock.calls.filter(([, options]) => options?.bigint)).toHaveLength(2);
+});
+
+test("检索身份观察到文件或根失败后不以第二次查询绕过拒绝", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const target = f.docs[0]!.path;
+  const file = path.join(dir.path, target);
+  const guard = f.gate.guard(cli);
+  const resolve = vi.spyOn(storage, "resolveSearchIdentityPath").mockClear();
+  const stat = vi.mocked(lstatSync).mockClear();
+  const fail = (): never => {
+    throw new Error("synthetic lookup failure");
+  };
+  try {
+    resolve.mockImplementationOnce(fail);
+    expect(guard.searchIdentity(target)).toBe(false);
+    expect(resolve.mock.calls).toEqual([[file]]);
+    resolve.mockClear().mockReturnValueOnce(file).mockImplementationOnce(fail);
+    expect(guard.searchIdentity(target)).toBe(false);
+    expect(resolve.mock.calls).toEqual([[file], [dir.path]]);
+    expect(stat.mock.calls.filter(([, options]) => options?.bigint)).toHaveLength(0);
+    resolve.mockClear();
+    expect(guard.searchIdentity(target)).toMatchObject({ realRelative: target, dynamic: false });
+    expect(resolve.mock.calls).toEqual([[file], [dir.path]]);
+  } finally {
+    resolve.mockRestore();
+  }
 });
 
 test.each(["current", "externalRestricted", "permits", "allowUnregistered"] as const)(

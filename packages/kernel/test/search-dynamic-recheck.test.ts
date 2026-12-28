@@ -2,6 +2,7 @@ import { lstatSync, mkdirSync, mkdtempDisposableSync, realpathSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { normalizeRelPath, searchFileKey } from "@huhu/vault";
+import * as storage from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { KnowledgeAccessGate } from "../src/knowledge-access.js";
 import { createSearchPathSyntaxMemo } from "../src/search-path-syntax.js";
@@ -17,7 +18,6 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     lstatSync: vi.fn(fs.lstatSync),
-    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
 
@@ -36,7 +36,7 @@ test("动态授权只复用语法，两侧逐项重读文件、根和目录项�
   );
   const memo = createSearchPathSyntaxMemo();
   const read = () => gate.guard(cli).searchIdentity(relative, memo);
-  const native = vi.mocked(realpathSync.native).mockClear();
+  const native = vi.spyOn(storage, "resolveSearchIdentityPath").mockClear();
   const stat = vi.mocked(lstatSync).mockClear();
   const syntax = vi.mocked(normalizeRelPath).mockClear();
   const keys = vi.mocked(searchFileKey).mockClear();

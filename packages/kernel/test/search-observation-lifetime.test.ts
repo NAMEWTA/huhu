@@ -1,6 +1,7 @@
-import { lstatSync, mkdtempDisposableSync, realpathSync } from "node:fs";
+import { lstatSync, mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import * as storage from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { cli, expected, fixture, policy, rare, rates, verify, wide } from "./search-restricted-fixture.js";
 
@@ -9,7 +10,6 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     lstatSync: vi.fn(fs.lstatSync),
-    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
 
@@ -20,7 +20,7 @@ test("普通许可及未许可文档逐次访问当前真实路径，保留原�
   using dir = workspace();
   await using f = await fixture(dir.path, documents);
   try {
-    const native = vi.mocked(realpathSync.native);
+    const native = vi.spyOn(storage, "resolveSearchIdentityPath");
     const stat = vi.mocked(lstatSync);
     for (const percent of rates) {
       f.config.state = policy(percent);

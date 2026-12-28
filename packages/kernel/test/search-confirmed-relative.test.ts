@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, mkdtempDisposableSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import * as storage from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { KnowledgeAccessGate } from "../src/knowledge-access.js";
 import { createSearchPathSyntaxMemo } from "../src/search-path-syntax.js";
@@ -11,7 +12,6 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     lstatSync: vi.fn(fs.lstatSync),
-    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
 
@@ -29,7 +29,7 @@ test("获准普通索引路径三次真实身份检查只消除已证明相同�
       writeFileSync(absolute, "sample");
       docs.push({ relative, absolute });
     }
-    const native = vi.mocked(realpathSync.native);
+    const native = vi.spyOn(storage, "resolveSearchIdentityPath");
     const stats = vi.mocked(lstatSync);
     const relative = vi.spyOn(path, "relative");
     const join = vi.spyOn(path, "join");
@@ -95,7 +95,7 @@ test("普通目录末尾分隔符导致真实根与输入不同，仍逐次使�
     );
     const target = f.docs[0]!.path,
       absolute = path.join(root, target);
-    const native = vi.mocked(realpathSync.native),
+    const native = vi.spyOn(storage, "resolveSearchIdentityPath"),
       stats = vi.mocked(lstatSync),
       relative = vi.spyOn(path, "relative"),
       join = vi.spyOn(path, "join");

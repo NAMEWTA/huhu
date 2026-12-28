@@ -1,7 +1,8 @@
 import { archiveSegments } from "@huhu/contracts";
-import { lstatSync, mkdirSync, mkdtempDisposableSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import * as storage from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { cli, expected, fixture, policy, verifiedRule, verify, wide } from "./search-restricted-fixture.js";
 
@@ -14,7 +15,6 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     lstatSync: vi.fn(fs.lstatSync),
-    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
 
@@ -29,7 +29,7 @@ test.each([50, 100] as const)(
         f.config.state = { ...policy(coverage), sourceDirectories };
         const guard = f.gate.guard(cli);
         vi.mocked(archiveSegments).mockClear();
-        vi.mocked(realpathSync.native).mockClear();
+        const native = vi.spyOn(storage, "resolveSearchIdentityPath").mockClear();
         vi.mocked(lstatSync).mockClear();
         const actual: string[] = [];
         for (let round = 0; round < 3; round++) {
@@ -44,7 +44,7 @@ test.each([50, 100] as const)(
           }
         }
         expect(actual).toEqual(Array.from({ length: 3 }, () => admitted.map((doc) => doc.path)).flat());
-        expect(vi.mocked(realpathSync.native).mock.calls.map(([file]) => file)).toEqual(
+        expect(native.mock.calls.map(([file]) => file)).toEqual(
           Array.from({ length: 3 }, () => admitted.flatMap((doc) => [path.join(dir.path, doc.path), dir.path])).flat(),
         );
         expect(vi.mocked(lstatSync).mock.calls.filter(([, opts]) => opts?.bigint)).toHaveLength(3 * coverage);

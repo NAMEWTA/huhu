@@ -23,6 +23,7 @@ export * from "./watch/watcher.js";
 export * from "./index/links.js";
 export * from "./markdown/index.js";
 export * from "./index/search.js";
+export { resolveSearchIdentityPath } from "./search-identity-path.js";
 export * from "./index/knowledge-lexical.js";
 export * from "./index/vault-index.js";
 export * from "./package/package.js";

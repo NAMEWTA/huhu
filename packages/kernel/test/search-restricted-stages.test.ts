@@ -37,6 +37,12 @@ test("已预热的排序语句按调用归属计数，实际授权复核与冷�
         expect(pass.fileRealpath.calls).toBe(50);
         expect(pass.rootRealpath.calls).toBe(50);
         expect(pass.identityLstat.calls).toBe(50);
+        const localWindows =
+          process.platform === "win32" &&
+          ["x64", "arm64"].includes(process.arch) &&
+          /^[a-z]:\\/i.test(dir.path) &&
+          !process.permission;
+        expect(pass.nodeIdentityPaths).toBe(localWindows ? 0 : 100);
         expect(pass.confirmSource.calls).toBe(50);
       }
       // The hit also goes through two independent output projections.

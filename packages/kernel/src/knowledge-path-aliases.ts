@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { isCanonicalLocalRoot, normalizeRelPath, type SearchAccess } from "@huhu/vault";
+import { isCanonicalLocalRoot, normalizeRelPath, resolveSearchIdentityPath, type SearchAccess } from "@huhu/vault";
 import type { ProjectedFile } from "./knowledge-binding.js";
 import { knowledgePathKey as KEY } from "./search-path-syntax.js";
 
@@ -56,10 +56,9 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
       projection && !identity && relative === normalized && exactProjection(vaultRoot, absolute, projection);
     try {
       // SearchIdentity visits every visible document before ranking and
-      // again at both delivery checks. Use the same native canonicalization
-      // as the index byte reader, independently for the file and root on
-      // each visit. Never reuse either real path or a prior authorization.
-      const canonical = identity ? realpathSync.native : realpathSync;
+      // again at both delivery checks. Resolve the file and root independently
+      // on each visit. Never reuse either real path or a prior authorization.
+      const canonical = identity ? resolveSearchIdentityPath : realpathSync;
       const actual = exact ? absolute : canonical(absolute);
       const root = exact ? vaultRoot : canonical(vaultRoot);
       // The normalized suffix is already the relative path only if both

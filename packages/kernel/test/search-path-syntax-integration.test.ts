@@ -1,7 +1,8 @@
-import { lstatSync, mkdtempDisposableSync, realpathSync } from "node:fs";
+import { lstatSync, mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { normalizeRelPath } from "@huhu/vault";
+import * as storage from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { expected, fixture, policy, verify } from "./search-restricted-fixture.js";
 
@@ -15,7 +16,6 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     lstatSync: vi.fn(fs.lstatSync),
-    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
 
@@ -23,7 +23,7 @@ test("真实 Dispatcher 每个新检索只复用本次路径纯语法，不跨�
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-search-syntax-"));
   await using f = await fixture(dir.path);
   const normalize = vi.mocked(normalizeRelPath);
-  const native = vi.mocked(realpathSync.native);
+  const native = vi.spyOn(storage, "resolveSearchIdentityPath");
   const stat = vi.mocked(lstatSync);
   // The entire last bucket is denied in the original 50% ordinary fixture.
   // A new query must re-establish each independent group denial, NOT visit

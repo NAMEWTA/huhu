@@ -97,6 +97,8 @@ test.skipIf(!mode)(
       fs.appendFileSync(path.join(directory, "samples.ndjson"), JSON.stringify(row) + "\n");
     const sources = [
       "pnpm-lock.yaml",
+      "packages/vault/src/search-identity-path.ts",
+      "packages/vault/src/paths.ts",
       "packages/vault/src/index/search.ts",
       "packages/vault/src/index/search-tokenizer.ts",
       "packages/vault/src/index/vault-index.ts",
@@ -132,7 +134,7 @@ test.skipIf(!mode)(
         passes:
           "screening covers identities before ranking, including work outside index.query. executionCheck and returnCheck cover bound visibility checks. Each timer sums synchronous calls, excluding time between visits.",
         subsets:
-          "fileRealpath, rootRealpath and identityLstat cover alias resolution inside identity. confirmWithDigest includes the full source check with a completed SHA-256. digest measures createHash through digest. weakDigest covers only non-dynamic weak identities.",
+          "fileRealpath, rootRealpath and identityLstat cover alias resolution inside identity. nodeIdentityPaths counts the subset delegated to Node. confirmWithDigest includes the full source check with a completed SHA-256. digest measures createHash through digest. weakDigest covers only non-dynamic weak identities.",
       }),
       plan: { size: 10000, seedRecords: 498, limit: 5, prefixRps: [8, 24], seconds: 4, warmups: 1, samples: 5 },
     };
