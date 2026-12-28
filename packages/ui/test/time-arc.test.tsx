@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from "react";
+import { act, Profiler, useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TimeArc } from "../src/components/TimeArc.js";
 import { renderUi } from "./render-ui.js";
@@ -12,8 +12,8 @@ function pointer(element: Element, type: string, clientX: number, pointerId = 7)
   });
 }
 
-function pointerFixture(range: HTMLInputElement) {
-  const rect = { x: 20, y: 0, left: 20, top: 0, right: 260, bottom: 90, width: 240, height: 90, toJSON: () => ({}) };
+function pointerFixture(range: HTMLInputElement, width = 240) {
+  const rect = { x: 20, y: 0, left: 20, top: 0, right: 20 + width, bottom: 90, width, height: 90, toJSON: () => ({}) };
   vi.spyOn(range, "getBoundingClientRect").mockReturnValue(rect);
   let captured: number | null = null;
   Object.assign(range, {
@@ -250,4 +250,28 @@ test("同屏两份全天时刻拥有各自的值、吸附、捕获和 SVG 资源
   await keys(one, "End");
   expect(writes[0]).toHaveBeenCalledExactlyOnceWith("23:59");
   expect(two.getAttribute("aria-valuetext")).toBe("13:30");
+});
+
+test("滑尺重复报告同一位置时不重新提交预览，相同吸附分钟内仍追随指针", async () => {
+  const changed = vi.fn();
+  const commits = vi.fn();
+  const { host } = await renderUi(
+    <Profiler id="arc" onRender={commits}>
+      <TimeArc label="提醒时间" value="07:15" onChange={changed} />
+    </Profiler>,
+  );
+  const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+  pointerFixture(slider, 1440);
+  const point = host.querySelector<SVGGElement>(".hu-arc-sun")!;
+  await pointer(slider, "pointerdown", 20 + 810);
+  const prior = point.style.transform;
+  commits.mockClear();
+  await pointer(slider, "pointermove", 20 + 810);
+  expect(commits).not.toHaveBeenCalled();
+  await pointer(slider, "pointermove", 20 + 811);
+  expect(point.style.transform).not.toBe(prior);
+  expect(slider.getAttribute("aria-valuetext")).toBe("13:30");
+  expect(changed).not.toHaveBeenCalled();
+  await pointer(slider, "pointerup", 20 + 811);
+  expect(changed).toHaveBeenCalledExactlyOnceWith("13:30");
 });

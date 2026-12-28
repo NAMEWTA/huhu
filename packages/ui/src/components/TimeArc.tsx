@@ -1,6 +1,6 @@
 import { parseTime, Time } from "@internationalized/date";
 import { ChevronLeft, ChevronRight, Moon, RotateCcw, RotateCw, Clock3, Sunrise, Sun, Sunset } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { DateInput, DateSegment, I18nProvider, TimeField } from "react-aria-components";
 import { timeArcPaint } from "../themes/time-arc-palette.js";
 import { ChoiceSwitch } from "./controls.js";
@@ -17,6 +17,33 @@ const snapMinute = (minute: number, snap: boolean) => limit(Math.round(minute / 
 
 type Preview = { source: string; minute: number; position: number };
 type Gesture = Preview & { id: number; target: HTMLElement; native: boolean };
+
+// Continuous pointer events can leave the controlled clock one frame behind.
+// This snapshot belongs only to this dial. The parent still receives a value
+// on release, and never subscribes to the intermediate pointer positions.
+function createDialPreview() {
+  let snapshot: Preview | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    publish(next: Preview | null) {
+      if (
+        snapshot === next ||
+        (next &&
+          snapshot?.source === next.source &&
+          snapshot.minute === next.minute &&
+          snapshot.position === next.position)
+      )
+        return;
+      snapshot = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
 
 function releaseCapture(gesture: Gesture | null) {
   if (gesture?.target.hasPointerCapture?.(gesture.id)) gesture.target.releasePointerCapture(gesture.id);
@@ -150,7 +177,8 @@ interface TimeArcProps {
 export function TimeArc({ label, value, interactionSource, onChange, disabled = false }: TimeArcProps) {
   const source = JSON.stringify([value, interactionSource ?? null]);
   const [snap, setSnap] = useState(true);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [dial] = useState(createDialPreview);
+  const preview = useSyncExternalStore(dial.subscribe, dial.getSnapshot, dial.getSnapshot);
   const [adjusting, setAdjusting] = useState(false);
   const drag = useRef<Gesture | null>(null);
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -173,10 +201,10 @@ export function TimeArc({ label, value, interactionSource, onChange, disabled = 
   function markActivity() {
     clearTimeout(idle.current);
     if (reduced) {
-      setAdjusting(false);
+      if (adjusting) setAdjusting(false);
       return;
     }
-    setAdjusting(true);
+    if (!adjusting) setAdjusting(true);
     idle.current = setTimeout(() => setAdjusting(false), 850);
   }
 
@@ -185,7 +213,7 @@ export function TimeArc({ label, value, interactionSource, onChange, disabled = 
     if (!current || (id !== undefined && current.id !== id)) return;
     drag.current = null;
     releaseCapture(current);
-    setPreview(null);
+    dial.publish(null);
   }
 
   // The parent owns the actual field. A replacement/disabled value invalidates
@@ -195,8 +223,8 @@ export function TimeArc({ label, value, interactionSource, onChange, disabled = 
     if (!current || (!disabled && current.source === source)) return;
     drag.current = null;
     releaseCapture(current);
-    setPreview(null);
-  }, [disabled, source]);
+    dial.publish(null);
+  }, [dial, disabled, source]);
   useLayoutEffect(
     () => () => {
       const current = drag.current;
@@ -220,7 +248,7 @@ export function TimeArc({ label, value, interactionSource, onChange, disabled = 
   function showPreview(current: Gesture, minute: number, position: number) {
     current.minute = minute;
     current.position = position;
-    setPreview({ source: current.source, minute, position });
+    dial.publish({ source: current.source, minute, position });
     markActivity();
   }
 
