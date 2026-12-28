@@ -1,27 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { addComment } from "../helpers/note-comment.js";
+import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
-
-async function addComment(page: Page, editor: Locator, quote: string, body: string): Promise<void> {
-  const passage = editor.getByText(quote, { exact: true });
-  await passage.click();
-  await passage.evaluate((node) => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const selection = window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    document.dispatchEvent(new Event("selectionchange"));
-  });
-  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(quote);
-  await page.getByTestId("comment-bubble-button").click();
-  const input = page.getByTestId("comment-composer").getByRole("textbox");
-  await input.fill(body);
-  await input.press("Enter");
-  await expect(editor.getByText(quote, { exact: true })).toHaveAttribute("data-comment-thread", /.+/);
-}
 
 test("D02：两条边缘按钮定位对应正文，可鼠标和键盘打开，窄窗详情开关时仍可点击", async () => {
   const { app, page, vault, close } = await openApp();

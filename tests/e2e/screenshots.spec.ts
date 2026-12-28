@@ -1,3 +1,5 @@
+import { ledgerBusinessDayRange } from "../../packages/contracts/src/ledger.js";
+import { randomUUID } from "node:crypto";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,6 +8,7 @@ import { newVaultId } from "../../packages/contracts/src/ids.js";
 import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault-metadata.js";
 import { electronEnvironment, openScreenshotApp, rmTree, root, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeItem } from "./helpers/tree.js";
+import { addComment } from "./helpers/note-comment.js";
 import { call } from "./knowledge/session-slow-bridge.js";
 
 // 仅向本轮待审目录采集 Electron 内容区。公开前逐张核对，禁止直接输出到文档目录。
@@ -314,4 +317,166 @@ test("截图 1440×900：启动页", async () => {
   } finally {
     rmTree(profile);
   }
+});
+
+test("公开示例 1440×900：笔记选文批注与模板保存路径", async () => {
+  await withWorkbench(wide, async (page) => {
+    await navigate(page, "notes");
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    const quote = "过了观鸟台，沿着林荫小路可以走到北岸的草坡。";
+    const body = "下次可以从这里往回走，看看傍晚的湖面。";
+    await addComment(page, editor, quote, body);
+    const toggle = page.getByRole("button", { name: /^(打开评论|关闭评论)$/ });
+    if ((await toggle.getAttribute("aria-label")) !== "关闭评论") await toggle.click();
+    const inspector = page.getByTestId("note-inspector");
+    await expect(inspector.getByRole("tab", { name: "批注" })).toHaveAttribute("aria-selected", "true");
+    await expect(inspector.getByTestId("comment-thread")).toContainText(body);
+    await expect(editor.getByText(quote, { exact: true })).toBeInViewport();
+    await capture(page, wide, "选文批注");
+
+    await call(page, "folders.create", { path: "活动筹备" });
+    await page
+      .getByRole("button", { name: "从模板新建", exact: true })
+      .and(page.getByTitle("从模板新建", { exact: true }))
+      .click();
+    const dialog = page.getByTestId("new-note-dialog");
+    const file = dialog.getByLabel("文件名", { exact: true });
+    const prefix = await file.inputValue();
+    expect(prefix).toMatch(/^\d{4}-\d{2}-\d{2} $/);
+    const title = prefix + "湖畔自然课";
+    await file.fill(title);
+    await dialog.getByLabel("内容模板", { exact: true }).selectOption({ label: "会议纪要" });
+    await dialog.getByLabel("文件夹", { exact: true }).selectOption({ label: "活动筹备" });
+    await expect(dialog.locator(".notes-create-path")).toContainText("活动筹备 / " + title + ".md");
+    const create = dialog.getByTestId("new-note-submit");
+    await expect(create).toBeEnabled();
+    await capture(page, wide, "从模板新建");
+    await create.click();
+    await expect(dialog).toBeHidden();
+    const saved = await call<{ text: string }>(page, "notes.read", { path: "活动筹备/" + title + ".md" });
+    expect(saved.text.trim().length).toBeGreaterThan(0);
+  });
+});
+
+test("公开示例 1440×900：档案类型、记录和展开的两个子目录", async () => {
+  await withWorkbench(wide, async (page) => {
+    await navigate(page, "notes");
+    await page.getByTestId("notes-open-archives").click();
+    await page.getByRole("button", { name: "新建第一个类型" }).first().click();
+    const dialog = page.getByTestId("archive-category-dialog");
+    await dialog.getByLabel("类型名称").fill("课程");
+    const icon = dialog.getByRole("button", { name: "教育", exact: true });
+    await icon.click();
+    await expect(icon).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByTestId("archive-field-add").click();
+    await dialog.getByLabel("字段名").fill("上课地点");
+    await capture(page, wide, "档案图标");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    const type = "合作单位";
+    const name = "湖畔自然中心";
+    const body = "一起筹备周末的自然观察课。第一站在木桥集合，沿着芦苇荡步行到观鸟台。";
+    await call(page, "archives.types.save", {
+      name: type,
+      fields: [
+        { name: "合作项目", type: "text" },
+        { name: "集合地点", type: "text" },
+      ],
+    });
+    await call(page, "archives.create", { type, name, body, fields: { 合作项目: "周末自然课", 集合地点: "东岸木桥" } });
+    await page.getByTestId("archive-category-card").filter({ hasText: type }).click();
+    await page.getByTestId("archive-row").filter({ hasText: name }).click();
+    await expect(page.getByTestId("archive-body")).toContainText(body);
+    const item = (name: string) => page.getByTestId("archive-file").filter({ hasText: name });
+    const root = ".huhu/notes/archives/" + type + "/" + name;
+    const samples = [
+      ["活动方案", "路线说明"],
+      ["观察记录", "鸟类清单"],
+    ] as const;
+    for (const [folder, file] of samples) {
+      await call(page, "folders.create", { path: root + "/" + folder });
+      await call(page, "notes.create", { name: file, folder: root + "/" + folder });
+    }
+    for (const [folder, file] of samples) {
+      await item(folder).press("ArrowRight");
+      await expect(item(file + ".md")).toBeVisible();
+    }
+    await expect(item("路线说明.md")).toBeVisible();
+    await capture(page, wide, "档案详情");
+  });
+});
+
+test("公开示例 1440×900：现金账户与每日收支图", async () => {
+  await withWorkbench(wide, async (page) => {
+    const { id: bookId } = await call<{ id: string }>(page, "ledger.books.create", {
+      name: "日常开支",
+      defaultCurrency: "CNY",
+      firstAccount: { name: "现金" },
+    });
+    const accounts = () =>
+      call<{ book: { revision: string }; zone: string; businessDate: string; accounts: { id: string }[] }>(
+        page,
+        "ledger.accounts.list",
+        { bookId },
+      );
+    const {
+      zone,
+      businessDate,
+      accounts: [account],
+    } = await accounts();
+    const categories = new Map<string, string>();
+    const entries = [
+      ["插画稿费", "income", "稿费", "26000"],
+      ["市集采购", "expense", "餐饮", "8300"],
+      ["公园接驳车", "expense", "出行", "1600"],
+      ["活动海报", "income", "稿费", "36000"],
+      ["茶歇", "expense", "餐饮", "6500"],
+      ["书店返款", "income", "其他", "4500"],
+      ["湖畔午餐", "expense", "餐饮", "3200"],
+    ] as const;
+    const count = Math.min(Number(businessDate.slice(-2)), entries.length);
+    for (const [i, [title, type, category, amountMinor]] of entries.entries()) {
+      if (!categories.has(category)) {
+        const { id } = await call<{ id: string }>(page, "ledger.dictionaries.save", {
+          bookId,
+          expectedRevision: (await accounts()).book.revision,
+          kind: "category",
+          name: category,
+        });
+        categories.set(category, id);
+      }
+      const offset = Math.max(0, count - 1 - i);
+      const date = new Date(Date.parse(businessDate) - offset * 86_400_000).toISOString().slice(0, 10);
+      await call(page, "ledger.records.create", {
+        bookId,
+        expectedRevision: (await accounts()).book.revision,
+        intentKey: randomUUID(),
+        title,
+        record: {
+          type,
+          accountId: account!.id,
+          currency: "CNY",
+          amountMinor,
+          occurredAt: ledgerBusinessDayRange(date, zone).from,
+          categoryId: categories.get(category),
+          tagIds: [],
+          payee: null,
+          memo: null,
+          attachmentIds: [],
+        },
+      });
+    }
+    expect((await call<{ total: number }>(page, "ledger.records.list", { bookId })).total).toBe(entries.length);
+    await page.getByTestId("rail-module-ledger").click();
+    const panel = page.getByTestId("ledger-module");
+    await expect(panel.getByText("湖畔午餐", { exact: true })).toBeVisible();
+    await expect(panel.getByText("现金", { exact: true }).first()).toBeVisible();
+    await capture(page, wide, "账本总览");
+    await page.getByTestId("ledger-nav-reports").click();
+    await expect(panel.getByText("每日收支", { exact: true })).toBeVisible();
+    if (count > 1) await expect(panel.getByTestId("ledger-chart-daily-flow").locator("canvas").first()).toBeVisible();
+    await expect(panel.getByText("支出分类分布", { exact: true })).toBeVisible();
+    await capture(page, wide, "账本报表");
+  });
 });
