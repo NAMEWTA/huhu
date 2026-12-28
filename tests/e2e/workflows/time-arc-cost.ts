@@ -4,7 +4,7 @@ import { percentile } from "../helpers/ux-motion-trace.js";
 
 // Keep the real pointer captured through the preview. The first animation callback
 // and the first callback with the new time may differ. Neither is an INP sample.
-async function drag(page: Page, dial: Locator, end: boolean, checkPrevious: () => Promise<void>) {
+export async function dragTimeArc(page: Page, dial: Locator, end: boolean, checkPrevious: () => Promise<void>) {
   const rect = await dial.boundingBox();
   if (!rect || rect.width <= 10 || rect.height <= 0) throw new Error("时刻滑尺不可见");
   const edge = end ? "23:59" : "00:00";
@@ -29,14 +29,19 @@ async function drag(page: Page, dial: Locator, end: boolean, checkPrevious: () =
       let origin: number | undefined;
       let next: number | undefined;
       let visible: number | undefined;
+      let firstFrameHit = false;
       let raf = 0;
       let pending = 0;
       let count = 0;
       const poll = () => {
         if (origin === undefined) return;
         const now = performance.now();
-        next ??= now;
-        if (input.getAttribute("aria-valuetext") === target && card.hasAttribute("data-dragging")) {
+        const hit = input.getAttribute("aria-valuetext") === target && card.hasAttribute("data-dragging");
+        if (next === undefined) {
+          next = now;
+          firstFrameHit = hit;
+        }
+        if (hit) {
           visible = now;
         } else if (now - origin < 2000) raf = requestAnimationFrame(poll);
       };
@@ -77,6 +82,7 @@ async function drag(page: Page, dial: Locator, end: boolean, checkPrevious: () =
           const frames = matching.filter((e) => e.entryType === "long-animation-frame");
           const blocks = frames.map((e) => (e as PerformanceEntry & { blockingDuration?: number }).blockingDuration);
           return {
+            firstFrameHit,
             firstFrameMs: next - origin,
             previewFrameMs: visible - origin,
             longestTaskMs: longest("longtask"),
@@ -128,7 +134,7 @@ export async function measureTimeArc(
   checkParent: (time: string) => Promise<void>,
   checkPlans: () => Promise<void>,
 ) {
-  const samples: (Awaited<ReturnType<typeof drag>> & { traffic: ReturnType<typeof traffic> })[] = [];
+  const samples: (Awaited<ReturnType<typeof dragTimeArc>> & { traffic: ReturnType<typeof traffic> })[] = [];
   let requests = traffic();
   function request(item: Request) {
     if (item.method() !== "POST" || !item.url().endsWith("/api/v1/call")) {
@@ -146,6 +152,7 @@ export async function measureTimeArc(
   let before: Awaited<ReturnType<typeof desktopProcessMemory>> | undefined;
   let stage = "memory";
   const started = performance.now();
+  const missedFrameIndices: number[] = [];
   let failed: { stage: string; at: number; timeout: boolean; elapsedMs: number } | undefined;
   const errors: unknown[] = [];
   try {
@@ -155,7 +162,7 @@ export async function measureTimeArc(
       stage = "preview";
       requests = traffic();
       page.on("request", request);
-      const sample = await drag(page, dial, i % 2 === 0, () => checkParent(previous));
+      const sample = await dragTimeArc(page, dial, i % 2 === 0, () => checkParent(previous));
       stage = "released";
       await expect
         .poll(() => dial.evaluate((el) => el.closest(".hu-time-arc")?.hasAttribute("data-dragging")))
@@ -165,6 +172,7 @@ export async function measureTimeArc(
       page.off("request", request);
       stage = "no-plan";
       await checkPlans();
+      if (!sample.firstFrameHit) missedFrameIndices.push(i);
       samples.push({ ...sample, traffic: requests });
     }
   } catch (error) {
@@ -181,6 +189,9 @@ export async function measureTimeArc(
     const report = {
       first: samples[0] ?? null,
       warm,
+      missedFrameIndices,
+      firstFramePassed: samples.length === 31 && missedFrameIndices.length === 0,
+      warmFirstFrameHits: warm.filter((item) => item.firstFrameHit).length,
       failed: failed ?? null,
       notRun: 31 - samples.length - Number(failed !== undefined && stage !== "memory"),
       nextP95Ms: percentile(
@@ -204,4 +215,7 @@ export async function measureTimeArc(
   }
   if (errors.length === 1) throw errors[0];
   if (errors.length > 1) throw new AggregateError(errors, "拖动与取证失败");
+  // Keep every missed frame in the attachment before failing this journey.
+  expect(samples).toHaveLength(31);
+  expect(missedFrameIndices, "预览错过首帧的轮次（0 为首次）").toEqual([]);
 }
