@@ -2,7 +2,7 @@ import { once } from "node:events";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Request } from "@playwright/test";
-import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import { openRestartableOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { assertOwnedSessionBus } from "../helpers/owned-packaged-plan.js";
 import { desktopCall, sshTool } from "./workbench.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
@@ -51,10 +51,7 @@ function readBytes(socket: net.Socket, length: number): Promise<Buffer> {
 }
 
 test("A20 retained SSH files and tunnel settings stop hidden reads without closing the real loopback listener", async () => {
-  // This source's openOwnedApp is strict/isolated on Linux only. Other hosts
-  // require their own already-qualified ownership-safe fixture, not legacy close.
-  test.skip(process.platform !== "linux", "this owned native fixture is qualified only for hosted Linux");
-  assertOwnedSessionBus(process.env);
+  if (process.platform === "linux") assertOwnedSessionBus(process.env);
   test.setTimeout(60_000);
   const password = randomUUID();
   const accepted = new Set<net.Socket>();
@@ -64,7 +61,7 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
     client.pipe(client);
   });
   let ssh: Awaited<ReturnType<typeof startFakeSsh>> | undefined;
-  let native: Awaited<ReturnType<typeof openOwnedApp>> | undefined;
+  let native: Awaited<ReturnType<typeof openRestartableOwnedApp>> | undefined;
   let socket: net.Socket | undefined;
   try {
     upstream.listen(0, "127.0.0.1");
@@ -72,7 +69,7 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
     const address = upstream.address();
     if (!address || typeof address === "string") throw Error("missing fixture listener");
     ssh = await startFakeSsh({ password });
-    native = await openOwnedApp({}, withPluginChoices({ ssh: true }));
+    native = await openRestartableOwnedApp({}, withPluginChoices({ ssh: true, homecli: false }));
     const { page, app } = native;
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1420, 830));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
