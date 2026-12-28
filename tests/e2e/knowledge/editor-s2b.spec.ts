@@ -39,14 +39,17 @@ test("S2b：打开—无编辑不写盘—输入—保存—重开一致；立�
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("末尾追加一");
     await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
-    expect(readFileSync(file, "utf8")).toContain("末尾追加一");
-    expect(readFileSync(file, "utf8")).toContain("title: S2b"); // frontmatter 未丢
+    const saved = readFileSync(file, "utf8");
+    expect(saved).toContain("末尾追加一");
+    expect(saved).toContain("title: S2b"); // frontmatter 未丢
 
     // 输入后立刻切换到另一篇：磁盘必须含最后一个字符（flush 排空防抖）
     await page.keyboard.type("尾字");
     await treeItem(page, "另一篇.md").click();
     await expect(prose(page)).toContainText("正文", { timeout: 30_000 });
-    expect(readFileSync(file, "utf8")).toContain("末尾追加一尾字");
+    // 新文档显示与旧会话落盘各自完成。保持立即切换，重开前核对旧文档全部字节。
+    const expected = saved.replace("末尾追加一", "末尾追加一尾字");
+    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toBe(expected);
 
     // 回到 S2b：内容保留；源码 / 阅读 / 实时预览来回切，正文一致
     await treeItem(page, "S2b.md").click();
