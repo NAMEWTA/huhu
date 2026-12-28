@@ -516,8 +516,10 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
 });
 
 test("扩展返回空清单时保留已有排序和当前键盘选择", async () => {
-  const response = Promise.withResolvers<unknown[]>();
-  const call = vi.fn((name: string) => (name === "plugins.commands.list" ? response.promise : Promise.resolve([])));
+  let release!: (items: unknown[]) => void;
+  const call = vi.fn((name: string) =>
+    name === "plugins.commands.list" ? new Promise((resolve) => (release = resolve)) : Promise.resolve([]),
+  );
   registry.setEnabledPlugins(["demo"]);
   await mount({ vaultId: "empty", call } as unknown as EngineClient);
   await modK();
@@ -527,7 +529,7 @@ test("扩展返回空清单时保留已有排序和当前键盘选择", async ()
   expect(selected).toBeTruthy();
   const rank = vi.spyOn(paletteModel, "rankItems");
   try {
-    await act(async () => response.resolve([]));
+    await act(async () => release([]));
     expect(input().getAttribute("aria-activedescendant")).toBe(selected);
     expect(rank).not.toHaveBeenCalled();
     await type("邮");
