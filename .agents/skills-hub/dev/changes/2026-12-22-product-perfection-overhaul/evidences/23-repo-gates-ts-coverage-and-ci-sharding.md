@@ -1,5 +1,48 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 类型分组和原 28 个文件
+
+Windows 干净分离检出 `989f9aac9`。依次运行 pnpm --filter 对 vault、engine、workbench、plugin-notes 做 typecheck，并执行根测试的 pnpm exec tsc --noEmit -p tsconfig.json，均通过。editor 首轮出现 111 条诊断，其中 TS2307 有 63 条，TS5097 有 26 条。rich-file-session.test.tsx 导入真实组件，却进入缺少宿主别名的普通项目。分组测试原行为 2 过 1 败，命中 vendor source without aliases。修正 `d06e73112` 同步调整普通项目排除与严格宿主项目包含，严格选项不变。分组测试 3/3。`b5b0397ed` 重跑 pnpm --filter @huhu/editor run typecheck 通过，包含两份 tsc 项目和宿主检查。
+
+同轮工作台 typecheck 发现新用例 TS2550。测试环境能运行 Promise.withResolvers，当前目标无此声明。`aadc16aa4` 沿用同文件延迟响应方式，未扩大 lib。定向 Vitest 26/26，工作台 typecheck 重跑通过。以上均未覆盖全仓类型门禁。
+
+同机 `aadc16aa4f01d59bce7e759c5895b05a74c0ee19` 执行 pnpm check:source-size，S 口径 2007 个文件，362422 LF。另在本地调用 scripts/check-source-size.mjs 的 snapshot 与 compareSizes，按推送前的 origin/main `e39ebed9837c907720598d0b2973623c03ff6b5c`（1678 文件）比较，通过，未触发 Actions。当前最大 `plugins/ssh/src/engine/capabilities.ts` 为 947 LF。表中依次对应 `81ed9dc1d`（1237 文件，246531 LF）、120 列基点 `66549c7b007c241462b3145a461a84605f4911d0`（1273 文件，另按该点统计有 47 个超过 950 LF）、本次检出。原始 28 个超限路径逐项核对，职责和功能测试另见各票。
+
+| 文件 | 原始 LF | 120 列 LF | 当前 LF |
+| --- | ---: | ---: | ---: |
+| `apps/engine/src/boot.ts` | 956 | 439 | 443 |
+| `packages/workbench/src/shell/shell.css` | 2785 | 2795 | 23 |
+| `plugins/automations/src/engine/plan-service.ts` | 1033 | 1331 | 946 |
+| `plugins/homecli/src/engine/index.ts` | 1176 | 1641 | 758 |
+| `plugins/homecli/src/engine/sessions.ts` | 1583 | 2066 | 916 |
+| `plugins/homecli/src/ui/HomecliModule.tsx` | 3019 | 4259 | 530 |
+| `plugins/homecli/src/ui/workbench-tools.css` | 1373 | 1383 | 8 |
+| `plugins/mail/src/engine/message-cache.ts` | 1345 | 1853 | 889 |
+| `plugins/mail/src/ui/MailModule.tsx` | 1804 | 2226 | 32 |
+| `plugins/mail/src/ui/mail.css` | 995 | 998 | 6 |
+| `plugins/notes/src/engine/knowledge/recall.ts` | 1115 | 1484 | 814 |
+| `plugins/notes/src/ui/KnowledgeMemory.tsx` | 1389 | 1754 | 796 |
+| `plugins/notes/src/ui/NotesModule.tsx` | 1317 | 1609 | 837 |
+| `plugins/notes/src/ui/documents/DocumentSession.ts` | 1370 | 1515 | 809 |
+| `plugins/notes/src/ui/notes.css` | 2083 | 2105 | 222 |
+| `plugins/safe/src/ui/PersonalWorkspace.tsx` | 951 | 1185 | 923 |
+| `plugins/ssh/src/engine/capabilities.ts` | 1317 | 1469 | 947 |
+| `plugins/ssh/src/engine/index.ts` | 1254 | 1700 | 524 |
+| `plugins/ssh/src/engine/manager.ts` | 1848 | 2342 | 901 |
+| `plugins/ssh/src/ui/FilesPanel.tsx` | 1037 | 1336 | 785 |
+| `plugins/ssh/src/ui/SshModule.tsx` | 1359 | 1655 | 670 |
+| `plugins/ssh/src/ui/workbench.css` | 1112 | 1112 | 6 |
+| `plugins/tasks/src/engine/dispatch.ts` | 1649 | 2291 | 823 |
+| `plugins/tasks/src/engine/index.ts` | 1445 | 1713 | 835 |
+| `plugins/tasks/src/ui/TaskEditor.tsx` | 1200 | 1836 | 912 |
+| `plugins/tasks/src/ui/TasksModule.tsx` | 1268 | 1667 | 912 |
+| `plugins/tasks/src/ui/tasks.css` | 1271 | 1276 | 20 |
+| `plugins/versioning/src/engine/sync.ts` | 1025 | 1384 | 888 |
+
+## 2026-12-28 · 仓库清单参数类型
+
+Windows 独立桌面，干净检出 `c5a898458`。源码规模 S 覆盖 2007 文件，contracts、workbench、plugin-notes 三个类型项目通过。根项目 `pnpm exec tsc --noEmit -p tsconfig.json` 退出 2，唯一诊断为 scripts/repository-files.mjs 第 4 行 TS7006。核对脚本及测试调用方均传入字符串目录，`d8fa61d70` 按实际调用补 JSDoc，未变更 Git 列举、未跟踪文件开关或最大缓冲区。node --test --test-concurrency=1 scripts/check-type-project-coverage.test.mjs 11/11，含超出 1 MiB 的路径集。证据结构 57 份 Change、730 对票据和报告通过。干净检出 `d8fa61d70` 按原命令重跑根类型项目通过。另测 2007 个源码文件的行数和 plugin-notes 类型检查通过。尚未执行 A24 的完整类型门禁。
+
 ## 2026-12-28 · 原行数门槛复测
 
 `5b25e07e1` 的 plugin-notes、editor 和 kernel 类型检查、桌面与 Web 构建通过。运行 pnpm check:source-size，forget.ts 达 621 行，超出冻结上限 614。未变更基线或阈值。`ea742a711` 使冲突保稿、已发布页面及两份草稿复用同一个完整生成区替换函数。forget.ts 为 613 行。按同一命令复测 2005 个文件通过。独立桌面运行 note-document-write-readiness 36/36、knowledge-wiki.engine 精确遗忘与备份回读 1/1，随后 plugin-notes 类型检查通过。

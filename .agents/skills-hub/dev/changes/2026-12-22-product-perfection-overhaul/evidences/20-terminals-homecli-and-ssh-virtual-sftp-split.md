@@ -1,5 +1,9 @@
 # A20 · 20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 密码和设备指纹
+
+Windows 主检出 `3e50732e0`，SSH 代码与 `d06579da7` 相同。Vitest 的 plugins/ssh/test/host-auth.engine.test.ts 选中 4/4，按标题排除 9 项。首次独立口令设置、完整备份换设备、分享副本、Git 新副本、解锁文件缺失、材料损坏或替换均有核对。干净检出 `d06579da7` 的 Windows 独立桌面使用单 worker，运行 `pnpm e2e tests/e2e/ssh/lifecycle.spec.ts -g "H12.1 新格式备份恢复主机"`，1/1。主机与跳板路由正常恢复，密码随资料库保留，设备指纹逐跳重新确认。
+
 ## 2026-12-27 · SSH 监控复验
 
 首次回归出在切换采样后立即再开菜单，原菜单尚未完成退出。测试按原菜单实例等待其真实卸载，再使用同一入口。`4e1c5af91` 修复操作顺序。Windows 独立桌面 `99df00d27` 复验 `ssh/monitoring.spec.ts` 的 Workbench monitors 1/1 通过。桌面产品沿用 `87247535e` 构建，两次提交间仅改变测试和记录。

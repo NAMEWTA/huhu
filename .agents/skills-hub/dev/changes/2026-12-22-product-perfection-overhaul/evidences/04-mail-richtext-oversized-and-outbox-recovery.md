@@ -1,5 +1,9 @@
 # A04 邮件富文本双轨发信、大信占位按需拉取与 K06 未知发信回查验收报告
 
+## 2026-12-28 · 随库账号写入保护
+
+Windows 独立桌面，主检出 `3e50732e0`，本项范围附 accounts-engine.test.ts 新用例。分别运行 Vitest 的 plugins/mail/test/accounts-engine 2/2、apps/engine/test/module-credential-host 4/4、plugins/mail/test/tool-exposure 5/5、outbox-engine 的回环 IMAP 重试 1/1。末项按标题筛掉 20 项。首次建立保护材料失败时没有创建账号，原设置可重试。只读资料库保存被拒，写入侧重读定义与原凭据均不变。覆盖独立保险箱锁定、恢复后认证、设备目录不可用、暂时无法读取随库密钥、不暴露秘密编辑工具。未使用真实邮箱。
+
 - **原票**：[04-mail-richtext-oversized-and-outbox-recovery.md](../tasks/04-mail-richtext-oversized-and-outbox-recovery.md)
 - **分支与提交链**：
   - 实施分支 `feat/a04-mail-richtext`（父分支 `feat/workbench-delivery-integration` 基线 `4c4800fe99c692d84eb3a25a090021156e1dc6cb`）：`916f304046933e7d89ddba2380c0ab4cf09423e4`（首版交付）→ `2fdeab776b9d44b6c3f6098530c98a9f0ff5c82d`（首审 6 项返修）→ 终提交 `db49a893fa582a051fdae28d416afa2f0f7ef360`（M2 原文多发件人唯一性修复）

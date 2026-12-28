@@ -1,5 +1,15 @@
 # A06 知识库三视图统一内联查找、纯文本视图补齐与编辑器稳定性修复验收报告
 
+## 2026-12-28 · 真实编辑器的首挂和字节保留
+
+`aadc16aa4f01d59bce7e759c5895b05a74c0ee19`，Windows 独立桌面。桌面和 Web 构建后，单 worker 运行 tests/e2e/knowledge/ 下 editor-s3-large 和 editor-s3-properties 的 `S3：|H01 BOM|B09/C03/F02`，6/6 通过，无失败或跳过。覆盖 1 MiB 源码优先切实时预览、5000 段输入立刻切视图与文件、属性和未保存正文合并、坏 YAML 保稿、BOM 与 CRLF 保留、混合换行字节与坐标。该组验证功能，不能从用例总耗时推断输入分位。
+
+## 2026-12-28 · 同步正文首挂与文件换行
+
+`d8fa61d70` 主检出叠加真实编辑器夹具，首轮两例分别捕获切换字号时一次多余的全文换行转换，以及就绪文档仍插入一次加载提示。修复 `39e689a65` 把首次观察基线交给同步后的 Y.Text，宿主送回刚交付的值时不再扫描全文。只有富文本已就绪且正文和会话相同才直接挂载。停放后旧值先走外部替换。源码优先、换行包络、撤销与写入回执沿用原行为。
+
+Windows 独立桌面，`35b1294f7` 叠加本轮变更，逐文件执行 Vitest。rich-file-session 两项先通过，独立审查后增加首次注册断言，重开已经是外部新正文，复测 2/2。provider-pool 2/2、markdown-file-envelope 4/4、source-view-admission 3/3、wiki-suggestion-scope 5/5、document-images 3/3、direct-raw-mdx-inflight 1/1、golden-roundtrip 259/259。测试环境滚动容器提示原用例改前改后均存在，尚待真实桌面验证。
+
 ## 2026-12-28 · 已有撤销历史、草稿恢复与遗忘
 
 `1c59f72fa` 修复新稿中突然出现旧字的问题。源码和富文本均先作本地替换，再由外部整篇载入。撤销原先分别插回一份与两份旧字。现只在外部装载实际写入 Markdown 时清理文档历史，首次派生富文本不清理。Windows 独立桌面，Vitest 定向 golden-roundtrip B05 与 H06 8/8，含重做和跨模式，provider-pool 2/2，markdown-file-envelope 4/4。
