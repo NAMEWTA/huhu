@@ -1,5 +1,19 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 打开与保存后回读的耗时位置
+
+`720f96686`，fs416-editor，Windows x64 无头浏览器、独立桌面，E2 editor 的相同 10000 笔记、2000 任务与 50000 字节长文。另加同步文件调用计数和每 491 次采样的源码栈。此轮为故障诊断，不能替代正式同输入计时。37 项成功，零失败、超时和跳过。报告 SHA-256 为 `3496ce79050f691a9998d1f52c85eb005153e1ce0ef8cd6fef047bd9f0a280e5`。
+
+- 编辑器打开 35618.70 ms。首次 notes.list 在分发层 10797 ms，vault.indexSnapshot 为 23205 ms。实际请求正文后到可编辑未满一秒。
+- 保存到回读 26888.61 ms。网络记录中保存请求在 37438.27 ms，回执到达 37816.90 ms，回读从 37821.03 ms 到 64072.47 ms。期间再次出现列表与快照请求，多次分发有重叠，不能简单相加。
+- 采集段内原生路径解析 528230 次。按调用栈，知识文件检查的前置观察和读取正文分别解析相同的根与目标。`3cd5ddc0f` 在本次读取内核对句柄和路径，保留分轮鉴权。见 [A12](12-restricted-search-bm25-and-read-models.md)。需关闭计数后重新测量。
+
+## 2026-12-28 · 干净检出的命令行与随包手册
+
+Windows x64 独立桌面，`5e9ab9a83714a2cab8985d7018a8073eb5966dae`。CLI、contracts、workbench、vault 单包 typecheck 以及根 `pnpm exec tsc --noEmit -p tsconfig.json` 全部通过。context-422 与 startup-422 分别 `pnpm exec vitest run <单文件> --maxWorkers=1`，2/2 通过，无跳过。真实 CLI 与 MCP SDK 用例本轮 20031 ms，计多次独立进程与上下文操作。
+
+cli-422 构建 CLI，bundled-422 用 Node 运行 `apps/cli/dist/cli.mjs`，技能路径指向本次生成的 dist/skills。`--version` 与清单均为 0.0.23，`--skill` 输出 26320 字节，依次包含 huhu-guide 的 SKILL.md、references/cli.md 和 references/mcp.md。仅覆盖 Windows 生成的单包，Linux 拆包及正式安装包留至发行阶段。
+
 ## 2026-12-28 · 命令行冷进程与真实上下文
 
 `d37181bbc` 干净检出，Windows x64 独立桌面。plnotes-414 继续使用下节的整目录命令，84 文件 1336.00 秒，857 过、1 败、2 跳过。此前的材料预算例通过。本轮 knowledge-context-client.engine 在真实 CLI 的 `confirmTools` 调 `tools` 时收到 `HUHU_CLI_UNAVAILABLE`。用例耗时 34216 ms。这个错误不足以判断是命令超时或进程退出。跳过项在 knowledge-catalog 和 service 两个测试文件。

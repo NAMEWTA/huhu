@@ -1,5 +1,39 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-28 · 双端六轮完成与命令面板回读
+
+`5e9ab9a83714a2cab8985d7018a8073eb5966dae`，Windows x64 独立桌面和无头浏览器。`pnpm e2e tests/e2e/workflows/a18-command-palette.spec.ts --workers=1`，桌面和 375 px 触控 Web 都完成真实标签、最近访问和待办定位，无跳过或重试。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w422-palette | 2 | 0 | 0 | `08b92700dbb41bd8c63e08b4dcfd7b0ce80a84a57fe09ed383688ddfc55fa973` |
+
+E13 的 L1 正式 interactions / round，各宿主独立启动 6 轮，供电和刷新率未知，系统忙。各 96 过、0 败、0 超时、0 跳过，每轮 23 次可信输入，无丢样、页面异常、外网请求或清理错误。每项首次反馈以 ms 计，6 个样本的 p95 取最大值。上轮桌面第 6 轮准备超时本次未复现。
+
+| 动作 | 桌面反馈 p95 | Web 反馈 p95 |
+| --- | ---: | ---: |
+| rail-expand | 21.2 | 15.2 |
+| rail-collapse | 14.3 | 16.7 |
+| switch-tasks | 22.5 | 22.6 |
+| switch-settings | 22.4 | 18.3 |
+| switch-home | 26.4 | 34.7 |
+| palette-open | 33.7 | 29.9 |
+| palette-search | 13.3 | 13.0 |
+| palette-close | 16.6 | 14.9 |
+| island-open | 34.8 | 71.9 |
+| island-close | 28.8 | 13.7 |
+| switch-notes | 14.5 | 15.0 |
+| open-editor | 248.0 | 531.5 |
+| menu-open | 20.9 | 22.8 |
+| menu-dispatch-open-dialog | 43.5 | 34.9 |
+| dialog-close | 9.4 | 13.9 |
+| return-home | 24.8 | 19.8 |
+
+- e13-422-desktop-interactions-round-l1，六轮 INP 96、80、80、96、80、96 ms，报告 SHA-256 `a982bd5698682463460eb4717774fe5d3ec7f40b1ba07faef832ea7125708251`。
+- e13-422-web-interactions-round-l1，六轮 INP 40、48、40、40、56、48 ms，报告 SHA-256 `45113c9528f267197b24792b843aa5cdf42266cd6baea54988784c0649daf72d`。
+
+桌面每轮最长事件均在打开编辑器，整轮 INP p95 为 96 ms。Web 最长事件分布在返回首页 2 轮、菜单打开对话框 1 轮、命令面板 2 轮、打开编辑器 1 轮，INP p95 为 56 ms。两端均超过 35 ms，多项首次反馈超过 16 ms。尚缺同候选六态空闲和完整视觉验收。
+
 ## 2026-12-28 · 扩展命令消失后的键盘定位
 
 `297d488e1`。选中最后一条扩展命令后停用该扩展，界面已将选中行限制到还在显示的最后一项。向上键曾从失效的原下标计算，再次停在“邮件”。现从可见下标上移到“工作台”，活动项、读屏指向和 Enter 提示一致。

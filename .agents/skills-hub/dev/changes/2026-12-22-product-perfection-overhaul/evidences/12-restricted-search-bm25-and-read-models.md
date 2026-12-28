@@ -1,5 +1,30 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-28 · 在本次读取内核对句柄与名称
+
+`3cd5ddc0f`，Windows x64，主检出 `01f2a3a05` 加本次读取差异，独立桌面。u424-live-red 的 knowledge-document-policy 6 过、2 败，逐次解析两遍真实路径，路径解析后同名等长替换未被拒绝。
+
+逐段检查返回本次的末项状态。读取仍现场解析真实根和目标，读前、读后核对同一文件描述符，再按文件名查询。共用索引的 6 个文件字段和长度上限外 1 字节的读取方式。文件须为单链接普通文件，缺失、超过上限、多链接和根目录失效分开处理。根失效在异常和提前返回时也通知监听者。取本次真实读取的完整摘要，不跨读取或授权轮次复用。保持写前检查和同名替换反例。
+
+`node node_modules/vitest/vitest.mjs run <单文件> --maxWorkers=1`，12 文件共 140 过、0 败、0 超时、0 跳过。u426 对 11 个文件的格式、静态检查和 vault、kernel、notes 三个 tsconfig 的 `tsc --noEmit` 均通过。
+
+| u425 | 单文件 | 通过 |
+| --- | --- | ---: |
+| access | `packages/kernel/test/knowledge-access.test.ts` | 7 |
+| auth | `plugins/notes/test/knowledge-authorization.engine.test.ts` | 6 |
+| kernel | `packages/kernel/test/search-restricted.test.ts` | 23 |
+| live | `plugins/notes/test/knowledge-document-policy.test.ts` | 10 |
+| path | `packages/vault/test/ordinary-read-path.test.ts` | 7 |
+| proj | `packages/kernel/test/search-projected-hit-native.test.ts` | 5 |
+| publish | `plugins/notes/test/knowledge-publication.test.ts` | 9 |
+| restricted | `packages/vault/test/search-restricted.test.ts` | 14 |
+| snap | `packages/kernel/test/index-snapshot-responsiveness.test.ts` | 5 |
+| stages | `packages/kernel/test/search-restricted-stages.test.ts` | 3 |
+| storage | `packages/vault/test/storage-recovery-matrix.test.ts` | 36 |
+| watch | `packages/vault/test/watch-native-fresh-snapshot.test.ts` | 15 |
+
+受限检索的初筛和两次最终复核仍独立，连零命中也要逐次核对可见语料。完整摘要与逐次复核无法从旧句柄或旧状态中推断。针对 10000 条完整可见语料，25 ms 分摊到 30000 次复核约为每次 0.83 微秒，尚未含排名。此轮通过的是文件身份和行为测试，性能按独立实测判定。
+
 ## 2026-12-28 · K12 核对与同口径 L3 单读对照
 
 外部扩展的 v-k12-400 在 `85716cffd` 单 worker 执行 `pnpm exec vitest run apps/engine/test/external-plugins.test.ts --maxWorkers=1`，34 过、0 败、1 个平台跳过。覆盖等长、同 mtime 替换包后的重新信任，以及真实 HTTP 和 CLI 在途撤权后拒绝写入。写前路径复验见下节的 36/36。三种反例都执行到目标断言。
