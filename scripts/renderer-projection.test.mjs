@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { finished } from "node:stream/promises";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { platformRename } from "../packages/vault/src/rename-platform.ts";
 import { projectRendererAssets, rendererGraphModuleSource } from "./renderer-projection.mjs";
@@ -571,6 +571,29 @@ test("ASAR renderer cannot borrow identical bytes from a link", async (t) => {
   assert.throws(() => verifyDesktopAsar(linked), /Renderer asset must remain in ASAR/);
 });
 
+function runPackagingCheck(...args) {
+  const cli = path.join(import.meta.dirname, "check-asar-contents.mjs");
+  const result = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  assert.ifError(result.error);
+  assert.equal(result.signal, null);
+  return result;
+}
+
+test("ASAR CLI checks projected bytes in Web extraResources even when a shared asset keeps its size", async (t) => {
+  const { f, resources, archive } = await asarFixture(t);
+  const args = [archive, "--projections", f.desktop, f.web];
+  const valid = runPackagingCheck(...args);
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.equal(JSON.parse(valid.stdout).commit, "abc");
+  const shared = path.join(resources, "web/assets/shared.js");
+  const changed = readFileSync(shared);
+  changed[0] ^= 1;
+  writeFileSync(shared, changed);
+  const mismatch = runPackagingCheck(...args);
+  assert.equal(mismatch.status, 1, mismatch.stderr);
+  assert.match(mismatch.stderr, /Renderer bytes differ: assets\/shared\.js/);
+});
+
 test("real ASAR and resources conform to projected byte ownership", async (t) => {
   const { f, app, resources, archive, asar } = await asarFixture(t);
   assert.equal(verifyDesktopAsar(archive).version, "0.0.23");
@@ -623,10 +646,18 @@ test("Linux package web directory matches manifest and has required runtime entr
     // Real portable pnpm link layout, ordinary dependency and synthetic files only.
     f.write(server, "node_modules/.pnpm/fixture@1.0.0/node_modules/fixture/index.js", "export {};");
     symlinkSync(".pnpm/fixture@1.0.0/node_modules/fixture", path.join(server, "node_modules/fixture"));
-    assert.equal((await verifyServerArchive(archive("valid"))).root, path.basename(server));
+    const valid = archive("valid");
+    assert.equal((await verifyServerArchive(valid)).root, path.basename(server));
+    const accepted = runPackagingCheck("--server", valid);
+    assert.equal(accepted.status, 0, accepted.stderr);
+    assert.equal(JSON.parse(accepted.stdout).root, path.basename(server));
     rmSync(path.join(server, "lib/engine.mjs"));
     mkdirSync(path.join(server, "lib/engine.mjs"));
-    await assert.rejects(verifyServerArchive(archive("wrong-runtime-type")), /Missing server runtime/);
+    const invalid = archive("wrong-runtime-type");
+    await assert.rejects(verifyServerArchive(invalid), /Missing server runtime/);
+    const rejected = runPackagingCheck("--server", invalid);
+    assert.equal(rejected.status, 1, rejected.stderr);
+    assert.match(rejected.stderr, /Missing server runtime: lib\/engine\.mjs/);
     rmSync(path.join(server, "lib/engine.mjs"), { recursive: true });
     f.write(server, "lib/engine.mjs", "fixture");
     f.write(server, "node_modules/.pnpm/electron@44.9.1/README.md", "unexpected desktop package");
@@ -656,4 +687,89 @@ test("Linux package web directory matches manifest and has required runtime entr
   }
   rmSync(path.join(server, "web", "appearance-init.js"));
   assert.throws(() => verifyServerDirectory(server), /appearance-init\.js/);
+});
+
+test("release packaging CLI rejects changed dispatch helpers and nested extraResources", async (t) => {
+  const target = process.platform + "-" + process.arch;
+  const layout = {
+    "win32-x64": ["win-unpacked/HUHU.exe", "win-unpacked/resources", ["exe"]],
+    "darwin-arm64": ["mac-arm64/HUHU.app/Contents/MacOS/HUHU", "mac-arm64/HUHU.app/Contents/Resources", ["dmg"]],
+    "linux-x64": ["linux-unpacked/huhu", "linux-unpacked/resources", ["AppImage", "deb"]],
+  }[target];
+  if (!layout) return t.skip("No release target for " + target);
+  const [binary, directory, suffixes] = layout;
+  const { cpSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const { f, app, asar } = await asarFixture(t);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  const git = (...args) => execFileSync("git", args, { cwd: f.root, env, encoding: "utf8" }).trim();
+  git("init", "-q");
+  git(
+    "-c",
+    "user.name=HUHU fixture",
+    "-c",
+    "user.email=fixture@invalid.local",
+    "-c",
+    "commit.gpgSign=false",
+    "commit",
+    "-qm",
+    "packaging fixture",
+    "--allow-empty",
+  );
+  const commit = git("rev-parse", "HEAD");
+  const { version } = JSON.parse(readFileSync(path.join(app, "package.json"), "utf8"));
+  const release = path.join(f.root, "apps/desktop/release");
+  const resources = path.join(release, directory);
+  f.write(f.root, "package.json", JSON.stringify({ version }));
+  f.write(app, "out/build-info.json", JSON.stringify({ version, commit }));
+  f.write(release, binary, "fixture");
+  cpSync(f.desktop, path.join(f.root, "apps/desktop/out/renderer"), { recursive: true });
+  cpSync(f.web, path.join(f.root, "apps/web/dist"), { recursive: true });
+  cpSync(f.web, path.join(resources, "web"), { recursive: true });
+  await writeArchive(asar.createPackage(app, path.join(resources, "app.asar")));
+  function pair(source, destination) {
+    f.write(f.root, source, "fixture");
+    f.write(resources, destination, "fixture");
+  }
+  for (const provider of ["codex", "claude", "pi", "agy"])
+    pair("plugins/homecli/src/engine/" + provider + "-dispatch-helper.cjs", provider + "-dispatch/helper.cjs");
+  for (const name of ["LICENSE", "THIRD_PARTY_NOTICES.md"]) pair(name, name);
+  for (const name of ["huhu", "huhu.cmd"]) pair("apps/desktop/resources/bin/" + name, "bin/" + name);
+  pair("apps/cli/dist/cli.mjs", "cli/cli.mjs");
+  pair("examples/plugins/sample/index.js", "plugins/sample/index.js");
+  pair("apps/desktop/resources/demo-vault/demo.md", "demo-vault/demo.md");
+  pair("apps/desktop/dist/skills/demo/SKILL.md", "skills/demo/SKILL.md");
+  const sums = suffixes.map((suffix) => {
+    const name = "HUHU-" + version + "-" + target + "." + suffix;
+    f.write(release, name, "fixture");
+    return createHash("sha256").update("fixture").digest("hex") + "  " + name;
+  });
+  f.write(release, "SHA256SUMS-" + target + ".txt", sums.join("\n") + "\n");
+  const cli = path.join(import.meta.dirname, "verify-release-packaging.mjs");
+  const run = () => {
+    const result = spawnSync(process.execPath, [cli, target], {
+      cwd: f.root,
+      env: { ...env, GITHUB_SHA: commit },
+      encoding: "utf8",
+    });
+    assert.ifError(result.error);
+    assert.equal(result.signal, null);
+    return result;
+  };
+  const valid = run();
+  assert.equal(valid.status, 0, valid.stderr);
+  const receipt = path.join(f.root, "test-results", "release-packaging-" + target + ".json");
+  const verified = JSON.parse(readFileSync(receipt, "utf8"));
+  assert.equal(verified.commit, commit);
+  assert.deepEqual(verified.extraResourceFiles, { plugins: 1, demo: 1, skills: 1 });
+  rmSync(receipt);
+  for (const destination of ["codex-dispatch/helper.cjs", "skills/demo/SKILL.md"]) {
+    f.write(resources, destination, "changed");
+    const drift = run();
+    assert.equal(drift.status, 1, drift.stderr);
+    assert.match(drift.stderr, /extraResource differs:/);
+    assert.ok(drift.stderr.includes(path.normalize(destination)), drift.stderr);
+    assert.equal(existsSync(receipt), false);
+    f.write(resources, destination, "fixture");
+  }
 });

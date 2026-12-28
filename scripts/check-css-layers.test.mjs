@@ -220,3 +220,55 @@ test("ordinary Notes stylesheet is a bounded ordered modules entry with the orig
   assert.ok(css.indexOf(sublayers) < css.indexOf("@layer vendor.ok-host {"));
   assert.ok(css.indexOf("@layer vendor.ok-host {") < css.lastIndexOf("@layer modules {"));
 });
+
+test("CSS classes CLI enforces project prefixes, CSS definitions and exception use independently", () => {
+  const target = fileURLToPath(new URL("./check-css-classes.mjs", import.meta.url));
+  const sheet = "plugins/mail/src/ui/sample.css";
+  const view = "plugins/mail/src/ui/Sample.tsx";
+  const exceptions = "scripts/css-class-exceptions.json";
+  const base = {
+    [sheet]: ".hu-shell, .mail-card, .mcp-tab, .version-link, .legacy-chip { display: block; }\n",
+    [view]: '<span className="hu-shell mail-card mcp-tab version-link legacy-chip active" />',
+    [exceptions]: JSON.stringify({ classes: { historical: ["legacy-chip"] } }),
+    "packages/editor/src/ok/ok-globals.css": ".upstream-class { display: block; }\n",
+  };
+  const valid = check(base, target);
+  assert.equal(valid.code, 0, valid.diagnostic);
+  assert.match(valid.diagnostic, /check-css-classes：通过（项目 CSS 类 5 个；登记的历史例外 1 个）/);
+  for (const [changes, expected] of [
+    [{ [sheet]: base[sheet] + ".unregistered { display: block; }\n" }, sheet + ":2 类名 .unregistered 不符合前缀规则"],
+    [{ [view]: '<p className="mail-missing" />' }, view + ':1 class 上下文里的 "mail-missing" 在 CSS 里没有定义'],
+    [{ [view]: 'cn("mcp-missing")' }, view + ':1 class 上下文里的 "mcp-missing" 在 CSS 里没有定义'],
+    [{ [view]: 'node.classList.add("hu-missing")' }, view + ':1 class 上下文里的 "hu-missing" 在 CSS 里没有定义'],
+    [
+      {
+        [exceptions]: JSON.stringify({ classes: { historical: ["legacy-chip", "upstream-class"] } }),
+      },
+      "未使用的项目 CSS 前缀豁免 .upstream-class",
+    ],
+  ]) {
+    const result = check({ ...base, ...changes }, target);
+    assert.equal(result.code, 1, result.diagnostic);
+    assert.match(result.diagnostic, /check-css-classes：1 处问题/);
+    assert.ok(result.diagnostic.includes(expected), result.diagnostic);
+  }
+});
+
+test("CSS ownership CLI rejects a foreign private selector and a monolithic shared sheet", () => {
+  const target = fileURLToPath(new URL("./check-css-ownership.mjs", import.meta.url));
+  const base = {
+    "plugins/mail/src/ui/mail.css": ".mail-private { display: block; }\n",
+    "plugins/mail/src/ui/Card.tsx": '<p className="mail-private hu-common" />',
+    "plugins/tasks/src/ui/Card.tsx": '<p className="hu-common" />',
+    [component]: ".hu-common { display: block; }\n",
+  };
+  const valid = check(base, target);
+  assert.equal(valid.code, 0, valid.diagnostic);
+  assert.match(valid.diagnostic, /check-css-ownership：通过/);
+  const foreign = check({ ...base, "plugins/tasks/src/ui/Card.tsx": '<p className="mail-private" />' }, target);
+  assert.equal(foreign.code, 1, foreign.diagnostic);
+  assert.match(foreign.diagnostic, /类 \.mail-private 定义在 mail 的样式里，却被 tasks 使用/);
+  const legacy = check({ ...base, "packages/ui/src/styles/shared.css": ".hu-common {}" }, target);
+  assert.equal(legacy.code, 1, legacy.diagnostic);
+  assert.match(legacy.diagnostic, /packages\/ui\/src\/styles\/shared\.css 不应存在/);
+});
