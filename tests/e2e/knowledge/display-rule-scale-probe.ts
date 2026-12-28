@@ -1,6 +1,9 @@
-import { expect, type Page, type Request } from "@playwright/test";
+import { expect, type Page, type Request, type Response } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { CapabilityResult } from "../../../packages/contracts/src/index.js";
 import { directory, listInput } from "./display-rule-scale-fixture.js";
+import { call } from "./session-slow-bridge.js";
 
 // The tree lives in an open shadow root. Observe actual rendered rows after
 // returning from Settings, before any validation scroll or synthetic readback.
@@ -158,6 +161,9 @@ export type CallTiming = {
   directoryPage: boolean;
   rootPage: boolean;
   firstPage: boolean;
+  observedEpochMs: number;
+  headersEpochMs?: number;
+  finishedEpochMs?: number;
   startEpochMs: number;
   responseStartMs: number;
   responseEndMs: number;
@@ -165,6 +171,37 @@ export type CallTiming = {
   status?: number;
   bodyBytes?: number;
 };
+
+// Compare the submitted version and text without repeating the write. A matching
+// value is evidence of state only, not proof that this particular request succeeded.
+export async function readRuleState(page: Page, vault: string, previous: RuleReceipt, text: string) {
+  const observedEpochMs = Date.now();
+  const classify = (value: unknown) =>
+    value === text ? "submitted" : value === previous.displayIgnore ? "previous" : "other";
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 2500);
+    });
+    const file = readFile(join(vault, ".huhu/notes/ui-preferences.json"), { encoding: "utf8", signal: abort.signal })
+      .then((body) => classify(JSON.parse(body).displayIgnore))
+      .catch((error: unknown) => ((error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unavailable"));
+    const current = call<RuleReceipt>(page, "notes.hidden.get", {}, undefined, 2000).catch(() => null);
+    const [disk, receipt] = await Promise.all([Promise.race([file, timeout]), Promise.race([current, timeout])]);
+    const valid = receipt?.kind === "displayRules" && typeof receipt.version === "string";
+    return {
+      observedEpochMs,
+      disk: disk ?? "unavailable",
+      read: valid ? classify(receipt.displayIgnore) : "unavailable",
+      versionChanged: valid ? receipt.version !== previous.version : null,
+      finishedEpochMs: Date.now(),
+    };
+  } finally {
+    clearTimeout(timer);
+    abort.abort();
+  }
+}
 
 // Collect every engine call within the user journey. Only measure the decoded
 // bodies of directory and display-rule responses, outside the render interval.
@@ -183,6 +220,7 @@ export function watchCalls(page: Page, calls: CallTiming[]) {
       directoryPage: !!input,
       rootPage,
       firstPage: rootPage ? !raw?.cursor : !!input && !input.cursor,
+      observedEpochMs: Date.now(),
       startEpochMs: request.timing().startTime,
       responseStartMs: -1,
       responseEndMs: -1,
@@ -191,9 +229,20 @@ export function watchCalls(page: Page, calls: CallTiming[]) {
     seen.set(request, entry);
     calls.push(entry);
   }
+  function headers(response: Response) {
+    const request = response.request();
+    const entry = seen.get(request);
+    if (!entry) return;
+    entry.headersEpochMs = Date.now();
+    entry.status = response.status();
+    const timing = request.timing();
+    entry.startEpochMs = timing.startTime;
+    entry.responseStartMs = timing.responseStart;
+  }
   function finish(request: Request) {
     const entry = seen.get(request);
     if (!entry) return;
+    entry.finishedEpochMs = Date.now();
     const timing = request.timing();
     entry.startEpochMs = timing.startTime;
     entry.responseStartMs = timing.responseStart;
@@ -201,11 +250,13 @@ export function watchCalls(page: Page, calls: CallTiming[]) {
     entry.outcome = request.failure()?.errorText ?? "finished";
   }
   page.on("request", start);
+  page.on("response", headers);
   page.on("requestfinished", finish);
   page.on("requestfailed", finish);
   return {
     stop() {
       page.off("request", start);
+      page.off("response", headers);
       page.off("requestfinished", finish);
       page.off("requestfailed", finish);
     },

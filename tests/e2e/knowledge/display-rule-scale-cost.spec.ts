@@ -20,7 +20,7 @@ import {
   rules,
   seedDirectory,
 } from "./display-rule-scale-fixture.js";
-import { watchCalls, watchTreePaint, type CallTiming } from "./display-rule-scale-probe.js";
+import { readRuleState, watchCalls, watchTreePaint, type CallTiming } from "./display-rule-scale-probe.js";
 import { call } from "./session-slow-bridge.js";
 
 const warmRuns = 30;
@@ -45,6 +45,7 @@ type Sample = {
   verificationMs?: number;
   memory?: Awaited<ReturnType<typeof desktopProcessMemory>>;
   receipt?: string;
+  afterFailure?: Awaited<ReturnType<typeof readRuleState>>;
 };
 
 const readPaint = (probe: Paint) => probe.evaluate((p) => p.read());
@@ -83,6 +84,24 @@ async function preparedTree(session: Session) {
   }
 }
 
+async function submitRules(
+  session: Session,
+  item: Pick<Sample, "afterFailure">,
+  previous: Receipt,
+  text: string,
+  submit: () => Promise<void>,
+  stop: () => void,
+) {
+  try {
+    await submit();
+  } catch (error) {
+    // Stop recording before the independent, bounded read. Never retry the write.
+    stop();
+    item.afterFailure = await readRuleState(session.page, session.vault, previous, text);
+    throw error;
+  }
+}
+
 async function measure(session: Session, item: Sample, expected: string[], previous: Receipt): Promise<Receipt> {
   const { page, app, vault } = session;
   const clear = item.operation === "clear";
@@ -94,7 +113,7 @@ async function measure(session: Session, item: Sample, expected: string[], previ
   try {
     item.stage = "submit";
     const start = performance.now();
-    await submit();
+    await submitRules(session, item, previous, text, submit, calls.stop);
     item.stage = "tree";
     const timing = await readPaint(probe);
     item.timing = timing;
@@ -115,8 +134,6 @@ async function measure(session: Session, item: Sample, expected: string[], previ
     item.engineCalls = item.calls.filter(
       (c) => c.startEpochMs >= timing.clickEpochMs - 1 && c.startEpochMs <= timing.readyEpochMs + 1,
     ).length;
-    item.untimedCalls = item.calls.filter((c) => c.startEpochMs < 0).length;
-    item.abortedCalls = item.calls.filter((c) => c.outcome === "net::ERR_ABORTED").length;
     item.directoryBodyBytes = item.calls
       .filter((c) => c.directoryPage)
       .reduce((bytes, c) => bytes + (c.bodyBytes ?? 0), 0);
@@ -130,6 +147,8 @@ async function measure(session: Session, item: Sample, expected: string[], previ
     return receipt;
   } finally {
     calls.stop();
+    item.untimedCalls = item.calls.filter((c) => !(c.startEpochMs > 0)).length;
+    item.abortedCalls = item.calls.filter((c) => c.outcome === "net::ERR_ABORTED").length;
     try {
       await probe.evaluate((p) => p.stop()).finally(() => probe.dispose());
     } finally {
@@ -156,6 +175,78 @@ function summarize(samples: Sample[]) {
     };
   });
 }
+
+test("B07 规则保存等待期间区分未提交和响应未返回，不重复写入", async () => {
+  const session = await openRestartableOwnedApp({}, withPluginChoices({ notes: true, homecli: false }));
+  const { page, vault } = session;
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 40_000 });
+    const previous = await call<Receipt>(page, "notes.hidden.get", {});
+    await changeRules(page, false);
+    const entered = Promise.withResolvers<void>();
+    const committed = Promise.withResolvers<void>();
+    const send = Promise.withResolvers<void>();
+    const deliver = Promise.withResolvers<void>();
+    const calls: CallTiming[] = [];
+    const observer = watchCalls(page, calls);
+    const original: CallTiming[] = [];
+    const frozen = watchCalls(page, original);
+    const writes = () => calls.filter((entry) => entry.capability === "notes.hidden.set");
+    await page.route("**/api/v1/call", async (route) => {
+      if (route.request().postDataJSON().capability !== "notes.hidden.set") return route.continue();
+      entered.resolve();
+      await send.promise;
+      const response = await route.fetch();
+      committed.resolve();
+      await deliver.promise;
+      await route.fulfill({ response });
+    });
+    try {
+      const interrupted = new Error("保存等待中断");
+      const item: Pick<Sample, "afterFailure"> = {};
+      const interrupt = async () => {
+        await page.getByTestId("notes-display-rules-save").click();
+        await entered.promise;
+        throw interrupted;
+      };
+      await expect(submitRules(session, item, previous, rules, interrupt, frozen.stop)).rejects.toBe(interrupted);
+      expect(writes()).toHaveLength(1);
+      const write = writes()[0]!;
+      expect(write.observedEpochMs).toBeGreaterThan(0);
+      expect(write.headersEpochMs).toBeUndefined();
+      expect(item.afterFailure).toMatchObject({
+        read: "previous",
+        versionChanged: false,
+      });
+      send.resolve();
+      await committed.promise;
+      expect(await readRuleState(page, vault, previous, rules)).toMatchObject({
+        disk: "submitted",
+        read: "submitted",
+        versionChanged: true,
+      });
+      expect(write.outcome).toBe("pending");
+      expect(write.headersEpochMs).toBeUndefined();
+      deliver.resolve();
+      await expect(page.getByTestId("notes-display-rules-status")).toHaveText("已保存");
+      await expect.poll(() => write.outcome).toBe("finished");
+      expect(write.headersEpochMs).toBeGreaterThanOrEqual(write.observedEpochMs);
+      expect(write.finishedEpochMs).toBeGreaterThanOrEqual(write.headersEpochMs!);
+      expect(writes()).toHaveLength(1);
+      expect(original.filter((entry) => entry.capability.startsWith("notes.hidden."))).toMatchObject([
+        { capability: "notes.hidden.set", outcome: "pending" },
+      ]);
+    } finally {
+      send.resolve();
+      deliver.resolve();
+      frozen.stop();
+      observer.stop();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+  } finally {
+    await session.close();
+  }
+});
 
 test("B07 一万项显示规则保存与清空成本", async () => {
   test.skip(process.env["HUHU_DISPLAY_RULE_PERF"] !== "1", "按需采集真实工作台显示规则成本");
@@ -184,6 +275,8 @@ test("B07 一万项显示规则保存与清空成本", async () => {
             elapsedMs: "真实保存 click 至返回前台已展开目录计数、前两项序号与路径一致且首项可命中，含切回知识库",
             projection: "计时后再遍历全部窗口，countObservedMs 为驱动侧观测，verificationMs 为核对开销",
             calls: "提交前到五页核对完的请求，响应起止相对请求，解码字节只计 vault.list 与显示规则",
+            observedEpochMs: "驱动收到请求、响应头和结束事件的系统时间，独立于浏览器网络计时。尚未收到的事件不填",
+            afterFailure: "提交阶段失败后冻结请求，再核对磁盘及原版本。相同值不能证明该次写入成功",
             engineCalls: "点击到树就绪间有起始时间的能力请求数，跨时钟允许 1ms 误差",
             untimedCalls: "全观测期间无有效起始时间的请求，不能归入点击至就绪窗口",
             abortedCalls: "全观测期间被取消的请求，可能与起始时间缺失的请求重合",
