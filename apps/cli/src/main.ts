@@ -22,10 +22,9 @@ import {
   TaskCategorySchema,
   TaskEarlyCompletionDisclosure,
   type CapabilityResult,
-} from "@huhu/contracts";
+} from "@huhu/contracts/client";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { guideManual, readSkillBundle } from "@huhu/vault/bundled-skills";
 import type { EngineMode } from "@huhu/vault/client";
 
 export const VERSION = "0.0.23";
@@ -41,6 +40,7 @@ export async function run(
   // `--skill`：输出随包手册，不需要选定 Vault，也不连接 Engine
   if (argv[0] === "--skill") {
     try {
+      const { guideManual, readSkillBundle } = await import("@huhu/vault/bundled-skills");
       const standalone = path.basename(import.meta.filename) === "cli.mjs";
       const sibling = path.join(import.meta.dirname, "skills");
       const adjacent = standalone && !existsSync(sibling) ? path.resolve(import.meta.dirname, "../skills") : sibling;

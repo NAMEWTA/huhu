@@ -22,25 +22,13 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, newVaultId, errors } from "@huhu/contracts";
-import { z } from "zod";
+import { FORMAT_VERSION, HUHU_DIR, machineId, VaultJsonSchema, type VaultJson } from "./vault-metadata.js";
 import { ReadOnlyRoot } from "./identity.js";
 import { ReceiptLog } from "./receipts.js";
 import { publishDirectory, stagedDirectory } from "./package/publish-directory.js";
 import { VaultFiles } from "./write.js";
 import { publicationIdentity } from "./write-stage.js";
 import { processStart, ownerState } from "./writer-process.js";
-
-export const VaultJsonSchema = z.object({
-  kind: z.literal("huhu-vault"),
-  id: z.string().regex(/^vault-[0-9a-z]+$/),
-  name: z.string().min(1),
-  description: z.string().default(""),
-  formatVersion: z.number().int(),
-  createdAt: z.string(),
-});
-export type VaultJson = z.infer<typeof VaultJsonSchema>;
-
-export const FORMAT_VERSION = 1;
 
 /** 权限不足 / 只读文件系统 → “无法写入”，并提示可以只读打开；其他错误返回 null。 */
 function notWritable(e: unknown, root: string): HuhuError | null {
@@ -59,7 +47,6 @@ function hasControlChars(s: string, allowNewline: boolean): boolean {
   }
   return false;
 }
-export const HUHU_DIR = ".huhu";
 
 /** 只读打开且磁盘不可写时的运行状态目录：按 Vault 路径固定在系统临时目录下，重复打开同一目录得到同一处。 */
 function scratchStateDir(real: string): string {
@@ -83,13 +70,6 @@ function isWritableDir(dir: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** 本机标识：用于 runtime/<machineId>/ 目录名，同一台机器稳定。 */
-export function machineId(): string {
-  // A numeric container UID can own the Vault without an entry in /etc/passwd.
-  const user = process.getuid?.() ?? os.userInfo().username;
-  return createHash("sha256").update(`${os.hostname()}|${user}`).digest("hex").slice(0, 12);
 }
 
 /** 持锁进程的 pid 记录：获取锁之后立即写入，释放时删除。 */
@@ -455,17 +435,6 @@ export class Vault {
         this.closing = undefined;
         throw error;
       }) ?? Promise.resolve());
-  }
-}
-
-/** 从目录向上查找含 .huhu/vault.json 的 Vault 根。 */
-export function findVaultRoot(start: string): string | null {
-  let dir = path.resolve(start);
-  for (;;) {
-    if (existsSync(path.join(dir, HUHU_DIR, "vault.json"))) return dir;
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
   }
 }
 

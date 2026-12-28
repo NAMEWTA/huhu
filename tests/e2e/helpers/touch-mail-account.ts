@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { test, type Page } from "@playwright/test";
-import { machineId } from "../../../packages/vault/src/vault.js";
+import { machineId } from "../../../packages/vault/src/vault-metadata.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { openRestartableOwnedApp } from "./launch.js";

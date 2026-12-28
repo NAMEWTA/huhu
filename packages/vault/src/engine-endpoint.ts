@@ -10,10 +10,10 @@ import {
   PublicHostStatusSchema,
   type AccessKeyCreateInput,
   type PublicHostConfig,
-} from "@huhu/contracts";
+} from "@huhu/contracts/client";
 import { z } from "zod";
 import { endpointRootBinding } from "./identity.js";
-import { HUHU_DIR, machineId, VaultJsonSchema } from "./vault.js";
+import { HUHU_DIR, machineId, VaultJsonSchema } from "./vault-metadata.js";
 
 export const EngineModeSchema = z.enum(["temporary", "resident"]);
 export type EngineMode = z.infer<typeof EngineModeSchema>;

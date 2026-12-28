@@ -4,7 +4,7 @@ import {
   type AccessKeyPurpose,
   type PublicHostConfig,
   type PublicHostStatus,
-} from "@huhu/contracts";
+} from "@huhu/contracts/client";
 import { Command, Option } from "commander";
 import { connectHostControl } from "../connect.js";
 

@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HerdrClient, HerdrCore } from "../../packages/herdr-client/src/index.js";
-import { machineId } from "../../packages/vault/src/vault.js";
+import { machineId } from "../../packages/vault/src/vault-metadata.js";
 import { fixtureProcessRunning } from "../../plugins/homecli/test/fixtures/core-cli.js";
 import { coreSockets, stopScopedCore } from "./helpers/core-cleanup.js";
 import { openImapFixture } from "../../plugins/mail/test/fixtures/imap.js";

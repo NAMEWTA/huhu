@@ -6,7 +6,7 @@ import {
   type CapabilityDiscoveryEntry,
   type CapabilityOperationLookup,
   type CapabilityResult,
-} from "@huhu/contracts";
+} from "@huhu/contracts/client";
 import { MAX_BODY_BYTES } from "@huhu/kernel/ingress";
 import { ConnectError, type CapabilityConnection } from "../connect.js";
 

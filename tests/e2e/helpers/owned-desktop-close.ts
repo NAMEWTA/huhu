@@ -195,7 +195,7 @@ export async function finishOwnedFixtureCore(vault: string, runtime: string, reg
     throw new Error("本次夹具元数据未核验");
   const { id } = JSON.parse(readFileSync(descriptor, "utf8")) as { id?: unknown };
   // Playwright resolves the source workspace. The standalone smoke runner uses only the process registry.
-  const { machineId } = await import("../../../packages/vault/src/vault.js");
+  const { machineId } = await import("../../../packages/vault/src/vault-metadata.js");
   const { HerdrClient } = await import("../../../packages/herdr-client/src/client.js");
   const { coreSockets } = await import("./core-cleanup.js");
   const machine = machineId();

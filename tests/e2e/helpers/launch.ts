@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
-import { machineId } from "../../../packages/vault/src/vault.js";
+import { machineId } from "../../../packages/vault/src/vault-metadata.js";
 import { stopScopedCore, stopVaultProcesses } from "./core-cleanup.js";
 import { assertOwnedRuntimeDrained, finishOwnedFixtureCore, OwnedDesktopProcesses } from "./owned-desktop-close.js";
 import {

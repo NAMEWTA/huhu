@@ -34,7 +34,7 @@ import {
 } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
 import { publishDirectory, stagedDirectory } from "./publish-directory.js";
-import { HUHU_DIR, VaultJsonSchema } from "../vault.js";
+import { HUHU_DIR, VaultJsonSchema } from "../vault-metadata.js";
 import { VaultFiles } from "../write.js";
 
 export const PACKAGE_MANIFEST = "huhu-package.json";

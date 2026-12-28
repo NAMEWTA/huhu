@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import manifest from "../package.json" with { type: "json" };
 
-test("a fresh CLI process loads the real client without the HTTP server, MCP SDK or file watcher", async () => {
+test("a fresh CLI loads the endpoint client without write, manual, catalog, server or watcher modules", async () => {
   const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
   const entry = new URL("../src/main.ts", import.meta.url).href;
   const source = [
@@ -21,6 +21,10 @@ test("a fresh CLI process loads the real client without the HTTP server, MCP SDK
     "const has = (path) => [...loaded].some((file) => file.includes(path));",
     "console.log(JSON.stringify({ code, output,",
     "  client: has('/apps/cli/src/connect.ts'),",
+    "  endpoint: has('/vault/src/engine-endpoint.ts'),",
+    "  catalog: has('/contracts/src/index.ts') || has('/contracts/src/knowledge.ts'),",
+    "  writer: has('/vault/src/vault.ts') || has('/vault/src/write.ts'),",
+    "  handbook: has('/vault/src/bundled-skills.ts'),",
     "  server: has('/kernel/src/server/http-app.ts'),",
     "  sdk: has('/@modelcontextprotocol/sdk/'),",
     "  watcher: has('/@parcel/watcher/'),",
@@ -35,6 +39,10 @@ test("a fresh CLI process loads the real client without the HTTP server, MCP SDK
     code: 0,
     output: [manifest.version],
     client: true,
+    endpoint: true,
+    catalog: false,
+    writer: false,
+    handbook: false,
     server: false,
     sdk: false,
     watcher: false,

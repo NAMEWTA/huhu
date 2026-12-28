@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newVaultId } from "../../packages/contracts/src/ids.js";
-import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault.js";
+import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault-metadata.js";
 import { electronEnvironment, openScreenshotApp, rmTree, root, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeItem } from "./helpers/tree.js";
 import { call } from "./knowledge/session-slow-bridge.js";

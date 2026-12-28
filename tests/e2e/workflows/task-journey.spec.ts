@@ -46,7 +46,7 @@ import {
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
-import { machineId } from "../../../packages/vault/src/vault.js";
+import { machineId } from "../../../packages/vault/src/vault-metadata.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import {

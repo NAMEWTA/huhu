@@ -5,7 +5,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
-import { machineId, VaultJsonSchema } from "../../../packages/vault/src/vault.js";
+import { machineId, VaultJsonSchema } from "../../../packages/vault/src/vault-metadata.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 import { coreSockets } from "./core-cleanup.js";

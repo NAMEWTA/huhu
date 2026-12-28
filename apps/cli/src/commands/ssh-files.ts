@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants, linkSync, renameSync, rmSync } from "node:fs";
 import { mkdtemp, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
-import { CapabilityIntentKeySchema, errors, HuhuError, type CapabilityResult } from "@huhu/contracts";
+import { CapabilityIntentKeySchema, errors, HuhuError, type CapabilityResult } from "@huhu/contracts/client";
 import type { CapabilityConnection } from "../connect.js";
 import { callCapability } from "./call.js";
 

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./client": "./src/client.ts",
     "./builtin-plugin-meta": "./src/builtin-plugin-meta.ts",
     "./git-history": "./src/git-history/read.ts",
     "./line-diff": "./src/line-diff.ts",

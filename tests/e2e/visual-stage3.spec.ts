@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron as electron, expect, test, type Locator, type Page } from "@playwright/test";
 import { HerdrCore } from "../../packages/herdr-client/src/herdr-core.js";
-import { machineId } from "../../packages/vault/src/vault.js";
+import { machineId } from "../../packages/vault/src/vault-metadata.js";
 import { HcMachines } from "../../plugins/homecli/src/engine/hc-machines.js";
 import type { MachineStatus } from "../../plugins/homecli/src/shared/machines.js";
 import type { Space } from "../../plugins/homecli/src/shared/space.js";
