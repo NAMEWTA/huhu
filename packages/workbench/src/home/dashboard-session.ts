@@ -132,6 +132,10 @@ class DashboardSession {
   }
   set(generation: number, edit: Edit) {
     if (this.state.generation !== generation || this.state.checking) return false;
+    // Returning to an idle Home still resets the visit, but there is no
+    // change for subscribers. An open, unmodified draft must still close.
+    const { draft, write, phase } = this.state;
+    if (!draft && !write && !phase && !edit.draft && !edit.write && !edit.phase) return true;
     this.publish({ ...edit, generation, checking: false });
     return true;
   }
