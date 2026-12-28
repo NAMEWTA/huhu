@@ -26,7 +26,7 @@ import { wikiModel } from "../../plugins/notes/test/fixtures/wiki-model.js";
 import { genHostKey, startFakeSsh } from "../../plugins/ssh/test/fake-server.js";
 import { startWorkbenchTopology } from "../../plugins/ssh/test/workbench-topology.js";
 import { calendarTrigger, fillDate, fillTime } from "./helpers/date-fields.js";
-import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpers/launch.js";
+import { rmTree, root, stopVaultCore, stubSystemTrash, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
 import { waitForWikiBuild } from "./knowledge/wiki-build.js";
@@ -1505,7 +1505,7 @@ test.describe("#18 知识库", () => {
   ] as const) {
     capture(
       `k18-${state}`,
-      async ({ page, vault, temp }) => {
+      async ({ app, page, vault, temp }) => {
         const item = await seedMemory(page);
         await openNotes(page);
         if (state === "memory-list") {
@@ -1526,16 +1526,15 @@ test.describe("#18 知识库", () => {
           const file = path.join(vault, item.path);
           const original = readFileSync(file);
           expect(original.toString("utf8")).toContain(memoryText);
-          const saved =
-            process.platform === "linux"
-              ? path.join(temp, "xdg-data", "Trash", "files", path.basename(item.path))
-              : path.join(temp, path.basename(item.path));
-          if (process.platform === "linux") {
-            await call(page, "notes.delete", { path: item.path });
-          } else {
-            // 外部移出并还原合成原件，不读写用户的系统回收站。
-            renameSync(file, saved);
-          }
+          const trash =
+            process.platform === "linux" ? path.join(temp, "xdg-data", "Trash", "files") : path.join(temp, "trash");
+          if (process.platform !== "linux") await stubSystemTrash(app, trash);
+          const saved = path.join(trash, path.basename(item.path));
+          expect(await call(page, "notes.delete", { path: item.path })).toMatchObject({
+            status: "removed",
+            path: item.path,
+            disposition: "trash",
+          });
           expect(existsSync(file)).toBe(false);
           expect(readFileSync(saved)).toEqual(original);
           const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
