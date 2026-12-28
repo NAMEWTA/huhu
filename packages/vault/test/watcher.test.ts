@@ -185,6 +185,62 @@ describe("原生监听", () => {
     }
   });
 
+  test.each(["update", "delete", "rename", "split rename"] as const)(
+    "暂扣创建被下一批 %s 命中时，在最新名称上按顺序发布且不补发消失的创建",
+    async (kind) => {
+      const backend = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValue({ unsubscribe: async () => {} });
+      vi.useFakeTimers();
+      try {
+        const { root, seen, w } = await setup();
+        const send = backend.mock.calls[0]![1];
+        const first = path.join(realpathSync(root), "first.md");
+        const next = path.join(realpathSync(root), "second.md");
+        writeFileSync(first, "一");
+        send(null, [{ path: first, type: "create" }]);
+        await vi.advanceTimersByTimeAsync(60);
+        writeFileSync(next, "二");
+        send(null, [{ path: next, type: "create" }]);
+        await vi.advanceTimersByTimeAsync(45);
+        // The first hold just sampled second.md. Its native timer is still due at 110.
+        const initial = { change: "created", path: "first.md" };
+        expect(seen).toEqual([initial]);
+        if (kind === "delete") rmSync(next);
+        else writeFileSync(next, "改写后的正文");
+        send(null, [{ path: next, type: kind === "delete" ? "delete" : "update" }]);
+        await vi.advanceTimersByTimeAsync(5);
+        if (kind !== "delete") expect(seen).toEqual([initial]);
+        if (kind === "rename" || kind === "split rename") {
+          const target = path.join(realpathSync(root), "third.md");
+          renameSync(next, target);
+          const expected: FileChange[] = [{ change: "created", path: "first.md" }];
+          if (kind === "split rename") {
+            send(null, [{ path: next, type: "delete" }]);
+            await vi.advanceTimersByTimeAsync(40);
+            expected.push({ change: "deleted", path: "second.md" });
+            send(null, [{ path: target, type: "create" }]);
+          } else w.poll();
+          await w.close({ flush: true });
+          expect(seen).toEqual([
+            ...expected,
+            { change: "renamed", from: "second.md", path: "third.md" },
+            { change: "modified", path: "third.md" },
+          ]);
+          return;
+        }
+        await vi.advanceTimersByTimeAsync(40);
+        await w.close({ flush: true });
+        expect(seen).toEqual(
+          kind === "update"
+            ? [initial, { change: "created", path: "second.md" }, { change: "modified", path: "second.md" }]
+            : [initial, { change: "deleted", path: "second.md" }],
+        );
+      } finally {
+        vi.useRealTimers();
+        backend.mockRestore();
+      }
+    },
+  );
+
   test("暂扣创建后轮询发现改名时，只用仍存在的新名配对删除记录", async () => {
     const backend = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValue({ unsubscribe: async () => {} });
     vi.useFakeTimers();

@@ -41,6 +41,7 @@ export interface WatcherOptions {
   renameWindowMs?: number;
 }
 
+type WatchedChange = { path: string; info: FileInfo; modified: boolean };
 type FreshObservations = { rows: ReadonlyMap<string, FileInfo>; startedAt: number };
 const FRESH_OBSERVATION_MIN = 128;
 const FRESH_OBSERVATION_MAX = 4096;
@@ -56,9 +57,9 @@ export abstract class VaultChangeBatch {
   protected refreshingSubscription: Promise<void> | null = null;
   protected nativeCreates = new Set<string>();
   protected pending = new Set<string>();
-  protected heldCreated: { path: string; info: FileInfo; at: number }[] = [];
+  protected heldCreated: (WatchedChange & { at: number })[] = [];
   protected holdTimer: NodeJS.Timeout | null = null;
-  protected recentlyDeleted: { path: string; info: FileInfo; at: number }[] = [];
+  protected recentlyDeleted: (WatchedChange & { at: number })[] = [];
   protected confirmedRemoved = new Set<string>();
   protected closed = false;
   protected closing = false;
@@ -240,10 +241,14 @@ export abstract class VaultChangeBatch {
     const refreshRoots = new Set<string>();
     const now = captured?.startedAt ?? Date.now();
     const created: { path: string; info: FileInfo }[] = [];
-    const deleted: { path: string; info: FileInfo }[] = [];
+    const deleted: WatchedChange[] = [];
     const changes: FileChange[] = [];
     const dirs: string[] = [];
 
+    // A hold timer may consume a later native batch before that batch's
+    // own timer fires. Keep its updates behind the original rename decision.
+    const heldByPath =
+      paths.size && this.heldCreated.length ? new Map(this.heldCreated.map((row) => [row.path, row])) : undefined;
     for (const p of paths) {
       if (this.o.receipts.isTemporaryFile(p)) continue;
       const absolute = path.join(this.root, p);
@@ -281,7 +286,7 @@ export abstract class VaultChangeBatch {
       }
       if (!after) {
         if (before) {
-          deleted.push({ path: p, info: before });
+          deleted.push({ path: p, info: before, modified: heldByPath?.get(p)?.modified ?? false });
           this.snapshot.delete(p);
         }
         continue;
@@ -295,8 +300,11 @@ export abstract class VaultChangeBatch {
           before.revision !== after.revision ||
           before.size !== after.size ||
           before.hash !== after.hash
-        )
-          changes.push({ path: p, change: "modified" });
+        ) {
+          const held = heldByPath?.get(p);
+          if (held) held.modified = true;
+          else changes.push({ path: p, change: "modified" });
+        }
       } else created.push({ path: p, info: after });
     }
 
@@ -306,13 +314,11 @@ export abstract class VaultChangeBatch {
     const hold = this.o.batchMs ?? 250;
     this.recentlyDeleted = this.recentlyDeleted.filter((d) => now - d.at < window);
     const createdPool = [
-      ...this.heldCreated
-        .filter((h) => !polled || polled.has(h.path))
-        .map((h) => ({ path: h.path, info: h.info, at: h.at })),
-      ...created.map((c) => ({ ...c, at: now })),
+      ...this.heldCreated.filter((h) => this.snapshot.has(h.path) && (!polled || polled.has(h.path))),
+      ...created.map((c) => ({ ...c, at: now, modified: false })),
     ];
     this.heldCreated = [];
-    const pool = [...this.recentlyDeleted.map((d) => ({ path: d.path, info: d.info })), ...deleted];
+    const pool = [...this.recentlyDeleted, ...deleted];
     const takenDeleted = new Set<string>();
     for (const c of createdPool) {
       const match = pool.find(
@@ -326,7 +332,13 @@ export abstract class VaultChangeBatch {
         takenDeleted.add(match.path);
         changes.push({ path: c.path, change: "renamed", from: match.path });
       } else if (immediate || now - c.at >= hold) changes.push({ path: c.path, change: "created" });
-      else this.heldCreated.push(c);
+      else {
+        this.heldCreated.push(c);
+        continue;
+      }
+      // The update can belong to the old spelling even when its removal
+      // and the new name arrived in different native batches.
+      if (c.modified || match?.modified) changes.push({ path: c.path, change: "modified" });
     }
     for (const d of deleted) if (!takenDeleted.has(d.path)) changes.push({ path: d.path, change: "deleted" });
     this.recentlyDeleted = [
