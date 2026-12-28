@@ -17,7 +17,7 @@
 - 4 分片 E2E 必须保证每个 spec 恰分配至一个分片，无遗漏用例且每个分片内仍固定 `workers: 1`。
 
 ## 验收
-- [ ] Lead 串行执行 `pnpm typecheck`（覆盖 `tests/**`、`apps/desktop/test/**`、`scripts/*.ts`、`apps/server` 及插件 `engine/ui`）全绿。
+- [x] Lead 串行执行 `pnpm typecheck`（覆盖 `tests/**`、`apps/desktop/test/**`、`scripts/*.ts`、`apps/server` 及插件 `engine/ui`）全绿。
 - [ ] 行数 ratchet 门禁与全部合并校验脚本（含 `check-plugin-manifests`、`check-css-classes`、`check-asar-contents`、`check:ok-css`）正态全绿、负向违规夹具 100% 拦截；确认口径 S 下原 28 个 >950 LF 文件全部拆解达标。
 - [x] `.github/workflows/ci.yml` 与 `release.yml` 语法及分片配置通过核查（`macos-26` 对齐、E2E 4 分片完整覆盖无漏 spec、`check-asar-contents` 接入发版），保留 Windows/macOS/Linux 三平台安装包与 Linux 服务端全部交付物。
 

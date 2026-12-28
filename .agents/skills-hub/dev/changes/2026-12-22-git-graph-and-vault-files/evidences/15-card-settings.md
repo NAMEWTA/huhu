@@ -1,5 +1,9 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-28 · Windows 解包目录双卡回读
+
+`5aa8f86bc`，Windows x64 独立桌面。`pnpm e2e:packaged --forbid-only --workers=1 --reporter=list,json`，同批 9/9，无跳过和重试。其中 `packaged.spec.ts` 的看板双卡移除取消、整板保存和回读 1/1，11.6 s。构建身份与摘要见 [A24](../../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。前次 W05–W06 两个浏览器权限案例仍须在指定包装器执行。
+
 ## 2026-12-28 · 看板首次打开与安装包边界
 
 `b261ed80c`，Windows 独立桌面和无头 Web。w466-b15 卡片设置和整板撤销 1/1，w466-home 通过 10/10。w466-cards 选择 `web-terminal-widgets.spec.ts` 的 W05–W06，2 跳过，0 实跑。需通过安装包包装器验证撤回读写能力后的降级与不发写请求。未手动绕过包装器。

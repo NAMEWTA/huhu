@@ -1,5 +1,18 @@
 # 工作台开发交接
 
+## 2026-12-28 21:25 · 类型修正和 Windows 实包
+
+独立验收检出 `5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`。同提交 final474、web-474、size474 的 14 个命令通过，含按 origin/main 比较的行数检查。A23 全仓类型项已勾选。未签名 Windows 解包及 ASAR 核对通过，版本 0.0.23，`pnpm e2e:packaged` 9/9，详见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。已回收本次实包遗留的已结束 HC 终端。
+
+本机 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 下先核对 final474-test 的 .gate.jsonl、.log、.err。21:24 启动 `pnpm test --maxWorkers=1 --minWorkers=1`。全量期间不得另起验证或派发。下接上游测试、完整 E2E 及同版性能和组合矩阵。不要重复执行已跑完的同版全量套件。保留 Linux、macOS、A14 入口、A18、A19 和 B15 安装包权限缺项。此轮未推送或发行。
+
+## 2026-12-28 21:09 · 旧基线回收与三个门禁首败
+
+整合 `5aa8f86bc`，未推送。20:39 回读 origin 头和 23 个标签，main 仍为 `e39ebed98`，远端整合 `546575934`。整合两端各含 836/836 个登记头，主线两端各含 396/836 个。两端还差 440 个。用户改动的本目录 README、未跟踪会计项目及原 stash 保留。
+
+- 旧基线 `81ed9dc1d` 无修改，两条主线均可达。Windows 的 worktree remove 已注销检出但目录删除不完整。重检残留 384 个受控文件与原提交逐字节或 CRLF 归一比较，47920 个依赖文件和 4734 个内部链接均在原核对范围内。按文件与非递归目录回收后，路径与登记均消失。仅余主检出和干净验收检出 `wt-owner-ssh-26`。
+- `9fc7b64a8` 的三个本机失败、11 项独立成功与修正见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md)。版本、源码、代理、示例库与任务 93/93。`5aa8f86bc` 的 knip、格式、lint 已过。接续看 final474 的类型和各项退出状态。产品全量单测、上游测试、完整 E2E、实包、性能与平台矩阵按同提交串行。另核对 A14 体积、A18、A19 与 B 全票。未向主线合入、推送或发行。
+
 ## 2026-12-28 20:36 · 菜单修正和手册复核
 
 `c53390465` 已更新 10 张公开图，26 张均逐图审阅，12 份文档共 128 处本地引用无断链。A24 首项已勾选。`8fc3b8d4a` 复验无库菜单和样式 10/10，桌面无库入口 CSS 增加 3170 B，恢复首页与直达笔记的 CSS 总量不变。`41f97b35c` 七笔流水、双端图表、档案双栏和组合 02 共 6/6。

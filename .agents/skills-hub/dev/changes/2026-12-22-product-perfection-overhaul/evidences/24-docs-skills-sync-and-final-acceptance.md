@@ -1,5 +1,20 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-28 · Windows 未发布实包
+
+`5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`，同一干净分离检出，Windows x64 独立桌面。全仓类型、lint、格式、knip、构建和额外检查见 [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)。沿用 0.0.23。未安装、签名或发布。
+
+- final474-bundle 执行 `pnpm --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never`，Electron 44.9.1。只有 Windows 解包目录，其他平台的可选依赖提示保留。
+- final474-asar 执行 `node scripts/check-asar-contents.mjs apps/desktop/release/win-unpacked/resources/app.asar --projections apps/desktop/out/renderer apps/web/dist`。条目 1047，共享资源 894，版本与提交匹配，投影一致。
+- `HUHU.exe` 为 246634496 B，SHA-256 `c116116a917fdc3779d4620a20c8dd7e314bba4ffe20f664e1e1bec9f6c4a816`。`resources/app.asar` 为 17155978 B，SHA-256 `4a84004f248cd5d91b57582bee76475c555f6dfb8853ee8edc4fd26033c5f081`。以上只标识这次本地产物。
+- `HUHU_PACKAGED_EXE` 指向该目录下的 `HUHU.exe`。`pnpm e2e:packaged --forbid-only --workers=1 --reporter=list,json`，单独输出路径。三份命令回执提交一致，退出码均为 0。Playwright 无跳过、无重试。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| final474-packaged | 9 | 0 | 0 | `ab5564b7429166cf6d47714b24b96e4b224fb1464a892af09827d30982277d18` |
+
+从通知已读与回焦、笔记任务及导出、Space 初次准备与 shell、随库技能和 CLI、两张卡片保存、原生目录监听、SSH 回环、自动化派遣，跑到 CLI 与 HTTP MCP 逐项授权。最后一项检验保险箱锁定时模块仍能用邮件凭据，完整备份换库 ID 和应用配置后仍可使用。该组与发行环境专有用例分列。测试留下的已结束 HC 会话按本次临时库和会话名核对后回收。
+
 ## 2026-12-28 · 公开手册与实机例图
 
 `c53390465`。独立审查原 26 张 PNG，6 张使用旧顶栏，3 张通知图缺当前把手或窄屏布局。另重拍同组档案图标。逐图查看后按原始字节采用 10 张，均来自临时资料库。通知使用无头 Chromium，插件、选文批注、模板、档案类型和详情、账本与报表使用 Windows 隔离桌面。HomeCLI 两组旧图标明为模拟的组件演示，未列为实机凭证。更新档案操作、触屏关闭、MCP 服务与单项开放、技能文件权限和各组截图来源。

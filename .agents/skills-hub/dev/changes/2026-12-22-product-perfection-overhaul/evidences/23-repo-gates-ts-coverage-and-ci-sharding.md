@@ -1,5 +1,32 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 全仓类型与同版构建复验
+
+Windows x64，`5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`，干净的同一分离检出。按上一节同名命令重跑 final474 全部 12 项及 web-474、size474。14 项均在独立桌面串行完成，退出码 0。按批次名升序依次拼接「批次名、LF、原始 .gate.jsonl」后 SHA-256 为 `46df252202ae8d41eab4f7b6a582e3471e947010fc8c14fdb0e91c6af7ef964e`。
+
+- `pnpm typecheck` 于 21:20:36 退出，两个工作区阶段的并发数均为 1。3 个上游声明项目、根测试工程、10 个插件各自的 engine 与 UI 配置、26 个工作区项目已走完。覆盖 4032/4032 份自维护源码与测试，编辑器类型工程核查 3/3。单独列出的 552 份上游测试不算直接类型覆盖。标准输出 SHA-256 `504fa292c9faaf74fd5643695849b0fc42e4f0b5ba193c8993bcf20f63b30589`。
+- lint、格式检查 3515 个文件、knip 均通过。knip 留有 magick 的配置建议。桌面和独立 Web 已构建，build-info 提交与检出一致。检查遍历 102 份桌面 CSS，其中 6 份命中编辑器来源层并列印结果，A/B/C 冲突均为 0。构建有大于 500 kB 的分块警告。实取首屏预算另见 A14。
+- 对照本地前一提交及 `origin/main` 的 `e39ebed98`，2029 份、363471 LF，旧 28 份路径均未超限，最大 947 LF。7 项行数夹具和 21 项分片契约通过。插件 10 个、能力 684 项，清单无偏离。证据结构 57 份变更、730 对票与报告通过。版本仍为 0.0.23。
+- 本次仅签收原票的全仓类型项。实包检查、Linux 服务端正反例和同版套件另记。
+
+## 2026-12-28 · 首轮候选的三个失败与修订
+
+Windows x64 独立桌面，干净分离检出 `9fc7b64a867270d783b19378dc637a8df1112dc0`。本表与 A24 的同名批次在 `temp/skills-hub/dev/2026-12-26-delivery-0948/`，逐一回查命令、首尾提交、退出码、末尾清洁状态与日志摘要。含首败，不合并成通过。
+
+| 批次 | 结论 | 依据 |
+| --- | --- | --- |
+| final472-typecheck | 失败 | `pnpm typecheck` 退出 1。4032/4032 个自维护 TS 文件纳入，552 个上游测试单列。根配置及 20 份插件引擎与 UI 补充配置编译后，版本插件的测试导航缺 `currentTarget`，`versioning-entry.test.tsx:84` 报 TS2741，未跑到后续包 |
+| final472-format-check | 失败 | `pnpm format:check` 检查 3515 文件。示例库与任务引用两份测试格式不符 |
+| final472-knip | 失败 | 笔记源码入口经 `editorSurface.load()` 使用，SSH 代理策略在 contracts 已有定义，插件里重复导出 |
+| final472-lint、build、check-ok-css，web-472 | 通过 | 全仓 lint 含 91 个规则样例、256 份 CSS。桌面及 Web 均构建，桌面编辑器三类冲突 0 |
+| size472、final472-prior | 通过 | S 口径 2029 文件、363471 LF。另以 `e39ebed9837c907720598d0b2973623c03ff6b5c` 调用 `selectBase` 与 `audit` 模拟推送比较，原基点 28 个文件逐一回查，当前最大 947 LF |
+| final472-evidence、plugin、version | 通过 | 57 份变更、730 对报告，10 插件 684 项能力无漂移，版本 0.0.23 一致 |
+| final472-ratchet、shards | 通过 | 脚本 `check-source-size.test.mjs` 7/7。`e2e-shards` 和 `check-ordinary-e2e-workflow` 21/21 |
+
+`5aa8f86bc` 按已接纳的版本模块位置补齐测试宿主，保留按需模块、共享并发请求和源码预载，显式从导入结果取得两个入口。去掉 SSH 插件内没有调用方的代理策略转发，保留内核与契约定义。另格式化原报错的两份测试。未更改检查范围、例外与门槛。
+
+`9fc7b64a8` 叠加上述五文件，u474 定向格式、lint 通过。`node node_modules/vitest/vitest.mjs run <单文件> --maxWorkers=1` 逐项执行版本入口 8、笔记写入就绪 40、SSH 代理 36、保存示例库 3、任务引用 6，共 93 通过，0 失败、0 跳过。干净检出 `5aa8f86bc` 的 final474-knip、format-check、lint 均退出 0。未用定向结果代替完整类型与后续套件。
+
 ## 2026-12-28 · 从命令行核对正常与违规输入
 
 `d912d701b`。Windows x64，独立桌面，`4d18fef49` 加测试增量，逐文件 `node --test --test-concurrency=1 scripts/<文件>`。按进程退出码、输出及目标错误核对，0 失败、0 超时，Node 报告 0 跳过。
