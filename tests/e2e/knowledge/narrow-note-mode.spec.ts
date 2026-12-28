@@ -50,6 +50,15 @@ async function exercise(page: Page, host: string) {
   expect.soft(bounds.height, host).toBeGreaterThanOrEqual(bounds.coarse ? 44 : 28);
   expect.soft(bounds.overflow, host).toBeLessThanOrEqual(1);
   expect.soft(bounds.covered, host).toBe(0);
+  if (host === "web-touch-320") {
+    expect(bounds.coarse).toBe(true);
+    await select.tap();
+    await select.getByRole("option", { name: "阅读" }).tap();
+    await expect(editor.getByTestId("notes-reading-pane")).toContainText("示例正文");
+    await select.tap();
+    await select.getByRole("option", { name: "预览" }).tap();
+    await expect(editor.locator(".ProseMirror")).toBeEditable();
+  }
   for (const [key, mode, label] of [
     ["ArrowDown", "preview", "阅读"],
     ["ArrowDown", "source", "源码"],
@@ -61,6 +70,12 @@ async function exercise(page: Page, host: string) {
     await expect(select).toHaveValue(mode);
     await expect(select).toHaveAttribute("title", label);
     await expect(editor).toHaveAttribute("data-editor-mode", mode);
+    const body =
+      mode === "preview"
+        ? editor.getByTestId("notes-reading-pane")
+        : editor.locator(mode === "source" ? ".source-editor .cm-content" : ".ProseMirror");
+    await expect(body).toBeVisible();
+    await expect(body).toContainText("示例正文");
   }
   await expect(editor.locator(".ProseMirror")).toContainText("示例正文");
 }
