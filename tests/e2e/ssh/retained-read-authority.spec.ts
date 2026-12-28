@@ -146,7 +146,9 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       await editor.getByLabel("目标端口").fill(String(address.port));
       await editor.getByRole("button", { name: "保存规则" }).click();
       await expect(editor).toBeHidden();
-      const row = page.getByTestId("ssh-forward-rule").filter({ has: page.getByText("保留回环", { exact: true }) });
+      // Settings and the session drawer retain independent views of the same rule.
+      const rules = page.getByTestId("ssh-forward-rule").filter({ has: page.getByText("保留回环", { exact: true }) });
+      const row = module.getByTestId("ssh-settings").locator(rules);
       const toggle = row.getByRole("switch", { name: "保留回环 启用转发" });
       await toggle.click();
       await expect(row.getByRole("status")).toHaveText("监听中");
@@ -161,6 +163,7 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       await expect.poll(() => count.runs).toBeGreaterThan(visibleRuns);
       await page.getByRole("button", { name: "返回会话", exact: true }).click();
       await expect(row).toBeHidden();
+      await expect(rules.filter({ visible: true })).toHaveCount(0);
       await expect(workspace.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
       const beforeQuiet = { directory: count.directory, rules: count.rules, runs: count.runs };
       hidden = true;
