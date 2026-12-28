@@ -890,7 +890,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/WikiLinkPropPanel.tsx` 在清单不可用时移除内部跳转和新建操作，宿主拒绝后阻止浏览器按旧锚点跳转。正常载入后保留附件入口。
 - `app/src/editor/extensions/wiki-link-items.ts` 和 `app/src/editor/extensions/wiki-link-suggestion-plugin.ts` 在富文本编辑器更换请求来源时关闭旧菜单、中止查询并丢弃迟到的页面和标题。保留输入范围，继续输入后用新宿主的清单补全。
 - `app/src/editor/extensions/use-headings.ts` 在编辑双链和 Markdown 链接时按宿主及目标查询标题，切换或关闭时中止旧查询。
-- `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。
+- `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。创建失败由工作台提示，切离原宿主后不重放。
 
 ## A14 富文本按配置加载校验规则
 

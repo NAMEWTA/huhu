@@ -62,10 +62,9 @@
     .notes-toolbar-mode-select {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(var(--control-icon-h), auto);
+      align-items: stretch;
       inline-size: 44px;
-    }
-    .notes-toolbar-mode-select > .hu-select {
-      min-block-size: var(--control-icon-h);
     }
     .notes-inspector-nav {
       overflow-x: auto;

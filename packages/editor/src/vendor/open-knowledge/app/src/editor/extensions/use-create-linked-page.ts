@@ -2,7 +2,7 @@ import { getHostWikiPages, refreshHostWikiReferenceScope, subscribeHostWikiRefer
 import { editorFetch, useOkFetch } from '@/lib/ok-fetch';
 import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { toast } from 'sonner';
+import { showWorkbenchFeedback } from '@huhu/ui';
 import { type CreatePageSeed, createPageFromSeedAndUpdate } from '../../lib/create-page';
 import { hashFromDocName } from '../../lib/doc-hash';
 
@@ -49,7 +49,9 @@ export function useCreateLinkedPage(editor: Editor, link: Link | null, addPage: 
         },
       });
     } catch (err) {
-      if (current() && operations.get(link) === operation) toast.error(err instanceof Error ? err.message : error);
+      if (current() && operations.get(link) === operation) {
+        showWorkbenchFeedback(err instanceof Error ? err.message : error, 'error');
+      }
     } finally {
       if (operations.get(link) === operation) {
         operations.delete(link);

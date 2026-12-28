@@ -13,11 +13,17 @@ import type { Editor } from "@tiptap/core";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WikiLinkPropPanel } from "@/editor/extensions/WikiLinkPropPanel";
 import "./vendor-jsdom-setup";
+import { showWorkbenchFeedback } from "@huhu/ui";
+import { useCreateLinkedPage } from "@/editor/extensions/use-create-linked-page";
 import { useHeadings } from "@/editor/extensions/use-headings";
 import { bindHostWikiPages } from "@/lib/host-features";
 import { attachOkFetch, bindEditorFetch, OkFetchContext } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
 
 vi.mock("@lingui/core/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
+vi.mock("@huhu/ui", async (original) => ({
+  ...(await original<typeof import("@huhu/ui")>()),
+  showWorkbenchFeedback: vi.fn(),
+}));
 vi.mock("@/editor/page-list-cache", { spy: true });
 vi.mock("@lingui/react/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 vi.mock("@/components/InteractionPropPanel", () => ({
@@ -308,3 +314,41 @@ test.each(["换库", "停放", "只读", "当前", "刷新", "重开", "链接�
     }
   },
 );
+
+test.each([false, true])("创建链接页失败由工作台反馈，离开原文档后不提示 · 停放 %s", async (park) => {
+  vi.mocked(showWorkbenchFeedback).mockClear();
+  const gate = Promise.withResolvers<Response>();
+  const request = vi.fn<typeof fetch>(() => gate.promise);
+  const editor = { isEditable: true } as Editor;
+  const add = vi.fn();
+  const close = vi.fn();
+  const update = vi.fn(() => true);
+  const release = bindEditorFetch(editor, request);
+  const stop = bindHostWikiPages(editor, { session: {}, snapshot: null, openDocument: vi.fn(), openAsset: vi.fn() });
+  const hook = renderHook(() => useCreateLinkedPage(editor, "draft", add, close), {
+    wrapper: ({ children }: { children: ReactNode }) => <OkFetchContext value={request}>{children}</OkFetchContext>,
+  });
+  try {
+    await act(async () => {
+      const result = hook.result.current.createLinkedPage(
+        { initialDir: "", suggestedName: "draft" },
+        update,
+        "创建失败",
+      );
+      expect(request).toHaveBeenCalledTimes(1);
+      if (park) stop();
+      gate.reject(new Error("本次创建未成功"));
+      await result;
+    });
+    expect(showWorkbenchFeedback).toHaveBeenCalledTimes(park ? 0 : 1);
+    if (!park) expect(showWorkbenchFeedback).toHaveBeenCalledWith("本次创建未成功", "error");
+    expect(add).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(hook.result.current.isCreating).toBe(false);
+  } finally {
+    hook.unmount();
+    if (!park) stop();
+    release();
+  }
+});

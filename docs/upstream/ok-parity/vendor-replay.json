@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "e89f22290429db7e1da25e1ee30054eff27d4cb45bae6320435596b08dd8844b",
+      "sha256": "30956f5e86b9ea4bf46e9757cd2aa2de77c9ae4f0ce99c23def426dcdce72416",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -4732,9 +4732,9 @@
       "target": "app/src/editor/extensions/use-create-linked-page.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "0c9cf53b254b1efdff32350a477dea40f6dc5204b27efe1556476eaba126a97e",
+      "sha256": "5f67994fa0e66e24a0154ef94b3c4376e4f60fdba23e2c0ba9b0c2311cc2e4a7",
       "method": "local",
-      "description": "PATCHES.md:893 - `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。"
+      "description": "PATCHES.md:893 - `app/src/editor/extensions/use-create-linked-page.ts` 供 `app/src/editor/extensions/WikiLinkPropPanel.tsx` 和 `app/src/editor/extensions/InternalLinkPropPanel.tsx` 共用。只允许仍在当前可写编辑器的创建回执修改链接、打开文档和关闭面板。读取清单时保留同一会话的未决操作，悬浮面板收起后重开仍防重。按原文档路径构造相对链接，阅读模式保留复制与跳转。创建失败由工作台提示，切离原宿主后不重放。"
     },
     {
       "target": "app/src/editor/extensions/use-headings.ts",
