@@ -148,7 +148,9 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       await expect(editor).toBeHidden();
       // Settings and the session drawer retain independent views of the same rule.
       const rules = page.getByTestId("ssh-forward-rule").filter({ has: page.getByText("保留回环", { exact: true }) });
-      const row = module.getByTestId("ssh-settings").locator(rules);
+      const settings = module.getByLabel("SSH 设置", { exact: true });
+      await expect(settings).toBeVisible();
+      const row = settings.locator(rules);
       const toggle = row.getByRole("switch", { name: "保留回环 启用转发" });
       await toggle.click();
       await expect(row.getByRole("status")).toHaveText("监听中");
@@ -162,6 +164,9 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       const visibleRuns = count.runs;
       await expect.poll(() => count.runs).toBeGreaterThan(visibleRuns);
       await page.getByRole("button", { name: "返回会话", exact: true }).click();
+      await expect(settings).toHaveCount(1);
+      await expect(settings).toBeHidden();
+      await expect(row).toHaveCount(1);
       await expect(row).toBeHidden();
       await expect(rules.filter({ visible: true })).toHaveCount(0);
       await expect(workspace.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
@@ -179,6 +184,7 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       expect(count.invalid).toBe(0);
       hidden = false;
       await sshTool(page, "隧道恢复");
+      await expect(settings).toBeVisible();
       await expect(row.getByRole("status")).toHaveText("监听中");
       await expect.poll(() => count.runs).toBeGreaterThan(beforeQuiet.runs);
       // These exact engine counters are not just formatted fixture props:
