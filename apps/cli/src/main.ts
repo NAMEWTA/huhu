@@ -26,7 +26,7 @@ import {
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { guideManual, readSkillBundle } from "@huhu/vault/bundled-skills";
-import type { EngineMode } from "@huhu/vault";
+import type { EngineMode } from "@huhu/vault/client";
 
 export const VERSION = "0.0.23";
 

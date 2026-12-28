@@ -12,7 +12,7 @@ import {
   type EngineEndpointRecord,
   type EngineMode,
   type EngineStatus,
-} from "@huhu/vault";
+} from "@huhu/vault/client";
 import { setTimeout as delay } from "node:timers/promises";
 import desktopPackage from "../../desktop/package.json" with { type: "json" };
 

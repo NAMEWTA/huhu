@@ -7,7 +7,7 @@ import {
   type CapabilityOperationLookup,
   type CapabilityResult,
 } from "@huhu/contracts";
-import { MAX_BODY_BYTES } from "@huhu/kernel";
+import { MAX_BODY_BYTES } from "@huhu/kernel/ingress";
 import { ConnectError, type CapabilityConnection } from "../connect.js";
 
 type CallInput = { text: string } | { error: string };
