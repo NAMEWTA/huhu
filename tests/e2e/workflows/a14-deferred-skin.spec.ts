@@ -37,9 +37,10 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await expect(slot(77)).toHaveCount(1);
       await expect(web.locator(".hu-drop-actions")).toHaveCSS("flex-shrink", "0");
       await expect(slot(78)).toHaveCount(1);
-      for (const rank of [20, 22, 24, 27, 33, 34, 38, 41, 56, 61, 79, 81, 82, 101])
+      for (const rank of [20, 22, 24, 27, 33, 34, 38, 41, 56, 59, 61, 62, 79, 81, 82, 101])
         await expect(slot(rank)).toHaveCount(0);
       let panels = 0,
+        collapsibleRows = 0,
         selections = 0,
         noteTabs = 0,
         pageBodies = 0;
@@ -56,7 +57,8 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
           await route.abort("failed");
           return;
         }
-        if (rank === "61" && ++panels === 1) {
+        if (rank === "61") collapsibleRows++;
+        if (rank === "62" && ++panels === 1) {
           await notification.ready;
           await route.abort("failed");
           return;
@@ -81,7 +83,9 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await web.keyboard.press("Escape");
       await expect(bell).not.toHaveAttribute("aria-busy", "true");
       notification.release();
-      await expect(slot(61)).toHaveCount(0);
+      await expect(slot(62)).toHaveCount(0);
+      await expect(slot(61)).toHaveCount(1);
+      await expect.poll(() => slot(61).evaluate((node: HTMLLinkElement) => Boolean(node.sheet))).toBe(true);
       await expect(panel).toHaveCount(0);
       await bell.tap();
       await expect(panel).toBeVisible();
@@ -93,6 +97,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await bell.press("Enter");
       await expect(panel).toBeVisible();
       expect(panels).toBe(2);
+      await expect(slot(62)).toHaveCount(1);
       await web.keyboard.press("Escape");
       await expect(panel).toBeHidden();
 
@@ -102,12 +107,13 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       tasks.release();
       await expect(web.getByTestId("tasks-module")).toBeVisible();
       await expect(web.locator(".hu-quick-entry > .hu-entry-form")).toHaveCSS("border-radius", "11px");
-      for (const rank of [22, 27, 34, 41, 61, 81, 82]) {
+      for (const rank of [22, 27, 34, 41, 59, 61, 81, 82]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
         );
       }
+      expect(collapsibleRows).toBe(1);
       for (const rank of [24, 33, 38, 56, 79, 101]) await expect(slot(rank)).toHaveCount(0);
 
       await web.getByTestId("rail-module-notes").tap();
