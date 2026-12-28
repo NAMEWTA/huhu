@@ -1,5 +1,43 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-28 · 真实编辑器和整轮交互
+
+`878dec91a`，Windows x64 独立桌面与无头浏览器。`node run.mjs --root <检出> --suite interactions --host <宿主> --case round --mode formal --runs 6 --power unknown --load busy --hz unknown`，L1。桌面首批 e13-446 第一轮在 interaction-setup 准备阶段超时，该轮 16 个动作未运行。后 5 轮 80 个动作成功，INP 依次为 112, 96, 80, 96, 96 ms。六轮不齐，不取该批分位。
+
+同提交、同驱动、原时限重新独立启动桌面六轮。e13-447 桌面和 e13-446 Web 分别 96/96 个动作通过，无失败、超时、跳过、页面异常、清理错误或非回环请求。每轮 23 次可信输入，0 丢样。INP 以 ms 计，保留原次序，分位取升序第 ceil(p × n) 项。
+
+| 宿主 | 六轮 INP | p50 | p95 |
+| --- | --- | ---: | ---: |
+| 桌面 | 80, 80, 96, 80, 80, 96 | 80 | 96 |
+| Web | 64, 56, 64, 56, 64, 48 | 56 | 64 |
+
+各动作首次反馈 p95（ms）与整轮 INP 分列。首帧渲染定向改动未消除打开编辑器等动作的开销。两宿主 INP 均超 35 ms，多项反馈超 16 ms。真实界面分项、空闲及 Linux 截图仍分别核验。
+
+| 动作 | 桌面 | Web |
+| --- | ---: | ---: |
+| rail-expand | 20.8 | 22.1 |
+| rail-collapse | 15.2 | 15.3 |
+| switch-tasks | 18.7 | 28.3 |
+| switch-settings | 21.6 | 31.3 |
+| switch-home | 31.9 | 35.5 |
+| palette-open | 36.0 | 41.6 |
+| palette-search | 10.8 | 11.8 |
+| palette-close | 17.1 | 16.2 |
+| island-open | 44.0 | 80.1 |
+| island-close | 14.5 | 14.1 |
+| switch-notes | 14.2 | 17.0 |
+| open-editor | 266.6 | 812.4 |
+| menu-open | 38.7 | 40.4 |
+| menu-dispatch-open-dialog | 43.6 | 51.2 |
+| dialog-close | 10.1 | 11.8 |
+| return-home | 17.8 | 34.9 |
+
+原始结果在本机 e13-w27/results，各批次 result.json 摘要如下。
+
+- e13-446-desktop-interactions-round-l1 的 SHA-256 为 `242fd24d2250513432c15616873a8798634fb7ff32e427b3510a29917ed1e1c4`。
+- e13-447-desktop-interactions-round-l1 的 SHA-256 为 `22aaa7e0b882ad10ed3bfa7e8879264629ce7544bd2250a8398bec0b1dfa1abc`。
+- e13-446-web-interactions-round-l1 的 SHA-256 为 `b727fb87e2a301b9d220799a00d72b158fc194924598ab304962dbe516edb96a`。
+
 ## 2026-12-28 · 双端六轮完成与命令面板回读
 
 `5e9ab9a83714a2cab8985d7018a8073eb5966dae`，Windows x64 独立桌面和无头浏览器。`pnpm e2e tests/e2e/workflows/a18-command-palette.spec.ts --workers=1`，桌面和 375 px 触控 Web 都完成真实标签、最近访问和待办定位，无跳过或重试。

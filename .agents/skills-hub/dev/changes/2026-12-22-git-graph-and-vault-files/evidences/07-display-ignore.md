@@ -1,5 +1,11 @@
 # B07 · B07 在插件设置维护逐行忽略规则 · 验证进展（未签收）
 
+## 2026-12-28 · 区分未提交和已提交未回包
+
+w308-rules 的第 29 轮停在保存中，原时序 0、-1、-1 不足以确认写入状态。`f8f333628` 记录观察、响应头及结束时刻。保存失败当下固定请求列表，再限时并行只读查询 `notes.hidden.get` 和磁盘，保留原始异常。回查不算入失败前的请求，不再次提交。格式、定向 lint 和测试类型检查 u448 三项通过。
+
+`1d35ca794` 的 Windows 独立桌面，`pnpm e2e tests/e2e/knowledge/display-rule-scale-cost.spec.ts tests/e2e/workflows/time-arc-cost.spec.ts -g "B07 规则保存等待|B13 取证能区分" --forbid-only --workers=1`。w448-counters、w449-counters 各有 1 个 B07 用例通过，各自验证真实 POST 发送前和写入后扣住响应两个状态。每个场景只写一次，分别核对旧版和新版。两轮另有 B13 夹具失败，见 [B13 记录](13-time-arc.md)。这两轮未重跑万项 64 次。C 盘 w317 的成功也不能判定 D 盘 w308 已恢复。
+
 ## 2026-12-28 · 五页逐项回读
 
 Windows 独立桌面，`75c7f1b82`。w385-rules 使用 `pnpm e2e tests/e2e/knowledge/display-rule-scale.spec.ts --workers=1`。1 过、0 败、0 跳过。真实 10000 文件和 200 条规则，核对树内路径及数量，同时核对 B09 跨页五项。各完整窗口每页 2000 项、共五页，最多挂载 41 行。故意中断的窗口只收齐四页，旧结果继续保留。
