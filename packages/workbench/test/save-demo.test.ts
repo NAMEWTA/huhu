@@ -72,13 +72,11 @@ test("A17 失去离场许可时不创建新库，核对失败或返回同一身�
 test("A17 回复迟到，重新核对仍用原意图，绝不再次发送导入或导出", async () => {
   const { save, call, readOperation, finishDemo, reserveDemo } = fixture();
   call.mockRejectedValueOnce(new TypeError("interrupted"));
-  readOperation
-    .mockResolvedValueOnce({ capability: "vault.importPackage", state: "accepted" })
-    .mockResolvedValueOnce({
-      capability: "vault.importPackage",
-      state: "completed",
-      result: { ok: true, data: { vaultId: "new-id" } },
-    });
+  readOperation.mockResolvedValueOnce({ capability: "vault.importPackage", state: "accepted" }).mockResolvedValueOnce({
+    capability: "vault.importPackage",
+    state: "completed",
+    result: { ok: true, data: { vaultId: "new-id" } },
+  });
   await expect(save()).rejects.toThrow(/未确认/);
   expect(finishDemo).not.toHaveBeenCalled();
   expect(await save()).toEqual({ ok: true });

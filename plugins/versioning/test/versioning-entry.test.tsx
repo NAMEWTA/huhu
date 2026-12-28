@@ -83,8 +83,9 @@ const view = (section = "", navigation?: { target: string | null }) => {
     <BrowserNavigation.Provider
       value={{
         start: () => () => undefined,
-        listen: (_module, restore) => {
-          restore(navigation.target);
+        currentTarget: (module) => (module === "versioning" ? (navigation.target ?? undefined) : undefined),
+        listen: (module, restore) => {
+          if (module === "versioning") restore(navigation.target);
           return () => undefined;
         },
         push: () => undefined,

@@ -69,7 +69,9 @@ class Socket {
   close() {}
 }
 function emit(type: string) {
-  Socket.current.onmessage!({ data: JSON.stringify({ type, vaultId: "vault", seq: ++Socket.current.sequence, payload: {} }) });
+  Socket.current.onmessage!({
+    data: JSON.stringify({ type, vaultId: "vault", seq: ++Socket.current.sequence, payload: {} }),
+  });
 }
 function Client() {
   qc = useQueryClient();
