@@ -78,6 +78,7 @@ test("recall keeps one ranked source order, read budget and current receipt acro
       core: true,
     };
     const saved = success(await call("memory.remember", remembered));
+    if (!saved.ref) throw new Error("Missing committed memory reference");
     expect(success(await call("memory.remember", remembered)).ref).toBe(saved.ref);
     const recalled = success(await call("knowledge.search", { query: "Saffron", view: "memory" }));
     expect(recalled.hits).toMatchObject([
