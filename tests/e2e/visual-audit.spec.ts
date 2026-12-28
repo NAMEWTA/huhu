@@ -399,6 +399,7 @@ async function newAutomation(page: Page) {
 const gateway = (page: Page) => page.getByTestId("mcp-module");
 async function gatewayTable(page: Page) {
   await enterModule(page, "MCP 管理");
+  await gateway(page).getByRole("tab", { name: "工具目录", exact: true }).click();
   const catalog = gateway(page).getByRole("table", { name: "MCP 能力目录" });
   await confirm(catalog);
   return catalog;
@@ -670,10 +671,10 @@ test.describe("已确认工作台修复", () => {
     await editor.getByText("从模板填入", { exact: true }).click();
     await button(editor, "一次性任务提醒").click();
     await expect(editor.getByLabel("动作", { exact: true })).toHaveValue(TASK_AUTOMATION_ACTIONS.reminder);
-    const trigger = editor.getByRole("combobox", { name: "触发方式", exact: true });
-    const selected = trigger.locator("option:checked");
-    await expect(selected).toHaveText("一次");
-    await expect(selected).toHaveAttribute("value", JSON.stringify("once"));
+    const rule = editor.getByRole("combobox", { name: "重复规则", exact: true });
+    await expect(rule).toHaveValue("once");
+    await expect(rule.locator("option:checked")).toHaveText("一次性");
+    await confirm(editor.getByRole("group", { name: "提醒时间", exact: true }));
   });
   for (const install of [false, true]) {
     capture(install ? "ux-extensions-install" : "ux-extensions-discover", async ({ page }) => {
@@ -828,7 +829,10 @@ async function runtimeGate(page: Page, phase: "failed" | "download") {
   await homeCli(page);
   const preparation = home(page).getByRole("region", { name: "终端服务准备" });
   if (phase === "download") await confirm(preparation.getByRole("progressbar", { name: "终端服务准备进度" }));
-  else await expect(preparation.getByRole("alert")).toContainText("尚未安装终端服务");
+  else {
+    await expect(preparation.getByRole("alert")).toHaveText("终端服务暂不可用（检测连接）。请重新检测或检查安装。");
+    await confirm(button(preparation, "安装终端服务"));
+  }
 }
 
 test.describe("#19 homecli", () => {
@@ -856,11 +860,8 @@ test.describe("#19 homecli", () => {
         await limitModuleWidth(page, ".homecli-workbench-root");
         await expect.poll(async () => (await home(page).boundingBox())?.width).toBe(800);
       } else if (state === "empty") {
-        await confirm(
-          home(page)
-            .getByText(/没有打开的 Space|尚未打开|还没有.*Space/)
-            .first(),
-        );
+        await confirm(home(page).getByText("Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。", { exact: true }));
+        await expect(button(home(page), "启动会话")).toBeEnabled();
       } else if (state === "commands" || state === "goto") {
         await page.keyboard.press(state === "commands" ? "Control+Shift+p" : "Control+k");
         await confirm(dialog(page, state === "commands" ? "工作台命令" : "转到工作区或 Agent"));
@@ -897,6 +898,7 @@ test.describe("#19 homecli", () => {
           .click();
         await confirm(dialog(page, "新建 Space"));
       } else if (state === "runtime") {
+        await confirm(home(page));
         await page.keyboard.press("Control+Shift+p");
         await button(dialog(page, "工作台命令"), "智能体与运行时设置").click();
         await confirm(page.getByTestId("homecli-core-row"));
