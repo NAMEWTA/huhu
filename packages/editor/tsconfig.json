@@ -20,6 +20,7 @@
     "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/wiki-suggestion-scope.test.tsx",
+    "test/rich-file-session.test.tsx",
     "test/compact-clipboard-state.test.ts",
     "test/sp5-yaml.test.ts",
     "src/rich",

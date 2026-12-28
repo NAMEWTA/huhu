@@ -15,6 +15,7 @@
     "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/wiki-suggestion-scope.test.tsx",
+    "test/rich-file-session.test.tsx",
     "test/compact-clipboard-state.test.ts",
     "test/host-feedback.test.tsx",
     "test/block-selection.test.tsx",

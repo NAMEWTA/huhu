@@ -30,6 +30,7 @@ test("editor integration tests are typechecked by the strict host project with V
     "test/compact-agent-highlight.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/wiki-suggestion-scope.test.tsx",
+    "test/rich-file-session.test.tsx",
     "test/compact-link-navigation.test.tsx",
   ]) {
     const file = resolve(root, name);
