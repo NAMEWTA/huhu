@@ -110,10 +110,16 @@ test("A14 双端实物图和本地资源请求按播放器分离", async ({ brow
           const kind = files.get(file);
           if (kind) for (let i = 0; i < count; i++) requests.push(kind);
         }
+        const host = page === web ? "web" : "desktop";
+        const playerAssets = [...responses.keys()].filter((name) => /youtube|vimeo/i.test(name));
+        await test.info().attach(host + "-players-" + requests.length, {
+          body: JSON.stringify({ assets: responses.size, playerAssets, players: requests }),
+          contentType: "application/json",
+        });
         return requests.sort();
       }
-      // Exercise local modules only. No remote media, frames or telemetry.
-      await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/]|localhost[:/])/, (route) => route.abort());
+      // Keep the renderer's normal protocol and cache path. The production
+      // CSP blocks external frames, media, thumbnails and remote players' APIs.
       if (page === web) {
         const url = new URL(access.link);
         url.pathname = "/notes/" + encodeURIComponent(plain);
