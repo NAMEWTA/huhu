@@ -1,6 +1,6 @@
 import { once } from "node:events";
-import { createServer, type ServerResponse } from "node:http";
-import { expect, test } from "vitest";
+import { createServer, Server, type ServerResponse } from "node:http";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import { modelEndpoint } from "@huhu/kernel";
 import { KnowledgeModel, type KnowledgeModelBudget } from "../src/engine/knowledge/model.js";
@@ -90,6 +90,32 @@ test("completion requests use the approved endpoint, validate usage and share a 
     ]);
   } finally {
     await f.close();
+  }
+});
+
+test("模型夹具遇到 Fetch 禁用的系统端口后重绑，原请求仍按响应结构拒绝", async () => {
+  const address = vi
+    .spyOn(Server.prototype, "address")
+    .mockReturnValueOnce({ address: "127.0.0.1", family: "IPv4", port: 10080 });
+  try {
+    const f = await fixture((_req, res) => json(res, response('{"other":true}')));
+    try {
+      const model = new KnowledgeModel(
+        { endpoint: f.endpoint, model: "fake" },
+        undefined,
+        budget,
+        new AbortController().signal,
+      );
+      await expect(model.complete(messages, shape)).rejects.toMatchObject({ reason: "schema" });
+      expect(f.requests).toHaveLength(1);
+      expect(model.usage().calls).toBe(1);
+      expect(address.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(address.mock.contexts[0]).toBe(address.mock.contexts[1]);
+    } finally {
+      await f.close();
+    }
+  } finally {
+    address.mockRestore();
   }
 });
 
