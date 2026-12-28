@@ -2296,6 +2296,7 @@ test("F32：桌面和两个获邀 Web 页面切离专注卡片后由 Engine 到�
       clients.push(web);
     }
     await page.getByTestId("focus-start").click();
+    await expect(page.getByTestId("focus-pause")).toBeEnabled();
     const view = await call("home.focus.get");
     expect(view.data).toMatchObject({
       running: true,
