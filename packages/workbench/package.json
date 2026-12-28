@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./desktop-launch": "./src/launch/LaunchPage.tsx",
+    "./desktop-vault-switch": "./src/shell/desktop-vault-switch.ts",
     "./web-location": "./src/state/web-location.ts",
     "./resources": "./src/resources/index.ts",
     "./automation-plan-fields": "./src/automation-plan-fields.ts",

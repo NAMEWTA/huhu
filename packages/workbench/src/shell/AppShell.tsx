@@ -61,8 +61,7 @@ import { HomeQuickActions } from "../home/HomeQuickActions.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
 import type { VaultDestination } from "./save-demo.js";
-import { VaultMenu } from "./VaultMenu.js";
-import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
+import { VaultSwitchContext } from "./vault-switch-context.js";
 import type { UiState } from "../state/ui-store.js";
 import { currentVaultExitScope } from "../state/flushers.js";
 import {
@@ -105,7 +104,7 @@ export interface AppShellProps {
   vaultName: string;
   engineState: "starting" | "ready" | "stopped" | "crashed";
   onRestartEngine?(): void;
-  onVaultChange?(vault: VaultHostState): void;
+  vaultSwitch?: typeof import("./desktop-vault-switch.js") & { onVaultChange(vault: VaultHostState): void };
   /** 标题栏中央的通知入口和标题栏右侧的外观控件仅在引擎就绪时挂载。 */
   notifications?: ReactNode;
   statusSlot?: ReactNode;
@@ -130,13 +129,14 @@ export function AppShell({
   vaultName,
   engineState,
   onRestartEngine,
-  onVaultChange,
+  vaultSwitch,
   notifications,
   statusSlot,
   statusBar,
   search,
   onOpenTour,
 }: AppShellProps) {
+  const onVaultChange = vaultSwitch?.onVaultChange;
   const requestLogout = useContext(BrowserLogoutContext);
   const feedback = useWorkbenchFeedback();
   const { modules, settingsPages, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
@@ -560,8 +560,8 @@ export function AppShell({
                 tabs={<ShellTabs ui={ui} modules={modules} moduleTabId={moduleTabId} />}
                 center={engineState === "ready" ? notifications : null}
                 vault={
-                  onVaultChange ? (
-                    <VaultMenu
+                  vaultSwitch ? (
+                    <vaultSwitch.Menu
                       vaultName={vaultName}
                       demoPath={selectedVault?.demo?.current ? selectedVault.path : null}
                       onSwitch={requestVaultSwitch}
@@ -633,8 +633,8 @@ export function AppShell({
                   />
                 </SlideDrawer>
               ) : null}
-              {onVaultChange ? (
-                <VaultSwitchDialog
+              {vaultSwitch ? (
+                <vaultSwitch.Dialog
                   open={switchOpen}
                   approval={switchApproval}
                   writingRef={vaultWriting}
@@ -642,7 +642,7 @@ export function AppShell({
                   onClose={() => closeVaultSwitch(switchApproval)}
                   onVaultChange={(vault) => {
                     closeVaultSwitch(switchApproval);
-                    onVaultChange(vault);
+                    vaultSwitch.onVaultChange(vault);
                   }}
                 />
               ) : null}

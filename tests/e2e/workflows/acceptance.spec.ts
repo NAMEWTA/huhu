@@ -2832,7 +2832,11 @@ test("数据与存储：开启“关闭前提示导出数据包”后，切换�
     await page.getByTestId("settings-nav-vault").click();
     await page.getByTestId("svault-switch").click();
     await expect(page.getByTestId("svault-backup")).toBeVisible();
+    const dialog = page.getByTestId("svault-switch-dialog");
+    await expect(dialog).toHaveAccessibleName("切换资料库");
+    await expect(dialog).toContainText("关闭当前资料库并回到启动页。");
     const confirm = page.getByTestId("svault-switch-confirm");
+    await expect(confirm).toHaveText("关闭并切换");
     await expect(confirm).toBeDisabled();
     await page.getByTestId("svault-backup-path").fill(path.join(out, "关闭前.zip"));
     await page.getByTestId("svault-backup-export").click();

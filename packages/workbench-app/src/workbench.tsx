@@ -93,6 +93,7 @@ const SshFileWindow = deferredUi("SSH 文件", () =>
 ).component;
 
 export interface DesktopViews {
+  vaultSwitch: typeof import("@huhu/workbench/desktop-vault-switch");
   Startup: ComponentType<{ registry: BuiltinUiRegistry }>;
   TerminalWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshTerminalWindow>>;
   ToolWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshToolWindow>>;
@@ -410,7 +411,9 @@ function WorkbenchShell({
             <CommandPalette registry={registry} ui={ui} />
           )
         }
-        {...(onVaultChange && { onVaultChange })}
+        {...(desktopViews &&
+          !browser &&
+          onVaultChange && { vaultSwitch: { ...desktopViews.vaultSwitch, onVaultChange } })}
         onOpenTour={() => setTourOpen(true)}
       />
       <WorkbenchTourDialog open={tourOpen} onClose={() => setTourOpen(false)} />

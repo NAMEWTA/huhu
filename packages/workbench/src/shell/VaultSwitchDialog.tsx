@@ -1,7 +1,7 @@
 import type { Settings } from "@huhu/contracts";
 import { Button, Dialog, Field } from "@huhu/ui";
 import { Download } from "lucide-react";
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCapability, useEngine, useOptionalEngine } from "../engine-client/react.js";
 import { host, type VaultHostState } from "../settings/host.js";
 import { collectDirtyDocs, settleDirtyDocs } from "../state/flushers.js";
@@ -20,7 +20,6 @@ interface VaultSwitchProps {
 type BackupPolicy = { required: boolean; pendingOperations: boolean } | { error: string } | null;
 
 const noBackup = { required: false, pendingOperations: false };
-export const VaultSwitchContext = createContext<(() => void) | null>(null);
 
 export function VaultSwitchDialog(props: VaultSwitchProps) {
   return useOptionalEngine() ? <ConnectedVaultSwitch {...props} /> : <VaultSwitch {...props} policy={noBackup} />;

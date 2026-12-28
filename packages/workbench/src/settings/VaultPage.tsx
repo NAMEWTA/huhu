@@ -4,7 +4,7 @@ import { Folder, FolderOpen } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
-import { VaultSwitchContext } from "../shell/VaultSwitchDialog.js";
+import { VaultSwitchContext } from "../shell/vault-switch-context.js";
 import { host } from "./host.js";
 
 interface Info {
@@ -171,7 +171,7 @@ function VaultForm({
         </Field>
         {requestVaultSwitch ? (
           <SettingsRow title="切换资料库" description="有未保存的文档时，可以先保存或保留草稿。">
-            <Button icon={FolderOpen} data-testid="svault-switch" onClick={requestVaultSwitch}>
+            <Button icon={FolderOpen} data-testid="svault-switch" onClick={() => requestVaultSwitch()}>
               切换资料库…
             </Button>
           </SettingsRow>

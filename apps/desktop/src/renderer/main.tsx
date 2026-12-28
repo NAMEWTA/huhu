@@ -5,11 +5,11 @@ import {
   checkExitParticipants,
   clearDesktopAutomationLinks,
   runFlushers,
-  LaunchPage,
   WindowTitleBar,
   type ExitApproval,
   type VaultHostState,
 } from "@huhu/workbench";
+import { LaunchPage } from "@huhu/workbench/desktop-launch";
 import type { EngineState } from "@huhu/workbench-app";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
 import { useEffect, useState, type ComponentProps } from "react";

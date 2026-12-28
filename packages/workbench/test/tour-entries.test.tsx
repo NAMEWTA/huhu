@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { LaunchPage } from "../src/launch/LaunchPage.js";
 import {
   AppShell,
   ContributionRegistry,
   createUiStore,
-  LaunchPage,
   WorkbenchTourDialog,
   type ModuleContribution,
   type ModuleProps,

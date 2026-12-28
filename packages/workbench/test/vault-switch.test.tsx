@@ -4,6 +4,8 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MotionProvider } from "@huhu/ui";
+import { VaultPage } from "../src/settings/VaultPage.js";
+import { VaultSwitchContext } from "../src/shell/vault-switch-context.js";
 import { VaultMenu } from "../src/shell/VaultMenu.js";
 import { VaultSwitchDialog } from "../src/shell/VaultSwitchDialog.js";
 import type { VaultHostState } from "../src/settings/host.js";
@@ -26,10 +28,16 @@ const fixture = vi.hoisted(() => ({ backup: false, call: vi.fn(), open: vi.fn(),
 vi.mock("../src/engine-client/react.js", () => ({
   useOptionalEngine: () => ({ call: fixture.call }),
   useEngine: () => ({ call: fixture.call }),
-  useCapability: (name: string) => ({
-    data: name === "settings.get" ? { storage: { promptBackupBeforeClose: fixture.backup } } : [],
-    error: null,
-  }),
+  useQueryClient: () => ({}),
+  useCapability(name: string) {
+    if (name === "vault.info") return { data: { id: "here", name: "当前资料库", counts: {}, readOnly: false } };
+    if (name === "vault.location") return { data: { root: "/current-vault", description: "" } };
+    if (name === "home.summary") return { data: { tasksOpen: 0 } };
+    return {
+      data: name === "settings.get" ? { storage: { promptBackupBeforeClose: fixture.backup } } : [],
+      error: null,
+    };
+  },
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -92,6 +100,21 @@ const mount = async (onVaultChange: (vault: VaultHostState) => void, target = de
   );
 };
 const button = (id: string) => host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+
+test("资料库设置只请求返回启动页，不能将点击事件作为目标资料库", async () => {
+  const request = vi.fn();
+  await act(() => root.render(<VaultPage />));
+  expect(button("svault-switch")).toBeNull();
+  await act(() =>
+    root.render(
+      <VaultSwitchContext.Provider value={request}>
+        <VaultPage />
+      </VaultSwitchContext.Provider>,
+    ),
+  );
+  await act(() => button("svault-switch").click());
+  expect(request.mock.calls.map((args) => args.length)).toEqual([0]);
+});
 
 test("资料库菜单按组保留最近项和路径，选择只在浮层退出后结算一次", async () => {
   const current = { path: "/current-vault", name: "当前资料库" };

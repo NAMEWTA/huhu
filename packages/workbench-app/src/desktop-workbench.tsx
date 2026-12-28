@@ -1,6 +1,7 @@
 import type { PluginStatus } from "@huhu/contracts";
 import { deferredUi } from "@huhu/ui/deferred";
 import { useCapability, type EngineClient } from "@huhu/workbench";
+import * as vaultSwitch from "@huhu/workbench/desktop-vault-switch";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { BuiltinUiRegistry } from "./builtin-ui-registry.js";
 import { withFeatureSkin } from "./feature-skin.js";
@@ -27,6 +28,7 @@ function DesktopStartup({ registry }: { registry: BuiltinUiRegistry }) {
 }
 
 const desktopViews: DesktopViews = {
+  vaultSwitch,
   Startup: DesktopStartup,
   TerminalWindow: deferredUi("SSH 终端", () =>
     withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-desktop-windows")).then(

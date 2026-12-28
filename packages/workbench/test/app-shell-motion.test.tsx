@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useLayoutEffect, useEffect, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as vaultSwitchViews from "../src/shell/desktop-vault-switch.js";
 import type { AppMenuAction } from "../src/settings/host.js";
 import {
   AppShell,
@@ -139,7 +140,7 @@ afterEach(async () => {
 const mount = ({
   vaultId,
   ...props
-}: Partial<Pick<AppShellProps, "engineState" | "onRestartEngine" | "onOpenTour" | "search" | "onVaultChange">> & {
+}: Partial<Pick<AppShellProps, "engineState" | "onRestartEngine" | "onOpenTour" | "search" | "vaultSwitch">> & {
   vaultId?: string;
 } = {}) =>
   act(async () => {
@@ -1237,14 +1238,15 @@ test.each([
     };
     try {
       await act(() => appearance.set({ ...original, motion: "reduced" }));
-      await mount({ vaultId: "same-vault", onVaultChange });
+      const vaultSwitch = { ...vaultSwitchViews, onVaultChange };
+      await mount({ vaultId: "same-vault", vaultSwitch });
       const oldTrigger = host.querySelector('[data-testid="vault-name"]')!;
       await choose();
       expect(pickOpenPath).toHaveBeenCalledExactlyOnceWith("directory");
       expect(picks).toHaveLength(1);
       // The real EngineProvider renews EngineSession by connectionGeneration even
       // if the logical Vault ID is unchanged; no synthetic permit is supplied.
-      await mount({ vaultId: nextVault, onVaultChange });
+      await mount({ vaultId: nextVault, vaultSwitch });
       expect(oldTrigger.isConnected).toBe(false);
       const guard = vi.fn(() => false);
       remove = registerExitParticipant(guard);

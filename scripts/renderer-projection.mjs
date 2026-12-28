@@ -31,11 +31,16 @@ const runtimeVirtualIds = new Set([
 ]);
 
 const runtimeVirtualSources = new Set([...runtimeVirtualIds].map((id) => `virtual:${id.slice(1)}`));
-// These adapters are native window entry points, even though their packages also
-// export genuinely shared, embedded Web views. Never classify all SSH UI as native.
+// Only desktop can launch or switch local vaults and open native SSH windows.
+// The workbench tour, vault settings and embedded SSH views remain shared.
 const desktopOnlySources = new Set(
   [
     "packages/workbench-app/src/desktop-workbench.tsx",
+    "packages/workbench/src/launch/LaunchPage.tsx",
+    "packages/workbench/src/shell/desktop-vault-switch.ts",
+    "packages/workbench/src/shell/VaultMenu.tsx",
+    "packages/workbench/src/shell/VaultSwitchDialog.tsx",
+    "packages/workbench/src/shell/save-demo.ts",
     "plugins/ssh/src/ui/desktop-windows-entry.ts",
     "plugins/ssh/src/ui/runtime-entry.ts",
     "plugins/ssh/src/ui/SshStartup.tsx",

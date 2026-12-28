@@ -429,6 +429,11 @@ test("desktop-only adapter entries remain disallowed if a shared module imports 
   const f = fixture(t);
   for (const name of [
     "packages/workbench-app/src/desktop-workbench.tsx",
+    "packages/workbench/src/launch/LaunchPage.tsx",
+    "packages/workbench/src/shell/desktop-vault-switch.ts",
+    "packages/workbench/src/shell/VaultMenu.tsx",
+    "packages/workbench/src/shell/VaultSwitchDialog.tsx",
+    "packages/workbench/src/shell/save-demo.ts",
     "plugins/ssh/src/ui/desktop-windows-entry.ts",
     "plugins/ssh/src/ui/runtime-entry.ts",
     "plugins/ssh/src/ui/SshStartup.tsx",
