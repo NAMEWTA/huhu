@@ -25,7 +25,7 @@ const formatted = [
 ].join("\r\n");
 const invalid = '{"a": 1,}\n';
 
-for (const surface of ["Linux 桌面", "独立 Web"]) {
+for (const surface of ["Electron 桌面", "独立 Web"]) {
   test(`F05 ${surface}：JSON 格式化自动保存、重开和单次撤销保持原字面值`, async () => {
     const desktop = await openApp({}, (vault) => {
       writeFileSync(path.join(vault, fileName), original);

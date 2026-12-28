@@ -8,7 +8,7 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const artifact = process.env["HUHU_U0_DESKTOP_APP"];
-test.skip(process.platform !== "linux" || !artifact, "需要同产品Linux桌面与Web真实构建");
+test.skip(!artifact, "需要同一产品的桌面与 Web 真实构建");
 
 test("A14 专属CSS不进入root，Notes查看差异才实际加载且失败不丢编辑", async ({ browserName }, info) => {
   void browserName;
