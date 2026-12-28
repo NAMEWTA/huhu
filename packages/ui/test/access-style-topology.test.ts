@@ -71,9 +71,9 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
-  expect(work.map((x) => x.slot)).toEqual([19, 26, 31, 35, 40, 55, 60, 77, 80, 100]);
+  expect(work.map((x) => x.slot)).toEqual([19, 26, 31, 35, 40, 55, 58, 60, 77, 80, 100]);
   expect(features.map((x) => x.slot)).toEqual([
-    20, 22, 24, 27, 33, 34, 36, 38, 41, 56, 61, 74, 75, 76, 78, 79, 81, 82, 101,
+    20, 22, 24, 27, 33, 34, 36, 38, 41, 56, 59, 61, 62, 74, 75, 76, 78, 79, 81, 82, 101,
   ]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
@@ -251,6 +251,8 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     ['[data-content-variant="selectable"]', 22],
     ["[data-tree-row]", 24],
     [".hu-switch", 27],
+    [".hu-table", 59],
+    [".hu-collapsible-row[data-collapse-finished]", 61],
     [".hu-metric-cell", 78],
     ['[data-card-layout="records"]', 78],
     ["[data-edge-light]", 78],

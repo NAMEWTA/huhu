@@ -32,47 +32,51 @@ test("功能样式跟随真实宿主，首次加载等待每张表，失败只�
   await initial;
   expect(ranks(doc)).toEqual([32, 90]);
   const request = prepareFeatureSkin("tasks", doc);
-  expect(ranks(doc)).toEqual([22, 27, 32, 34, 41, 81, 82, 90]);
-  const [rows, toggle, , check, suggestions, quick, fields] = links(doc);
+  expect(ranks(doc)).toEqual([22, 27, 32, 34, 41, 59, 61, 81, 82, 90]);
+  const [rows, toggle, , check, suggestions, table, collapse, quick, fields] = links(doc);
   rows!.dispatchEvent(new Event("load"));
   toggle!.dispatchEvent(new Event("load"));
   check!.dispatchEvent(new Event("load"));
   suggestions!.dispatchEvent(new Event("load"));
+  table!.dispatchEvent(new Event("load"));
+  collapse!.dispatchEvent(new Event("load"));
   fields!.dispatchEvent(new Event("load"));
   quick!.dispatchEvent(new Event("error"));
   await expect(request).rejects.toThrow("工作台样式暂不可用");
-  expect(ranks(doc)).toEqual([22, 27, 32, 34, 41, 82, 90]);
+  expect(ranks(doc)).toEqual([22, 27, 32, 34, 41, 59, 61, 82, 90]);
   let ready = false;
   const retry = prepareFeatureSkin("tasks", doc).then(() => {
     ready = true;
   });
   const other = prepareFeatureSkin("plugins", doc);
-  expect(ranks(doc)).toEqual([22, 27, 32, 34, 36, 38, 41, 76, 81, 82, 90, 101]);
+  expect(ranks(doc)).toEqual([22, 27, 32, 34, 36, 38, 41, 59, 61, 76, 81, 82, 90, 101]);
   expect(links(doc)[3]).toBe(check);
-  expect(links(doc)[9]).toBe(fields);
+  expect(links(doc)[11]).toBe(fields);
+  expect(links(doc)[7]).toBe(table);
   links(doc)[4]!.dispatchEvent(new Event("load"));
   links(doc)[5]!.dispatchEvent(new Event("load"));
-  links(doc)[7]!.dispatchEvent(new Event("load"));
+  links(doc)[9]!.dispatchEvent(new Event("load"));
   links(doc).at(-1)!.dispatchEvent(new Event("load"));
   await other;
   expect(ready).toBe(false);
-  links(doc)[8]!.dispatchEvent(new Event("load"));
+  links(doc)[10]!.dispatchEvent(new Event("load"));
   await retry;
   expect(ready).toBe(true);
   const next = prepareFeatureSkin("notifications", doc);
-  expect(ranks(doc)).toEqual([22, 27, 32, 34, 36, 38, 41, 61, 76, 81, 82, 90, 101]);
-  links(doc)[7]!.dispatchEvent(new Event("load"));
+  expect(ranks(doc)).toEqual([22, 27, 32, 34, 36, 38, 41, 59, 61, 62, 76, 81, 82, 90, 101]);
+  expect(links(doc)[8]).toBe(collapse);
+  links(doc)[9]!.dispatchEvent(new Event("load"));
   await next;
 });
 
-test("组合框样式由版本、设置和任务共享，健康中心只请求资源面板", async () => {
+test("组合框由版本、设置和任务共享，健康中心自带表格、折叠行和资源面板", async () => {
   const doc = frame();
   enableFeatureSkin(doc);
   const health = prepareFeatureSkin("system", doc);
-  expect(ranks(doc)).toEqual([101]);
+  expect(ranks(doc)).toEqual([59, 61, 101]);
   const settings = prepareFeatureSkin("settings", doc);
   const history = prepareFeatureSkin("versioning", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27, 38, 41, 101]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 38, 41, 59, 61, 101]);
   for (const item of links(doc)) item.dispatchEvent(new Event("load"));
   await Promise.all([health, settings, history]);
 });
@@ -81,23 +85,23 @@ test("直达笔记不预付首页操作，首次切回首页等待样式，失�
   const doc = frame();
   enableFeatureSkin(doc);
   const notes = prepareFeatureSkin("notes", doc);
-  expect(ranks(doc)).toEqual([22, 24, 27, 36, 76, 79]);
-  const [, , , pane, sorting, tabs] = links(doc);
+  expect(ranks(doc)).toEqual([22, 24, 27, 36, 59, 61, 76, 79]);
+  const [, , , pane, , , sorting, tabs] = links(doc);
   for (const link of links(doc)) link.dispatchEvent(new Event("load"));
   await notes;
   const first = prepareFeatureSkin("home", doc);
-  expect(ranks(doc)).toEqual([22, 24, 27, 36, 76, 78, 79]);
-  const failed = links(doc)[5]!;
+  expect(ranks(doc)).toEqual([22, 24, 27, 36, 59, 61, 76, 78, 79]);
+  const failed = links(doc)[7]!;
   failed!.dispatchEvent(new Event("error"));
   await expect(first).rejects.toThrow("工作台样式暂不可用");
-  expect(ranks(doc)).toEqual([22, 24, 27, 36, 76, 79]);
+  expect(ranks(doc)).toEqual([22, 24, 27, 36, 59, 61, 76, 79]);
   let ready = false;
   const retry = prepareFeatureSkin("home", doc).then(() => {
     ready = true;
   });
   const shared = prepareFeatureSkin("home", doc);
-  expect(ranks(doc)).toEqual([22, 24, 27, 36, 76, 78, 79]);
-  const [, , , retained, prior, dashboard, after] = links(doc);
+  expect(ranks(doc)).toEqual([22, 24, 27, 36, 59, 61, 76, 78, 79]);
+  const [, , , retained, , , prior, dashboard, after] = links(doc);
   expect(retained).toBe(pane);
   expect(prior).toBe(sorting);
   expect(after).toBe(tabs);
@@ -118,19 +122,19 @@ test("仅 SSH 首次打开需要远程预览，独立排序、系统工具与预
   sortLink.dispatchEvent(new Event("load"));
   await reorder;
   const safe = prepareFeatureSkin("safe", doc);
-  expect(ranks(doc)).toEqual([22, 27, 38, 74, 76, 82, 101]);
+  expect(ranks(doc)).toEqual([22, 27, 38, 59, 61, 74, 76, 82, 101]);
   for (const link of links(doc)) link.dispatchEvent(new Event("load"));
   await safe;
   const ssh = prepareFeatureSkin("ssh", doc);
-  expect(ranks(doc)).toEqual([22, 27, 38, 56, 74, 76, 82, 101]);
-  expect(links(doc)[5]).toBe(sortLink);
+  expect(ranks(doc)).toEqual([22, 27, 38, 56, 59, 61, 74, 76, 82, 101]);
+  expect(links(doc)[7]).toBe(sortLink);
   const preview = links(doc)[3]!;
   preview.dispatchEvent(new Event("load"));
   await ssh;
   const main = prepareFeatureSkin("sshModule", doc);
-  expect(ranks(doc)).toEqual([22, 27, 36, 38, 56, 74, 76, 82, 101]);
+  expect(ranks(doc)).toEqual([22, 27, 36, 38, 56, 59, 61, 74, 76, 82, 101]);
   expect(links(doc)[4]).toBe(preview);
-  expect(links(doc)[6]).toBe(sortLink);
+  expect(links(doc)[8]).toBe(sortLink);
   links(doc)[2]!.dispatchEvent(new Event("load"));
   await main;
 });
@@ -144,16 +148,17 @@ test("从首页打开账本时等待卡片操作样式，失败后保留排序�
   for (const link of original) link.dispatchEvent(new Event("load"));
   await home;
   const first = prepareFeatureSkin("ledger", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27, 75, 76, 78]);
-  const [page, rows, toggle, failed] = links(doc);
+  expect(ranks(doc)).toEqual([20, 22, 27, 59, 75, 76, 78]);
+  const [page, rows, toggle, table, failed] = links(doc);
   page!.dispatchEvent(new Event("load"));
   rows!.dispatchEvent(new Event("load"));
   toggle!.dispatchEvent(new Event("load"));
+  table!.dispatchEvent(new Event("load"));
   failed!.dispatchEvent(new Event("error"));
   await expect(first).rejects.toThrow("工作台样式暂不可用");
-  expect(links(doc)).toEqual([page, rows, toggle, ...original]);
+  expect(links(doc)).toEqual([page, rows, toggle, table, ...original]);
   const retry = prepareFeatureSkin("ledger", doc);
-  const [, , , card, sorting, dashboard] = links(doc);
+  const [, , , , card, sorting, dashboard] = links(doc);
   expect(card).not.toBe(failed);
   expect(sorting).toBe(original[0]);
   expect(dashboard).toBe(original[1]);
@@ -189,7 +194,7 @@ test.each(["mail", "automations"] as const)("%s 独立首开即加载时间选�
   const doc = frame();
   enableFeatureSkin(doc);
   const first = prepareFeatureSkin(module, doc);
-  expect(ranks(doc)).toEqual(module === "mail" ? [20, 22, 27] : [22, 27]);
+  expect(ranks(doc)).toEqual(module === "mail" ? [20, 22, 27, 61] : [22, 27, 59]);
   for (const sheet of links(doc)) sheet.dispatchEvent(new Event("load"));
   await first;
 });
@@ -198,23 +203,27 @@ test("邮件和版本共用页面正文，首次失败只补回原槽位并同�
   const doc = frame();
   enableFeatureSkin(doc);
   const mail = prepareFeatureSkin("mail", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27]);
-  const [failed, rows, toggle] = links(doc);
+  expect(ranks(doc)).toEqual([20, 22, 27, 61]);
+  const [failed, rows, toggle, collapse] = links(doc);
+  collapse!.dispatchEvent(new Event("load"));
   rows!.dispatchEvent(new Event("load"));
   toggle!.dispatchEvent(new Event("load"));
   failed!.dispatchEvent(new Event("error"));
   await expect(mail).rejects.toThrow("工作台样式暂不可用");
-  expect(links(doc)).toEqual([rows, toggle]);
+  expect(links(doc)).toEqual([rows, toggle, collapse]);
   const ready: string[] = [];
   const history = prepareFeatureSkin("versioning", doc).then(() => ready.push("versioning"));
-  expect(ranks(doc)).toEqual([20, 22, 27, 41]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 41, 61]);
   const retry = prepareFeatureSkin("mail", doc).then(() => ready.push("mail"));
-  expect(ranks(doc)).toEqual([20, 22, 27, 41]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 41, 61]);
   const [page, , , suggestions] = links(doc);
   expect(page).not.toBe(failed);
   expect(links(doc).slice(1, 3)).toEqual([rows, toggle]);
   suggestions!.dispatchEvent(new Event("load"));
-  await prepareFeatureSkin("automations", doc);
+  const plans = prepareFeatureSkin("automations", doc);
+  expect(ranks(doc)).toEqual([20, 22, 27, 41, 59, 61]);
+  links(doc)[4]!.dispatchEvent(new Event("load"));
+  await plans;
   expect(ready).toEqual([]);
   page!.dispatchEvent(new Event("load"));
   await Promise.all([retry, history]);
@@ -236,4 +245,37 @@ test("仅挂载首页也准备单列拖动和读屏提示，不依赖其他路�
   sorting!.dispatchEvent(new Event("load"));
   await home;
   expect(ready).toBe(true);
+});
+
+test("首开入口各自提供表格和折叠行，首页与 SSH 卡片均不提前请求", async () => {
+  for (const [feature, expected] of [
+    ["home", []],
+    ["rows", []],
+    ["notifications", [61]],
+    ["system", [59, 61]],
+    ["settings", [59, 61]],
+    ["notes", [59, 61]],
+    ["tasks", [59, 61]],
+    ["safe", [59, 61]],
+    ["ssh", [59, 61]],
+    ["automations", [59]],
+    ["ledger", [59]],
+    ["homecli", []],
+    ["gateway", [59]],
+    ["plugins", [59]],
+    ["mcp", [59, 61]],
+    ["sshModule", [59, 61]],
+    ["mail", [61]],
+    ["versioning", [61]],
+  ] as const) {
+    const doc = frame();
+    enableFeatureSkin(doc);
+    const ready = prepareFeatureSkin(feature, doc);
+    expect(
+      ranks(doc).filter((slot) => slot === 59 || slot === 61),
+      feature,
+    ).toEqual(expected);
+    for (const link of links(doc)) link.dispatchEvent(new Event("load"));
+    await ready;
+  }
 });

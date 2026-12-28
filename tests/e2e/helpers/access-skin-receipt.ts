@@ -2,12 +2,12 @@ import { expect, type Page } from "@playwright/test";
 type Saved = { node: HTMLLinkElement; href: string };
 type Witness = Window & { huhuAccessWitness?: Map<number, Saved> };
 const base = [10, 21, 23, 25, 32, 50, 70, 90, 110],
-  workspace = [...base, 19, 26, 31, 35, 40, 55, 60, 77, 80, 100];
+  workspace = [...base, 19, 26, 31, 35, 40, 55, 58, 60, 77, 80, 100];
 const routes = {
   gate: base,
   home: [...workspace, 76, 78],
-  notes: [...workspace, 22, 24, 27, 36, 76, 79],
-  "notes-to-home": [...workspace, 22, 24, 27, 36, 76, 78, 79],
+  notes: [...workspace, 22, 24, 27, 36, 59, 61, 76, 79],
+  "notes-to-home": [...workspace, 22, 24, 27, 36, 59, 61, 76, 78, 79],
 };
 export async function observeAccessSkin(
   page: Page,
@@ -130,6 +130,8 @@ export async function observeAccessSkin(
       resizeHandleOwners: ownerSlots(".hu-resize-handle"),
       completionFocusOwners: ownerSlots("button.hu-control-completion:focus-visible"),
       resourceListOwners: ownerSlots(".hu-resource-list"),
+      tableOwners: ownerSlots(".hu-table"),
+      collapsibleOwners: ownerSlots(".hu-collapsible-row[data-collapse-finished]"),
       archiveActionOwners: ownerSlots(".hu-row-actions"),
       avatarOwners: ownerSlots(".hu-control-initial"),
       cardActionOwners: ownerSlots(".hu-control-card-action"),
@@ -175,6 +177,8 @@ export async function observeAccessSkin(
   expect(seen.switches).toEqual(hasNotes ? [27] : []);
   expect(seen.quickActions).toEqual(mode === "gate" ? [] : [77]);
   expect(seen.resourceListOwners).toEqual(hasNotes ? [36] : []);
+  expect(seen.tableOwners).toEqual(hasNotes ? [59] : []);
+  expect(seen.collapsibleOwners).toEqual(hasNotes ? [61] : []);
   expect(seen.archiveActionOwners).toEqual(hasNotes ? [79] : []);
   expect(seen.avatarOwners).toEqual([]);
   expect(seen.cardActionOwners).toEqual([]);

@@ -1,8 +1,5 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
-@import "../components/dialog-layouts.css" layer(components);
-@import "../components/data.css" layer(components);
 @import "../components/tabs.css" layer(components);
 @import "../components/segmented.css";
 @import "../components/tab-inputs.css";
-@import "../components/collapsible-row.css" layer(components);

@@ -8,7 +8,9 @@ import style36 from "@huhu/ui/style-parts/workbench-resource-pane.css?url";
 import style38 from "@huhu/ui/style-parts/workbench-system-tools.css?url";
 import style41 from "@huhu/ui/style-parts/workbench-suggestions.css?url";
 import style56 from "@huhu/ui/style-parts/workbench-preview-drawer.css?url";
-import style61 from "@huhu/ui/style-parts/workbench-notice-drawer.css?url";
+import style59 from "@huhu/ui/style-parts/workbench-tables.css?url";
+import style61 from "@huhu/ui/style-parts/workbench-collapsible-rows.css?url";
+import style62 from "@huhu/ui/style-parts/workbench-notice-drawer.css?url";
 import style74 from "@huhu/ui/style-parts/workbench-personal-rows.css?url";
 import style75 from "@huhu/ui/style-parts/workbench-ledger-cards.css?url";
 import style76 from "@huhu/ui/style-parts/workbench-reorder.css?url";
@@ -32,7 +34,11 @@ const toggle = [27, style27] as const;
 const resourcePane = [36, style36] as const;
 const systemTools = [38, style38] as const;
 const sorting = [76, style76] as const;
-const ssh = [rows, toggle, [56, style56], sorting] as const;
+const tables = [59, style59] as const;
+// SwipeActionRow also uses CollapsibleRow for the detached exit phase.
+// A first visit cannot depend on the notification drawer already being open.
+const collapsible = [61, style61] as const;
+const ssh = [rows, toggle, [56, style56], tables, collapsible, sorting] as const;
 const suggestions = [41, style41] as const;
 const fields = [82, style82] as const;
 const resources = [101, style101] as const;
@@ -40,23 +46,23 @@ const slots = {
   // DashboardGrid uses the hook directly for single-column reordering and live announcements.
   home: [sorting, [78, style78]],
   rows: [rows],
-  notes: [rows, tree, toggle, resourcePane, sorting, [79, style79]],
-  ledger: [pageLayout, rows, toggle, [75, style75], sorting],
+  notes: [rows, tree, toggle, resourcePane, tables, collapsible, sorting, [79, style79]],
+  ledger: [pageLayout, rows, toggle, tables, [75, style75], sorting],
   reorder: [sorting],
   ssh,
   sshModule: [resourcePane, ...ssh],
-  tasks: [rows, toggle, [34, style34], suggestions, [81, style81], fields],
-  mail: [pageLayout, rows, toggle],
-  automations: [rows, toggle],
+  tasks: [rows, toggle, [34, style34], suggestions, tables, collapsible, [81, style81], fields],
+  mail: [pageLayout, rows, toggle, collapsible],
+  automations: [rows, toggle, tables],
   homecli: [rows, tree, toggle, [33, style33]],
-  notifications: [[61, style61]],
-  plugins: [toggle, resourcePane, systemTools, sorting, fields, resources],
-  safe: [rows, toggle, systemTools, [74, style74], fields, resources],
-  mcp: [rows, toggle, fields],
-  system: [resources],
-  gateway: [rows, resources],
-  settings: [rows, toggle, systemTools, suggestions, resources],
-  versioning: [pageLayout, rows, suggestions],
+  notifications: [collapsible, [62, style62]],
+  plugins: [toggle, resourcePane, systemTools, tables, sorting, fields, resources],
+  safe: [rows, toggle, systemTools, tables, collapsible, [74, style74], fields, resources],
+  mcp: [rows, toggle, tables, collapsible, fields],
+  system: [tables, collapsible, resources],
+  gateway: [rows, tables, resources],
+  settings: [rows, toggle, systemTools, suggestions, tables, collapsible, resources],
+  versioning: [pageLayout, rows, suggestions, collapsible],
 } as const satisfies Record<string, readonly RendererStyleSlot[]>;
 
 export function prepareFeatureSkin(feature: keyof typeof slots, doc = globalThis.document) {
