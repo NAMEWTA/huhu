@@ -7,7 +7,6 @@ import {
   openSync,
   readdirSync,
   realpathSync,
-  readSync,
   type BigIntStats,
 } from "node:fs";
 import path from "node:path";
@@ -18,7 +17,13 @@ import { normalizeRelPath } from "../paths.js";
 import { folderNoteDir } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
 import { SnapshotIncomplete, takeSnapshot } from "../watch/snapshot.js";
-import { RootChanged, type ReadOnlyRoot } from "../identity.js";
+import {
+  RootChanged,
+  readSnapshotBytes,
+  sameFileSnapshot,
+  type FileKeyFields,
+  type ReadOnlyRoot,
+} from "../identity.js";
 import type { SearchDoc, SearchIndex, SearchSource } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
@@ -51,22 +56,6 @@ function indexFields(text: string, cache?: BuildTags) {
 
 export function searchFileKey(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.birthtimeNs].join("\0");
-}
-
-type FileKeyFields = Pick<BigIntStats, "dev" | "ino" | "size" | "ctimeNs" | "mtimeNs" | "birthtimeNs">;
-
-// Exactly the six fields in searchFileKey. Only compare current, independently
-// obtained BigIntStats (or the immutable values copied from the first one).
-// The decimal string identity is still emitted for every accepted source.
-export function sameSearchFileKey(a: FileKeyFields, b: FileKeyFields): boolean {
-  return (
-    a.dev === b.dev &&
-    a.ino === b.ino &&
-    a.size === b.size &&
-    a.ctimeNs === b.ctimeNs &&
-    a.mtimeNs === b.mtimeNs &&
-    a.birthtimeNs === b.birthtimeNs
-  );
 }
 
 export interface SearchAccess {
@@ -115,27 +104,20 @@ export function readIndexBytes(root: string, rel: string, expected: BigIntStats,
     };
     if (
       !regular(stat) ||
-      !sameSearchFileKey(stat, key) ||
+      !sameFileSnapshot(stat, key) ||
       stat.size > MAX_INDEX_BYTES ||
       !sameDirectory(root, dir, binding, requested)
     )
       return;
-    const bytes = Buffer.allocUnsafe(Number(stat.size) + 1);
-    let length = 0;
-    while (length < bytes.length) {
-      const count = readSync(fd, bytes, length, bytes.length - length, null);
-      if (count === 0) break;
-      length += count;
-    }
+    const data = readSnapshotBytes(fd, stat.size);
     const after = fstatSync(fd, { bigint: true });
     const current = lstatSync(abs, { bigint: true });
     if (!sameDirectory(root, dir, binding, requested) || !regular(after) || !regular(current)) return;
     // All physical observations and byte checks stay in their original order.
     // Serialize the exact confirmed file key once, never an old observation.
-    if (!sameSearchFileKey(after, current)) return;
+    if (!sameFileSnapshot(after, current)) return;
     if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: searchFileKey(current) };
-    if (length !== Number(stat.size) || !sameSearchFileKey(current, key)) return;
-    const data = bytes.subarray(0, length);
+    if (data.length !== Number(stat.size) || !sameFileSnapshot(current, key)) return;
     return { kind: "text" as const, fileKey: searchFileKey(current), sha256: sourceDigest(data), bytes: data };
   } finally {
     closeSync(fd);

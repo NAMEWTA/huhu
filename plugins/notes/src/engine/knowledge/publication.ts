@@ -98,19 +98,32 @@ export class KnowledgeSnapshot {
   }
 
   live(path: string) {
-    assertUnlinkedPath(this.files, path);
-    const stat = lstatSync(this.files.abs(path, "read"), { throwIfNoEntry: false });
-    if (!stat) return null;
-    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) throw sourceChanged();
-    return this.files.read(path, "sha256");
+    const binding = this.files.readOnlyRoot;
+    const revision = binding?.revision;
+    binding?.assertCurrent(revision);
+    let expected;
+    try {
+      expected = assertUnlinkedPath(this.files, path);
+      if (!expected) {
+        // Verify the nearest existing parent even when the walk found no leaf.
+        if (lstatSync(this.files.abs(path, "read"), { throwIfNoEntry: false })) throw sourceChanged();
+        return null;
+      }
+      if (!expected.isFile() || expected.nlink !== 1n || expected.size > 10n * 1024n * 1024n) throw sourceChanged();
+    } finally {
+      binding?.assertCurrent(revision);
+    }
+    return this.files.read(path, "sha256", { expected, changed: sourceChanged });
   }
 
   read(logicalPath: string): { bytes: Buffer; version: string } | null {
     const entry = this.filesByLogicalPath.get(logicalPath);
     if (!entry) return null;
-    const value = logicalPath.startsWith(KNOWLEDGE_DIR + "/") ? this.files.read(entry.path) : this.live(entry.path);
-    if (!value || hashKnowledgeBytes(value.bytes) !== entry.contentHash) throw sourceChanged();
-    return value;
+    const value = logicalPath.startsWith(KNOWLEDGE_DIR + "/")
+      ? this.files.read(entry.path, "sha256")
+      : this.live(entry.path);
+    if (!value || value.sha256 !== entry.contentHash) throw sourceChanged();
+    return { bytes: value.bytes, version: value.version };
   }
 
   has(path: string) {
@@ -310,8 +323,8 @@ export class KnowledgeWriter {
         entry = { path: stored, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
         steps.push({ ...write, path: stored, expectedVersion: null });
       } else {
-        assertUnlinkedPath(this.files, rel);
-        if (write.expectedVersion !== null) snapshot.live(rel);
+        if (write.expectedVersion === null) assertUnlinkedPath(this.files, rel);
+        else snapshot.live(rel);
         entry = { path: rel, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
         steps.push(write);
       }

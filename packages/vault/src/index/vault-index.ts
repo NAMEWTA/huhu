@@ -17,7 +17,7 @@ import {
 } from "./index-read-recovery.js";
 import { cleanupError, IndexPublication } from "./index-publication.js";
 
-export { sameSearchFileKey, searchFileKey } from "./index-file-source.js";
+export { searchFileKey } from "./index-file-source.js";
 export type { SearchAccess, TreeEntry };
 
 export interface BuildProgress {

@@ -1,5 +1,34 @@
 import type { BigIntStats } from "node:fs";
-import { realpathSync, statSync } from "node:fs";
+import { readSync, realpathSync, statSync } from "node:fs";
+
+export type FileKeyFields = Pick<BigIntStats, "dev" | "ino" | "size" | "ctimeNs" | "mtimeNs" | "birthtimeNs">;
+
+// Exactly the six fields in searchFileKey. Only compare current, independently
+// obtained BigIntStats (or the immutable values copied from the first one).
+// The decimal string identity is still emitted for every accepted source.
+export function sameFileSnapshot(a: FileKeyFields, b: FileKeyFields): boolean {
+  return (
+    a.dev === b.dev &&
+    a.ino === b.ino &&
+    a.size === b.size &&
+    a.ctimeNs === b.ctimeNs &&
+    a.mtimeNs === b.mtimeNs &&
+    a.birthtimeNs === b.birthtimeNs
+  );
+}
+
+/** Read through EOF or the first unexpected byte. The caller rechecks
+ * the open file and compares the returned length with its own observation. */
+export function readSnapshotBytes(fd: number, size: bigint) {
+  const bytes = Buffer.allocUnsafe(Number(size) + 1);
+  let length = 0;
+  while (length < bytes.length) {
+    const count = readSync(fd, bytes, length, bytes.length - length, null);
+    if (count === 0) break;
+    length += count;
+  }
+  return bytes.subarray(0, length);
+}
 
 /** 文件身份 `dev:ino`；文件系统不提供稳定 inode 时返回 null。 */
 export function filesystemIdentity(stat: Pick<BigIntStats, "dev" | "ino">): string | null {

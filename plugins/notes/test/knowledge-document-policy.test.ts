@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempDisposableSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempDisposableSync, renameSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { KnowledgeAccessResource } from "@huhu/contracts";
@@ -16,6 +16,70 @@ afterEach(() => {
 function snapshot(root: string) {
   return new KnowledgeSnapshot(new vault.VaultFiles(root), null, { commitSeq: 0, files: [], collections: [] });
 }
+
+test("每次确认普通文件只解析一次实际路径，下一次仍查新内容", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-live-read-"));
+  const file = path.join(dir.path, "A.md");
+  const view = snapshot(dir.path);
+  const abs = vi.spyOn(vault.VaultFiles.prototype, "abs");
+  for (const value of ["first", "other"]) {
+    writeFileSync(file, value);
+    expect(view.live("A.md")?.sha256).toBe(hashKnowledgeBytes(value));
+  }
+  expect(abs.mock.calls).toEqual([
+    ["A.md", "read"],
+    ["A.md", "read"],
+  ]);
+});
+
+test("物理路径解析后同名等长替换不能借用原文件的检查结果", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-live-change-"));
+  const file = path.join(dir.path, "A.md");
+  writeFileSync(file, "first");
+  const files = new vault.VaultFiles(dir.path);
+  const view = new KnowledgeSnapshot(files, null, { commitSeq: 0, files: [], collections: [] });
+  const resolve = files.abs.bind(files);
+  vi.spyOn(files, "abs").mockImplementationOnce((...args) => {
+    const target = resolve(...args);
+    renameSync(file, path.join(dir.path, "B.md"));
+    writeFileSync(file, "other");
+    return target;
+  });
+  expect(() => view.live("A.md")).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+  expect(view.live("A.md")?.sha256).toBe(hashKnowledgeBytes("other"));
+});
+
+test("快照区分缺失和不可用的普通文件，不能读取多链接或超限原文", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-live-bound-"));
+  const view = snapshot(dir.path);
+  const file = path.join(dir.path, "A.md");
+  expect(view.live("missing/child.md")).toBeNull();
+  expect(view.live("A.md")).toBeNull();
+  writeFileSync(file, "");
+  expect(view.live("A.md")?.bytes).toEqual(Buffer.alloc(0));
+  linkSync(file, path.join(dir.path, "linked.md"));
+  expect(() => view.live("A.md")).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
+  writeFileSync(path.join(dir.path, "large.md"), Buffer.alloc(10 * 1024 * 1024 + 1));
+  expect(() => view.live("large.md")).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+});
+
+test("缺失文件检查中只读库被替换，旧快照立刻失效", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-live-root-"));
+  const root = path.join(dir.path, "vault");
+  mkdirSync(root);
+  const binding = new vault.ReadOnlyRoot(root);
+  const files = new vault.VaultFiles(root, undefined, true, binding);
+  const view = new KnowledgeSnapshot(files, null, { commitSeq: 0, files: [], collections: [] });
+  const resolve = files.abs.bind(files);
+  vi.spyOn(files, "abs").mockImplementationOnce((...args) => {
+    const target = resolve(...args);
+    renameSync(root, path.join(dir.path, "moved"));
+    mkdirSync(root);
+    return target;
+  });
+  expect(() => view.live("missing.md")).toThrow(vault.RootChanged);
+  expect(binding.revision).toBe(1);
+});
 
 test("普通 YAML 在不同快照复用解析，但每次读盘并识别原路径、原时间和等长的替换", () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-header-"));
@@ -38,7 +102,7 @@ test("普通 YAML 在不同快照复用解析，但每次读盘并识别原路�
   expect(allowOrdinaryFile(view, "A.md", [])).toBe(false);
   expect(parse).toHaveBeenCalledTimes(2);
   expect(read).toHaveBeenCalledTimes(3);
-  expect(read).toHaveBeenCalledWith("A.md", "sha256");
+  expect(read).toHaveBeenCalledWith("A.md", "sha256", expect.objectContaining({ expected: expect.anything() }));
 });
 
 test("损坏的 YAML 不进入普通摘要，正文中的受管标记也不能沿用相同头部的分类", () => {

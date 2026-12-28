@@ -21,7 +21,7 @@ export function assertValidSegments(rel: string): void {
 }
 export function assertUnprotectedDestination(files: VaultFiles, rel: string): void {
   if (hasProtectedSegment(rel)) throw errors.permissionDenied(rel);
-  if (archiveSegments(rel)?.length) return assertUnlinkedPath(files, rel);
+  if (archiveSegments(rel)?.length) return void assertUnlinkedPath(files, rel);
   let probe = rel;
   while (probe !== ".") {
     const absolute = files.abs(probe);

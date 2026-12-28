@@ -9,7 +9,7 @@ import {
   KnowledgeRef,
   type KnowledgeScope,
 } from "@huhu/contracts";
-import { normalizeRelPath, sameSearchFileKey, type SearchAccess } from "@huhu/vault";
+import { normalizeRelPath, sameFileSnapshot, type SearchAccess } from "@huhu/vault";
 import { describeSearchPath, knowledgePathKey as KEY, type SearchPathSyntaxMemo } from "./search-path-syntax.js";
 import { createKnowledgePathAliases } from "./knowledge-path-aliases.js";
 import {
@@ -331,7 +331,7 @@ export class KnowledgeAccessGate {
           let same = false;
           // Reuse only the logical spelling. Resolve both names and lstat again after the callback.
           aliases(relative, check.normalized, check.initial, (after) => {
-            same = after.realRelative === before.realRelative && sameSearchFileKey(after.stat, before.stat);
+            same = after.realRelative === before.realRelative && sameFileSnapshot(after.stat, before.stat);
           });
           if (!same) throw denied();
           access.dynamic = true;

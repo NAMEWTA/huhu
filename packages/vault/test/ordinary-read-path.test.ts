@@ -3,6 +3,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempDisposableSync,
+  readSync,
   realpathSync,
   renameSync,
   symlinkSync,
@@ -11,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
+import { ReadOnlyRoot, RootChanged } from "../src/identity.js";
 import { VaultFiles, versionOf } from "../src/write.js";
 
 vi.mock("node:fs", async (original) => {
@@ -18,6 +20,7 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     lstatSync: vi.fn(fs.lstatSync),
+    readSync: vi.fn(fs.readSync),
     realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
   };
 });
@@ -108,4 +111,59 @@ test("目录在状态检查中改变时，最后一次真实文件解析仍拦�
   });
   expect(() => files.read(rel)).toThrow(/路径越界/);
   expect(() => files.currentVersion(rel)).toThrow(/路径越界/);
+});
+
+test("读后仍检查文件名，即使打开的句柄继续指向原来的普通文件", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-read-snapshot-"));
+  const { root, files, rel, file } = fixture(dir.path);
+  const other = path.join(root, "moved.md");
+  writeFileSync(other, "switched");
+  const expected = lstatSync(file, { bigint: true });
+  const replacement = lstatSync(other, { bigint: true });
+  const read = vi.mocked(readSync);
+  const original = read.getMockImplementation()!;
+  read.mockImplementationOnce((...args) => {
+    const length = original(...args);
+    // A parent can be replaced without changing the open file's link count or timestamps.
+    vi.mocked(lstatSync).mockReturnValueOnce(replacement);
+    return length;
+  });
+  try {
+    expect(() => files.read(rel, "sha256", { expected, changed: () => new Error("changed") })).toThrow("changed");
+    expect(files.read(rel)?.bytes.toString()).toBe("original");
+  } finally {
+    vi.mocked(lstatSync).mockReset();
+    read.mockReset();
+  }
+});
+
+test("文件消失不能授权，磁盘故障保持原错误，只读根失效仍通知监听者", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-live-errors-"));
+  const { root, rel, file } = fixture(dir.path);
+  const binding = new ReadOnlyRoot(root);
+  const lost = vi.fn();
+  binding.onLost(lost);
+  const files = new VaultFiles(root, undefined, true, binding);
+  const expected = lstatSync(file, { bigint: true });
+  const check = () => files.read(rel, "sha256", { expected, changed: () => new Error("changed") });
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+  const io = fail("EIO");
+  vi.mocked(readSync).mockImplementationOnce(() => {
+    throw io;
+  });
+  expect(check).toThrow(io);
+  vi.mocked(readSync).mockImplementationOnce(() => {
+    throw fail("ENOENT");
+  });
+  expect(check).toThrow("changed");
+  expect(lost).not.toHaveBeenCalled();
+  vi.mocked(readSync).mockImplementationOnce(() => {
+    native.mockImplementationOnce(() => {
+      throw fail("ENOENT");
+    });
+    throw io;
+  });
+  expect(check).toThrow(RootChanged);
+  expect(lost).toHaveBeenCalledOnce();
+  expect(binding.revision).toBe(1);
 });
