@@ -385,9 +385,9 @@ export function useResourceTree(
       if (!pathLifetime.current || generation !== access.current || !readableRef.current) return;
       const serial = ++openSequence.current;
       if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
+      if (!t.path.startsWith(".agents/")) return cb.current.onOpenFile(t.path, t.restricted);
       const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
       const listed = loadedRef.current.get(parent)?.entries.find((entry) => entry.path === t.path);
-      if (!t.path.startsWith(".agents/")) return cb.current.onOpenFile(t.path, t.restricted);
       if (
         !t.restricted ||
         (listed?.agentsAccess !== "text" && listed?.agentsAccess !== "metadata") ||

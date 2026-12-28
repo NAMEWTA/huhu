@@ -737,6 +737,25 @@ test("打开技能时的授权检查不会取消正在展开的目录或取代�
   expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
 });
 
+test("B06 普通文件直接打开并废止较早发起的技能文件复核", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(pending.promise);
+  tree.explorer.onOpen({ kind: "file", path: skill.path, restricted: true });
+  expect(engine.call).toHaveBeenCalledOnce();
+  const scan = vi.spyOn(tree.loaded.get("")!.entries, "find");
+  const ordinary = vi.spyOn(props, "onOpenFile");
+  try {
+    tree.explorer.onOpen({ kind: "file", path: "普通.md" });
+    await act(async () => pending.resolve({ entries: [skill] }));
+    expect(ordinary).toHaveBeenCalledExactlyOnceWith("普通.md", undefined);
+    expect(openSkill).not.toHaveBeenCalled();
+    expect(scan).not.toHaveBeenCalled();
+  } finally {
+    scan.mockRestore();
+    ordinary.mockRestore();
+  }
+});
+
 test("B06 原菜单标签丢失后不可把受保护目标移交通用打开入口", async () => {
   const ordinary = vi.spyOn(props, "onOpenFile");
   try {
