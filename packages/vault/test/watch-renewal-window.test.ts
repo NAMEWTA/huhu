@@ -1,4 +1,4 @@
-import { mkdtempDisposableSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
@@ -123,6 +123,116 @@ test.each([
       expect(seen).toEqual([...first, ...later]);
       if (later.some((item) => item.path === "c.md"))
         expect(index.query("latesttoken").hits.map((hit) => hit.path)).toEqual(["b.md"]);
+    } finally {
+      watcher.stopPreparing();
+      vi.useRealTimers();
+      try {
+        await watcher.close();
+      } finally {
+        vi.restoreAllMocks();
+        await index.close();
+        await vault.close();
+      }
+    }
+  },
+  15_000,
+);
+
+test.each(["更新", "删除", "重复", "回执", "跨批删除"] as const)(
+  "独立创建夹杂单个暂扣文件事件时，只为有归属的更新等现有计时器（%s）",
+  async (mode) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-renew-held-"));
+    const root = realpathSync.native(dir.path);
+    const vault = await Vault.open(root, { create: true });
+    const index = new VaultIndex(root, vault.files);
+    const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe: async () => {} });
+    const stage = vi.spyOn(IndexWatchPreparation.prototype, "stageFreshCreation");
+    const waits: boolean[] = [];
+    const seen: FileChange[] = [];
+    const watcher = new VaultWatcher({
+      root,
+      receipts: vault.files.receipts,
+      batchMs: 250,
+      prepareChanges: (changes, current, renew, waitForBatch) =>
+        index
+          .prepareWatchChanges(
+            changes,
+            current,
+            () => {},
+            renew,
+            (signal) => {
+              const pending = waitForBatch(signal);
+              waits.push(Boolean(pending));
+              return pending;
+            },
+          )
+          ?.then(() => {
+            seen.push(...changes);
+          }),
+      onChanges: (changes) => {
+        index.applyChanges(changes);
+        seen.push(...changes);
+      },
+    });
+    function create(name: string, body = "originaltoken") {
+      const file = path.join(root, name);
+      writeFileSync(file, body);
+      return { path: file, type: "create" as const };
+    }
+    try {
+      await watcher.start((snapshot) => index.build(undefined, snapshot));
+      const deliver = native.mock.calls[0]![1];
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      deliver(
+        null,
+        first.map((row) => create(row.path)),
+      );
+      vi.advanceTimersByTime(450);
+      const held = create("held.md");
+      const update = { path: held.path, type: "update" as const };
+      const deleted = mode === "删除" || mode === "跨批删除";
+      const cohort =
+        mode === "跨批删除" ? Array.from({ length: 127 }, (_, i) => create("extra-" + i + ".md", "extra" + i)) : [];
+      deliver(null, [held, ...cohort]);
+      vi.advanceTimersByTime(50); // Release the original 64. Keep held.md for rename pairing.
+      if (mode === "跨批删除") {
+        // Invalidate the private capture. The inner fallback consumes this update
+        // while the original 64 still own the same outer application.
+        expect(stage).not.toHaveBeenCalled();
+        deliver(null, [update]);
+      }
+      await turn();
+      expect(stage).toHaveBeenCalledOnce();
+      const next = create("next.md", "independenttoken");
+      if (deleted) unlinkSync(held.path);
+      else writeFileSync(held.path, "changedtoken");
+      if (mode === "回执") vault.files.receipts.record("held.md", "unrelated-version");
+      deliver(null, [
+        next,
+        deleted ? { path: held.path, type: "delete" } : update,
+        ...(mode === "重复" ? [update] : []),
+      ]);
+      for (let i = 0; !waits.length && i < 30; i++) await turn();
+      expect(waits).toEqual([mode === "更新"]);
+      if (mode === "更新") {
+        vi.advanceTimersByTime(199);
+        deliver(null, [create("last.md")]);
+        await turn();
+        expect(stage).toHaveBeenCalledOnce();
+        expect(seen).toEqual([]);
+        vi.advanceTimersByTime(1);
+        for (let i = 0; !seen.length && i < 100; i++) await turn();
+        expect(stage).toHaveBeenCalledTimes(2);
+        expect(seen.slice(0, first.length)).toEqual(first);
+      }
+      await watcher.close({ flush: true });
+      expect(seen.filter((row) => row.path === "held.md").map((row) => row.change)).toEqual(
+        deleted ? ["deleted"] : ["created", "modified"],
+      );
+      expect(index.query("changedtoken").hits.map((hit) => hit.path)).toEqual(deleted ? [] : ["held.md"]);
+      expect(seen.filter((row) => row.path === "next.md")).toEqual([{ path: "next.md", change: "created" }]);
+      if (mode === "更新")
+        expect(seen.filter((row) => row.path === "last.md")).toEqual([{ path: "last.md", change: "created" }]);
     } finally {
       watcher.stopPreparing();
       vi.useRealTimers();

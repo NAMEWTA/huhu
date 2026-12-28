@@ -11,6 +11,9 @@ type Initialize = (snapshot: Map<string, FileInfo>) => Promise<boolean>;
 /** 监听 Vault：250ms 批处理，过滤自写回声，配对重命名；原生监听失败时回退 30 秒轮询。 */
 export class VaultWatcher extends VaultChangeBatch {
   private timer: NodeJS.Timeout | null = null;
+  // Only a native update observed during the current application can
+  // identify a writer finishing a held file. A missing create may be a delete.
+  private latestUpdate: { path: string; revision: number } | undefined;
   private renewalWindow: { accepts(path: string): boolean; finish(reached: boolean): void } | undefined;
   private pollTimer: NodeJS.Timeout | null = null;
   private removeReceiptListener: (() => void) | undefined;
@@ -127,6 +130,8 @@ export class VaultWatcher extends VaultChangeBatch {
             waiting.finish(false);
           this.pending.add(rel);
           if (e.type === "create") this.nativeCreates.add(rel);
+          else if (this.applying && e.type === "update")
+            this.latestUpdate = { path: rel, revision: this.eventRevision };
           if (this.starting && e.type === "delete") this.startupDeletes.add(rel);
         }
         this.schedule();
@@ -269,15 +274,22 @@ export class VaultWatcher extends VaultChangeBatch {
     const occupied = new Set<string>(),
       parents = new Set<string>();
     const key = (name: string) => name.normalize().toLowerCase();
-    for (const entry of [...changes, ...this.heldCreated]) {
-      const name = key(entry.path);
+    // A fallback can consume an earlier update inside the same applying promise.
+    const update = this.latestUpdate;
+    const updating =
+      this.pending.size > 1 && update && update.revision > this.flushedEventRevision
+        ? this.heldCreated.find((row) => row.path === update.path)
+        : undefined;
+    const occupy = (relative: string) => {
+      const name = key(relative);
       occupied.add(name);
       for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1)) parents.add(name.slice(0, i));
-    }
-    const accepts = (relative: string) => {
+    };
+    for (const entry of [...changes, ...this.heldCreated]) if (entry !== updating) occupy(entry.path);
+    const accepts = (relative: string, held = false) => {
       const name = key(relative);
       if (
-        this.snapshot.has(relative) ||
+        (!held && this.snapshot.has(relative)) ||
         this.confirmedRemoved.has(relative) ||
         this.o.receipts.hasAnyObservationReceipt(relative) ||
         occupied.has(name) ||
@@ -288,7 +300,23 @@ export class VaultWatcher extends VaultChangeBatch {
         if (occupied.has(name.slice(0, i))) return false;
       return true;
     };
-    for (const path of this.pending) if (!this.nativeCreates.has(path) || !accepts(path)) return;
+    // The held file is never part of the retry. Leave it in pending for
+    // the existing rename decision and a fresh read by the next flush.
+    if (updating) {
+      const { path, info } = updating;
+      if (
+        !this.pending.has(path) ||
+        this.nativeCreates.has(path) ||
+        updating.modified ||
+        info.hash === null ||
+        this.snapshot.get(path) !== info ||
+        !accepts(path, true)
+      )
+        return;
+      occupy(path);
+    }
+    for (const path of this.pending)
+      if (path !== updating?.path && (!this.nativeCreates.has(path) || !accepts(path))) return;
 
     return new Promise<boolean>((resolve) => {
       const cancel = () => finish(false);
@@ -320,6 +348,7 @@ export class VaultWatcher extends VaultChangeBatch {
     }
     try {
       this.checkRoot?.();
+      this.latestUpdate = undefined;
       const result = this.prepareFreshObservations(immediate, polled) ?? this.flushChanges(immediate, polled);
       if (result) {
         const settleFailure = (error: unknown) => {
