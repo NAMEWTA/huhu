@@ -64,7 +64,9 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(var(--control-icon-h), auto);
       align-items: stretch;
-      inline-size: 44px;
+      /* Reserve two ideographs in addition to the arrow, padding and borders. */
+      min-inline-size: 44px;
+      inline-size: calc(2em + 44px);
     }
     .notes-inspector-nav {
       overflow-x: auto;

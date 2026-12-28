@@ -257,7 +257,7 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
     // Enter the owner first so its lazy stylesheet has actually loaded.
     await page.getByTestId("rail-module-notes").click();
     await expect(page.getByTestId("notes-module")).toBeVisible();
-    // Notes 窄容器（<=330px）的 44px 模式选择器：在同一容器查询下实测盒坐标，而不是只看宽容器下的普通选择框。
+    // 窄栏保留两个汉字的位置，文字与箭头的实际间距另由 narrow-note-mode 双端验证。
     const narrow = await page.evaluate(() => {
       const host = document.createElement("div");
       host.style.cssText =
@@ -271,6 +271,7 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
       const result = {
         display: style.display,
         alignItems: style.alignItems,
+        unit: parseFloat(getComputedStyle(select.parentElement!).fontSize),
         width: box.width,
         height: box.height,
         insetTop: parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
@@ -281,7 +282,8 @@ test("P01 选择框中线、月年导航与原生回退", async ({ browserName: 
       return result;
     });
     expect(narrow.display).not.toBe("none");
-    expect(narrow.width).toBe(44);
+    expect(narrow.width).toBeCloseTo(44 + 2 * narrow.unit, 1);
+    expect(narrow.overflowX).toBeLessThanOrEqual(1);
     expect(narrow.height).toBeGreaterThanOrEqual(28);
     expect(narrow.insetTop).toBe(narrow.insetBottom);
     if (supported) expect(narrow.alignItems).toBe("center");
