@@ -357,11 +357,19 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
       await expect(treeFolder(p, "外部改名")).toBeVisible({ timeout: 15_000 });
       expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ displayIgnore: "/隐藏目录/" });
       renameSync(external, dir);
+      await expect(treeFolder(p, "外部改名")).toHaveCount(0, { timeout: 15_000 });
+      await expect(treeFolder(p, "隐藏目录")).toHaveCount(0);
       await p.getByTestId("notes-hidden-manage").click();
       await expect(p.getByTestId("notes-hidden-list")).toContainText("隐藏目录");
       await p.getByTestId("notes-hidden-restore").click();
-      await treeFolder(p, "隐藏目录").click();
-      await expect(treeItem(p, "隐蔽目标.md")).toBeVisible();
+      await expect(p.getByTestId("notes-hidden-list")).toHaveCount(0);
+      const restored = treeFolder(p, "隐藏目录");
+      await expect(restored).toHaveAttribute("aria-expanded", /^(true|false)$/);
+      if ((await restored.getAttribute("aria-expanded")) === "false") await restored.click();
+      await expect(restored).toHaveAttribute("aria-expanded", "true");
+      await expect(treeItem(p, target)).toBeVisible();
+      await treeItem(p, target).click();
+      await expect(prose(p)).toContainText("原标签可保存");
       expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ displayIgnore: "" });
     } finally {
       await reopened.close();
