@@ -1,5 +1,9 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-28 · 延迟加载调整控件后的整板复验
+
+Windows 独立桌面，`9f94be6e9`，使用 `pnpm e2e <spec> --workers=1 --forbid-only` 逐项核对。b15-dashboard-card-settings 1/1，workbench-baseline 筛选 UX18 与 UX19 为 2/2，以上三项均在 Electron 和独立 Web 操作。acceptance 筛选首页看板 10/10。a14-deferred-skin 中第一轮样式失败、重试中取消、再次进入及窄屏键盘用例 1/1。包含同名卡片、移除取消、保存版本、拖缩、恢复、触摸中断和其他会话先保存。没有重试或跳过。[A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 记录同批原始 JSON 摘要。仍须最终安装包及跨 Change 验收。
+
 ## 2026-12-28 · Windows 解包目录中的整板事务
 
 干净提交 `f6a692e08` 的 Electron Windows x64 解包目录。独立桌面用 `HUHU_PACKAGED_EXE` 指向本次 win-unpacked/HUHU.exe。wp389-card 执行 `pnpm e2e:packaged tests/e2e/packaged/packaged.spec.ts -g "看板两张卡片" --workers=1 --forbid-only`，1/1。核实两张卡片的移除、取消、整板保存和重开回读。wp389-smoke 另 4/4。没有重试、跳过或实际设备安装。文件身份见 [A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。正式安装包和同候选完整矩阵仍待核对。

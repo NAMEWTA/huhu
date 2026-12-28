@@ -1,5 +1,53 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 三插件与任务活动基准
+
+Windows x64，Node 24.21.0，独立桌面，电源未知、共享负载。D 盘临时目录的 plnotes-446 在 `878dec91a` 首文件尚未产出结果时人为中止，退出码 15。没有完整计数，未算作通过或用例超时。后续 `1d35ca794` 仅改报告和测试，改用 C 盘逐项隔离临时目录。核对干净检出的首尾提交和日志摘要。
+
+依次运行 `pnpm exec vitest run plugins/<插件>/ --maxWorkers=1 --no-file-parallelism`。另设 HUHU_F11_BENCH=1 和 HUHU_F11_ASSERT_ACTIVITY=1，运行 `pnpm exec vitest run plugins/tasks/test/activity-reconciliation.test.ts --maxWorkers=1`。
+
+| 批次 | 文件 | 通过 | 断言失败 | 超时 | 跳过 | 退出码 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| plnotes-448 | 84 | 892 | 0 | 0 | 2 | 0 |
+| pltasks-448 | 35 | 701 | 0 | 0 | 2 | 0 |
+| plautomations-448 | 26 | 205 | 0 | 0 | 0 | 0 |
+| pl448-f11 | 1 | 1 | 0 | 0 | 0 | 0 |
+
+常规三组合计 1798 过、4 跳过。任务组默认关闭的 F11 单独启用后通过。另三项仍未验。知识目录的同字节文件换链接在 Windows 显式跳过，移动时相对链接换指向需要可创建文件符号链接，任务跨 Vault 名额 TW6 需要 POSIX 用户身份。保留这些平台条件，待最后主线的可用宿主复核。三组标准错误均有 React `act` 警告，未报告未处理异常。
+
+活动任务固定 2 个。每档 5 个样本逐一核对返回和读取次数上限，p95 取最大值。测的是任务检查与 HTTP 请求，样本 RSS 只含被测进程。
+
+| 已关闭 | 活跃 | 样本 | 读取 p95 | 响应 p95 ms | 样本内最大 RSS 字节 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2 | 5 | 8 | 47.08 | 517009408 |
+| 1000 | 2 | 5 | 8 | 29.60 | 520425472 |
+| 10000 | 2 | 5 | 8 | 21.70 | 559312896 |
+
+按 `git show` 逐一计 LF。前 11 项为原票超限入口，末项为同票额外拆分的目录页。仅核对这 12 个文件，不替代 A23 全仓行数校验。
+
+| 文件 | LF |
+| --- | ---: |
+| `plugins/automations/src/engine/plan-service.ts` | 946 |
+| `plugins/notes/src/engine/knowledge/recall.ts` | 814 |
+| `plugins/notes/src/ui/KnowledgeMemory.tsx` | 796 |
+| `plugins/notes/src/ui/NotesModule.tsx` | 828 |
+| `plugins/notes/src/ui/documents/DocumentSession.ts` | 809 |
+| `plugins/notes/src/ui/notes.css` | 222 |
+| `plugins/tasks/src/engine/dispatch.ts` | 823 |
+| `plugins/tasks/src/engine/index.ts` | 835 |
+| `plugins/tasks/src/ui/TaskEditor.tsx` | 912 |
+| `plugins/tasks/src/ui/TasksModule.tsx` | 912 |
+| `plugins/tasks/src/ui/tasks.css` | 20 |
+| `plugins/automations/src/ui/PlanDirectory.tsx` | 468 |
+
+本机 `temp/skills-hub/dev/2026-12-26-delivery-0948` 各批 `.log` 的 SHA-256 如下。标准错误和起止记录分别同名 `.err` 和 `.gate.jsonl`。
+
+- plnotes-446 `ee8f9899fcf98ee33d1d5d03e3de1f1b3d650069fbbd154fb734834a7820bbfa`
+- plnotes-448 `2fcf8c2371ac6671d2bce9d234538d26aa8319cf6c570594cf73e98aa283f3f1`
+- pltasks-448 `fea69be761f09d491e0f2c31e25e7e6dcd029c948ed5b01a9acd2d7e0506d3f2`
+- plautomations-448 `6dbf9b6c41e7f309336e7460a6ab3993e30be23afc7e49bc49f09ed30dd87749`
+- pl448-f11 `af7b56cff15efc06fda0177ff25e76c81d02904f6bcd46f4a5404468da13f8d0`
+
 ## 2026-12-28 · 首份正文、延迟字数与跨会话模式
 
 `878dec91a` 在布局提交后记录已初始化的会话。普通文档不再为了标记已加载而同步重绘。统计移入状态栏，未计算时不报字数，保留空文档的实际 0 字 1 行。大文档首帧仍用源码，编辑中变长不会重设模式。`607cfede9` 把窄窗真实工具栏的触控选择和正文回读加入 A16 场景。

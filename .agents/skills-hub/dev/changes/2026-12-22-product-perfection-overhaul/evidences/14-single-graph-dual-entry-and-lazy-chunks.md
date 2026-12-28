@@ -1,5 +1,56 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-28 · 首页编辑样式和宿主主题
+
+`6a80a72cc` 将卡片调整的手柄、设置和预览样式留到用户选择自定义时。只读网格同步定位、保持图片可交互、隐藏未启用的手柄。加载失败可重试，重试中取消不挂载迟到的控制项。`9f94be6e9` 按固定上游段落摘要排除未挂载的规则。工作台只消去同一编辑器根中被更高层无条件主题映射覆盖的默认变量，独立验证页沿用原变量。
+
+Windows x64 独立桌面，主检出 `18211bed1` 加上述差异。u450 单文件 Vitest 依次覆盖看板草稿、目录、排序、布局、样式归属、结构、编译后主题、槽位顺序与编辑器延迟样式，共 60/60。Node 串行执行 ok-css-build、ui-author-vendor 合计 9/9。根测试、UI、工作台类型，定向静态和 CSS 检查通过。重新生成后两份 CSS 的格式和末尾空行有差异，u452 按仓库格式重排，来源、分层及 stylelint 通过，CodeMirror 与原字节一致。
+
+干净检出 `9f94be6e9` 的 `pnpm build`、`pnpm --filter @huhu/web run build`、行数门禁和 `pnpm check:ok-css` 通过。按 `pnpm e2e <spec> --forbid-only --workers=1` 串行，0 重试、0 跳过。下表含同批两项取证反例，合计 25/25。w451-built-css 和 w451-ux 显式使用同一桌面构建目录。UX18/19 两项保留 Linux 入口并增加 Windows，分别核对 Electron 和 Web 的实际结果，两端均无页面异常。
+
+- counters 选 B07 扣留写入和响应、B13 故意延迟一帧。built-css 是 feature-widgets-css，defer 是 a14-deferred-skin，ux 是 workbench-baseline 的 UX18、UX19。
+- theme 对照 theme-ok-tokens 的四主题明暗和控件隔离，b15 对照 b15-dashboard-card-settings，home 是 acceptance 中的首页看板。
+- route 是 home-route-style-first-use，notes 为 direct-note-entry 和 editor-deferred-owner-styles。原始日志与 JSON 在本机 `temp/skills-hub/dev/2026-12-26-delivery-0948` 下，按批次查找。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w451-counters | 2 | 0 | 0 | `538eec00ed42017c4f9a43fc5c6ed7fc774ee592588730d5e321b792eb40cf19` |
+| w451-built-css | 2 | 0 | 0 | `b62f3b4ca4119724712bd4de4af19be456283ca8c44f52aca5f23940902470a8` |
+| w451-defer | 2 | 0 | 0 | `50bb78c99cb6b23104a43a3765743d839cdd9eb25ae741e0e1527094732c3dd2` |
+| w451-ux | 2 | 0 | 0 | `be2d2ee606674bc28091a2d9a647b1a05930d4e1bf4b4db3b12cfc7888dff25d` |
+| w451-theme | 2 | 0 | 0 | `bb9583fd81e50fce7b6438611943f794c7e2c5cf13ef3aa55f4597e2a83a101c` |
+| w451-b15 | 1 | 0 | 0 | `bbe0dbc4b75385ef33bab354833320bdcaf4ce73e92b5de2cf5742db1b552aab` |
+| w451-home | 10 | 0 | 0 | `44b34c22310ca404184f6a82ca6cb48925029c79dcc60e88de1c8c88c161c925` |
+| w451-route | 1 | 0 | 0 | `116aaef63acd2c57ba66abead3356cb7477852740626fa95f67ac7ff09ab3531` |
+| w451-notes | 3 | 0 | 0 | `d13e635019fe1ca869ccc164a4f932fda047b1842958249279be0a2461aab56f` |
+
+同一干净检出，Windows 电源未知、共享主机，沿用 e13-439 的 L1 命令、实际取数与边界。5 个适用样本成功、3 项不适用，没有超时、页面异常、清理错误或非回环请求。JS 按文件 gzip 9，CSS 与字体为原始字节。采集到的脚本与样式正文均匹配构建。两端首页均在操作阶段另有 JS 14947、CSS 1522 字节，不能当作这一部分消失。
+
+| 宿主与路径 | 可操作 ms | 首次生效 ms | JS gzip | CSS | 字体 | JS 解析/编译 ms | HTML 解析 ms | 尾段 JS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| desktop blank | 1852.94 | 1908.56 | 302289 | 63725 | 542320 | 8.04 | 4.25 | 0 |
+| desktop home | 1805.96 | 2031.27 | 410317 | 140249 | 492080 | 7.69 | 4.36 | 0 |
+| web login | 591.15 | 1254.71 | 302732 | 63593 | 428668 | 45.62 | 4.58 | 14947 |
+| web home | 1073.99 | 1228.66 | 405023 | 140117 | 492080 | 58.11 | 4.27 | 0 |
+| web notes | 2892.9 | 2916.43 | 1296540 | 397488 | 612220 | 154.74 | 3.99 | 0 |
+
+w451-route 另按路径累计。首页卡片的请求在此表计入。对比 w439-route，无库、登录、恢复首页、直达笔记和三次转场的字体均未变，无内联脚本或 CSP 违规。六个未启用插件独占字节仍为零。两端首页 CSS、Web 直达笔记 JS 和 CSS 仍超目标。单样本不据此宣称提速。
+
+| 首次进入或转场 | 实取 JS / CSS | 与 14bc0a652 之差 | 字体 | 笔记独占 JS / CSS | 任务独占 JS / CSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| desktop no-vault | 302289 / 63725 | 20 / 0 | 542320 | 0 / 0 | 0 / 0 |
+| desktop vault-to-home | 425264 / 141771 | -48 / -3784 | 667488 | 1248 / 695 | 10049 / 827 |
+| desktop restored-home | 425264 / 141771 | -48 / -3784 | 549820 | 1248 / 695 | 10049 / 827 |
+| web login | 302732 / 63593 | 19 / 0 | 428668 | 0 / 0 | 0 / 0 |
+| web login-to-home | 419970 / 141639 | -45 / -3784 | 612264 | 1248 / 695 | 10049 / 827 |
+| web direct-notes | 1296540 / 397488 | 8 / -5513 | 612220 | 6445 / 0 | 3993 / 0 |
+| web notes-to-home | 1349696 / 412106 | -57 / -9393 | 612220 | 7693 / 695 | 10049 / 827 |
+
+E13 各 result.json 的 SHA-256 如下。
+
+- e13-451-desktop-assets-all-l1 `3d8bf413e6d710fa7a6bee08f22b03f3c472b1af252e67ff19b6b63019050258`
+- e13-451-web-assets-all-l1 `525a907d4ad9d0a8b828baf8c6c07157444e8cd3a5be48f8d3501ba72555acc4`
+
 ## 2026-12-28 · 新版直达、首屏字节与实际加载
 
 `14bc0a652`，Windows x64 独立桌面。`pnpm build`、`pnpm --filter @huhu/web run build`、`pnpm check:ok-css`、行数检查、笔记包与根测试类型通过。`pnpm e2e` 按文件串行，1 个 worker，0 重试、0 跳过。w439-route 是 home-route-style-first-use，w439-cm 是 editor-deferred-owner-styles、notes-raw-mdx-first-use 和 notes-source-mode-first-use。w439-direct 是 direct-note-entry 与 notes-index-observers。

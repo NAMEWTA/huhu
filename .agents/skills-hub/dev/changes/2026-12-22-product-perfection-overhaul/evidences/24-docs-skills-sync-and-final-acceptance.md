@@ -1,5 +1,13 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-28 · 分享包、随库凭据和离线手册
+
+`7c2f81e82` 修正导出和分享确认中的 SSH 范围。`b271a6b87` 同步 README、技能目录、内置插件开发说明、huhu-guide 与其 CLI、MCP 参考。区分独立 Web 的 `apps/web/out/standalone` 与双入口构建的 `apps/web/dist`，区分看板草稿、应用更改、未决写入回查和实际提交。图解与 MCP 手册区分本机备份、分享和关闭应用后复制完整库。实机复验按 [B14](../../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) 与 B15 分列。
+
+Windows 独立桌面，`9f94be6e9` 主检出叠加上述变更，u453 系列。`node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1` 逐文件执行。vault 与 engine 的 bundled-skills 各 1/1，cli.test 按便捷命令选中 1/1。storage-package-progress 2/2，module-credential-host 4/4，SSH 两个文件分别按完整备份换设备和解锁材料选中各 1/1。共通过 11，按名称未选 40。`node --test --test-concurrency=1 scripts/ui-author-fixtures.test.mjs` 7/7，`node scripts/check-plugin-manifests.mjs` 为 10 插件、684 能力无漂移。定向格式、lint、工作台与根测试类型检查通过。
+
+干净检出 `0f092cc79` 已复跑桌面和 Web 构建、行数与编译后 CSS 门禁。公开示例图、完整同版套件和正式制品尚待单独核验。本轮只在临时资料库操作。
+
 ## 2026-12-28 · 滑尺、提醒和自动化计划
 
 `b8359cfe2` 根据 TimeArc、任务提醒与自动化计划真实表单更新工作台图解和 huhu-guide 入口及 CLI 手册。区分滑尺预览、完成和所在表单的保存，补充 19:03 精确输入、吸附、整点、键盘和夏令时。w404-arc、w404-arc-web 验证的是 `5922b0981` 的运行界面。Windows 主检出 `aba2212e4` 加手册和样式差异，u408-bundled-vault、u408-bundled-engine 分别执行两个 bundled-skills.test.ts，各 1/1。检查技能读取和逐字节修复，未替代最终离线手册、公开图和全量验收。未修改用户库。

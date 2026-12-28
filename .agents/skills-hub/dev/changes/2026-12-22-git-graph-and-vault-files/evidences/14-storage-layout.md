@@ -1,5 +1,25 @@
 # B14 · B14 修正数据与存储四个分区 · 验证进展（未签收）
 
+## 2026-12-28 · 存储复验的两个首败
+
+干净检出 `0f092cc79`。Windows x64 独立桌面，重建桌面与 Web 后串行 `pnpm e2e <spec> --forbid-only --workers=1`。三批 10 过、2 失败，没有重试、整例超时或跳过。保留下表的 Playwright JSON 和相同批次的日志。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w456-storage | 4 | 2 | 0 | `cdab11153ab2ad7367fc608c869e8bfbe4c2c28a56a3831f84b2b0700bbefde0` |
+| w456-ssh | 3 | 0 | 0 | `09755b4db985ed646b4f8a545fd68a72ee545820b14ebb53942605d1a9c8e23c` |
+| w456-linked | 3 | 0 | 0 | `dd3f1e9a9bc2515bd6a4e1864271db49076c29ebd54b08cce71cdad10a2db6a4` |
+
+- w456-storage 覆盖 workflows 下的 storage-appearance、storage-authorization、storage-behavior、storage-layout。第一例 320×568、Claude 浅色、默认密度、14px、减少动态效果。分享提醒三项已显示。下载按钮高 44 px，底部 568.484375，实际比例 0.988991，低于 0.99。点击命中和横向溢出 0 不能抵消裁切。余下外观未执行。
+- 第三例 1200 篇普通笔记及授权夹具，受邀 Web 打开设置后数据与存储区域仍显示加载中。5 秒未出现 `settings-storage`，尚未到重建和访客取消。其余四例通过。旧同名断言只要求错误标记和原件保持，仍须收紧到同一输入的明确拒绝。
+- w456-ssh 是 ssh/host-records 的草稿测试、粘贴密钥与无系统钥匙串换库。w456-linked 是 workflows 的 board-authorization、notes-web-display-tags、task-web-links-and-reminders。两批各 3/3。保留各自测试库边界。
+
+## 2026-12-28 · 分享前明确 SSH 内容
+
+静态复核沿 `plugins/ssh/src/engine/vault-hosts.ts`、`apps/engine/src/boot-package-hooks.ts`、`packages/kernel/src/capabilities/package.ts` 核对打包。原界面笼统提示不含模块凭据，可能让人误以为不会分享 SSH 凭据密文。`7c2f81e82` 在存储页及文档明确分享包可能带有主机配置、凭据密文和受口令保护的密钥封装。持有原独立口令可以解锁。分享包不带 SSH 解锁密钥。完整本机备份可带解锁密钥，设备信任指纹不随库复制。未扩大分享范围，未修改重建、确认或排除策略。
+
+Windows u453 的 [手册与打包复验](../../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md) 包括取消和完成、备份换设备及重建 ID、分享导入后锁定、错误口令拒绝、正确口令解锁、已知主机不共享与解锁材料路径边界。
+
 原票：[同名任务](../tasks/14-storage-layout.md)。
 
 ## 2026-12-28 · 独立桌面与受邀 Web
