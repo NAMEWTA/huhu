@@ -2,12 +2,12 @@ import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fix
 import { expectRichMessage, richBody } from "./fixtures/rich-message.js";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createServer, request as httpRequest } from "node:http";
+import { createServer, request as httpRequest, Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CapabilityResultSchema } from "@huhu/contracts";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
-import { ModuleCredentials, NotificationStore, OperationReceipts } from "@huhu/kernel";
+import { listenHttp, ModuleCredentials, NotificationStore, OperationReceipts } from "@huhu/kernel";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { assert, expect, test, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
@@ -117,12 +117,7 @@ async function dropBeginAcknowledgement(engine: RunningEngine, token: string, in
     incoming.pipe(upstream);
   });
   try {
-    await new Promise<void>((resolve, reject) => {
-      proxy.once("error", reject);
-      proxy.listen(0, "127.0.0.1", resolve);
-    });
-    const address = proxy.address();
-    assert(address && typeof address !== "string");
+    const address = await listenHttp(proxy, "127.0.0.1", 0);
     await expect(oauthHttp(address.port, token, "mail.oauth.begin", input, key)).rejects.toThrow();
     expect(await upstreamResponse.promise).toBe(200);
   } finally {
@@ -436,12 +431,7 @@ test("Graph backfills the 201st historical message when the list still includes 
     if (!graph.handle(req, res)) res.writeHead(404).end();
   });
   try {
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", resolve);
-    });
-    const address = server.address();
-    assert(address && typeof address !== "string");
+    const address = await listenHttp(server, "127.0.0.1", 0);
     const endpoint = `http://127.0.0.1:${address.port}${graph.endpoint}`;
     const signal = new AbortController().signal;
     const initial = await readGraphDelta(endpoint, token, newest.parentFolderId, undefined, signal);
@@ -677,10 +667,8 @@ const exerciseOAuthEngine = async (
     return fetchLoopback(input, init);
   });
   try {
-    await new Promise<void>((resolve) => issuer.listen(0, "127.0.0.1", resolve));
-    const port = issuer.address();
-    assert(port && typeof port !== "string");
-    const base = `http://127.0.0.1:${port.port}`;
+    const { port } = await listenHttp(issuer, "127.0.0.1", 0);
+    const base = `http://127.0.0.1:${port}`;
     vi.stubEnv("HUHU_MAIL_MICROSOFT_PREAUTHORIZED_GRAPH_SCOPES", graphScopes);
     const exposed = createMailOAuth(
       { google: { clientId: clientNames.gmail }, microsoft: { clientId: clientNames.outlook } },
@@ -775,7 +763,24 @@ const exerciseOAuthEngine = async (
         repair?: { accountId: string; expectedRevision: string },
         route: "graph" | "imap" = "graph",
       ) => {
-        const session = await begin("outlook", outlook, repair, undefined, smtp);
+        // The OS can allocate a loopback port the browser will refuse before sending the callback.
+        const address =
+          audit === "route-change" && !repair
+            ? vi
+                .spyOn(Server.prototype, "address")
+                .mockReturnValueOnce({ address: "127.0.0.1", family: "IPv4", port: 10080 })
+            : undefined;
+        let session: Awaited<ReturnType<typeof begin>>;
+        try {
+          session = await begin("outlook", outlook, repair, undefined, smtp);
+          if (address) {
+            expect(new URL(session.url.searchParams.get("redirect_uri")!).port).not.toBe("10080");
+            expect(address.mock.calls.length).toBeGreaterThanOrEqual(2);
+            expect(address.mock.contexts[0]).toBe(address.mock.contexts[1]);
+          }
+        } finally {
+          address?.mockRestore();
+        }
         const scopes = smtp ? microsoftScopes : microsoftScopes.split(" ")[0]!;
         expect((await callback(session.url, { code: ticketFor(session, "outlook", outlook, scopes) })).status).toBe(
           200,

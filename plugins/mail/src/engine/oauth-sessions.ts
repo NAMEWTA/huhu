@@ -3,8 +3,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { errors, HuhuError } from "@huhu/contracts";
 import {
   bindCapability,
+  closeHttp,
   CredentialError,
   defineCapabilityDescriptor,
+  listenHttp,
   type CapabilityContext,
   type HuhuApi,
   type OperationReceipts,
@@ -520,6 +522,7 @@ export function registerMailOAuth(
         : createServer((request, response) => {
             callback(request, response, redirect && request.headers.host === redirect.host ? redirect.origin : "");
           });
+      let bound = false;
       const close = () => {
         if (closed) return;
         closed = true;
@@ -527,8 +530,10 @@ export function registerMailOAuth(
         active.removeEventListener("abort", aborted);
         delete session.authorizationUrl;
         callbacks.delete(state);
-        server?.close();
-        server?.closeIdleConnections();
+        if (bound && server) {
+          server.close();
+          server.closeIdleConnections();
+        }
       };
       const aborted = () => stop(session, session.status.phase === "waiting" ? "cancelled" : "unknown");
       const session: Session = {
@@ -543,16 +548,19 @@ export function registerMailOAuth(
       active.addEventListener("abort", aborted, { once: true });
       try {
         if (server) {
-          await new Promise<void>((resolve, reject) => {
-            server.once("error", reject);
-            server.listen(0, "127.0.0.1", () => {
-              if (closed) server.close();
-              resolve();
-            });
+          // Only the bind belongs to the RPC. A launched session outlives a lost reply.
+          const opening = AbortSignal.any([active, signal]);
+          const binding = listenHttp(server, "127.0.0.1", 0, opening).then(({ port }) => {
+            if (opening.aborted) return closeHttp(server);
+            bound = true;
+            redirect = new URL(`http://${issuer.callbackHost}:${port}${callbackPath}`);
           });
-          const address = server.address();
-          if (!address || typeof address === "string") throw new Error();
-          redirect = new URL(`http://${issuer.callbackHost}:${address.port}${callbackPath}`);
+          pending.add(binding);
+          try {
+            await binding;
+          } finally {
+            pending.delete(binding);
+          }
         }
         signal.throwIfAborted();
         active.throwIfAborted();

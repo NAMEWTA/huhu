@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { once } from "node:events";
+import { listenHttp } from "@huhu/kernel";
 import { createServer } from "node:http";
 import type { MailOAuthIssuer } from "../../src/engine/oauth-provider.js";
 
@@ -62,10 +62,7 @@ export async function startWebOAuthIssuer() {
       }),
     );
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("测试邮箱服务未启动");
+  const address = await listenHttp(server, "127.0.0.1", 0);
   const network = "http://127.0.0.1:" + address.port;
   const issuer: MailOAuthIssuer = {
     clientId,

@@ -9,6 +9,7 @@ export * from "./plugin-manager.js";
 export * from "./plugin-preferences.js";
 export * from "./server/http-app.js";
 export * from "./server/ingress.js";
+export { closeHttp, listenHttp } from "./server/listen-http.js";
 export * from "./server/tokens.js";
 export { TaskMcpCredentials } from "./server/task-mcp.js";
 export * from "./server/ws-events.js";

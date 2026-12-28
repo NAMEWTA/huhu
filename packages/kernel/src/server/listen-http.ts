@@ -17,9 +17,15 @@ export function closeHttp(server: Server): Promise<void> {
 }
 
 /** 让系统分配临时端口，并释放不能用于客户端 Fetch 的分配结果。 */
-export async function listenHttp(server: Server, host: string, port: number): Promise<AddressInfo> {
+export async function listenHttp(
+  server: Server,
+  host: string,
+  port: number,
+  signal?: AbortSignal,
+): Promise<AddressInfo> {
   if (isBlockedHttpPort(port)) throw new BlockedHttpPort(port);
   for (let attempt = 0; attempt < 16; attempt++) {
+    signal?.throwIfAborted();
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen({ host, port }, () => {

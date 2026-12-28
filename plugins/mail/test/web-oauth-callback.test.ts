@@ -1,13 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OperationReceipts, type CapabilityDefinition, type HuhuApi, type WebSessionPrincipal } from "@huhu/kernel";
+import {
+  listenHttp,
+  OperationReceipts,
+  type CapabilityDefinition,
+  type HuhuApi,
+  type WebSessionPrincipal,
+} from "@huhu/kernel";
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { openMailAccounts } from "../src/engine/accounts.js";
-import { createMailWebOAuthIssuers } from "../src/engine/oauth-provider.js";
+import { createMailOAuth, createMailWebOAuthIssuers } from "../src/engine/oauth-provider.js";
 import { MAIL_WEB_OAUTH_SERVICE, registerMailOAuth, type MailWebOAuthCallback } from "../src/engine/oauth-sessions.js";
 import { startWebOAuthIssuer } from "./fixtures/web-oauth.js";
 
@@ -22,6 +27,59 @@ test("机密 Web 客户端要求 ID 和服务器端密钥，环境值不回到�
     clientId: "fixture-ms",
     clientSecret: "fixture-secret",
   });
+});
+
+test("桌面 OAuth 释放禁用端口时停用插件，不再重绑或打开浏览器", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-oauth-stop-"));
+  const lifetime = new AbortController();
+  const registry = new Map<string, CapabilityDefinition>();
+  const openBrowser = vi.fn(async () => {});
+  const api = {
+    vault: { files: { assertWritable: () => {} } },
+    defineCapability(definition: CapabilityDefinition) {
+      registry.set(definition.name, definition);
+    },
+  } as unknown as HuhuApi;
+  const accounts = { list: async () => [] } as unknown as ReturnType<typeof openMailAccounts>;
+  const runtime = createMailOAuth({ google: { clientId: "test" } }, { hostLabel: "Fixture", openBrowser });
+  const drain = registerMailOAuth(api, accounts, runtime, lifetime.signal, {
+    ledger: new OperationReceipts(path.join(root, "intents")),
+    vaultInstance: "instance",
+  });
+  const listen = vi.spyOn(Server.prototype, "listen");
+  let draining: Promise<void> | undefined;
+  const address = vi.spyOn(Server.prototype, "address").mockImplementationOnce(function (this: Server) {
+    this.once("close", () => {
+      lifetime.abort();
+      draining = drain();
+    });
+    return { address: "127.0.0.1", family: "IPv4", port: 10080 };
+  });
+  try {
+    const key = randomUUID();
+    const begin = registry.get("mail.oauth.begin")!;
+    const result = await begin.handler(
+      {
+        caller: "desktop",
+        subject: "desktop",
+        signal: new AbortController().signal,
+        idempotencyKey: key,
+        requestId: key,
+      },
+      begin.input.parse({ provider: "gmail", email: "tester@example.test", requestId: key }),
+    );
+    expect(draining).toBeDefined();
+    await draining;
+    expect(result).toMatchObject({ phase: "cancelled" });
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(address.mock.contexts[0]).toHaveProperty("listening", false);
+    expect(openBrowser).not.toHaveBeenCalled();
+  } finally {
+    address.mockRestore();
+    listen.mockRestore();
+    await drain();
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test.each([true, false])("Web OAuth 精确 HTTPS 回调、PKCE 和单次 state，授权回执可用 %s", exerciseWebOAuth);
@@ -82,7 +140,6 @@ async function exerciseWebOAuth(receipts: boolean) {
   const server = createServer((request, response) =>
     handler!(request, response, (request.headers["x-fixture-origin"] as string) || origin),
   );
-  server.listen(0, "127.0.0.1");
   onTestFinished(async () => {
     lifetime.abort();
     await drain();
@@ -90,9 +147,7 @@ async function exerciseWebOAuth(receipts: boolean) {
     await provider.close();
     rmSync(root, { recursive: true, force: true });
   });
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("回调测试监听未启动");
+  const address = await listenHttp(server, "127.0.0.1", 0);
   const callback = (url: URL, admittedOrigin?: string) =>
     fetch(
       `http://127.0.0.1:${address.port}${url.pathname}${url.search}`,
