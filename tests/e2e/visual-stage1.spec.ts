@@ -507,9 +507,10 @@ capture("motion-04-rail", async ({ page }) => {
   await rail(page, "邮件");
   const card = page.getByTestId("mail-no-accounts").locator(".hu-mail-account-empty-card");
   await expect(card.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
-  await expect
-    .poll(() => card.evaluate((element) => Math.abs(element.getBoundingClientRect().height - 194)))
-    .toBeLessThanOrEqual(2);
+  await expect(card.getByText("添加账户后，在这里查看已接入的邮箱。", { exact: true })).toBeVisible();
+  // A15 默认 14px 下，边框、内边距、图标、两个间距及两行文字共同决定空态高度。
+  const height = 2 + 2 * 44 + 36 + 2 * 8 + 16 * 1.54 + 14 * 1.55;
+  await expect.poll(() => card.evaluate((element) => element.getBoundingClientRect().height)).toBeCloseTo(height, 0);
 });
 withMotionTasks("motion-05-new", async (page) => {
   await page.getByTestId("global-create").click();
@@ -522,7 +523,7 @@ withMotionTasks("motion-06-drawer-dark", async (page) => {
   await expect(rail).toHaveAttribute("data-expanded", "true");
   const current = rail.getByTestId("rail-module-tasks");
   await expect(current).toHaveAttribute("aria-current", "page");
-  await expect(rail.locator(".shell-rail-mark:visible")).toHaveCSS("background-color", "rgb(59, 43, 36)");
+  await expect(rail.locator(".shell-rail-mark:visible")).toHaveCSS("background-color", "rgb(67, 52, 45)");
   await expect(current.getByText("任务")).toBeVisible();
 });
 
@@ -535,8 +536,8 @@ withMotionTasks("motion-08-search", async (page) => {
   await expect(first).toHaveAccessibleName(`${coastTitle} ${coastTitle}.md`);
   await expect(first).toHaveAttribute("aria-selected", "true");
   await expect(input).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!);
-  await expect(first).toHaveCSS("background-color", "rgb(245, 240, 232)");
-  await expect(first).toHaveCSS("border-top-color", "rgb(204, 120, 92)");
+  await expect(first).toHaveCSS("background-color", "rgb(246, 245, 240)");
+  await expect(first).toHaveCSS("border-top-color", "rgb(152, 66, 38)");
 });
 withMotionTasks("motion-10-tour", async (page) => {
   await page.getByTestId("workbench-nav-button").click();
@@ -548,7 +549,7 @@ withMotionTasks("motion-10-tour", async (page) => {
   await expect(tour.getByTestId("tour-pager")).toHaveCSS("scrollbar-width", "none");
   expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backdropFilter)).toBe("none");
   expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor)).toBe(
-    "rgba(20, 20, 19, 0.4)",
+    "rgba(27, 27, 23, 0.23)",
   );
 });
 
