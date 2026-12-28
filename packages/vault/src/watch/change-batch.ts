@@ -115,11 +115,20 @@ export abstract class VaultChangeBatch {
     )
       return;
     const paths = [...this.pending];
+    const held = this.heldCreated;
+    // A writer may finish its last file in the next delivery. Leave that
+    // single due path to flushChanges for a live read in its original slot.
+    // Only the independent creations enter the private observation map.
+    const overlap = held.filter((row) => this.pending.has(row.path));
+    if (overlap.length > 1 || overlap[0]?.info.hash === null || paths.length - overlap.length < FRESH_OBSERVATION_MIN)
+      return;
+    const live = overlap[0]?.path;
     if (
       paths.some(
         (relative) =>
-          !this.nativeCreates.has(relative) ||
-          this.snapshot.has(relative) ||
+          (relative === live
+            ? this.nativeCreates.has(relative)
+            : !this.nativeCreates.has(relative) || this.snapshot.has(relative)) ||
           this.confirmedRemoved.has(relative) ||
           this.o.receipts.hasAnyObservationReceipt(relative) ||
           ![".md", ".txt"].includes(path.extname(relative).toLowerCase()),
@@ -133,17 +142,14 @@ export abstract class VaultChangeBatch {
     const pending = this.pending;
     const nativeCreates = this.nativeCreates;
     const subscription = this.subscription;
-    // The hold timer can fire with a second, disjoint cohort already queued.
-    // Preserve the first cohort's original release time and ordering. Neither
-    // edit it nor reuse its file observations for any incoming path.
-    const held = this.heldCreated;
+    // Preserve the first cohort's release time and order. Never serve
+    // an incoming observation from a held row.
     const startedAt = Date.now();
     const hold = this.o.batchMs ?? 250;
     if (
       held.some(
         (row) =>
           startedAt - row.at < hold ||
-          this.pending.has(row.path) ||
           this.snapshot.get(row.path) !== row.info ||
           this.o.receipts.hasAnyObservationReceipt(row.path),
       )
@@ -173,11 +179,14 @@ export abstract class VaultChangeBatch {
         this.pollAfter = true;
         return;
       }
-      // A later update to a due creation must follow its creation, not
-      // enter the same flush ahead of it. Reobserve the whole original
-      // cohort synchronously. The native timer still owns later arrivals.
+      // A new update to a disjoint hold follows the original creation.
+      // An already queued held path, however, can now belong to a rename.
+      // Keep the pair together in the pending poll or the full delivery.
+      if (live !== undefined && this.pollAfter) return;
       const first =
-        held.length && this.heldCreated.some((row) => this.pending.has(row.path)) ? { paths, revision } : undefined;
+        live === undefined && held.length && this.heldCreated.some((row) => this.pending.has(row.path))
+          ? { paths, revision }
+          : undefined;
       return this.flushChanges(immediate, polled, undefined, first);
     };
     const invalidated = () => {
@@ -200,6 +209,7 @@ export abstract class VaultChangeBatch {
       const rows = new Map<string, FileInfo>();
       for (const relative of paths) {
         if (!current()) return invalidated();
+        if (relative === live) continue;
         // EXACT original current lstat plus ordinary file SHA, once on this
         // observation. An absent, large or unfamiliar entry takes the old lane.
         const remaining = Math.min(FRESH_OBSERVATION_FILE_BYTES, FRESH_OBSERVATION_TOTAL_BYTES - bytes);
@@ -214,7 +224,7 @@ export abstract class VaultChangeBatch {
         }
       }
       if (!current()) return invalidated();
-      if (rows.size !== paths.length) return fallback();
+      if (rows.size !== paths.length - overlap.length) return fallback();
       // No yield between the exact fence and the original hold/snapshot
       // commit. This cannot advance any file's publication or index receipt.
       return this.flushChanges(immediate, polled, { rows, startedAt });
@@ -338,7 +348,14 @@ export abstract class VaultChangeBatch {
       }
       // The update can belong to the old spelling even when its removal
       // and the new name arrived in different native batches.
-      if (c.modified || match?.modified) changes.push({ path: c.path, change: "modified" });
+      // A rewrite followed by a rename can be coalesced before the old
+      // name is read. Compare the held bytes with the surviving file.
+      const rewritten =
+        match &&
+        heldByPath?.has(match.path) &&
+        (match.info.size !== c.info.size ||
+          (match.info.hash !== null && c.info.hash !== null && match.info.hash !== c.info.hash));
+      if (c.modified || match?.modified || rewritten) changes.push({ path: c.path, change: "modified" });
     }
     for (const d of deleted) if (!takenDeleted.has(d.path)) changes.push({ path: d.path, change: "deleted" });
     this.recentlyDeleted = [

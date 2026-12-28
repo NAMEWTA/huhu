@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
@@ -246,7 +254,17 @@ test.each(["追加", "追加后关闭", "追加兼同名更新"] as const)(
   30_000,
 );
 
-test.each(["稳定", "回执新增后撤销", "先到路径再修改"] as const)(
+test.each([
+  "稳定",
+  "回执新增后撤销",
+  "先到路径再修改",
+  "已到更新",
+  "已到删除",
+  "已到更新后再修改",
+  "已到更新后改名",
+  "内容不变改名",
+  "轮询改名",
+] as const)(
   "上一批创建等候改名时独立的新文件仍分片观察，%s只按原时序发布",
   async (mode) => {
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-held-"));
@@ -255,6 +273,10 @@ test.each(["稳定", "回执新增后撤销", "先到路径再修改"] as const)
     const files = names.map((name) => path.join(root, name));
     const pending = new Set(files);
     const held = "earlier.md";
+    const polled = mode === "轮询改名";
+    const renamed = polled || mode === "已到更新后改名" || mode === "内容不变改名";
+    const overlaps = renamed || mode === "已到更新" || mode === "已到删除" || mode === "已到更新后再修改";
+    const reread = renamed || mode === "回执新增后撤销" || mode === "先到路径再修改" || mode === "已到更新后再修改";
     const earlier = path.join(root, held);
     const receipts = new ReceiptLog();
     const seen: FileChange[][] = [];
@@ -292,7 +314,17 @@ test.each(["稳定", "回执新增后撤销", "先到路径再修改"] as const)
               receipts.record("cancelled.md", version);
               receipts.forget("cancelled.md", version);
               writeFileSync(files[0]!, "after");
-            } else if (mode === "先到路径再修改") {
+            } else if (renamed) {
+              writeFileSync(files[0]!, "after");
+              const moved = path.join(root, "moved.md");
+              renameSync(earlier, moved);
+              if (polled) watcher.poll();
+              else
+                deliver(null, [
+                  { type: "delete", path: earlier },
+                  { type: "create", path: moved },
+                ]);
+            } else if (mode === "先到路径再修改" || mode === "已到更新后再修改") {
               writeFileSync(files[0]!, "after");
               writeFileSync(earlier, "held now edited");
               deliver(null, [{ type: "update", path: earlier }]);
@@ -301,6 +333,11 @@ test.each(["稳定", "回执新增后撤销", "先到路径再修改"] as const)
         }
         return bytes;
       });
+      if (overlaps) {
+        if (mode === "已到删除") unlinkSync(earlier);
+        else if (mode !== "内容不变改名") writeFileSync(earlier, "change before hold release");
+        deliver(null, [{ type: mode === "已到删除" ? "delete" : "update", path: earlier }]);
+      }
       deliver(
         null,
         files.map((file) => ({ type: "create", path: file })),
@@ -311,16 +348,21 @@ test.each(["稳定", "回执新增后撤销", "先到路径再修改"] as const)
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(turn).toBeGreaterThan(0);
       expect(turn).toBeLessThanOrEqual(64);
-      expect(firstBytes).toEqual(mode === "稳定" ? ["before"] : ["before", "after"]);
-      expect(reads).toBe(mode === "稳定" ? count : count + turn!);
-      const expected: FileChange[][] = [[{ path: held, change: "created" }]];
+      expect(firstBytes).toEqual(reread ? ["before", "after"] : ["before"]);
+      expect(reads).toBe(reread ? count + turn! : count);
+      const expected: FileChange[][] = [[{ path: held, change: mode === "已到删除" ? "deleted" : "created" }]];
+      if (renamed) {
+        expected[0] = [{ path: "moved.md", from: held, change: "renamed" }];
+        if (mode !== "内容不变改名") expected[0].push({ path: "moved.md", change: "modified" });
+        if (polled) expected[0].unshift(...names.map((path) => ({ path, change: "created" as const })));
+      } else if (overlaps && mode !== "已到删除") expected[0]!.push({ path: held, change: "modified" });
       expect(seen).toEqual(expected);
       vi.advanceTimersByTime(249);
       if (mode === "先到路径再修改") expected.push([{ path: held, change: "modified" }]);
       expect(seen).toEqual(expected);
       vi.advanceTimersByTime(1);
       await watcher.waitForPrepared();
-      expected.push(names.map((name) => ({ path: name, change: "created" })));
+      if (!polled) expected.push(names.map((name) => ({ path: name, change: "created" })));
       expect(seen).toEqual(expected);
       await watcher.close({ flush: true });
       expect(seen).toEqual(expected);
