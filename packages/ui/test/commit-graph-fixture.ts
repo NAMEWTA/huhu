@@ -91,6 +91,8 @@ export function seedCommitGraph(root: string, git = initGraphRepository(root)) {
   return { base, side, main, head };
 }
 
+export const largeCommitGraphSeries = "fork20-merge40-octopus-v1";
+
 /** Real Git objects, fixed timestamps and recurring octopus merges, with no user worktree content. */
 export function seedLargeCommitGraph(root: string, count: number) {
   if (!Number.isInteger(count) || count < 1) throw new Error("图谱样例提交数量无效。");
@@ -101,10 +103,12 @@ export function seedLargeCommitGraph(root: string, count: number) {
   for (let i = 1; i <= count; i++) {
     let branch = "main";
     const parents = main ? [main] : [];
-    if (i % 40 === 20) {
+    // Commit 20 starts both sides for the first three-parent merge. Thereafter each merge
+    // starts side-b and the next midpoint starts side-a. Keep the final commit on main.
+    if (i < count && i % 40 === 21) {
       branch = "side-a";
       sideA = i;
-    } else if (i % 40 === 21) {
+    } else if (i < count && (i === 22 || (i > 40 && i % 40 === 1))) {
       branch = "side-b";
       sideB = i;
     } else {

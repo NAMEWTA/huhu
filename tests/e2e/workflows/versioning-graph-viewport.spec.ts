@@ -7,6 +7,7 @@ import { join } from "node:path";
 import {
   graphGitOverrides,
   initGraphRepository,
+  largeCommitGraphSeries,
   runGraphGit,
   seedLargeCommitGraph,
 } from "../../../packages/ui/test/commit-graph-fixture.js";
@@ -458,6 +459,10 @@ async function verifyHistory(count: 1001 | 10000) {
     await win.dispose();
   } finally {
     try {
+      await test.info().attach("graph-topology.json", {
+        body: JSON.stringify({ fixtureSeries: largeCommitGraphSeries, count, head: topology?.[0]?.[0] }),
+        contentType: "application/json",
+      });
       await test
         .info()
         .attach("graph-viewport.json", { body: JSON.stringify(windows, null, 2), contentType: "application/json" });

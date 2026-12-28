@@ -12,7 +12,7 @@ import { initGraphRepository, seedLargeCommitGraph } from "../../../packages/ui/
 type Page = {
   kind: "history";
   head: string | null;
-  commits: { id: string; parents: string[] }[];
+  commits: { id: string; parents: string[]; subject: string }[];
   next?: string | null;
   continuationError?: string;
 };
@@ -74,7 +74,18 @@ test.each([1001, 10000])(
       expect(pages).toBe(Math.ceil(count / 1000));
       expect(all.map(({ id, parents }) => [id, ...parents])).toEqual(expected);
       expect(new Set(all.map(({ id }) => id)).size).toBe(count);
-      expect(all.some(({ parents }) => parents.length === 3)).toBe(true);
+      // A fork has distinct children in Git. Counting side refs alone misses their actual branch points.
+      const children = new Map<string, number>();
+      for (const [, ...parents] of expected)
+        for (const parent of parents) children.set(parent, (children.get(parent) ?? 0) + 1);
+      const forks = all.filter(({ id }) => (children.get(id) ?? 0) > 1);
+      const merges = all.filter(({ parents }) => parents.length > 1);
+      // Forks and merges lie on main. Their creation order is the reverse of their topological order.
+      const series = (step: number, end: number) =>
+        Array.from({ length: Math.floor(end / step) }, (_, i) => `History fixture ${(i + 1) * step}`);
+      expect(forks.map(({ subject }) => subject).reverse()).toEqual(series(20, count - 2));
+      expect(merges.map(({ subject }) => subject).reverse()).toEqual(series(40, count));
+      expect(merges.every(({ parents }) => parents.length === 3)).toBe(true);
       expect(snapshot()).toEqual(before);
 
       // A normal user commit between reads retires the previous graph snapshot.

@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import {
   graphGitOverrides,
   initGraphRepository,
+  largeCommitGraphSeries,
   runGraphGit,
   seedLargeCommitGraph,
 } from "../../../packages/ui/test/commit-graph-fixture.js";
@@ -213,6 +214,7 @@ for (const count of [1001, 10_000]) {
         JSON.stringify(
           {
             machine,
+            fixtureSeries: largeCommitGraphSeries,
             count,
             viewport,
             stage,
