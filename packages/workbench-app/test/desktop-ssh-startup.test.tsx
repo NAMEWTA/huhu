@@ -5,8 +5,7 @@ import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { saveStartupPreferences } from "../../../plugins/ssh/src/ui/startup-preferences.js";
 import { builtinUiModules, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
-import { DesktopWorkbenchApp } from "../src/desktop-workbench.js";
-import type { DesktopViews } from "../src/workbench.js";
+import { DesktopWorkbenchApp, type DesktopViews } from "../src/desktop-workbench.js";
 
 const probe = vi.hoisted(() => ({
   imported: vi.fn(),

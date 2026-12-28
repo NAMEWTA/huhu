@@ -47,17 +47,8 @@ import {
   ShieldCheck,
   SquareTerminal,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useInsertionEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type ComponentProps,
-} from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { DesktopViews } from "./desktop-workbench.js";
 import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
 import { deferredUi } from "@huhu/ui/deferred";
 import { flushSync } from "react-dom";
@@ -92,15 +83,6 @@ const SshFileWindow = deferredUi("SSH 文件", () =>
   withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-file-window")).then(({ SshFileWindow }) => SshFileWindow),
 ).component;
 
-export interface DesktopViews {
-  vaultSwitch: typeof import("@huhu/workbench/desktop-vault-switch");
-  Startup: ComponentType<{ registry: BuiltinUiRegistry }>;
-  TerminalWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshTerminalWindow>>;
-  ToolWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshToolWindow>>;
-  WorkspaceWindow: ComponentType<
-    ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshWorkspaceWindow>
-  >;
-}
 export interface WorkbenchAppProps {
   endpoint: EngineEndpoint | null;
   state: EngineState;

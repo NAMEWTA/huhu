@@ -5,7 +5,7 @@ import * as vaultSwitch from "@huhu/workbench/desktop-vault-switch";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { BuiltinUiRegistry } from "./builtin-ui-registry.js";
 import { withFeatureSkin } from "./feature-skin.js";
-import { WorkbenchApp, type DesktopViews, type WorkbenchAppProps } from "./workbench.js";
+import { WorkbenchApp, type WorkbenchAppProps } from "./workbench.js";
 
 const SshStartup = deferredUi(
   "SSH 会话恢复",
@@ -27,7 +27,7 @@ function DesktopStartup({ registry }: { registry: BuiltinUiRegistry }) {
   return <SshStartup key={generation} started={started} capture={capture} />;
 }
 
-const desktopViews: DesktopViews = {
+const desktopViews = {
   vaultSwitch,
   Startup: DesktopStartup,
   TerminalWindow: deferredUi("SSH 终端", () =>
@@ -44,6 +44,8 @@ const desktopViews: DesktopViews = {
     ),
   ).component,
 };
+
+export type DesktopViews = typeof desktopViews;
 
 /** Only the desktop entry can add native window renderers. The Web import graph has no such edge. */
 export function DesktopWorkbenchApp(props: Omit<WorkbenchAppProps, "browser" | "desktopViews">) {
