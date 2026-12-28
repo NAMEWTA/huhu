@@ -12,8 +12,16 @@ const webRoot = resolve(desktopRoot, "../web");
 const production: ConfigEnv = { command: "build", mode: "production" };
 
 async function expectSharedOptions(config: ReturnType<typeof workbenchViteOptions>) {
-  expect(config.resolve?.alias).toEqual(okAliases(editorRoot));
-  expect(config.css?.postcss).toMatchObject({ plugins: [expect.objectContaining({ postcssPlugin: "huhu-ok-scope" })] });
+  expect(config.resolve?.alias).toEqual([
+    { find: /^#huhu-editor-locale$/u, replacement: resolve(editorRoot, "src/host/hosted-editor-locale.ts") },
+    ...okAliases(editorRoot),
+  ]);
+  expect(config.css?.postcss).toMatchObject({
+    plugins: [
+      expect.objectContaining({ postcssPlugin: "huhu-ok-scope" }),
+      expect.objectContaining({ postcssPlugin: "huhu-compact-generated-theme" }),
+    ],
+  });
   const plugins = (await Promise.all(config.plugins ?? [])).flat();
   expect(plugins).toEqual(
     expect.arrayContaining([
@@ -22,6 +30,7 @@ async function expectSharedOptions(config: ReturnType<typeof workbenchViteOption
       expect.objectContaining({ name: "@rolldown/plugin-babel" }),
       expect.objectContaining({ name: "vite:react-babel" }),
       expect.objectContaining({ name: "vite-plugin-lingui-load-catalog" }),
+      expect.objectContaining({ name: "huhu-editor-catalog-keyspace" }),
       expect.objectContaining({ name: "@tailwindcss/vite:scan" }),
     ]),
   );

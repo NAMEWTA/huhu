@@ -25,12 +25,13 @@ const fixtures = vi.hoisted(() => ({
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({ revision: 2 })),
   invalidateQueries: vi.fn(async (): Promise<void> => undefined),
 }));
+const engine = {
+  vaultId: "fixture",
+  endpoint: { baseUrl: "http://localhost", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "fixture" },
+  call: fixtures.call,
+};
 vi.mock("../../workbench/src/engine-client/react.js", () => ({
-  useEngine: () => ({
-    vaultId: "fixture",
-    endpoint: { baseUrl: "http://localhost", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "fixture" },
-    call: fixtures.call,
-  }),
+  useEngine: () => engine,
   useCapability: (name: string) => ({
     data: fixtures.data.get(name),
     isSuccess: fixtures.data.has(name),
@@ -809,7 +810,13 @@ test("J16 导出受限不打开保存窗口，取消选择后仍可重试", asyn
 });
 
 test("J16 全文重建以实际完成回执为准，迟到的取消失败不能覆盖结果", async () => {
-  fixtures.data.set("vault.info", { name: "演示库", counts: { files: 3, notes: 2 }, readOnly: false, indexing: false });
+  fixtures.data.set("vault.info", {
+    name: "演示库",
+    counts: { files: 3, notes: 2 },
+    readOnly: false,
+    indexing: false,
+    indexScopeAllowed: true,
+  });
   fixtures.data.set("vault.managedFiles", { files: [] });
   fixtures.data.set("vault.pendingOperations", []);
   let complete!: (data: unknown) => void;
@@ -835,6 +842,7 @@ test("J16 全文重建以实际完成回执为准，迟到的取消失败不能�
     </SettingsPagesContext.Provider>,
   );
   await click(button("索引与恢复"));
+  expect(button("从原始文件重建索引").disabled).toBe(false);
   await click(button("从原始文件重建索引"));
   await click(button("取消重建"));
   expect(button("取消重建").disabled).toBe(true);

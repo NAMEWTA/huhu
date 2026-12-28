@@ -150,7 +150,7 @@ test("SSH 分组管理暂时隐藏再返回，保留原详情、目录搜索和�
 });
 
 test("SSH 目录详情、触发按钮与抽屉不再内联在会话行为 owner", () => {
-  const source = readFileSync(new URL("../src/ui/SshModule.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new FileURL("../src/ui/SshModule.tsx", import.meta.url), "utf8");
   expect(source).not.toMatch(/<MasterDetailPane\b|<SlideDrawer\b|icon=\{PanelLeft\}/u);
   expect(source).not.toContain("[data-host-detail]");
 });

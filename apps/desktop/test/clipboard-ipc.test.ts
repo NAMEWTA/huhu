@@ -30,6 +30,7 @@ vi.mock("electron", () => ({
     requestSingleInstanceLock: () => true,
     whenReady: () => mocks.ready.promise,
     on: vi.fn(),
+    once: vi.fn(),
   },
   BrowserWindow: class {
     once = vi.fn();
@@ -55,12 +56,14 @@ vi.mock("../src/main/preview-session.js", () => ({
 }));
 
 vi.stubEnv("HUHU_VAULT", undefined);
-await import("../src/main/index.js");
-// Run the main-process startup once, as Electron does after its own ready event.
-mocks.ready.resolve();
-await mocks.ready.promise;
-await new Promise((resolve) => setTimeout(resolve, 0));
-vi.unstubAllEnvs();
+try {
+  await import("../src/main/index.js");
+  mocks.ready.resolve();
+  await mocks.ready.promise;
+  expect(mocks.handlers.get("huhu:copyText")).toBeTypeOf("function");
+} finally {
+  vi.unstubAllEnvs();
+}
 
 beforeEach(() => {
   vi.useFakeTimers();

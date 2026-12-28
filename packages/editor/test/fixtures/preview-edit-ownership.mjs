@@ -40,10 +40,10 @@ export async function measurePropertyPanelOwnership(build, editorRoot) {
  * @param {string[]} via
  */
 async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via) {
-  const nodes = new Set([...Object.values(inputs), heavy, ...via]);
-  const selected = new Set([...nodes].map((x) => path.basename(x, ".tsx")));
   /** @param {string} x */
   const asPath = (x) => x.replace(/\?[\s\S]*$/u, "").replaceAll("\\", "/");
+  const nodes = new Set([...Object.values(inputs), heavy, ...via].map(asPath));
+  const selected = new Set([...nodes].map((x) => path.basename(x, ".tsx")));
   const result = await build({
     root: editorRoot,
     configFile: false,
@@ -59,7 +59,7 @@ async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via)
         input: inputs,
         preserveEntrySignatures: "strict",
         external(id) {
-          if (nodes.has(id)) return false;
+          if (nodes.has(asPath(id))) return false;
           if (id.startsWith(".") && selected.has(path.basename(id).replace(/\.[jt]sx?$/u, ""))) return false;
           return true; // Deliberately measure these real import owners, not unrelated third-party packages.
         },

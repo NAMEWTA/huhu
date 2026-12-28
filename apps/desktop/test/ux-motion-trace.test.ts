@@ -70,6 +70,7 @@ function fixture(inputType: "mouse" | "touch" | "wheel" | "keyboard" = "mouse", 
     event("AnimationFrame", 19_000, { ph: "b", args: { id } }),
     render(24_000),
     work("FireAnimationFrame", 24_900, 300),
+    ...(inputType === "wheel" ? [event(`${mark}:image-position`, 24_999, { ph: "I" })] : []),
     event(`${mark}:feedback`, 25_000),
     event("AnimationFrame::Render", 26_000, { ph: "e" }),
     event("AnimationFrame", 26_000, { ph: "e" }),
@@ -335,7 +336,10 @@ describe("UX12 Chromium 动效预算", () => {
           ? { ...event, ...patch }
           : event,
       );
-    expect(read(events).presentation.status).toBe("presented");
+    expect(read(events).presentation).toMatchObject({ status: "presented", imagePositionTsUs: 10_024_999 });
+    expect(read(events.filter((event) => event.name !== `${step.mark}:image-position`)).presentation.status).toBe(
+      "wheel-image-position-mismatch",
+    );
     expect(uxMotionWindows(trace(events))({ ...step, inputType: "keyboard" }).presentation.status).toBe(
       "dispatch-missing",
     );

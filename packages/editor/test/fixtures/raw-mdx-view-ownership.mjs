@@ -62,9 +62,9 @@ export async function observeRawMdxOwners(build, root) {
         name: "real-raw-ownership",
         enforce: "pre",
         resolveId(id, par) {
-          if (!par && Object.values(keys).includes(id)) return id;
+          if (!par && Object.values(keys).includes(path.normalize(id))) return id;
           const found = par && resolve(id, par);
-          return found && allow.has(found) ? found : { id, external: true };
+          return found && allow.has(path.normalize(found)) ? path.normalize(found) : { id, external: true };
         },
       },
     ],

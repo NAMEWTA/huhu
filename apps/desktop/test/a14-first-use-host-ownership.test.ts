@@ -8,7 +8,7 @@ const ordinary = [
   ["system-page-style-first-use", 1],
   ["notes-math-style-first-use", 2],
   ["notes-knowledge-view-first-use", 1],
-  ["notes-source-mode-first-use", 1],
+  ["notes-source-mode-first-use", 3],
   ["notes-first-catalog", 1],
 ] as const;
 
