@@ -53,7 +53,7 @@ import { clearProfileZoom, rmTree, stopVaultCore, stubSystemTrash, testEnv, USER
 import { connectWebWorkbench, createWebAccess, startLocalHost, stopLocalHost } from "./helpers/public-workbench.js";
 import { exerciseTaskReminderLifecycle } from "./helpers/task-reminder-lifecycle.js";
 import { treeFolder, treeItem, treeMenu, treeRename } from "./helpers/tree.js";
-import { call, engineReady } from "./knowledge/session-slow-bridge.js";
+import { call, engineReady, waitForVaultSwitch } from "./knowledge/session-slow-bridge.js";
 
 const root = path.resolve(import.meta.dirname, "../../apps/desktop");
 
@@ -376,7 +376,10 @@ test("MO06 启动页导览：打开、翻页、方向键、圆点、跳过与完
     // 打开/新建路径仍然可达
     await stubPick(app, empty);
     await page.getByTestId("vault-new").click();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    await waitForVaultSwitch(page, empty);
+    // 引擎就绪时按需加载的首页可能还未挂载。核对实际落点后再发出关窗请求。
+    await expect(page.getByTestId("home-module")).toBeVisible({ timeout: 20_000 });
+    expect(existsSync(path.join(empty, ".huhu/vault.json"))).toBe(true);
   } finally {
     await app.close();
     rmTree(base);
