@@ -708,7 +708,7 @@ test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并�
     await expect(diff).not.toContainText(working);
     // A single unstage acts on the index only, not the later saved bytes or
     // the independent staged row.
-    await stageRow.getByRole("button", { name: "取消暂存", exact: true }).click();
+    await clickGitAction(stageRow.getByRole("button", { name: "取消暂存", exact: true }), "git.unstage.approved");
     await expect.poll(() => git(vault, "show", ":" + partial)).toBe(base);
     expect(git(vault, "show", ":" + second)).toBe("二号暂存正文");
     expect(readFileSync(path.join(vault, partial), "utf8")).toBe(working + "\n");

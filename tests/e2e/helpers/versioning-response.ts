@@ -1,6 +1,8 @@
 import { expect, test, type Locator } from "@playwright/test";
 
 type GitAction =
+  | "git.stage"
+  | "git.unstage.approved"
   | "git.commit.approved"
   | "sync.preview"
   | "sync.pushHead.preview"

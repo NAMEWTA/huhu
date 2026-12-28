@@ -50,6 +50,7 @@ function offlinePeer(directory: string) {
 }
 
 test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本", async () => {
+  const started = performance.now();
   test.setTimeout(90_000);
   const file = "renamed.md";
   const draft = "uncommitted.md";
@@ -193,7 +194,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     const stagedRow = gitPage.getByTestId("git-staged").filter({ hasText: file });
     const diff = gitPage.getByRole("region", { name: "文件差异 " + file, exact: true });
     const stageFile = async () => {
-      await change.getByRole("button", { name: "暂存", exact: true }).click();
+      await clickGitAction(change.getByRole("button", { name: "暂存", exact: true }), "git.stage");
       await expect(page.getByText("已暂存 1 个文件", { exact: true })).toBeVisible();
       await expect(change).toHaveCount(0);
       expect(git("diff", "--cached", "--name-only")).toBe(file);
@@ -202,7 +203,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     };
     await stageFile();
     await gitPage.getByRole("button", { name: "暂存区", exact: true }).click();
-    await stagedRow.getByRole("button", { name: "取消暂存", exact: true }).click();
+    await clickGitAction(stagedRow.getByRole("button", { name: "取消暂存", exact: true }), "git.unstage.approved");
     await expect(gitPage.getByTestId("git-unstage-receipt")).toHaveText("已取消暂存 1 个文件");
     await expect(stagedRow).toHaveCount(0);
     expect(git("rev-parse", "HEAD")).toBe(ids.head);
@@ -421,49 +422,61 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     expect(peer.refs()).toBe(synced + " refs/heads/main");
     expect(preserved()).toEqual(beforeScope);
 
-    // Ordinary sync commits local work before attempting its merge. Cancellation
-    // must preserve this new local commit and leave the other side untouched.
-    const theirs = "另一端改名后的正文";
-    const competing = peer.edit(synced, file, theirs);
-    await start.click();
-    await expect(review).toContainText("提交到本地", { timeout: 30000 });
-    await expect(review).toContainText("合入本地");
-    await expect(review).toContainText(peer.remote);
-    await page.getByTestId("sync-cancel").click();
-    await expect(start).toBeFocused();
-    expect(preserved()).toEqual(beforeScope);
-    expect(peer.refs()).toBe(competing + " refs/heads/main");
-    await start.click();
-    await page.getByTestId("sync-confirm").click({ timeout: 30000 });
-    await expect(page.getByTestId("sync-conflict-banner")).toBeVisible({ timeout: 30_000 });
-    await expect(syncMessage).toContainText(git("rev-parse", "HEAD").trim());
-    await page.getByTestId("sync-resolve").click();
-    const conflict = page.getByTestId("conflict-view");
-    await conflict.getByText("共同祖先", { exact: true }).click();
-    await expect(conflict.getByTestId("block-base")).toContainText(staged);
-    await expect(conflict.getByTestId("block-ours")).toContainText(working);
-    await expect(conflict.getByTestId("block-theirs")).toContainText(theirs);
-    const paused = preserved();
-    expect(peer.refs()).toBe(competing + " refs/heads/main");
-    expect(git("log", "-1", "--format=%P")).toBe(synced);
-    expect(git("show", "HEAD:" + file)).toBe(working);
-    expect(git("show", ":" + file)).toBe(working);
-    expect(git("rev-parse", "HEAD:" + draft)).toBe(draftBlob);
-    expect(git("rev-parse", ":" + draft)).toBe(draftBlob);
-    const privatePaths = [".huhu/ledger", ".huhu/mcp", ".huhu/mcp-portable"];
-    expect(git("ls-tree", "-r", "--name-only", "HEAD", "--", ...privatePaths)).toBe("");
-    expect(paused.working).toBe(approved.working);
-    expect(paused.draft).toBe(approved.draft);
-    expect(paused.book).toEqual(approved.book);
-    expect(paused.mcp).toEqual(approved.mcp);
-    await conflict.getByTestId("conflict-cancel").click();
-    await expect(conflict.getByTestId("conflict-message")).toHaveText("已放弃，文件没有改动");
-    expect(await call(page, "conflicts.list", {})).toMatchObject({ conflict: null });
-    expect(preserved()).toEqual(paused);
-    expect(peer.refs()).toBe(competing + " refs/heads/main");
-    expect(peer.git("show", "main:" + file)).toBe(theirs);
-    expect(peer.git("rev-parse", "main:" + draft)).toBe(draftBlob);
-    expect(await call(page, "sync.scope.receipt", {})).toBeNull();
+    // Keep the original 90 s for the graph, index, push and scope checks.
+    // Windows runs two further Git previews and a real merge in the second-client phase.
+    if (process.platform === "win32") {
+      expect(performance.now() - started).toBeLessThan(90_000);
+      test.setTimeout(150_000);
+    }
+    await test.step(
+      "第二客户端更新后预览、确认冲突并取消",
+      async () => {
+        // Ordinary sync commits local work before attempting its merge. Cancellation
+        // must preserve this new local commit and leave the other side untouched.
+        const theirs = "另一端改名后的正文";
+        const competing = peer.edit(synced, file, theirs);
+        await start.click();
+        await expect(review).toContainText("提交到本地", { timeout: 30000 });
+        await expect(review).toContainText("合入本地");
+        await expect(review).toContainText(peer.remote);
+        await page.getByTestId("sync-cancel").click();
+        await expect(start).toBeFocused();
+        expect(preserved()).toEqual(beforeScope);
+        expect(peer.refs()).toBe(competing + " refs/heads/main");
+        await start.click();
+        await page.getByTestId("sync-confirm").click({ timeout: 30000 });
+        await expect(page.getByTestId("sync-conflict-banner")).toBeVisible({ timeout: 30_000 });
+        await expect(syncMessage).toContainText(git("rev-parse", "HEAD").trim());
+        await page.getByTestId("sync-resolve").click();
+        const conflict = page.getByTestId("conflict-view");
+        await conflict.getByText("共同祖先", { exact: true }).click();
+        await expect(conflict.getByTestId("block-base")).toContainText(staged);
+        await expect(conflict.getByTestId("block-ours")).toContainText(working);
+        await expect(conflict.getByTestId("block-theirs")).toContainText(theirs);
+        const paused = preserved();
+        expect(peer.refs()).toBe(competing + " refs/heads/main");
+        expect(git("log", "-1", "--format=%P")).toBe(synced);
+        expect(git("show", "HEAD:" + file)).toBe(working);
+        expect(git("show", ":" + file)).toBe(working);
+        expect(git("rev-parse", "HEAD:" + draft)).toBe(draftBlob);
+        expect(git("rev-parse", ":" + draft)).toBe(draftBlob);
+        const privatePaths = [".huhu/ledger", ".huhu/mcp", ".huhu/mcp-portable"];
+        expect(git("ls-tree", "-r", "--name-only", "HEAD", "--", ...privatePaths)).toBe("");
+        expect(paused.working).toBe(approved.working);
+        expect(paused.draft).toBe(approved.draft);
+        expect(paused.book).toEqual(approved.book);
+        expect(paused.mcp).toEqual(approved.mcp);
+        await conflict.getByTestId("conflict-cancel").click();
+        await expect(conflict.getByTestId("conflict-message")).toHaveText("已放弃，文件没有改动");
+        expect(await call(page, "conflicts.list", {})).toMatchObject({ conflict: null });
+        expect(preserved()).toEqual(paused);
+        expect(peer.refs()).toBe(competing + " refs/heads/main");
+        expect(peer.git("show", "main:" + file)).toBe(theirs);
+        expect(peer.git("rev-parse", "main:" + draft)).toBe(draftBlob);
+        expect(await call(page, "sync.scope.receipt", {})).toBeNull();
+      },
+      process.platform === "win32" ? { timeout: 60_000 } : undefined,
+    );
   } finally {
     try {
       await app?.close();
