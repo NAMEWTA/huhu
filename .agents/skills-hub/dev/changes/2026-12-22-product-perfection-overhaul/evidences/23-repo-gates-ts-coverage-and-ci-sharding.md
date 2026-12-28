@@ -1,5 +1,12 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 1a5d3b158 与主线的检查结果
+
+Windows x64，`1a5d3b15809688267bd76427ba4b1091834a954d`。同一干净分离检出，独立桌面。依次执行 final481 的 knip、format-check、lint、typecheck、build、check-ok-css，web-481、size481 及 final481 的 evidence、plugin、version、ratchet、shards、prior。沿用下方对应命令，14 项退出码均为 0，逐项核验提交、清洁状态、日志哈希。按批次名升序拼接批次名、LF、原始 .gate.jsonl 后 SHA-256 为 `ea5a60f5c2ea9e1000039e93510c60132a5765f063160db7da610f448b24fb7b`。
+
+- 类型检查覆盖自有根 4032/4032。552 个上游编辑器测试文件单列。编辑器工程检查 3/3。桌面构建产物 CSS 共 102 份，编辑器冲突核对通过。内置插件 10 个，能力 684 项无漂移。版本仍为 0.0.23。
+- 以 `origin/main` 的 `e39ebed9837c907720598d0b2973623c03ff6b5c` 为 prior 复核原有 28 个文件，当前最大 947 LF。口径 S 覆盖 2029 个文件、363473 LF。行数与分片脚本 7/7、21/21。证据结构 57 份变更、730 对票据和报告。Windows 本地 ASAR 核验见 [A24](24-docs-skills-sync-and-final-acceptance.md)。Linux 服务端未验。
+
 ## 2026-12-28 · 工程配置测试的执行入口
 
 `5aa8f86bc` 的全量单测在编辑器工程配置检查报 `No test suite found`。该文件使用 `node:test`，在编辑器 `typecheck` 里已经由 Node 运行。`u479-red-node` 对根测试脚本增加的断言先失败。`1a5d3b158` 将这一个文件列入根 `node --test --test-concurrency=1`，并在编辑器 Vitest 配置里精确排除该文件。保留原类型检查与根 Vitest 阶段。

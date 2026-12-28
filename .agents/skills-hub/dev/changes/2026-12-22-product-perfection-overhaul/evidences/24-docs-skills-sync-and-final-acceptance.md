@@ -1,5 +1,18 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-28 · 1a5d3b158 的独立桌面和实包
+
+`1a5d3b15809688267bd76427ba4b1091834a954d`，[14 项本机检查](23-repo-gates-ts-coverage-and-ci-sharding.md)通过。`final481-bundle` 用 `--win --x64 --dir --publish never` 构建 Windows 未签名解包目录，`final481-asar` 逐项核对桌面与 Web 投影，条目 1047、共享 894，提交和 0.0.23 匹配。未安装或发布。文件摘要只适用于本次解包目录。
+
+- `HUHU.exe` 246634496 B，SHA-256 `92630f99899e5f6f7d986944f20017f3cefda7a098ec5be56286c1c1151ec0c5`
+- `resources/app.asar` 17156051 B，SHA-256 `1f76bc3984f23e2e7460d7f9945fe1a438df9a50d8c2c62626242d5304440e24`
+
+沿用本页 final474-packaged 的命令，`HUHU_PACKAGED_EXE` 指向新产物。Windows x64 独立桌面，Playwright 1 worker，9/9，无跳过、失败或重试。回读两卡移除取消与整板保存、原生监听改名、SSH 回环、派遣回执、保险箱锁定下读取邮件及新库还原等。按测试临时库、名称和退出状态回收本组已结束 HC 终端。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| final481-packaged | 9 | 0 | 0 | `fa841422cc55d130df4f345efdb85a63cd8cd820fc07c6ef1042bac8838d4325` |
+
 ## 2026-12-28 · 首次全量单测失败与修订
 
 `5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`，Windows x64 干净分离检出，独立桌面，21:24 至 22:40。`final474-test` 执行 `pnpm test --maxWorkers=1 --minWorkers=1`，退出 1。Node 207/207。Vitest 747 文件中 711 过、13 败、23 跳过，7558 项中 7408 过、16 败、134 跳过。另有两个未捕获错误。日志与错误输出的 SHA-256 分别为 `5e444c507580e2e70ad2f8ab15c10e970d90d287c05bcb0bd239396317a11a96`、`11aaa40875c0ab5ce168cb3808f16479cc51a4cf18868d3a67e49a00b2ad5d71`。原始文件在 `temp/skills-hub/dev/2026-12-26-delivery-0948/`。此提交未再启动上游与 E2E。

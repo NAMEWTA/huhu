@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-28 23:07 · 新候选构建和 Windows 解包核验
+
+`1a5d3b15809688267bd76427ba4b1091834a954d`，干净分离检出。14 项本机门禁、Windows 解包构建、ASAR 核对和 9 个实包操作均通过，详见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 和 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。同版 `final481-test` 于 23:06 在 Windows 独立桌面启动。先读其退出回执及输出，之后核对上游、完整 E2E、E1 至 E3 和组合验收。全量期间单机串行，禁派发。当前主检出另有与产品无关的用户 README 单行和未跟踪会计项目 29 文件，原样保护。
+
+22:54 原子抓取后再次回读。两条主线 `e39ebed9837c907720598d0b2973623c03ff6b5c` 均有 396/836，远端整合线 `546575934` 和本地整合线均有 836/836。直接第二亲 778、经后继提交 57、基点 1。23 个远端标签与本地一致。原推送 CI 仍失败，最新定时 bench 成功。未触发新工作流。
+
 ## 2026-12-28 22:52 · 全量单测首败与新候选
 
 整合线 `1a5d3b15809688267bd76427ba4b1091834a954d`。`5aa8f86bc` 的完整单测、13 个失败文件和 2 个额外错误详见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。按顺序修正深目录 Git 同步、桌面和编辑器测试、账本切页与启动脚本。主检出的编排 README 和会计项目保留。
