@@ -1,5 +1,5 @@
-import { once } from "node:events";
 import { createServer } from "node:http";
+import { closeHttp, listenHttp } from "@huhu/kernel";
 
 export type WikiModelRequest = {
   stage: string;
@@ -36,18 +36,11 @@ export async function wikiModel(reply?: (request: WikiModelRequest) => Promise<u
       res.writeHead(400).end();
     }
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("测试模型端点无法启动");
+  const address = await listenHttp(server, "127.0.0.1", 0);
   return {
     calls,
     endpoint: `http://127.0.0.1:${address.port}`,
-    close: () =>
-      new Promise<void>((done) => {
-        server.close(() => done());
-        server.closeAllConnections();
-      }),
+    close: () => closeHttp(server),
   };
 }
 

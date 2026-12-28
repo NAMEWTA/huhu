@@ -1,8 +1,7 @@
-import { once } from "node:events";
 import { createServer, Server, type ServerResponse } from "node:http";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
-import { modelEndpoint } from "@huhu/kernel";
+import { closeHttp, listenHttp, modelEndpoint } from "@huhu/kernel";
 import { KnowledgeModel, type KnowledgeModelBudget } from "../src/engine/knowledge/model.js";
 
 const budget: KnowledgeModelBudget = {
@@ -34,18 +33,11 @@ async function fixture(
     requests.push({ ...request, authenticated: !!req.headers.authorization });
     handler(request, res);
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("fake model did not bind");
+  const address = await listenHttp(server, "127.0.0.1", 0);
   return {
     endpoint: `http://127.0.0.1:${address.port}`,
     requests,
-    close: () =>
-      new Promise<void>((done) => {
-        server.close(() => done());
-        server.closeAllConnections();
-      }),
+    close: () => closeHttp(server),
   };
 }
 

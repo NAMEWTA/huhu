@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { createServer } from "node:http";
 import {
   KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
@@ -8,7 +7,7 @@ import {
   type NativeHistoryReader,
   type KnowledgeScope,
 } from "@huhu/contracts";
-import { CapabilityRegistry, EventBus, createHuhuContext } from "@huhu/kernel";
+import { closeHttp, listenHttp, CapabilityRegistry, EventBus, createHuhuContext } from "@huhu/kernel";
 import { SystemDeletion, Vault } from "@huhu/vault";
 import { KnowledgeArchive } from "../../src/engine/knowledge/archive.js";
 import { KnowledgeIngestion } from "../../src/engine/knowledge/ingestion.js";
@@ -187,17 +186,11 @@ export async function archiveModel(facts = true, exhaustFirstBatch = false) {
       res.writeHead(400).end();
     }
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("archive endpoint unavailable");
+  const address = await listenHttp(server, "127.0.0.1", 0);
   return {
     extractions,
     batches,
     endpoint: "http://127.0.0.1:" + address.port,
-    async close() {
-      server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    },
+    close: () => closeHttp(server),
   };
 }

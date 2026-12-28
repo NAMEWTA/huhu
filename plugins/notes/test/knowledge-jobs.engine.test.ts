@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { mkdirSync, mkdtempDisposableSync } from "node:fs";
 import { createServer } from "node:http";
+import { closeHttp, listenHttp } from "@huhu/kernel";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -78,10 +78,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
       );
     }
   });
-  model.listen(0, "127.0.0.1");
-  await once(model, "listening");
-  const address = model.address();
-  if (!address || typeof address === "string") throw new Error("fake model did not bind");
+  const address = await listenHttp(model, "127.0.0.1", 0);
   const endpoint = `http://127.0.0.1:${address.port}`;
 
   let engine: RunningEngine | undefined;
@@ -301,10 +298,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     expect(calls).toBe(6);
   } finally {
     await engine?.shutdown();
-    await new Promise<void>((done) => {
-      model.close(() => done());
-      model.closeAllConnections();
-    });
+    await closeHttp(model);
   }
 }, 45_000);
 
@@ -402,9 +396,7 @@ test("a single eligible original over the extraction material budget reports a r
       }),
     );
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address() as { port: number };
+  const address = await listenHttp(server, "127.0.0.1", 0);
   const engine = await boot({
     vaultPath,
     desktopUserData,
@@ -442,6 +434,6 @@ test("a single eligible original over the extraction material budget reports a r
     expect(calls).toBe(1);
   } finally {
     await engine.shutdown();
-    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    await closeHttp(server);
   }
 }, 20_000);

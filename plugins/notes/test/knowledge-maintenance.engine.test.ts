@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { closeHttp, listenHttp } from "@huhu/kernel";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
@@ -56,10 +56,7 @@ test(
         }),
       );
     });
-    model.listen(0, "127.0.0.1");
-    await once(model, "listening");
-    const address = model.address();
-    if (!address || typeof address === "string") throw new Error("fixture endpoint unavailable");
+    const address = await listenHttp(model, "127.0.0.1", 0);
     const engine = await boot({
       vaultPath,
       desktopUserData,
@@ -204,8 +201,7 @@ test(
       expect(await call("knowledge.read", { ref: live.ref })).toMatchObject({ rootEvidenceIds: live.rootEvidenceIds });
     } finally {
       await engine.shutdown();
-      model.closeAllConnections();
-      await new Promise<void>((resolve) => model.close(() => resolve()));
+      await closeHttp(model);
     }
   },
   durableWait(25_000),

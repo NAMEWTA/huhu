@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { mkdirSync, mkdtempDisposableSync, rmSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
@@ -17,7 +16,7 @@ import {
   type NativeHistorySource,
   type NativeHistoryWindow,
 } from "@huhu/contracts";
-import { CapabilityRegistry, EventBus, createHuhuContext, type CapabilityContext } from "@huhu/kernel";
+import { closeHttp, listenHttp, CapabilityRegistry, EventBus, createHuhuContext, type CapabilityContext } from "@huhu/kernel";
 import { SystemDeletion } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
@@ -459,10 +458,7 @@ test(
       const { material } = JSON.parse(messages[1].content);
       requests.push({ response, ...material[0] });
     });
-    model.listen(0, "127.0.0.1");
-    await once(model, "listening");
-    const address = model.address();
-    if (!address || typeof address === "string") throw new Error("fake model did not bind");
+    const address = await listenHttp(model, "127.0.0.1", 0);
     const engine = await boot({
       vaultPath,
       desktopUserData,
@@ -589,8 +585,7 @@ test(
       expect((await call("knowledge.search", { view: "memory", reviewOnly: true, query: "GTK4" })).hits).toEqual([]);
     } finally {
       await engine.shutdown();
-      model.closeAllConnections();
-      await new Promise<void>((resolve) => model.close(() => resolve()));
+      await closeHttp(model);
     }
   },
   durableWait(20_000),
