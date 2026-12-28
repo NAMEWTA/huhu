@@ -12,6 +12,7 @@ import {
 import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { inspectMachineGraphs } from "../helpers/versioning-graph-machines.js";
+import { clickGitAction } from "../helpers/versioning-response.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 // Only the workbench talks to this remote. Prepare its competing edit directly
@@ -232,7 +233,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await expect(approval.getByTestId("git-commit-pin")).toContainText(reviewedIndex);
     await expect(approval.getByTestId("git-commit-paths").locator("li")).toHaveText([file]);
     await expect(approval.getByTestId("git-commit-message-review")).toHaveText(message);
-    await approval.getByRole("button", { name: "确认提交", exact: true }).click();
+    await clickGitAction(approval.getByRole("button", { name: "确认提交", exact: true }), "git.commit.approved");
     await expect(gitPage.getByTestId("git-commit-receipt")).toContainText("已创建提交");
 
     const committed = git("rev-parse", "HEAD");
@@ -296,7 +297,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     const start = syncPage.getByTestId("sync-run");
     const review = syncPage.getByTestId("sync-confirmation");
     await expect(syncPage).toBeVisible();
-    await page.getByTestId("sync-push-head").click();
+    await clickGitAction(page.getByTestId("sync-push-head"), "sync.pushHead.preview");
     const push = page.getByTestId("push-head-preview");
     await expect(push).toContainText(peer.remote);
     await expect(push).toContainText("只发送 HEAD " + committed.slice(0, 12));
@@ -306,7 +307,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     const history = [...Object.values(ids), committed].sort();
     for (const id of history) await expect(push.locator(`li[title="${id}"]`)).toHaveCount(1);
     expect(peer.refs()).toBe("");
-    await page.getByTestId("push-head-confirm").click();
+    await clickGitAction(page.getByTestId("push-head-confirm"), "sync.pushHead");
     await expect(syncMessage).toContainText("远端已回读 " + committed.slice(0, 12));
     const sent = committed + " refs/heads/main";
     expect(peer.refs()).toBe(sent);
@@ -390,7 +391,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
       for (const box of await boxes.all()) await expect(box).not.toBeChecked();
     };
     await openDefaultScope();
-    await scope.getByTestId("sync-scope-inspect").click();
+    await clickGitAction(scope.getByTestId("sync-scope-inspect"), "sync.scope.preview");
     const skipped = scope.getByTestId("sync-scope-skipped");
     await expect(skipped).toContainText("账本正文未勾选");
     await expect(skipped).toContainText("账本附件未勾选");
@@ -402,7 +403,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
     await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
     await scope.getByRole("checkbox", { name: /MCP 可移植声明/ }).check();
-    await scope.getByTestId("sync-scope-inspect").click();
+    await clickGitAction(scope.getByTestId("sync-scope-inspect"), "sync.scope.preview");
     await expect(planned).toContainText(body);
     await expect(planned).toContainText(".huhu/mcp-portable/sources.json");
     await scope.getByTestId("sync-scope-cancel").click();

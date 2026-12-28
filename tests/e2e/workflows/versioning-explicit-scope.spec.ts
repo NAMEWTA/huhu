@@ -11,6 +11,7 @@ import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shar
 import { ScopeSendReceipt } from "../../../plugins/versioning/src/shared/sync-scope-confirmation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openOwnedApp as openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+import { clickGitAction } from "../helpers/versioning-response.js";
 
 const ledgerListCodes = new Set([
   "INVALID_INPUT",
@@ -293,7 +294,7 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     for (const checkbox of await scope.getByRole("checkbox").all()) await expect(checkbox).not.toBeChecked();
     await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
     await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
-    await first.page.getByTestId("sync-scope-inspect").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-inspect"), "sync.scope.preview");
     await expect(first.page.getByTestId("sync-scope-planned")).toContainText(bookPath(book.id));
     await expect(first.page.getByTestId("sync-scope-skipped")).toContainText(attachmentPath);
     await expect(first.page.getByTestId("sync-scope-result")).toContainText("现有排除规则命中本次账本凭证");
@@ -309,9 +310,9 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
 
     await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
     await scope.getByRole("checkbox", { name: /MCP 可移植声明/ }).check();
-    await first.page.getByTestId("sync-scope-inspect").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-inspect"), "sync.scope.preview");
     await expect(first.page.getByTestId("sync-scope-planned")).toContainText(".huhu/mcp-portable/sources.json");
-    await first.page.getByTestId("sync-scope-prepare").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-prepare"), "sync.scope.prepare");
     const approved = first.page.getByTestId("sync-scope-confirmation");
     await expect(approved).toContainText(scopeRef);
     await expect(approved).toContainText(local.remote);
@@ -381,7 +382,7 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     await enterScope(second.page);
     await second.page.getByTestId("sync-scope-receive-open").click();
     expect(local.git(second.vault, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
-    await second.page.getByTestId("sync-scope-receive-preview").click();
+    await clickGitAction(second.page.getByTestId("sync-scope-receive-preview"), "sync.scope.receive.preview");
     const received = second.page.getByTestId("sync-scope-receive-result");
     await expect(received).toContainText(tip, { timeout: 90_000 });
     await expect(received).toContainText(book.id);
@@ -495,11 +496,11 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     const approved = first.page.getByTestId("sync-scope-confirmation");
     for (const checkbox of await scope.getByRole("checkbox").all()) await expect(checkbox).not.toBeChecked();
     await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
-    await first.page.getByTestId("sync-scope-inspect").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-inspect"), "sync.scope.preview");
     const planned = first.page.getByTestId("sync-scope-planned");
     await expect(planned).toContainText(sourceAttachment);
     await expect(planned).not.toContainText(bookPath(book.id));
-    await first.page.getByTestId("sync-scope-prepare").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-prepare"), "sync.scope.prepare");
     await expect(approved).toContainText("尚未存在");
     await expect(approved).toContainText(sourceAttachment);
     await expect(approved).not.toContainText(bookPath(book.id));
@@ -531,7 +532,7 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     // a snapshot consisting of an isolated attachment must not associate or
     // restore anything into it without a complete owner-approved snapshot.
     await first.page.getByTestId("sync-scope-receive-open").click();
-    await first.page.getByTestId("sync-scope-receive-preview").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-receive-preview"), "sync.scope.receive.preview");
     const received = first.page.getByTestId("sync-scope-receive-result");
     await expect(received).toContainText(firstTip, { timeout: 90_000 });
     const orphan = received.getByTestId("sync-scope-received-book").filter({ hasText: book.id });
@@ -550,10 +551,10 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     // local-profile bytes are included.
     await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
     await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
-    await first.page.getByTestId("sync-scope-inspect").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-inspect"), "sync.scope.preview");
     await expect(planned).toContainText(bookPath(book.id));
     await expect(planned).toContainText(sourceAttachment);
-    await first.page.getByTestId("sync-scope-prepare").click();
+    await clickGitAction(first.page.getByTestId("sync-scope-prepare"), "sync.scope.prepare");
     await expect(approved).toContainText(firstTip);
     await expect(approved).toContainText(scopeRef);
     await expect(approved).toContainText(local.remote);
@@ -595,7 +596,7 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     const before = local.fingerprint(second.vault);
     await enterScope(second.page);
     await second.page.getByTestId("sync-scope-receive-open").click();
-    await second.page.getByTestId("sync-scope-receive-preview").click();
+    await clickGitAction(second.page.getByTestId("sync-scope-receive-preview"), "sync.scope.receive.preview");
     const receivedFull = second.page.getByTestId("sync-scope-receive-result");
     await expect(receivedFull).toContainText(fullTip, { timeout: 90_000 });
     const selected = receivedFull.getByTestId("sync-scope-received-book").filter({ hasText: book.id });

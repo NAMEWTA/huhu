@@ -9,6 +9,7 @@ import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.
 import { openOwnedApp as openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { observeVersionAction } from "../helpers/versioning-before-action.js";
+import { clickGitAction } from "../helpers/versioning-response.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -332,7 +333,7 @@ test("B04 只推送已提交内容与原按范围同步入口区分", async () =
     const config = readFileSync(path.join(vault, ".git", "config"));
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
     await page.getByTestId("versioning-nav-sync").click();
-    await page.getByTestId("sync-push").click();
+    await clickGitAction(page.getByTestId("sync-push"), "sync.preview");
     const confirmation = page.getByTestId("sync-confirmation");
     await expect(confirmation).toContainText(head.slice(0, 12));
     await expect(confirmation).toContainText(note);
@@ -345,7 +346,7 @@ test("B04 只推送已提交内容与原按范围同步入口区分", async () =
     await page.getByTestId("sync-cancel").click();
     expect(git(remote, "for-each-ref", "--format=%(refname)")).toBe("");
     expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
-    await page.getByTestId("sync-push-head").click();
+    await clickGitAction(page.getByTestId("sync-push-head"), "sync.pushHead.preview");
     const preview = page.getByTestId("push-head-preview");
     await expect(preview).toContainText(head.slice(0, 12));
     await expect(preview).toContainText(note);
@@ -355,9 +356,9 @@ test("B04 只推送已提交内容与原按范围同步入口区分", async () =
     await expect(preview).toHaveCount(0);
     expect(git(remote, "for-each-ref", "--format=%(refname)")).toBe("");
     expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
-    await page.getByTestId("sync-push-head").click();
+    await clickGitAction(page.getByTestId("sync-push-head"), "sync.pushHead.preview");
     await expect(preview).toBeVisible();
-    await page.getByTestId("push-head-confirm").click();
+    await clickGitAction(page.getByTestId("push-head-confirm"), "sync.pushHead");
     await expect(page.getByTestId("sync-message")).toContainText("远端已回读");
     expect(git(remote, "rev-parse", "main")).toBe(head);
     expect(git(remote, "show", "main:" + note)).toBe(editedText.trim());
@@ -808,7 +809,7 @@ test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并�
     await expect(diff).toContainText(changed);
     await gitPage.getByRole("button", { name: "提交", exact: true }).click();
     await expect(approval.getByTestId("git-commit-pin")).toContainText(changedIndex);
-    await approval.getByRole("button", { name: "确认提交", exact: true }).click();
+    await clickGitAction(approval.getByRole("button", { name: "确认提交", exact: true }), "git.commit.approved");
     await expect(gitPage.getByTestId("git-commit-receipt")).toContainText("已创建提交");
     await expect.poll(() => git(vault, "log", "-1", "--format=%B")).toBe(message);
     expect(git(vault, "show", "HEAD:" + partial)).toBe(changed);
