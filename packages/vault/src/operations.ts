@@ -460,13 +460,14 @@ export class OperationLog {
               s.bytes,
               {
                 expectedVersion: rec.beforeVersion,
+                ...(rec.stageParentIdentity && { expectedParentIdentity: rec.stageParentIdentity }),
                 ...(created(rec) && hooks.exclusiveCreateMove && { exclusiveCreateMove: true as const }),
                 ...(hooks.beforePublish && { beforeCommit: () => hooks.beforePublish?.(i) }),
               },
               {
                 stage: rec.creationStage!,
                 prepare: (creationStage, stageParentIdentity) => {
-                  j.step(i, { creationStage, stageParentIdentity });
+                  j.prepareWrite(i, creationStage, stageParentIdentity, hooks);
                   j.track(this.files, creationStage, creationStage + "-rollback");
                 },
                 identify: (creationStageIdentity) => j.step(i, { creationStageIdentity }),

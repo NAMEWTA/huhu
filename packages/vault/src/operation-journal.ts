@@ -236,19 +236,41 @@ export class Journal {
     }
   }
 
+  private canGroupCreates(hooks: OperationHooks) {
+    return (
+      this.creationBatch && !hooks.afterStep && !hooks.afterPublish && !hooks.beforeFinalize && !hooks.retainCommitProof
+    );
+  }
+
+  prepareWrite(index: number, creationStage: string, stageParentIdentity: string, hooks: OperationHooks) {
+    const planned = this.record.steps[index]!;
+    if (planned.stageParentIdentity !== undefined) {
+      requireEvidence(
+        planned.creationStage === creationStage && planned.stageParentIdentity === stageParentIdentity,
+        "新建文件的暂存位置已变化",
+      );
+      return;
+    }
+    this.save((next) => {
+      Object.assign(next.steps[index]!, { creationStage, stageParentIdentity });
+      // Bind only exact siblings. Each subsequent write still authorizes and
+      // reopens that directory, and journals its own handle before writing.
+      if (!hooks.beforePublish || !this.canGroupCreates(hooks) || planned.creationStage !== creationStage) return;
+      const parent = path.posix.dirname(creationStage);
+      for (let i = index + 1; i < next.steps.length; i++) {
+        const sibling = next.steps[i]!;
+        if (sibling.creationStage && path.posix.dirname(sibling.creationStage) === parent)
+          sibling.stageParentIdentity ??= stageParentIdentity;
+      }
+    });
+  }
+
   confirm(index: number, hooks: OperationHooks) {
     const accepted = this.record.steps[index]!.phase === "accepted";
     // For independent creates, the durable accepted record already proves how
     // to undo publication. Fold the acknowledgement into the next stage's
     // registration or the final commit. Observers still see a durable step.
-    if (
-      this.creationBatch &&
-      accepted &&
-      !hooks.afterStep &&
-      !hooks.afterPublish &&
-      !hooks.beforeFinalize &&
-      !hooks.retainCommitProof
-    ) {
+    if (accepted && this.canGroupCreates(hooks)) {
       requireEvidence(this.publishedCreation === undefined, "前一项创建确认尚未登记");
       this.publishedCreation = index;
     } else this.step(index, { done: true, ...(accepted && { phase: "confirmed" }) });
