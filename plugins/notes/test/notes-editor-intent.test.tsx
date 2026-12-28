@@ -517,6 +517,31 @@ test.each(["文件", "记忆"])("进入 Wiki 后浏览器后退，目录未到�
   }
 });
 
+test("直达让正文先读时，未启用的旧快照不能裁掉已恢复的附件标签", async () => {
+  const key = "huhu.notes.tabs.v1:" + fixture.engine.vaultId;
+  const saved = fileTab(fixture.engine.vaultId, "cover.png");
+  localStorage.setItem(key, JSON.stringify({ tabs: [saved], activeKey: tabKey(saved) }));
+  const view = webEntry("url.md");
+  try {
+    fixture.snapshot = { data: { entries: [] } };
+    fixture.every = { data: [listed("url.md")] };
+    view.update();
+    expect(fixture.observeIndex).toHaveBeenLastCalledWith(false);
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "url.md" });
+    expect(localStorage.getItem(key)).toContain("cover.png");
+    fixture.snapshot = { data: { entries: [{ type: "file", path: "cover.png" }] } };
+    view.update();
+    await waitFor(() => expect(fixture.observeIndex).toHaveBeenLastCalledWith(true));
+    await act(async () => close("url.md"));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "cover.png" });
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+  } finally {
+    stopWeb(view);
+  }
+});
+
 test("Web 列表读取失败释放索引，旧列表不能提前启动正文", () => {
   const view = webEntry("旧稿.md");
   try {

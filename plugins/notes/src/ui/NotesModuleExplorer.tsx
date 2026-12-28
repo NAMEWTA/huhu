@@ -131,9 +131,14 @@ export function useNotesExplorerSearch(
   }, [folders.data, every.data]);
   // 仅当两份列表都已加载后才裁剪回收、删除和改名的文件，保留正在恢复的标签。
   const listsReady = every.data !== undefined && indexEntries.data !== undefined;
-  // A failed or refreshing cache is not evidence that a restored tab was deleted.
+  // A disabled, failed or refreshing query may only expose a stale cache.
   const canPrune =
-    listsReady && !every.isFetching && !every.isError && !indexEntries.isFetching && !indexEntries.isError;
+    indexEnabled &&
+    listsReady &&
+    !every.isFetching &&
+    !every.isError &&
+    !indexEntries.isFetching &&
+    !indexEntries.isError;
   const aliveKey = useMemo(
     () =>
       canPrune ? [...(every.data ?? []).map((x) => x.path), ...fileRefs.map((f) => f.path)].sort().join("\n") : null,
