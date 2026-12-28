@@ -21,7 +21,7 @@ export type DocTabsAction =
   | { type: "switchVault"; vaultId: string }
   /** 改名 / 移动：文件与档案记录标签按同一文件路径重定位。 */
   | { type: "remap"; from: string; to: string }
-  /** 文件已不存在（回收 / 删除）：对应标签消失；档案首页与类型视图没有文件路径。 */
+  /** 仅按普通索引裁剪它所覆盖的文件，独立查看器自行核对来源与访问权限。 */
   | { type: "prune"; alive: ReadonlySet<string> };
 
 export function createDocTabsState(vaultId: string): DocTabsState {
@@ -122,7 +122,9 @@ export function docTabsReducer(state: DocTabsState, action: DocTabsAction): DocT
     case "prune": {
       const tabs = state.tabs.filter((t) => {
         const path = tabFilePath(t);
-        return path === null || action.alive.has(path) || (t.kind === "file" && t.view === "viewer");
+        // .agents 不进入普通索引，刷新目录时不能由此判定技能文件已删除。
+        if (t.kind === "file" && (t.view === "agents" || t.view === "viewer")) return true;
+        return path === null || action.alive.has(path);
       });
       if (tabs.length === state.tabs.length) return state;
       const activeKey =
