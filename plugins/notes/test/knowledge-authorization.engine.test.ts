@@ -23,9 +23,9 @@ test("治理目录不存在时省去下层探测，下一次检查仍能发现�
   const state = () => knowledgeAccessState(f.files, f.catalog.writer, true);
   try {
     expect(state().active).toBe(false);
-    expect(abs).toHaveBeenCalledWith(PUBLICATION_PATH);
+    expect(abs).toHaveBeenCalledWith(PUBLICATION_PATH, "read");
     expect(abs).toHaveBeenCalledWith(KNOWLEDGE_BASE);
-    expect(abs).not.toHaveBeenCalledWith(commits);
+    expect(abs.mock.calls.map(([rel]) => rel)).not.toContain(commits);
     pending.mockReturnValueOnce(["Docs/hidden.md"]);
     expect(state()).toMatchObject({ active: true, paths: [{ path: "Docs/hidden.md", state: "pending" }] });
     f.put(`${commits}/proof.json`, "{}");

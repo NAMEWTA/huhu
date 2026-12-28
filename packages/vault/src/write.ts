@@ -132,9 +132,9 @@ export class VaultFiles {
     this.admitOperation();
   }
 
-  abs(rel: string): string {
+  abs(rel: string, intent?: "read"): string {
     this.readOnlyRoot?.assertCurrent();
-    return resolveInVault(this.readOnlyRoot?.physical ?? this.root, rel);
+    return resolveInVault(this.readOnlyRoot?.physical ?? this.root, rel, intent);
   }
 
   exists(rel: string): boolean {
@@ -144,7 +144,7 @@ export class VaultFiles {
   read(rel: string, result: "sha256"): { bytes: Buffer; version: string; sha256: string } | null;
   read(rel: string): { bytes: Buffer; version: string } | null;
   read(rel: string, result?: "sha256"): { bytes: Buffer; version: string; sha256?: string } | null {
-    const p = this.abs(rel);
+    const p = this.abs(rel, "read");
     if (!existsSync(p) || !statSync(p).isFile()) return null;
     this.readOnlyRoot?.assertCurrent();
     const bytes = readFileSync(p);

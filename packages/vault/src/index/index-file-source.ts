@@ -69,17 +69,6 @@ export function sameSearchFileKey(a: FileKeyFields, b: FileKeyFields): boolean {
   );
 }
 
-/** Pure spelling proof only. With a normalized POSIX-relative suffix,
- * joining this root adds exactly one separator without rewriting components.
- * Device, UNC, noncanonical and relative roots use the platform resolver. */
-export function isLocalSearchRoot(root: string) {
-  return (
-    (path.sep === "/" ? path.isAbsolute(root) : /^[a-z]:\\/i.test(root)) &&
-    !root.endsWith(path.sep) &&
-    path.normalize(root) === root
-  );
-}
-
 export interface SearchAccess {
   realRelative: string;
   stat: BigIntStats;

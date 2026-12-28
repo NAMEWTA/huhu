@@ -71,21 +71,54 @@ export function normalizeRelPath(rel: string): string {
   return parts.join("/");
 }
 
+/** Pure spelling proof only. With a normalized POSIX-relative suffix,
+ * joining this root adds exactly one separator without rewriting components.
+ * Device, UNC, noncanonical and relative roots use the platform resolver. */
+export function isCanonicalLocalRoot(root: string) {
+  return (
+    (path.sep === "/" ? path.isAbsolute(root) : /^[a-z]:\\/i.test(root)) &&
+    !root.endsWith(path.sep) &&
+    path.normalize(root) === root
+  );
+}
+
+// Use native resolution only for an exact physical spelling. Retain the
+// platform resolver for aliases, unavailable paths and uncommon spellings.
+function exactNativeName(absolute: string) {
+  try {
+    return realpathSync.native(absolute) === absolute;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 路径守卫：把 Vault 相对路径转为本机绝对路径，并确认真实路径（解析符号链接后）仍在 Vault 内。
  * 目标不存在时校验其最近的已存在祖先。
  */
-export function resolveInVault(vaultRoot: string, rel: string): string {
+export function resolveInVault(vaultRoot: string, rel: string, intent?: "read"): string {
   const norm = normalizeRelPath(rel);
-  const root = realpathSync(vaultRoot);
+  const exactRead =
+    intent === "read" &&
+    process.platform === "win32" &&
+    norm === rel &&
+    isCanonicalLocalRoot(vaultRoot) &&
+    !protectedKindOf(norm) &&
+    exactNativeName(vaultRoot);
+  // Fix the root for this visit. Resolve the entry after lstat so replacing
+  // a parent directory during the check cannot move the containment boundary.
+  const root = exactRead ? vaultRoot : realpathSync(vaultRoot);
   const abs = path.join(root, ...norm.split("/").filter(Boolean));
   let probe = abs;
   // 只有缺失才继续向上探测，权限和 I/O 错误必须中止本次解析。
-  while (!lstatSync(probe, { throwIfNoEntry: false })) {
+  let info = lstatSync(probe, { throwIfNoEntry: false });
+  while (!info) {
     const parent = path.dirname(probe);
     if (parent === probe) throw errors.pathOutsideVault(rel);
     probe = parent;
+    info = lstatSync(probe, { throwIfNoEntry: false });
   }
+  if (exactRead && probe === abs && info.isFile() && info.nlink === 1 && exactNativeName(abs)) return abs;
   const real = realpathSync(probe);
   const rootWithSep = root.endsWith(path.sep) ? root : root + path.sep;
   if (real !== root && !real.startsWith(rootWithSep)) throw errors.pathOutsideVault(rel);

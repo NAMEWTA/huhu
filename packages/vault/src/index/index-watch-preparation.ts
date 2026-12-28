@@ -1,6 +1,7 @@
 import { lstatSync, realpathSync, type BigIntStats } from "node:fs";
 import path from "node:path";
-import { isLocalSearchRoot, regular, type IndexSourceReader, type NoteMeta } from "./index-file-source.js";
+import { isCanonicalLocalRoot } from "../paths.js";
+import { regular, type IndexSourceReader, type NoteMeta } from "./index-file-source.js";
 import type {
   Changes,
   IndexProjection,
@@ -139,7 +140,7 @@ export class IndexWatchPreparation {
     // is freshly checked. Same strong identity is an existing index
     // proof; on weak filesystems read the complete bytes and compare SHA
     // using the original guarded reader. A changed path is not a candidate.
-    const direct = path.sep === "/" || isLocalSearchRoot(this.reader.root);
+    const direct = path.sep === "/" || isCanonicalLocalRoot(this.reader.root);
     for (const row of rows) {
       let realRelative: string;
       let stat: BigIntStats | undefined;

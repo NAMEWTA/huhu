@@ -99,7 +99,7 @@ export class KnowledgeSnapshot {
 
   live(path: string) {
     assertUnlinkedPath(this.files, path);
-    const stat = lstatSync(this.files.abs(path), { throwIfNoEntry: false });
+    const stat = lstatSync(this.files.abs(path, "read"), { throwIfNoEntry: false });
     if (!stat) return null;
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) throw sourceChanged();
     return this.files.read(path, "sha256");

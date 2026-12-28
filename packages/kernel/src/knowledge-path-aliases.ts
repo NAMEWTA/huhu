@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { isLocalSearchRoot, normalizeRelPath, type SearchAccess } from "@huhu/vault";
+import { isCanonicalLocalRoot, normalizeRelPath, type SearchAccess } from "@huhu/vault";
 import type { ProjectedFile } from "./knowledge-binding.js";
 import { knowledgePathKey as KEY } from "./search-path-syntax.js";
 
@@ -9,7 +9,7 @@ import { knowledgePathKey as KEY } from "./search-path-syntax.js";
  * takes the original resolver, including missing and non-file paths. */
 function ordinaryProjectedFile(root: string, absolute: string, kind: ProjectedFile): boolean {
   const eligible =
-    kind === "search" ? path.sep === "/" && path.isAbsolute(root) : path.sep === "\\" && isLocalSearchRoot(root);
+    kind === "search" ? path.sep === "/" && path.isAbsolute(root) : path.sep === "\\" && isCanonicalLocalRoot(root);
   if (!eligible) return false;
   try {
     const currentFile = realpathSync.native(absolute);
@@ -40,7 +40,7 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
     // Only the requested spelling is constant. normalizeRelPath already excluded
     // empty components, dot segments, drives and backslashes in the suffix.
     // UNC, device, relative and non-canonical roots still use the platform join.
-    if (identity) localSpelling ??= isLocalSearchRoot(vaultRoot);
+    if (identity) localSpelling ??= isCanonicalLocalRoot(vaultRoot);
     let absolute: string;
     if (!identity || !localSpelling) absolute = path.join(vaultRoot, normalized);
     else if (path.sep === "/") absolute = vaultRoot + "/" + normalized;
