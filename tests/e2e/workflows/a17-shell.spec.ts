@@ -1,6 +1,7 @@
 import { type Page, chromium, expect, test } from "@playwright/test";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 test("A17 合并顶栏、悬浮侧栏与窄屏状态：真实桌面和独立 Web", async () => {
   test.setTimeout(180_000);
@@ -18,7 +19,10 @@ test("A17 合并顶栏、悬浮侧栏与窄屏状态：真实桌面和独立 Web
       );
       await expect.poll(() => desktop.page.evaluate(() => innerWidth)).toBe(width);
     };
-    await test.step("A17-02-desktop-journey", () => shellJourney(desktop.page, resize));
+    await test.step("A17-02-desktop-journey", async () => {
+      await engineReady(desktop.page);
+      await shellJourney(desktop.page, resize);
+    });
     const link = await test.step("A17-03-web-host-access", async () =>
       createWebAccess(desktop.page, await startLocalHost(desktop.page), "A17 工作台夹具"));
     const browser = await test.step("A17-04-web-browser-open", () => chromium.launch());
