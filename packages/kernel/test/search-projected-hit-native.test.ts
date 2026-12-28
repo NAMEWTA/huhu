@@ -1,5 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { type BigIntStats, lstatSync, mkdtempDisposableSync, realpathSync } from "node:fs";
+import {
+  type BigIntStats,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { searchFileKey } from "@huhu/vault";
@@ -24,6 +35,96 @@ function clearPhysical() {
   js.mockClear();
   stat.mockClear();
 }
+
+function listing(root: string) {
+  const relative = "Scoped/g1/note.md";
+  const absolute = path.join(root, relative);
+  mkdirSync(path.dirname(absolute), { recursive: true });
+  writeFileSync(absolute, "current");
+  const allowed = vi.fn(() => true);
+  const state = { ...policy(1), allowUnregistered: allowed };
+  const gate = new KnowledgeAccessGate(
+    root,
+    () => state,
+    () => ["scope-examplea"],
+  );
+  const notes = (file = relative) => gate.project(cli, "notes.list", undefined, [{ path: file }]);
+  const tree = (file = relative) =>
+    gate.project(cli, "vault.indexSnapshot", undefined, { entries: [{ type: "file", path: file }] });
+  return { relative, absolute, allowed, gate, notes, tree };
+}
+
+test("列表的每次交付都重新解析普通文件与库根，重新检查文件身份和动态授权", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-list-delivery-"));
+  const root = realpathSync.native(dir.path);
+  const { notes, tree, relative, absolute, allowed } = listing(root);
+  const files = [{ type: "file", path: relative }];
+  for (const permitted of [true, false, true]) {
+    allowed.mockReturnValue(permitted);
+    allowed.mockClear();
+    clearPhysical();
+    expect(notes()).toEqual(permitted ? [{ path: relative }] : []);
+    expect(tree()).toEqual({ entries: permitted ? files : [] });
+    expect(allowed).toHaveBeenCalledTimes(2);
+    const visits = [[absolute], [root], [absolute], [root]];
+    expect(native.mock.calls).toEqual(process.platform === "win32" ? visits : []);
+    expect(js.mock.calls).toEqual(process.platform === "win32" ? [] : visits);
+    expect(stat.mock.calls.filter(([, option]) => option?.bigint)).toEqual([
+      [absolute, { bigint: true }],
+      [absolute, { bigint: true }],
+    ]);
+  }
+});
+
+test("列表两轮间增加硬链接或替换为越权目录时不能沿用旧结论", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-list-replace-"));
+  const root = realpathSync.native(dir.path);
+  const { notes, tree, relative, absolute } = listing(root);
+  expect(notes()).toHaveLength(1);
+  const duplicate = path.join(root, "other.md");
+  linkSync(absolute, duplicate);
+  expect(notes()).toEqual([]);
+  expect(tree()).toEqual({ entries: [] });
+  unlinkSync(duplicate);
+  expect(notes()).toHaveLength(1);
+  const hidden = path.join(root, "Scoped", "g100");
+  mkdirSync(hidden);
+  writeFileSync(path.join(hidden, "note.md"), "restricted");
+  const junction = path.dirname(absolute);
+  renameSync(junction, junction + "-old");
+  symlinkSync(hidden, junction, process.platform === "win32" ? "junction" : "dir");
+  expect(notes(relative)).toEqual([]);
+  expect(tree(relative)).toEqual({ entries: [] });
+});
+
+test("目录、原始路径和其他能力保留原解析，列表观察不完整时仍由原解析复核", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-list-objects-"));
+  const root = realpathSync.native(dir.path);
+  const { notes, gate, relative, absolute } = listing(root);
+  const folders = { entries: [{ path: "Scoped/g1", type: "dir" }] };
+  const row = { path: relative };
+  clearPhysical();
+  expect(gate.project(cli, "vault.indexSnapshot", undefined, folders)).toEqual(folders);
+  expect(gate.project(cli, "notes.read", undefined, row)).toEqual(row);
+  expect(gate.project(cli, "notes.list", undefined, [relative])).toEqual([relative]);
+  expect(notes("Scoped/./g1/note.md")).toHaveLength(1);
+  expect(native.mock.calls).toEqual([]);
+  if (process.platform !== "win32") return;
+  for (const simulate of [
+    () =>
+      native.mockImplementationOnce(() => {
+        throw new Error("unavailable");
+      }),
+    () => native.mockReturnValueOnce(absolute.toLowerCase()),
+    () => native.mockReturnValueOnce(absolute).mockReturnValueOnce(root + path.sep),
+  ]) {
+    clearPhysical();
+    simulate();
+    expect(notes()).toEqual([row]);
+    expect(native).toHaveBeenCalled();
+    expect(js.mock.calls).toEqual([[absolute], [root]]);
+  }
+});
 function resolutions(mock: typeof native | typeof js, from: number) {
   return mock.mock.calls.slice(from).map(([input], i) => {
     const result = mock.mock.results[from + i];

@@ -134,3 +134,31 @@ test("Web 大树首筛时无修订变化的动态授权恢复，不缺失前批�
     await f.index.close();
   }
 });
+
+test("Web 索引快照首次投影后动态撤权，真实分发器第二次交付不再包含原行", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  try {
+    const target = f.docs[0]!.path;
+    const rows = f.index.entries();
+    expect(rows.some((entry) => entry.path === target)).toBe(true);
+    let allowed = true;
+    f.config.state = { ...policy(100), allowUnregistered: (file) => file !== target || allowed };
+    const project = f.gate.project.bind(f.gate);
+    const visits: unknown[] = [];
+    f.gate.project = (...args) => {
+      const result = project(...args);
+      if (args[1] === "vault.indexSnapshot") {
+        visits.push(result);
+        allowed = false;
+      }
+      return result;
+    };
+    const result = await snapshot(f);
+    const filtered = { revision: 0, entries: rows.filter((entry) => entry.path !== target) };
+    expect(visits).toEqual([{ revision: 0, entries: rows }, filtered]);
+    expect(result).toEqual({ ok: true, data: filtered });
+  } finally {
+    await f.index.close();
+  }
+});

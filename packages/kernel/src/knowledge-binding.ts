@@ -56,6 +56,19 @@ export function noteSaveVersion(data: unknown): string | undefined {
   return typeof data.version === "string" ? data.version : undefined;
 }
 
+// Only paths in these public result rows denote projected files. A search path
+// or a file list entry never changes the treatment of a nested link or input.
+export type ProjectedFile = "search" | "listing";
+export function projectedFile(
+  capability: string,
+  collection: string | undefined,
+  row: Record<string, unknown>,
+): ProjectedFile | undefined {
+  if (capability === "vault.search" && collection === "hits") return "search";
+  if (capability === "notes.list" && collection === "items") return "listing";
+  if (capability === "vault.indexSnapshot" && collection === "entries" && row.type === "file") return "listing";
+}
+
 export function knowledgeSurface(capability: string): boolean {
   return (
     (DOCUMENT_SURFACES.test(capability) && !POLICY.test(capability)) ||

@@ -1,16 +1,16 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { isLocalSearchRoot, normalizeRelPath, type SearchAccess } from "@huhu/vault";
+import type { ProjectedFile } from "./knowledge-binding.js";
 import { knowledgePathKey as KEY } from "./search-path-syntax.js";
 
-/** A returned ordinary POSIX search path can use the same native physical
- * observation as the index identity check. The root and file are each
- * resolved afresh, and the directory entry is independently read on this
- * visit. Only exact canonical spellings of an actual ordinary file qualify.
- * This is a proof of an identical alias key, not a permission or byte check.
- * All other shapes and errors take the unchanged caller resolver. */
-function ordinaryProjectedSearchPath(root: string, absolute: string): boolean {
-  if (path.sep !== "/" || !path.isAbsolute(root)) return false;
+/** Only prove equality of the logical and physical keys. Every projection
+ * observes the root, file and link count anew. Any other spelling or error
+ * takes the original resolver, including missing and non-file paths. */
+function ordinaryProjectedFile(root: string, absolute: string, kind: ProjectedFile): boolean {
+  const eligible =
+    kind === "search" ? path.sep === "/" && path.isAbsolute(root) : path.sep === "\\" && isLocalSearchRoot(root);
+  if (!eligible) return false;
   try {
     const currentFile = realpathSync.native(absolute);
     const currentRoot = realpathSync.native(root);
@@ -34,7 +34,7 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
     normalized = normalizeRelPath(relative),
     initial = KEY(normalized),
     identity?: (value: SearchAccess) => void,
-    projectedHit = false,
+    projection?: ProjectedFile,
   ) => {
     if (!active) return [initial];
     // Only the requested spelling is constant. normalizeRelPath already excluded
@@ -56,7 +56,8 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
       }
       absolute = requestedPrefix + normalized.slice(leaf);
     }
-    if (projectedHit && !identity && ordinaryProjectedSearchPath(vaultRoot, absolute)) return [initial];
+    if (projection && !identity && relative === normalized && ordinaryProjectedFile(vaultRoot, absolute, projection))
+      return [initial];
     try {
       // SearchIdentity visits every visible document before ranking and
       // again at both delivery checks. Use the same native canonicalization

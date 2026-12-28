@@ -16,6 +16,8 @@ import {
   type Purpose,
   type KnowledgeActor,
   type KnowledgeBinding,
+  type ProjectedFile,
+  projectedFile,
   PATH_KEYS,
   ID_KEYS,
   VISIBLE_IDS,
@@ -197,7 +199,7 @@ export class KnowledgeAccessGate {
       purpose: Purpose = "recall",
       subtree = false,
       check?: SearchCheck,
-      projectedHit = false,
+      projection?: ProjectedFile,
     ): boolean => {
       if (!active) return true;
       try {
@@ -217,7 +219,7 @@ export class KnowledgeAccessGate {
               check.initial = initial;
               check.access = value;
             }),
-          projectedHit,
+          projection,
         );
         if (!candidates.length) return false;
         const allowed = candidates.every((candidate) => {
@@ -316,8 +318,6 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
-      allowProjectedSearchHit: (relative: string, purpose: Purpose) =>
-        allowPath(relative, purpose, false, undefined, true),
       searchParentDenied,
       canSliceSearch: () => staticSearchPolicy(false),
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
@@ -413,7 +413,7 @@ export class KnowledgeAccessGate {
       }
       return value;
     }
-    const visible = (item: unknown, projectedSearchHit = false) => {
+    const visible = (item: unknown, collection?: string) => {
       const data = object(item);
       if (!data) return typeof item !== "string" || guard.allowPath(item);
       const evidence =
@@ -443,9 +443,8 @@ export class KnowledgeAccessGate {
             const ref = KnowledgeRef.safeParse(value).data;
             return !!ref && guard.allowId(decodeKnowledgeRef(ref).id, purpose);
           }
-          return projectedSearchHit && key === "path"
-            ? guard.allowProjectedSearchHit(value, purpose)
-            : guard.allowPath(value, purpose);
+          const projection = key === "path" ? projectedFile(capability, collection, data) : undefined;
+          return guard.allowPath(value, purpose, false, undefined, projection);
         }) &&
         ID_KEYS.every(
           (key) =>
@@ -457,7 +456,7 @@ export class KnowledgeAccessGate {
         )
       );
     };
-    if (Array.isArray(value)) return value.filter((item) => visible(item));
+    if (Array.isArray(value)) return value.filter((item) => visible(item, "items"));
     const data = object(value);
     if (!data) return value;
     if (capability.startsWith("memory.") && KnowledgeRef.safeParse(data.ref).success) {
@@ -490,8 +489,7 @@ export class KnowledgeAccessGate {
     ]) {
       const rows = projected[key];
       if (!Array.isArray(rows)) continue;
-      const projectedSearchHit = capability === "vault.search" && key === "hits";
-      const permitted = rows.filter((item) => visible(item, projectedSearchHit));
+      const permitted = rows.filter((item) => visible(item, key));
       // Filtering an already paginated result still discloses the old counts
       // and cursor. A directory cursor can even contain the revoked name.
       if (
