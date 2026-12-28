@@ -1,5 +1,9 @@
 # B09 · B09 复制整个选区并定位原件 · 验证进展（未签收）
 
+## 2026-12-29 · 整批套件分项回读
+
+Windows x64，`c9c7952d4`，`final488-e2e`，独立桌面和无头浏览器，Playwright 单 worker。`explorer-keyboard.spec.ts` 第 223、224、226 项通过。实际跨虚拟视口的父子五项、复制与锚点定位，Web 无可信宿主根时只列相对路径与回查中撤权拒绝，及稳定中段点击诊断分别有结果。相邻第 222、225 项覆盖触控标签、授权技能目录与移动后整批拒绝。不能以配对诊断代替跨视口用例。本轮其他失败和后续修改见[批次接续](../../2026-12-22-workbench-delivery-program/handoff.md)。
+
 ## 2026-12-28 · 文件树真实操作
 
 `a61ed78b0`。Windows 独立桌面和无头 Web。w464-tree 12/12，w464-journey 3/3，0 重试。覆盖跨可视区多选、锚点、五项复制、撤权与系统定位边界。命令和两份运行结果摘要见 [A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。授权矩阵和同候选组合按原票继续核对。
