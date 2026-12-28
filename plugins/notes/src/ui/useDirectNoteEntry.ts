@@ -1,45 +1,53 @@
 import type { EngineClient } from "@huhu/workbench";
 import { BrowserNavigation } from "@huhu/workbench/web-location";
-import { useContext, useEffect, useLayoutEffect, useState } from "react";
+import { type Dispatch, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { archiveNoteRoute } from "./archives/route.js";
 import type { NoteRef } from "./NoteExplorer.js";
+import type { ShellAction } from "./tabs/shellState.js";
 
 // The full attachment index excludes Markdown. Give an admitted Web URL's
 // document one turn to start reading after the projected notes list settles.
 // Only the existing selection handler and document session can open it.
 export function useDirectNoteEntry(
   engine: EngineClient,
-  filesActive: boolean,
+  active: boolean,
   selected: string | null,
   every: { data: readonly NoteRef[] | undefined; isError: boolean; isFetching: boolean },
 ) {
   const navigation = useContext(BrowserNavigation);
+  type Owner = { engine: EngineClient; navigation: NonNullable<typeof navigation> };
+  const pendingTab = useRef<(Owner & { address: string | undefined }) | null>(null);
+  const localView = useRef<Owner | null>(null);
   const [entry, setEntry] = useState(() => {
     const path = navigation?.currentTarget("notes");
-    if (
-      !filesActive ||
-      !navigation ||
-      !path ||
-      !/\.md$/i.test(path) ||
-      hasProtectedSegment(path) ||
-      archiveNoteRoute(path)
-    )
+    if (!active || !navigation || !path || !/\.md$/i.test(path) || hasProtectedSegment(path) || archiveNoteRoute(path))
       return null;
-    return { navigation, engine, path, initial: selected, stage: "list" as "list" | "document" | "index" };
+    return { navigation, engine, path, stage: "list" as "list" | "document" | "index" };
   });
-  const current = filesActive && entry?.engine === engine && entry.navigation === navigation ? entry : null;
-  const picked = current?.stage === "list" && selected !== current.initial;
+  const current = active && entry?.engine === engine && entry.navigation === navigation ? entry : null;
   const cancelled = !every.data && !every.isFetching;
   const reading = current?.stage === "document" && current.path === selected;
 
-  // A local click/close during startup wins over the address we started with.
-  // An accepted Back or Forward has already changed the address and wins too.
   useLayoutEffect(() => {
-    if (current && picked && current.navigation.currentTarget("notes") === current.path)
-      current.navigation.push("notes", selected ?? undefined);
-    if (entry && (!current || picked || (entry.stage !== "list" && entry.path !== selected))) setEntry(null);
-  }, [entry, current, picked, selected]);
+    // Publish only an explicit action after the reducer has resolved the next tab.
+    // Restoring a vault or pruning cached paths must never take over a browser URL.
+    const intent = pendingTab.current;
+    pendingTab.current = null;
+    if (
+      intent &&
+      active &&
+      intent.engine === engine &&
+      intent.navigation === navigation &&
+      intent.address === navigation.currentTarget("notes")
+    ) {
+      navigation.push("notes", selected ?? undefined);
+      localView.current = selected === null ? intent : null;
+    }
+    if (!active || localView.current?.engine !== engine || localView.current.navigation !== navigation)
+      localView.current = null;
+    if (entry && (!current || (entry.stage !== "list" && entry.path !== selected))) setEntry(null);
+  });
 
   useEffect(() => {
     if (!reading) return;
@@ -51,15 +59,54 @@ export function useDirectNoteEntry(
     return () => clearTimeout(release);
   }, [current, reading]);
 
+  function ready(listsReady: boolean) {
+    if (every.isError) return false;
+    if (!current) return listsReady;
+    return every.data !== undefined && (current.stage !== "list" || !every.isFetching);
+  }
+
+  function leaveFiles(listsReady: boolean) {
+    if (!active || !navigation || ready(listsReady)) return;
+    // A secondary view may still be loading. Its click supersedes the address now.
+    pendingTab.current = null;
+    localView.current = { engine, navigation };
+    navigation.push("notes");
+    setEntry(null);
+  }
+
   return {
-    indexEnabled: !current || picked || every.isError || cancelled || (current.stage !== "list" && !reading),
-    ready(listsReady: boolean) {
-      if (every.isError) return false;
-      if (!current || picked) return listsReady;
-      return every.data !== undefined && (current.stage !== "list" || !every.isFetching);
+    indexEnabled: !current || every.isError || cancelled || (current.stage !== "list" && !reading),
+    ready,
+    leaveFiles,
+    browse(listsReady: boolean, setBrowse: (open: boolean) => void) {
+      leaveFiles(listsReady);
+      setBrowse(true);
+    },
+    trackSelection(
+      dispatch: Dispatch<ShellAction>,
+      activeKey: string | null,
+      listsReady: boolean,
+    ): Dispatch<ShellAction> {
+      if (!active || !navigation || ready(listsReady)) return dispatch;
+      return (action) => {
+        if (
+          action.type === "open" ||
+          action.type === "focus" ||
+          (action.type === "close" && action.key === activeKey)
+        ) {
+          pendingTab.current = { engine, navigation, address: navigation.currentTarget("notes") };
+          setEntry(null);
+        }
+        dispatch(action);
+      };
     },
     accept(path: string | null, listsReady: boolean) {
-      if (!current || picked) return listsReady;
+      // Don't open the narrow file drawer over a view the user has just chosen.
+      if (localView.current) {
+        localView.current = null;
+        if (path === null) return false;
+      }
+      if (!current) return listsReady;
       if (path !== current.path) {
         setEntry(null);
         return listsReady;

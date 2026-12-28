@@ -266,13 +266,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const updateSourceSelection = () => setHasSourceSelection(!!editorPort?.getSourceSelection()?.quote.trim());
   const rememberFromEditor = () =>
     secondaryViews.rememberFromEditor({ editorPort, flushForComments, activeTabRef, vaultRef });
-  const direct = useDirectNoteEntry(engine, active && knowledgeView === "files", selected, every);
-  const explorerSearch = useNotesExplorerSearch(
-    explorerFilters,
-    explorerLists,
-    shell.sidebar.context,
-    direct.indexEnabled,
-  );
+  const direct = useDirectNoteEntry(engine, active, selected, every);
+  const { context } = shell.sidebar;
+  const explorerSearch = useNotesExplorerSearch(explorerFilters, explorerLists, context, direct.indexEnabled);
   const { indexEntries, fileRefs, folderOptions, listsReady, aliveKey } = explorerSearch;
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
   const restrictedFile =
@@ -394,7 +390,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   }, [shell.tabs, vaultId]);
   const navigation = useNotesTabNavigation({
     shell,
-    dispatch,
+    dispatch: direct.trackSelection(dispatch, shell.tabs.activeKey, listsReady),
     tab,
     selected,
     vaultId,
@@ -517,7 +513,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     (query) => {
       setSearchRequest((previous) => ({ vaultId, query, sequence: (previous?.sequence ?? 0) + 1 }));
       setMemoryRef(undefined);
-      setKnowledgeView("memory");
+      chooseView("memory");
     },
     (target) => {
       showDocuments();
@@ -570,6 +566,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   );
   function chooseView(view: typeof knowledgeView) {
     cancelPendingArchive();
+    if (view !== "files") direct.leaveFiles(listsReady);
     setKnowledgeView(view);
   }
   return (
@@ -599,7 +596,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           narrow={narrow}
           browse={browse}
           browseTrigger={browseTrigger}
-          onBrowse={() => setBrowse(true)}
+          onBrowse={() => direct.browse(listsReady, setBrowse)}
           documentTabs={{
             idBase: documentTabId,
             tabs: shell.tabs.tabs,

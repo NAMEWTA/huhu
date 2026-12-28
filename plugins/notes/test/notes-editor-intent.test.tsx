@@ -14,6 +14,8 @@ import type { useNotesTabNavigation } from "../src/ui/useNotesTabNavigation.js";
 
 const fixture = vi.hoisted(() => ({
   engine: { vaultId: "cold-intent", connectionGeneration: 3, endpoint: { host: { kind: "web" } } },
+  commitView: false,
+  view: "files" as "files" | "wiki" | "memory",
   navigation: undefined as ReturnType<typeof useNotesTabNavigation> | undefined,
   create: undefined as ((folder: string) => void) | undefined,
   every: {} as { data?: { path: string; title: string; id: null }[]; isError?: boolean; isFetching?: boolean },
@@ -64,7 +66,21 @@ vi.mock("../src/ui/knowledge-view-assets.js", () => ({
 }));
 vi.mock("../src/ui/viewers/FileViewer.js", () => ({ FileViewer: () => null, UnindexedFileViewer: () => null }));
 vi.mock("../src/ui/viewers/AgentsTextViewer.js", () => ({ AgentsTextViewer: () => null }));
-vi.mock("../src/ui/NotesModuleHeader.js", () => ({ NotesModuleHeader: () => null }));
+vi.mock("../src/ui/NotesModuleHeader.js", () => ({
+  NotesModuleHeader: ({
+    onChooseView,
+    onBrowse,
+  }: {
+    onChooseView(view: "wiki" | "memory"): void;
+    onBrowse(): void;
+  }) => (
+    <>
+      <button onClick={onBrowse}>笔记列表</button>
+      <button onClick={() => onChooseView("wiki")}>Wiki</button>
+      <button onClick={() => onChooseView("memory")}>记忆</button>
+    </>
+  ),
+}));
 vi.mock("../src/ui/NotesModuleDialogs.js", () => ({ NotesModuleDialogs: () => null }));
 vi.mock("../src/ui/NoteContextMenu.js", () => ({ NoteContextMenu: () => null }));
 vi.mock("@huhu/editor/locale-preload", () => ({ preloadKnowledgeLocale: fixture.catalog }));
@@ -93,8 +109,10 @@ vi.mock("@huhu/ui", async (original) => ({
 }));
 vi.mock("../src/ui/useNotesSecondaryViews.js", () => ({
   useNotesSecondaryViews: () => ({
-    knowledgeView: "files",
-    setKnowledgeView: () => undefined,
+    knowledgeView: fixture.view,
+    setKnowledgeView: (next: typeof fixture.view) => {
+      if (fixture.commitView) fixture.view = next;
+    },
     inspectorIntent: { run: (_asset: unknown, commit: () => void) => commit(), pending: () => false },
     vault: { data: { readOnly: false } },
     availableViews: () => ({}),
@@ -131,6 +149,8 @@ afterEach(() => {
   fixture.catalog.mockClear();
   fixture.language = "en";
   fixture.every = {};
+  fixture.commitView = false;
+  fixture.view = "files";
   fixture.snapshot = {};
   fixture.observeIndex.mockClear();
   fixture.preload.mockClear();
@@ -279,6 +299,70 @@ function webEntry(path: string) {
 
 const listed = (path: string) => ({ path, title: path, id: null });
 
+test.each(["切换", "关闭"])("Web 等待目录期间打开新标签再%s，恢复最后一次操作", async (operation) => {
+  const view = webEntry("url.md");
+  try {
+    await act(async () => fixture.navigation!.openNote("b.md"));
+    await act(async () => {
+      if (operation === "关闭") await close("b.md");
+      else fixture.navigation!.openNote("c.md");
+    });
+    fixture.every = { data: ["url.md", "b.md", "c.md"].map(listed) };
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    if (operation === "关闭") {
+      expect(view.queryByText("添加批注")).toBeNull();
+      expect(window.location.pathname).toBe("/notes");
+    } else {
+      expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "c.md" });
+      expect(window.location.pathname).toBe("/notes/c.md");
+    }
+  } finally {
+    stopWeb(view);
+  }
+});
+
+test("Web 后台列表出错时切换，重取成功不能回退到上次地址", async () => {
+  const view = webEntry("url.md");
+  try {
+    const data = ["url.md", "b.md"].map(listed);
+    fixture.every = { data };
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "url.md" });
+    fixture.every = { data, isError: true };
+    view.update();
+    await act(async () => fixture.navigation!.openNote("b.md"));
+    fixture.every = { data };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "b.md" });
+    expect(window.location.pathname).toBe("/notes/b.md");
+  } finally {
+    stopWeb(view);
+  }
+});
+
+test.each(["Wiki", "记忆"])("点击%s后即使视图资源未到也放弃旧直达，后退可再打开正文", async (name) => {
+  const view = webEntry("url.md");
+  try {
+    await act(async () => view.getByText(name).click());
+    fixture.every = { data: [listed("url.md")] };
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    expect(view.queryByText("添加批注")).toBeNull();
+    expect(fixture.preload).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/notes");
+    await act(async () => {
+      window.history.replaceState({ huhuPosition: 0 }, "", "/notes/url.md");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "url.md" });
+    expect(window.location.pathname).toBe("/notes/url.md");
+  } finally {
+    stopWeb(view);
+  }
+});
+
 test("Web 直达先核对列表并启动正文，再订阅索引，到达时不重开正文", async () => {
   const path = "文档/笔记.MD";
   const view = webEntry(path);
@@ -355,6 +439,79 @@ test("列表未到时浏览器改选，新位置生效，先前链接不抢回�
     expect(view.getByText("添加批注")).toBeTruthy();
     expect(fixture.navigation?.activeTabRef.current).toMatchObject({ path: "current.md" });
     expect(window.location.pathname).toBe("/notes/current.md");
+  } finally {
+    stopWeb(view);
+  }
+});
+
+test.each(["loading", "failure", "back"] as const)("缓存列表 %s 不自动裁剪已存标签并覆盖待恢复的地址", async (mode) => {
+  const saved = fileTab(fixture.engine.vaultId, "saved.md");
+  localStorage.setItem(
+    "huhu.notes.tabs.v1:" + fixture.engine.vaultId,
+    JSON.stringify({ tabs: [saved], activeKey: tabKey(saved) }),
+  );
+  const view = webEntry("url.md");
+  try {
+    const path = mode === "back" ? "back.md" : "url.md";
+    if (mode === "back") {
+      await act(async () => {
+        window.history.replaceState({ huhuPosition: -1 }, "", "/notes/back.md");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    }
+    fixture.snapshot = { data: { entries: [] } };
+    fixture.every = { data: [], isFetching: mode !== "failure", isError: mode === "failure" };
+    view.update();
+    expect(window.location.pathname).toBe("/notes/" + path);
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "saved.md" });
+    fixture.every = { data: [listed(path)] };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path });
+    expect(window.location.pathname).toBe("/notes/" + path);
+  } finally {
+    stopWeb(view);
+  }
+});
+
+test.each(["笔记列表", "档案首页"])("无活动标签时先选择%s，同为无路径也要放弃直达", async (choice) => {
+  const view = webEntry("url.md");
+  try {
+    await act(async () => {
+      if (choice === "档案首页") fixture.navigation!.openArchivesHome();
+      else view.getByText(choice).click();
+    });
+    fixture.every = { data: [listed("url.md")] };
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    expect(window.location.pathname).toBe("/notes");
+    expect(view.queryByText("添加批注")).toBeNull();
+    if (choice === "档案首页") expect(fixture.navigation!.archiveTab?.kind).toBe("archives-home");
+  } finally {
+    stopWeb(view);
+  }
+});
+
+test.each(["文件", "记忆"])("进入 Wiki 后浏览器后退，目录未到时改选%s仍以最后的点击为准", async (choice) => {
+  fixture.commitView = true;
+  const view = webEntry("url.md");
+  try {
+    await act(async () => view.getByText("Wiki").click());
+    view.update();
+    expect(fixture.view).toBe("wiki");
+    await act(async () => {
+      window.history.replaceState({ huhuPosition: 0 }, "", "/notes/url.md");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await act(async () => {
+      if (choice === "文件") fixture.navigation!.openNote("b.md");
+      else view.getByText(choice).click();
+    });
+    fixture.every = { data: ["url.md", "b.md"].map(listed) };
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    expect(window.location.pathname).toBe(choice === "文件" ? "/notes/b.md" : "/notes");
+    expect(fixture.view).toBe(choice === "文件" ? "files" : "memory");
+    if (choice === "文件") expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "b.md" });
   } finally {
     stopWeb(view);
   }
