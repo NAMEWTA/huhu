@@ -16,7 +16,7 @@ const artifact = process.env["HUHU_U0_DESKTOP_APP"];
 const workspace = path.resolve(import.meta.dirname, "../../..");
 const note = "中文字体.md";
 const content = "字体真实字形，扩展汉字 龘";
-test.skip(process.platform !== "linux" || !artifact, "需要同一产品提交构建的 Linux Electron 与独立 Web 产物");
+test.skip(!artifact, "需要同一产品提交构建的 Electron 与独立 Web 产物");
 
 test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 API 走原样式", async ({ browserName }, info) => {
   void browserName;
