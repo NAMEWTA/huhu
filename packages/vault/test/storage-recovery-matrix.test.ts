@@ -33,6 +33,17 @@ const search = (index: VaultIndex, term: string) =>
 const source = (text: string) => "---\nhuhu: {kind: task, id: task-sample01, schema: 999}\n---\n" + text;
 const task = ".huhu/tasks/items/fixture.md";
 
+// Only the persistent corpus can run out of disk space. The private in-memory
+// FTS also commits during a rebuild and has its own failure/rollback tests.
+function failCorpusCommits() {
+  const exec = DatabaseSync.prototype.exec;
+  vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
+    if (sql === "COMMIT" && this.prepare("SELECT 1 FROM sqlite_schema WHERE name='corpus'").get())
+      throw Object.assign(new Error("full"), { code: "ENOSPC" });
+    return exec.call(this, sql);
+  });
+}
+
 test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "restart"])(
   "全文与语义读模型 · %s",
   async (fault) => {
@@ -77,11 +88,7 @@ test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "
         lock.exec("BEGIN EXCLUSIVE");
       }
       if (fault === "ENOSPC") {
-        const exec = DatabaseSync.prototype.exec;
-        vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
-          if (sql === "COMMIT") throw Object.assign(new Error("full"), { code: "ENOSPC" });
-          return exec.call(this, sql);
-        });
+        failCorpusCommits();
       }
       if (fault === "interrupted") {
         for (let i = 0; i < 60; i++) writeFileSync(path.join(root, "file" + i + ".md"), "unfinished");
@@ -104,7 +111,16 @@ test.each(["writable", "read-only", "plain", "EBUSY", "ENOSPC", "interrupted", "
       expect(index.searchIncomplete).toBe(false);
       expect(search(index, "firstword")).toEqual(["a.md"]);
       expect(search(index, "secretword")).toEqual([]);
-      if (fault === "EBUSY" || fault === "ENOSPC") expect(index.searchCacheFailure).toBeDefined();
+      if (fault === "ENOSPC") {
+        expect(index.searchCacheFailure).toMatchObject({ code: "ENOSPC" });
+        expect(index.searchCleanupPending).toBe(true);
+        expect(persisted(root)).toEqual([]);
+        expect(await index.build()).toBe(true);
+        expect(index.searchCacheFailure).toBeUndefined();
+        expect(index.searchCleanupPending).toBe(false);
+        expect(persisted(root)).toContain("a.md");
+        expect(search(index, "secretword")).toEqual([]);
+      } else if (fault === "EBUSY") expect(index.searchCacheFailure).toBeDefined();
       else expect(index.searchCacheFailure).toBeUndefined();
       expect(existsSync(file)).toBe(!readOnly);
       writeFileSync(path.join(root, task), source("after"));
@@ -338,11 +354,7 @@ test.each(["cancel", "EBUSY", "ENOSPC", "restart"])(
         expect(persisted(root)).not.toContain("a.md");
       } else {
         if (mode === "ENOSPC") {
-          const exec = DatabaseSync.prototype.exec;
-          vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
-            if (sql === "COMMIT") throw Object.assign(new Error("full"), { code: "ENOSPC" });
-            return exec.call(this, sql);
-          });
+          failCorpusCommits();
         } else {
           holder = new DatabaseSync(path.join(root, cache));
           holder.exec("BEGIN IMMEDIATE");
