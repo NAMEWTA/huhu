@@ -1,5 +1,9 @@
 # A05 保险箱改密双框校验、移除 legacyRing、安全对象 GC 与代次清敏验收报告
 
+## 2026-12-29 · 保险箱全局锁定、重入与迟到回执
+
+Windows 独立桌面 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2`，`final488-e2e` 完整 `pnpm e2e --forbid-only --workers=1` 的 `workflows/safe-tags.spec.ts` 第 968 至 986 项 19 过、0 败、0 跳。包含改密、离场即时清空、快速返回、全局锁和手动锁竞争、回执丢失按代次回读、迟到回执不影响下一代解锁以及账号和条目操作。限合成测试库中的这些入口。
+
 - **原票**：[05-safe-master-pw-gc-and-legacy-removal.md](../tasks/05-safe-master-pw-gc-and-legacy-removal.md)
 - **分支与提交链**：
   - 实施分支 `feat/a05-safe-master-pw-gc`（父分支 `feat/workbench-delivery-integration` 基线 `0169d534dabb672d5949a4e146a07b5797c412f2`）：`89dd994a5b01b3be080db8205587f365b3b37e27`（首版交付）→ `9327d60c97191208b232e97d261d99f5340505e5`（首审 6 项返修）→ 终提交 `75524269460ca10585619eef45ae0996de00375f`（二轮复审 S1/S3/S4 闭环）
