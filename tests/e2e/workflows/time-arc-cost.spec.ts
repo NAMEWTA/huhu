@@ -10,6 +10,9 @@ test("B13 取证能区分首帧命中和延后一次绘制才更新的时刻", a
     const card = input.parentElement!;
     input.onpointerdown = (event) => {
       input.setPointerCapture(event.pointerId);
+      // Match TimeArc's custom drag. The native range thumb otherwise takes the pointer.
+      event.preventDefault();
+      input.focus({ preventScroll: true });
       card.setAttribute("data-dragging", "");
     };
     input.onpointerup = () => card.removeAttribute("data-dragging");
