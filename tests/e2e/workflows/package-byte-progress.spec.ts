@@ -1,22 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { createRequire } from "node:module";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openOwnedApp } from "../helpers/launch.js";
+import { packageManifest } from "../helpers/package-manifest.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
-
-// Use the package implementation's ZIP dependency but read its written manifest independently.
-function declaredBytes(zip: string) {
-  const fromVault = createRequire(path.resolve(import.meta.dirname, "../../../packages/vault/package.json"));
-  const { unzipSync } = fromVault("fflate") as {
-    unzipSync(data: Buffer, options: { filter(entry: { name: string }): boolean }): Record<string, Uint8Array>;
-  };
-  const key = "huhu-package.json";
-  const files = unzipSync(readFileSync(zip), { filter: ({ name }) => name === key });
-  const manifest = JSON.parse(Buffer.from(files[key]!).toString("utf8")) as { files: { size: number }[] };
-  return manifest.files.reduce((sum, entry) => sum + entry.size, 0);
-}
 
 test("A22 真实数据包解包中的十二点进度与清单字节和引擎回执一致", async () => {
   test.setTimeout(180_000);
@@ -44,7 +32,7 @@ test("A22 真实数据包解包中的十二点进度与清单字节和引擎回�
     await storage.getByRole("tab", { name: "导出与迁移", exact: true }).click();
     await storage.getByTestId("storage-export").click();
     await expect(storage.getByTestId("export-path")).toHaveText(zip, { timeout: 70000 });
-    const total = declaredBytes(zip);
+    const total = packageManifest(zip).files.reduce((sum, entry) => sum + entry.size, 0);
     expect(total).toBeGreaterThanOrEqual(count * bytes.length);
     await storage.getByTestId("storage-import-zip").fill(zip);
     await storage.getByTestId("storage-import-target").fill(target);
