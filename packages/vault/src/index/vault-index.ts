@@ -43,7 +43,7 @@ export class VaultIndex {
   private closed = false;
   private building: Promise<boolean> | undefined;
   private watchPreparation: Promise<void> | undefined;
-  private watchEpoch = 0;
+  private watchEpoch = new AbortController();
   /** 已经完成过一次内容索引（之后重建才有“旧索引”可以保留）。 */
   private built = false;
   private awaitingFirstBuild = false;
@@ -207,7 +207,8 @@ export class VaultIndex {
   cancel(): void {
     this.cancelRequested = true;
     this.initialReaders?.cancel();
-    this.watchEpoch++;
+    this.watchEpoch.abort();
+    this.watchEpoch = new AbortController();
   }
 
   async close(): Promise<void> {
@@ -312,6 +313,7 @@ export class VaultIndex {
     eventCurrent: () => boolean,
     beforeApply: () => void,
     renewCurrent?: WatchPreparationRenewal,
+    waitForBatch?: (signal: AbortSignal) => Promise<boolean> | undefined,
   ): Promise<void> | undefined {
     if (this.watchPreparation || !eventCurrent() || !this.publication.freshCreationBatch(changes)) return;
     const fallback = () => {
@@ -324,16 +326,16 @@ export class VaultIndex {
       const generation = this.searchGeneration;
       const revision = this.projection.revision;
       const requested = this.publication.requested;
-      const epoch = this.watchEpoch;
-      const current = () =>
+      const { signal } = this.watchEpoch;
+      const owned = () =>
         !this.closed &&
         !this._indexing &&
         owner === this.search &&
         generation === this.searchGeneration &&
         revision === this.projection.revision &&
         requested === this.publication.requested &&
-        epoch === this.watchEpoch &&
-        eventFence();
+        !signal.aborted;
+      const current = () => owned() && eventFence();
       const prepared = await this.preparation
         .stageFreshCreation(changes, owner, current, () => this.publication.withdrawn)
         .then((rows) =>
@@ -347,12 +349,11 @@ export class VaultIndex {
         )
         .catch(() => undefined);
       if (!prepared || !current() || !this.publication.freshCreationBatch(changes)) {
-        // A distinct later native event may cancel an otherwise healthy
-        // private observation. The watcher keeps ownership of this same
-        // earlier batch. Renew at most once and read/parse/confirm afresh;
-        // root loss, shutdown, withdrawal, mixed or repeated changes keep
-        // the original fallback. No successful receipt has been issued.
-        if (renewable && !eventFence() && renewCurrent && this.publication.freshCreationBatch(changes)) {
+        // Give disjoint arrivals their existing batch window before the only
+        // retry. No previous observation or permission survives the wait.
+        if (renewable && !eventFence() && renewCurrent && owned() && this.publication.freshCreationBatch(changes)) {
+          const wait = waitForBatch?.(signal);
+          if (wait && (!(await wait) || !owned() || !this.publication.freshCreationBatch(changes))) return fallback();
           const next = renewCurrent();
           if (next?.()) return attempt(next, false);
         }

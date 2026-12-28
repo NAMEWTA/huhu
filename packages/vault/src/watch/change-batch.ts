@@ -25,6 +25,7 @@ export interface WatcherOptions {
     changes: FileChange[],
     current: () => boolean,
     renew: WatchPreparationRenewal,
+    waitForBatch: (signal: AbortSignal) => Promise<boolean> | undefined,
   ): Promise<void> | undefined;
   /**
    * 目录（含空目录）的创建 / 删除 / 改名：只给路径，供资源目录（vault.list）失效。
@@ -78,6 +79,7 @@ export abstract class VaultChangeBatch {
     if (binding) this.checkRoot = () => binding.assertCurrent(this.baseline);
   }
 
+  protected abstract waitForBatch(changes: FileChange[], signal: AbortSignal): Promise<boolean> | undefined;
   protected abstract refreshNativeSubscription(roots: string[]): void;
   protected abstract flush(immediate?: boolean, polled?: ReadonlyMap<string, FileInfo>): void;
   /** Private cooperative capture for a disjoint, newly created native text
@@ -356,9 +358,14 @@ export abstract class VaultChangeBatch {
           this.refreshingSubscription === null,
         changes.every((c) => c.change === "created" && c.from === undefined),
       );
+      const receipts = this.o.receipts.observationRevision;
       const prepared =
         !polled && !this.starting && !this.checkRoot && current()
-          ? this.o.prepareChanges?.(changes, current, renew)
+          ? this.o.prepareChanges?.(changes, current, renew, (signal) => {
+              if (receipts !== this.o.receipts.observationRevision) return;
+              const wait = this.waitForBatch(changes, signal);
+              return wait?.then((reached) => reached && receipts === this.o.receipts.observationRevision);
+            })
           : undefined;
       if (prepared) return prepared.then(finish).finally(retire);
       retire();

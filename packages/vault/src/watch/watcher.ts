@@ -3,7 +3,7 @@ import path from "node:path";
 import watcher from "@parcel/watcher";
 import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import { isIgnored, moduleAncestor, SnapshotIncomplete, takeSnapshot, type FileInfo } from "./snapshot.js";
-import { VaultChangeBatch } from "./change-batch.js";
+import { VaultChangeBatch, type FileChange } from "./change-batch.js";
 export { type FileChange, type WatcherOptions } from "./change-batch.js";
 
 type Initialize = (snapshot: Map<string, FileInfo>) => Promise<boolean>;
@@ -11,6 +11,7 @@ type Initialize = (snapshot: Map<string, FileInfo>) => Promise<boolean>;
 /** 监听 Vault：250ms 批处理，过滤自写回声，配对重命名；原生监听失败时回退 30 秒轮询。 */
 export class VaultWatcher extends VaultChangeBatch {
   private timer: NodeJS.Timeout | null = null;
+  private renewalWindow: { accepts(path: string): boolean; finish(reached: boolean): void } | undefined;
   private pollTimer: NodeJS.Timeout | null = null;
   private removeReceiptListener: (() => void) | undefined;
   private closingWork: Promise<void> | undefined;
@@ -30,6 +31,7 @@ export class VaultWatcher extends VaultChangeBatch {
   }
 
   private discardEvents() {
+    this.renewalWindow?.finish(false);
     this.eventRevision++;
     this.catchupPending = false;
     this.pending.clear();
@@ -51,6 +53,7 @@ export class VaultWatcher extends VaultChangeBatch {
       this.removeReceiptListener = this.o.receipts.onRemoval((relative) => {
         if (this.closing || this.closed || isIgnored(relative)) return;
         this.eventRevision++;
+        this.renewalWindow?.finish(false);
         // The item may return before the native delete/create events are flushed.
         const removed = (candidate: string) => candidate === relative || candidate.startsWith(relative + "/");
         this.pending.add(relative);
@@ -116,6 +119,12 @@ export class VaultWatcher extends VaultChangeBatch {
           const rel = path.relative(real, e.path).split(path.sep).join("/");
           if (!rel || rel.startsWith("..") || (isIgnored(rel) && !moduleAncestor(rel))) continue;
           this.eventRevision++;
+          const waiting = this.renewalWindow;
+          if (
+            waiting &&
+            (e.type === "delete" || (e.type === "update" && !this.nativeCreates.has(rel)) || !waiting.accepts(rel))
+          )
+            waiting.finish(false);
           this.pending.add(rel);
           if (e.type === "create") this.nativeCreates.add(rel);
           if (this.starting && e.type === "delete") this.startupDeletes.add(rel);
@@ -169,6 +178,7 @@ export class VaultWatcher extends VaultChangeBatch {
   private degrade(reason: string): void {
     if (this.mode !== "native" || this.closed) return;
     this.mode = "polling";
+    this.renewalWindow?.finish(false);
     this.retiring = this.subscription?.unsubscribe().catch(() => undefined);
     this.subscription = null;
     this.o.onDegraded?.(reason);
@@ -181,6 +191,7 @@ export class VaultWatcher extends VaultChangeBatch {
     if (this.applying) {
       this.eventRevision++;
       this.pollAfter = true;
+      this.renewalWindow?.finish(false);
       return;
     }
     const binding = this.o.readOnlyRoot;
@@ -235,11 +246,68 @@ export class VaultWatcher extends VaultChangeBatch {
     this.catchupPending = false;
   }
 
+  // Wait only for the already scheduled native batch, never a new timer
+  // or a later publication (which is itself waiting for this owner).
+  protected override waitForBatch(changes: FileChange[], signal: AbortSignal): Promise<boolean> | undefined {
+    if (
+      !this.timer ||
+      !this.applying ||
+      this.renewalWindow ||
+      this.pollAfter ||
+      this.preparingStopped ||
+      this.closing ||
+      this.closed ||
+      this.mode !== "native" ||
+      !this.subscription ||
+      this.refreshingSubscription ||
+      signal.aborted ||
+      !this.pending.size ||
+      this.eventRevision - this.flushedEventRevision !== this.pending.size
+    )
+      return;
+
+    const occupied = new Set<string>(),
+      parents = new Set<string>();
+    const key = (name: string) => name.normalize().toLowerCase();
+    for (const entry of [...changes, ...this.heldCreated]) {
+      const name = key(entry.path);
+      occupied.add(name);
+      for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1)) parents.add(name.slice(0, i));
+    }
+    const accepts = (relative: string) => {
+      const name = key(relative);
+      if (
+        this.snapshot.has(relative) ||
+        this.confirmedRemoved.has(relative) ||
+        this.o.receipts.hasAnyObservationReceipt(relative) ||
+        occupied.has(name) ||
+        parents.has(name)
+      )
+        return false;
+      for (let i = name.indexOf("/"); i >= 0; i = name.indexOf("/", i + 1))
+        if (occupied.has(name.slice(0, i))) return false;
+      return true;
+    };
+    for (const path of this.pending) if (!this.nativeCreates.has(path) || !accepts(path)) return;
+
+    return new Promise<boolean>((resolve) => {
+      const cancel = () => finish(false);
+      const finish = (reached: boolean) => {
+        signal.removeEventListener("abort", cancel);
+        this.renewalWindow = undefined;
+        resolve(reached);
+      };
+      this.renewalWindow = { accepts, finish };
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+  }
+
   private schedule(): void {
     if (this.starting || this.closed || this.closing || this.timer || this.applyFailure) return;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.flush();
+      this.renewalWindow?.finish(true);
     }, this.o.batchMs ?? 250);
   }
 
@@ -298,6 +366,7 @@ export class VaultWatcher extends VaultChangeBatch {
    * ordered callback. Synchronous legacy notifications keep their existing path. */
   stopPreparing(): void {
     this.preparingStopped = true;
+    this.renewalWindow?.finish(false);
     this.eventRevision++;
   }
 

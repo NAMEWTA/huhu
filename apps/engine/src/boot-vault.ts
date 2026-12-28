@@ -158,9 +158,9 @@ export async function startVaultRuntime(
       index.applyChanges(changes);
       publish(changes);
     },
-    prepareChanges: (changes, current, renew) =>
+    prepareChanges: (changes, current, renew, waitForBatch) =>
       index
-        .prepareWatchChanges(changes, current, () => invalidate(changes), renew)
+        .prepareWatchChanges(changes, current, () => invalidate(changes), renew, waitForBatch)
         ?.then(() => publishPrepared(changes)),
     onDirChanges: (paths) => {
       repo.invalidatePaths(paths);
