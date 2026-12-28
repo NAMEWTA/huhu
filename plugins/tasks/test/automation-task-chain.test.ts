@@ -33,6 +33,7 @@ const fixture = {
   now: time,
   zone: "UTC",
   runtime: undefined as PlanScheduler | undefined,
+  refreshClis: vi.fn<() => Promise<void>>(),
   ready: vi.fn<TaskDispatchExecutor["ready"]>(),
   dispatch: vi.fn<TaskDispatchExecutor["dispatch"]>(),
   inspect: vi.fn<TaskDispatchExecutor["inspect"]>(),
@@ -52,7 +53,10 @@ vi.mock("../../automations/src/engine/index.js", async (original) => {
         schedule: false,
         zone: () => fixture.zone,
         spaceState: () => ({ state: "ok" }),
+        // Availability and discovery must both use the fixture. Advancing a day
+        // also runs the default scan, which would probe this machine's tools.
         cliAvailable: () => true,
+        refreshClis: fixture.refreshClis,
       });
       fixture.runtime = applied.runtime;
       return applied;
@@ -77,6 +81,7 @@ beforeEach(() => {
   fixture.now = time;
   fixture.zone = "UTC";
   fixture.runtime = undefined;
+  fixture.refreshClis.mockReset().mockResolvedValue(undefined);
   fixture.ready.mockReset().mockResolvedValue("ready");
   fixture.dispatch.mockReset().mockResolvedValue("accepted");
   fixture.inspect.mockReset().mockResolvedValue("unknown");
@@ -245,6 +250,7 @@ test("任务提醒接受每日与每周，按资料库时区推进，完成后�
   });
   fixture.now += 24 * 60 * minute;
   await tick();
+  expect(fixture.refreshClis).toHaveBeenCalledTimes(1);
   expect(await history(engine, day)).toContainEqual(
     expect.objectContaining({ state: "skipped", reason: "task-completed" }),
   );
