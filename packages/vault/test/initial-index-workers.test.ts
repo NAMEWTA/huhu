@@ -66,7 +66,15 @@ test("首建与本地重建按让出点提交私有 FTS，每个同步片段只�
       expect(counts.splice(0)).toEqual([12, 50, 62, 83]);
       expect(await index.build(undefined, snapshot)).toBe(true);
       expect(index.query("common", { limit: 100 }).hits).toEqual(hits);
-      expect(counts).toEqual([49, 83]);
+      expect(counts.splice(0)).toEqual([49, 83]);
+
+      const controller = new AbortController();
+      const active = index.searchGeneration;
+      const interrupted = index.build(controller.signal, snapshot);
+      controller.abort();
+      expect(await interrupted).toBe(false);
+      expect(counts).toEqual([49]);
+      expect(index.searchGeneration).toBe(active);
       expect(yielded).toBe(false);
       expect(open).toBe(false);
     } finally {

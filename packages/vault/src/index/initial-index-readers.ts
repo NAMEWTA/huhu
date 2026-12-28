@@ -98,6 +98,17 @@ export class IndexBuildRows {
   batch(write: () => undefined) {
     this.search.commitCreationBatch(write);
   }
+  // Preserve the original local rebuild's yields just before the
+  // 50th, 100th, ... row. Never insert a row after cancellation.
+  localSlice(paths: readonly string[], start: number, stopped: () => boolean): number | false {
+    if (stopped()) return false;
+    const end = Math.min(paths.length, start === 0 ? 49 : start + 50);
+    let next = start;
+    this.batch(() => {
+      while (next < end && !stopped()) this.local(paths[next++]!);
+    });
+    return next === end ? next : false;
+  }
   local(path: string) {
     if (!this.source.indexFile(path, this.notes, this.search, undefined, this.suppressed)) this.failures.add(path);
   }

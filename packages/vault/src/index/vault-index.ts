@@ -239,31 +239,25 @@ export class VaultIndex {
     this._indexing = true;
     this.cancelRequested = false;
     this.projection.dirty.clear();
+    const stopped = () => !!(this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current()));
     const rows = new IndexBuildRows(this.source, nextSearch, suppressed);
     try {
       const fresh = started && first && !this.binding && !this.publication.withdrawn.size;
       if (initialReader && fresh && requested?.size === 0) {
         const readers = (this.initialReaders = new InitialIndexReaders());
-        const complete = await readers.run(initialReader, this.root, paths, signal, rows);
-        if (!complete || requested !== this.publication.requested) return false;
+        if (!(await readers.run(initialReader, this.root, paths, signal, rows))) return false;
+        if (requested !== this.publication.requested) return false;
       } else {
-        if (!this.built && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
-        // Preserve the yield before every 50th path, including the first.
-        let i = 0;
-        while (i < paths.length) {
-          if (i) await new Promise<void>((resolve) => setImmediate(resolve));
-          if (this.cancelRequested || signal?.aborted) return false;
-          const end = Math.min(paths.length, i === 0 ? 49 : i + 50);
-          rows.batch(() => {
-            for (; i < end; i++) {
-              if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return;
-              rows.local(paths[i]!);
-            }
-          });
-          if (i < end) return false;
+        if (first && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
+        let start = 0;
+        while (start < paths.length) {
+          if (start) await new Promise<void>((resolve) => setImmediate(resolve));
+          const next = rows.localSlice(paths, start, stopped);
+          if (next === false) return false;
+          start = next;
         }
       }
-      if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
+      if (stopped()) return false;
       if (ready && requested && requested === this.publication.requested) {
         for (const p of this.publication.withdrawn) {
           if (!requested.has(p) && !rows.failures.has(p)) this.publication.withdrawn.delete(p);
