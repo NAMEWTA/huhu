@@ -1,5 +1,11 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-29 · 第二轮全量单测与文件树修正
+
+`1a5d3b15809688267bd76427ba4b1091834a954d`，Windows 独立桌面。2026-12-28 23:06 至次日 00:22，`final481-test` 执行 `pnpm test --maxWorkers=1 --minWorkers=1`，退出 1。Node 210/210。Vitest 746 文件中 722 过、1 败、23 跳过，7558 项中 7423 过、1 败、134 跳过。核对前轮 16 个失败及两个未捕获错误，本轮均未再现。原 Node 工程检查 3 项已在 210 项内，Vitest 不再重复收集这个文件。输出摘要 `7dcff29dbeb3b2dbe4ff58a610be6d826544a06bc04b6ccc3e34a3d57693f050`，错误输出摘要 `81d911d16a5ba93cce7ae66128055165d20ccf71d044dd86eba3f0e2c581cbb6`。有 React 测试环境警告。未把跳过算通过。
+
+唯一失败为 `packages/ui/test/file-tree.test.tsx:215`。日志显示末行已挂载，但没有产生将它滚入视口的调用。首帧前的焦点与滚动反例、修正及定向运行详见 [A15](15-design-system-v2-themes-and-typography.md) 和 [B02](../../2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md)。`1a5d3b158` 上没有执行上游或完整 E2E。新候选 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2` 另计。
+
 ## 2026-12-28 · 1a5d3b158 的独立桌面和实包
 
 `1a5d3b15809688267bd76427ba4b1091834a954d`，[14 项本机检查](23-repo-gates-ts-coverage-and-ci-sharding.md)通过。`final481-bundle` 用 `--win --x64 --dir --publish never` 构建 Windows 未签名解包目录，`final481-asar` 逐项核对桌面与 Web 投影，条目 1047、共享 894，提交和 0.0.23 匹配。未安装或发布。文件摘要只适用于本次解包目录。

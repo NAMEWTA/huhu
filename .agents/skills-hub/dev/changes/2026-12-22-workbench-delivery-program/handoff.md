@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-29 00:33 · 虚拟文件树修正和下一版
+
+`1a5d3b158` 本机全量单测退出 1，唯一失败为文件树末行滚动。`f9ec6cd9c` 修正后双构建、样式、同步预览、窄屏图谱及浏览器夹具通过。`c9c7952d4` 再补挂载期间移焦，定向 10/10。见 [A15](../2026-12-22-product-perfection-overhaul/evidences/15-design-system-v2-themes-and-typography.md)、[A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)、[B02](../2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md) 及[独立审查](review.md)。
+
+当前干净验收检出 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2`。先检查 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 的 final488、size488、web-488 退出回执。以实际命令和退出状态为准，依次复核本机门禁、解包、上游、完整旅程、自有测试、双宿主性能和组合矩阵。单机一次一项。保留此前首败及未验项，未推送、打标、发布或归档。
+
 ## 2026-12-28 23:07 · 新候选构建和 Windows 解包核验
 
 `1a5d3b15809688267bd76427ba4b1091834a954d`，干净分离检出。14 项本机门禁、Windows 解包构建、ASAR 核对和 9 个实包操作均通过，详见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 和 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。同版 `final481-test` 于 23:06 在 Windows 独立桌面启动。先读其退出回执及输出，之后核对上游、完整 E2E、E1 至 E3 和组合验收。全量期间单机串行，禁派发。当前主检出另有与产品无关的用户 README 单行和未跟踪会计项目 29 文件，原样保护。

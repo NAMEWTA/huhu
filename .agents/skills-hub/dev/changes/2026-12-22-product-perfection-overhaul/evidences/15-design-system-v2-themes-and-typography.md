@@ -1,5 +1,18 @@
 # A15 · 主题与字阶基础切片
 
+## 2026-12-29 · 首帧前按 End 与外围面板滚动
+
+`1a5d3b158` 全量失败后，在 `7134d30a7` 的测试差异上先控制首帧。`u483-tree-red` 的正常绘制组成功，首帧前组已在开放影子根中聚焦末行，但 `scrollIntoView` 记录为空。旧实现等到下一帧才监听 `focusin`。`f9ec6cd9c` 从已连接的 Pierre 宿主取得影子根，在布局阶段监听并同步行属性，卸载同时移除观察与监听。仍只处理可见的键盘焦点，排除停放行。保留 Enter 预览、受控选择及目录分页。公开操作不变。
+
+- Windows 独立桌面，提交前对应差异。`node node_modules/vitest/vitest.mjs run packages/ui/test/file-tree.test.tsx --maxWorkers=1`，`u484-tree` 9/9。补上异步返回期间移走焦点的反例后，`u487-tree` 10/10，实际提交 `c9c7952d4`。`u486-ui` 的 ui 类型检查通过。
+- `pnpm e2e tests/e2e/workflows/a15-theme-controls.spec.ts --workers=1 --forbid-only`，组件夹具使用无头 Chromium。`w485-theme` 1/1，但 Vite 扫入工作台入口，伴随无关别名报错和重载。限定到真实夹具 HTML 后 `w486-theme` 1/1，未再报扫描失败。翻页后共 41 行，将外层限高到 90 px。End 到末行、Home 回首行均核对真实焦点与至少 90% 的交叉比例，另检查外层滚动距离。不是桌面应用的证据。
+- `f9ec6cd9c` 干净分离检出，桌面与独立 Web 构建、`pnpm check:ok-css` 通过。Windows 独立桌面，Playwright 1 worker，`w487-shell` 运行 `tests/e2e/shell.spec.ts -g 同步：配置本地远端`，移除测试代滚动，仍能在 End 后直接看见和选中共享文件，预览、远端冲突、解决后推送及回读均通过。`w487-graph` 运行 `tests/e2e/workflows/a15-theme-controls.spec.ts` 与 `tests/e2e/workflows/versioning-graph-integration.spec.ts`，验证上述夹具与窄屏图谱。均无跳过或重试。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w487-shell | 1 | 0 | 0 | `f29668f531d18a20ba66aeef37312e7cc021d2665f04ffd6511b270c9b26fc12` |
+| w487-graph | 2 | 0 | 0 | `e11783bf7a5cbe25cb8ce146a55223ed3b12a79d605754d4966697d2154cb0f6` |
+
 ## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
 
 Windows 独立桌面 tests/e2e/knowledge/theme-ok-tokens.spec.ts 两项通过，F08 覆盖四主题各明暗两态，每态属性、批注与树菜单三屏，残余颜色均为零。显式注入两条错误透明度的反例仍被审计捕获。OP-D05 核对编辑区域与浮层。bc6478f6a 的首次颜色失败保留。逐态颜色和计数。另查出 Apple 浮动导航、命令面板和 Web 标题栏失焦时玻璃未全部回退，2c275a710 在独立分支修复，三处真实失焦及恢复仍需验证。
