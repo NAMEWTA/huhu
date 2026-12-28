@@ -84,15 +84,19 @@ export async function ordinaryConfig(
     )
   )
     throw supported();
-  for (const key of ["core.splitIndex", "core.sparseCheckout", "index.sparse", "commit.gpgSign"]) {
+  // The list includes all sources for this readback. Re-read it on every
+  // admission, and let Git resolve overrides and boolean spellings for present keys.
+  for (const [key, expected] of [
+    ["core.splitIndex", "false"],
+    ["core.sparseCheckout", "false"],
+    ["index.sparse", "false"],
+    ["commit.gpgSign", "false"],
+    ["core.logAllRefUpdates", "true"],
+  ] as const) {
+    if (!names.includes(key.toLowerCase())) continue;
     const value = await git.run(["config", "--bool", "--get", key], { ...gitSignal(signal), okCodes: [1] });
-    if (value.code === 0 && line(value.stdout) !== "false") throw supported();
+    if (value.code === 0 && line(value.stdout) !== expected) throw supported();
   }
-  const reflog = await git.run(["config", "--bool", "--get", "core.logAllRefUpdates"], {
-    ...gitSignal(signal),
-    okCodes: [1],
-  });
-  if (reflog.code === 0 && line(reflog.stdout) !== "true") throw supported();
   const hooks = path.join(gitDir, "hooks");
   const hookInfo = lstatSync(hooks, { throwIfNoEntry: false });
   if (hookInfo && (!hookInfo.isDirectory() || readdirSync(hooks).some((name) => !name.endsWith(".sample"))))

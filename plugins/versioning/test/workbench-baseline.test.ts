@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { GitRunner } from "../src/engine/git.js";
 import { workbenchIndexLayout } from "../src/engine/workbench-baseline.js";
+import { ordinaryConfig } from "../src/engine/workbench-commit-policy.js";
 import { VaultGit } from "../src/engine/repo.js";
 import { errors } from "@huhu/contracts";
 
@@ -527,6 +528,39 @@ test.each(["worktree", "index"] as const)(
   },
   60_000,
 );
+
+test("每次提交复核只让 Git 解读本轮已定义的布尔配置，并服从来源覆盖和新增配置", async () => {
+  const f = fixture();
+  const runner = new GitRunner({ workTree: f.root });
+  const observed = vi.spyOn(runner, "run");
+  const signal = new AbortController().signal;
+  const check = () => ordinaryConfig(runner, path.join(f.root, ".git"), ["笔记.md"], signal);
+  try {
+    const globalConfig = path.join(f.outer, "empty-config");
+    f.git("config", "--file", globalConfig, "CoMmIt.GpGsIgN", "yes");
+    f.git("config", "--add", "commit.gpgSign", "off");
+    f.git("config", "core.logAllRefUpdates", "on");
+    await check();
+    const reads = observed.mock.calls.filter(([args]) => args.includes("--bool"));
+    expect(reads.map(([args]) => args.at(-1)?.toLowerCase()).sort()).toEqual([
+      "commit.gpgsign",
+      "core.logallrefupdates",
+    ]);
+    for (const [, options] of reads) expect(options?.signal).toBe(signal);
+    f.git("config", "--add", "commit.gpgSign", "true");
+    await expect(check()).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    f.git("config", "--replace-all", "commit.gpgSign", "false");
+    f.git("config", "--file", globalConfig, "index.sparse", "true");
+    await expect(check()).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    f.git("config", "--file", globalConfig, "--unset", "index.sparse");
+    f.git("config", "core.logAllRefUpdates", "off");
+    await expect(check()).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    f.git("config", "--unset", "core.logAllRefUpdates");
+    await check();
+  } finally {
+    observed.mockRestore();
+  }
+}, 30_000);
 
 test("普通已配置hooks路径或签名需求不被批准提交悄然绕过", async () => {
   const f = approvedCommitFixture();
