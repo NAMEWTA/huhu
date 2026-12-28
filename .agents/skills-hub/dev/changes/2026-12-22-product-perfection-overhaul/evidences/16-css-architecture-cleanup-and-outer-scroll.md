@@ -1,5 +1,23 @@
 # A16 · 16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复 · 验证进展（未签收）
 
+## 2026-12-28 · 通知与选择框复验
+
+`4fdc8d2c3` 改用工作台反馈入口，仅原编辑宿主仍有效时显示失败。窄屏笔记工具栏改由容器行尺寸约束，撤掉对共享选择框最小高度的覆盖。
+
+- Windows x64 独立桌面，单文件 Vitest 单 worker。`e85c0060b` 加测试，u435-links-red 12 过、1 败。`956a54915` 加修复，u436-links 的 `page-list-indexes` 13/13，u436-wiki 的 `wiki-suggestion-scope` 5/5。`node scripts/ok-patches.mjs` 的目录、清单、补丁检查通过，固定上游重放 1597 文件，集合和字节一致。
+- 干净检出 `1b6138f57`，c436 的 check-ui-authors、check-css-layers、check-css-ownership、check-css-duplicates、check-css-classes、check-ui-colors 及工具栏 stylelint 通过。`pnpm e2e tests/e2e/workflows/window-chrome-select.spec.ts -g "P01 选择框" --workers=1`，无重试或跳过。该例验证选择框几何、月年导航和原生回退，真实窄屏笔记工具栏的模式可辨识性待查。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w436-select | 1 | 0 | 0 | `20840c73635272267e3db14763b4c25f249d240c7b81ab3f52b91d9651634741` |
+
+## 2026-12-28 · 两个后续变更重新触发控件检查
+
+`af3f34f96`，Windows x64 隔离桌面。c432 中 `check-css-layers`、`check-css-ownership`、`check-css-duplicates`、`check-css-classes`、`check-ui-colors` 和两份编辑器宿主样式的 stylelint 均通过。`node scripts/check-ui-authors.mjs` 退出 1。
+
+- `7bd548c7c` 新建链接页的 `use-create-linked-page.ts` 直接使用 sonner。应走核心反馈入口，保持原宿主有效性和写入状态检查。
+- `99351a754` 的 `notes-toolbar-and-tree.css` 跨控件修改选择框最小高度。应由窄屏容器保证高度，复验宽度、点击范围和键盘。
+
 ## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
 
 Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与 workbench-outer-scroll.spec.ts。13 个断点的页头、外壳、存储与笔记样式夹具和双端设置、健康外缘滚动均通过。前一组为 CSS 夹具，后一组为桌面和 Web 工作台，保留 16 组视口、区域尺寸、滚动与恢复数据。原始测量。图形样式输出归属仍有 A14 的重复来源待复跑。

@@ -1,5 +1,25 @@
 # A20 · 20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 5000 项首屏达标及同提交回环
+
+干净检出 `1b6138f57`，Windows x64 独立桌面。沿用下文 e2-sftp-pair-415 的 12 个模块、5000 条逆序输入、600 px 视口、独立上下文及第二帧计时。`node run.mjs --root <检出> --phase sftp --label e2-436-sftp --power unknown --idle shared`，11 过，0 失败、超时、跳过。五次首屏 33.7、32.8、32.9、35.4、35.0 ms，p50 为 33.7、p95 为 **35.4 ms**。每轮挂载 28 行，可见 21 行，首、中、末和返回均验过，完整覆盖 5000 项。保留 `720f96686` 的 p95 67.5 ms。报告 SHA-256 为 `b4818aa2b6ab3ba5fad607e309b223848552402055ba812a340c80486b0f4ac7`。
+
+`pnpm e2e` 单 worker。ssh 目录的 sftp-virtual-table、retained-read-authority、terminal-ownership、trust 选择 A20，workflows/ssh-workspaces 选择 H7.2 两个回环端点。实际运行 6 过，无重试或跳过。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w436-sftp | 1 | 0 | 0 | `72168254320584d32cde5c894200ded562083faa329f347690316c4bbed81fc2` |
+| w437-sftp | 4 | 0 | 0 | `4fadc3c9e657e33b7934f48607211e2c51322a0e407d55b93a08c51bbfc66b37` |
+| w437-resume | 1 | 0 | 0 | `41f37f5b43f33a2606c2c556f6081d4d54e3b09b5e418b0067f0be0f36e98400` |
+
+桌面单次解码 5000 条，挂载 24 行，可见 7 行。解码后提交 13.0 ms、首帧 18.2 ms、两帧 25.5 ms，不能代替五轮 E2。跨窗口键盘定位、滚出后唯一菜单与原选区、双主机书签重开隔离、隐藏停读与隧道保持、抽屉停靠与文件会话、只读观察端、弹窗归位、暂停与按前缀续传、前缀不符保留目标均通过。该项达到分票门槛，整体仍以最终候选为准。
+
+## 2026-12-28 · 虚拟文件行的图标笔画
+
+`2d3a56086`。复用现有 Lucide 图标表，只有同一未填充笔画、独立绝对起点的路径才合为一条含多个子路径的笔画。混合图形、相对起点和 Markdown 保留。虚拟表的首屏窗口、排序、格式、菜单和键盘策略不变。测试核对每条路径的参数与原顺序，并统计首挂、滚动及返回时的节点。
+
+Windows x64 独立桌面，`node node_modules/vitest/vitest.mjs run <单文件> --maxWorkers=1`。`af3f34f96` 加测试，u433-sftp-red 7 过、2 败。`e85c0060b` 加本次差异，u434-sftp 的 file-table-virtual 9/9、u434-lifecycle 的 file-table-window-lifecycle 11/11、u434-icon 的 file-icon 4/4。无失败、超时或跳过。UI、SSH 两包类型通过。节点数只反映渲染工作量，5000 项首屏仍按实测 p95 判定。
+
 ## 2026-12-28 · 保留面板和回环字节复验
 
 Windows x64 独立桌面，干净检出 `5e9ab9a83714a2cab8985d7018a8073eb5966dae`。`pnpm build`、Web 构建、`pnpm check:source-size`、根测试类型检查与 SSH 用例格式和静态检查通过。`pnpm e2e tests/e2e/ssh/retained-read-authority.spec.ts --workers=1`，没有重试或跳过。

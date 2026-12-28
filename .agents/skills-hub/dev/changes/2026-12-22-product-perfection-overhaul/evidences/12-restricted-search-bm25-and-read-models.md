@@ -1,5 +1,28 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-28 · 单读与拒绝边界复验
+
+Windows x64，独立桌面，`720f96686` 与 `3cd5ddc0f` 使用同一套 11 个模块。`node run.mjs --root <检出> --phase reads,restricted --label e2-427-reads --power unknown --idle shared`。每阶段固定 10000 笔记、2000 任务和 50000 字节长文。两次均按实际命中对照，含拒绝、撤权和关闭工具。各 75 项普通检查及 200 项受限检查通过，无失败、超时和跳过。单位 ms。
+
+| 操作 | 每版次数 | 旧 p50 / p95 | 新 p50 / p95 |
+| --- | ---: | ---: | ---: |
+| hot.notes.read | 30 | 5.53 / 13.79 | 5.65 / 10.80 |
+| hot.tasks.read | 30 | 5.06 / 6.85 | 4.69 / 6.26 |
+| hot.tasks.list | 3 | 62.63 / 65.54 | 81.05 / 81.25 |
+| hot.notes.list | 3 | 27.19 / 31.74 | 32.75 / 34.53 |
+| access.0.notes.denied | 30 | 0.99 / 1.52 | 0.63 / 1.12 |
+| tool.tasks.read | 30 | 2.97 / 4.09 | 1.80 / 3.08 |
+| access.1.notes.read | 30 | 6.54 / 7.76 | 3.07 / 8.02 |
+| access.10.notes.read | 30 | 4.18 / 5.73 | 3.04 / 5.42 |
+| access.50.notes.read | 30 | 6.68 / 71.44 | 3.11 / 10.01 |
+| access.100.notes.read | 30 | 5.43 / 8.70 | 3.32 / 6.19 |
+
+本轮各组受限笔记单读 p95 均低于 15 ms。50% 组上次 71.44 ms，仍保留原样本。列表每组仅 3 次，任务列表本轮 p95 升至 81.25 ms。未在此轮测量非空全文检索，25 ms 目标仍缺成功证据。两阶段工作进程峰值 RSS 分别为 641912832 和 673964032 字节，不含子进程。
+
+- e2-416-reads SHA-256 `714925c201f456fc2062ab230cc79d126288639af597c640a0782d058dfcbc9f`
+- e2-427-reads SHA-256 `2354a4aecb08cfced0f7c5980101a66a86a5d4c43d7c9799910951a7813e2d3d`
+- v-k12-427 运行 `pnpm exec vitest run apps/engine/test/external-plugins.test.ts --maxWorkers=1`，34 过，1 跳过，0 败。
+
 ## 2026-12-28 · 在本次读取内核对句柄与名称
 
 `3cd5ddc0f`，Windows x64，主检出 `01f2a3a05` 加本次读取差异，独立桌面。u424-live-red 的 knowledge-document-policy 6 过、2 败，逐次解析两遍真实路径，路径解析后同名等长替换未被拒绝。

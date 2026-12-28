@@ -1,5 +1,23 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 编辑器可选作用域与检查范围
+
+`956a54915` 加反馈修改，Windows x64 独立桌面。u436-type-host 直接对 `packages/editor/tsconfig.host.json` 跑 `tsc --noEmit`，退出 2。678 条错误中 677 条来自 vendor，另 1 条是 `OkRoot.tsx` 向可选属性显式传 undefined。保留该诊断记录。项目约定的 `node packages/editor/build/check-host-types.mjs`、vendor 类型与根测试类型检查均通过。
+
+`da6de7331` 仅在未提供评论作用域时省略可选属性，作用域取值和缺省行为未变。`1b6138f57` 加修改，u437-editor-type 执行 `pnpm --filter @huhu/editor run typecheck`，3 项检查范围用例和正式类型脚本通过。无配置或允许列表变更。未将上述直接运行的全量上游诊断计为通过。`0900efb90` 对应的笔记、根测试类型验证另见 A19。
+
+## 2026-12-28 · 将限长读取与写事务分开
+
+`968f890f4`，Windows x64，独立桌面。`read-file.ts` 61 LF，负责绑定预检与文件描述符，读取后再检查路径和只读根。`write.ts` 降至 602 LF，原限额为 604。保留原调用接口、完整摘要及版本计算。
+
+1. 主检出 `ba4296ead` 加拆分差异，u428 逐文件 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`，ordinary-read-path 7、knowledge-document-policy 10、knowledge-publication 9、paths 5、watch-receipts-perf 9、storage-recovery-matrix 36。76 过，无失败、跳过或超时。
+2. u428-type-vault 首次退出 2，TS2394。推断出的返回类型与无摘要的重载不匹配。实现签名明确了可选的 sha256，运行逻辑未改。格式、静态检查与三个包的类型检查复验通过。
+3. 干净检出 `968f890f4`，size429 `pnpm check:source-size` 通过，2018 文件、362820 LF。type-vault-429、type-kernel-429、type-plugin-notes-429 分别执行单包 typecheck，均通过。仍须对同一候选全仓验证。
+
+## 2026-12-28 · 读取改动触及文件规模门禁
+
+Windows x64，干净检出 `3cd5ddc0f`。size427 执行 `pnpm check:source-size` 退出 1。S 口径 2017 个文件，362810 LF。唯一超限为 `packages/vault/src/write.ts` 的 653 LF，比该文件限额 604 多 49 行。修正方向为按职责拆出文件内容与句柄校验，保留写事务和现有限额。
+
 ## 2026-12-28 · 样式归属与工作台类型
 
 `b8359cfe2`，Windows x64 独立桌面。desk-412、web-412、size412、okcss-412、type412-tests 和 type-workbench-app-412 均退出 0，前后工作区一致。未覆盖全仓及后续 SSH 测试改动。
