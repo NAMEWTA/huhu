@@ -329,8 +329,19 @@ test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索�
   await act(async () => registry.setEnabledPlugins(["sample"]));
   expect(call).toHaveBeenCalledWith("plugins.commands.list", {});
   expect(options()).toContain("样例命令");
+  const selected = () => {
+    const row = host.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')!;
+    expect(input().getAttribute("aria-activedescendant")).toBe(row.id);
+    expect(row.querySelector("kbd")?.textContent).toBe("Enter");
+    return row.querySelector("strong")!.textContent;
+  };
+  await key(input(), { key: "End" });
+  expect(selected()).toBe("样例命令");
   await act(async () => registry.setEnabledPlugins([]));
   expect(options()).not.toContain("样例命令");
+  expect(selected()).toBe(options().at(-1));
+  await key(input(), { key: "ArrowUp" });
+  expect(selected()).toBe(options()[0]);
   expect(call.mock.calls.every(([name]) => name === "plugins.commands.list")).toBe(true);
 });
 

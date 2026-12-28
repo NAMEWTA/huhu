@@ -97,7 +97,9 @@ export function PaletteDialog({
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             keyboardMove.current = true;
-            setSel((x) => Math.max(0, x - 1));
+            // A plugin or result can disappear while the input still owns focus.
+            // Move from the last available option, even for repeated key events.
+            setSel((x) => Math.max(0, Math.min(x, items.length - 1) - 1));
           } else if (e.key === "Home" || e.key === "End") {
             e.preventDefault();
             keyboardMove.current = true;
