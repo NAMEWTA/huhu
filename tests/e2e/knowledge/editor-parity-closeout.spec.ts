@@ -18,6 +18,7 @@ async function openNote(page: Page): Promise<void> {
 
 async function reopenSavedNote(page: Page, file: string, expected: string): Promise<void> {
   await expect.poll(() => readFileSync(file, "utf8"), { timeout: 10_000 }).toBe(expected);
+  await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
   await page.getByRole("button", { name: `关闭 ${note}`, exact: true }).click();
   await expect(prose(page)).toHaveCount(0);
   await treeItem(page, filename).click();

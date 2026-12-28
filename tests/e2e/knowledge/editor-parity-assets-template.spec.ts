@@ -103,6 +103,7 @@ test("从导入的本地模板新建笔记，保存重开后模板字节不变",
     await page.keyboard.insertText("已保存");
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFileSync(created, "utf8")).toContain("# 模板正文已保存");
+    await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
     const closeTab = page.getByRole("button", { name: "关闭 从模板创建", exact: true });
     await closeTab.click();
     await expect(closeTab).toHaveCount(0);

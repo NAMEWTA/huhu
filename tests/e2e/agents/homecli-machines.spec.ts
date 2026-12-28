@@ -198,7 +198,9 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     await expect(machineRow.locator(".homecli-machine-summary button")).toContainText("需要登录");
     await expect(machineRow.getByRole("button", { name: "连接 box", exact: true })).toHaveCount(0);
     await machineRow.getByRole("button", { name: "登录", exact: true }).click();
-    await expect(dialog.getByText(/^登录 box · t/)).toBeVisible();
+    const login = dialog.getByRole("region", { name: "登录 box", exact: true });
+    await expect(login.getByText("登录 box · t1", { exact: true })).toBeVisible();
+    await expect(login.getByRole("application", { name: "登录 box", exact: true })).toBeVisible();
     await expect.poll(() => core.attached).toEqual(["t1"]);
     const program = core.calls.find(({ method }) => method === "terminal.run")?.params;
     expect(program?.argv).toEqual([expect.any(String), "machine", "login", "--", "box"]);

@@ -25,6 +25,7 @@ async function reopenSavedNote(page: Page, file: string, expected: string | RegE
   const disk = expect.poll(() => readFileSync(file, "utf8"), { timeout: 15_000 });
   if (typeof expected === "string") await disk.toBe(expected);
   else await disk.toMatch(expected);
+  await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
   const saved = readFileSync(file, "utf8");
   const filename = path.basename(file);
   const title = path.basename(file, ".md");
