@@ -116,7 +116,7 @@ test("B05 富文本和源码按交错编辑顺序撤销和重做", async () => {
   }
 });
 
-test("B05 一次撤销 H2 斜杠命令，外部更新不会产生历史项", async () => {
+test("B05 一次撤销 H2 斜杠命令，外部全文替换后不能撤销或重做旧编辑", async () => {
   const { page, vault, close } = await openApp();
   const file = path.join(vault, "命令撤销.md");
   try {
@@ -136,24 +136,37 @@ test("B05 一次撤销 H2 斜杠命令，外部更新不会产生历史项", asy
     await expect(rich.locator(":scope > p")).toHaveText(["邻文甲", "原文 /h2", "邻文乙"]);
     await expect.poll(() => readFileSync(file, "utf8")).toBe("邻文甲\n\n原文 /h2\n\n邻文乙\n");
 
-    const undoDepth = () =>
+    await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
+    const historyDepth = () =>
       rich.evaluate((element) => {
         const root = element as HTMLElement & {
           editor?: {
             extensionManager: {
-              extensions: { name: string; options: { yUndoOptions?: { undoManager: { undoStack: unknown[] } } } }[];
+              extensions: {
+                name: string;
+                options: { yUndoOptions?: { undoManager: { undoStack: unknown[]; redoStack: unknown[] } } };
+              }[];
             };
           };
         };
         const collaboration = root.editor?.extensionManager.extensions.find(({ name }) => name === "collaboration");
-        return collaboration?.options.yUndoOptions?.undoManager.undoStack.length;
+        const history = collaboration?.options.yUndoOptions?.undoManager;
+        if (!history) throw new Error("编辑器未挂接协作历史");
+        return { undo: history.undoStack.length, redo: history.redoStack.length };
       });
-    const depth = await undoDepth();
-    expect(depth).toBeGreaterThan(0);
+    const depth = await historyDepth();
+    expect(depth.undo).toBeGreaterThan(0);
+    expect(depth.redo).toBeGreaterThan(0);
     const external = "邻文甲\n\n外来正文\n\n邻文乙\n";
     writeFileSync(file, external);
-    await expect(rich.getByText("外来正文", { exact: true })).toBeVisible();
-    expect(await undoDepth()).toBe(depth);
+    await rich.getByText("外来正文", { exact: true }).click();
+    await expect(rich).toBeFocused();
+    expect(await historyDepth()).toEqual({ undo: 0, redo: 0 });
+    for (const shortcut of ["ControlOrMeta+z", "ControlOrMeta+Shift+z"]) {
+      await page.keyboard.press(shortcut);
+      await expect(rich.locator(":scope > p")).toHaveText(["邻文甲", "外来正文", "邻文乙"]);
+      expect(await historyDepth()).toEqual({ undo: 0, redo: 0 });
+    }
     expect(readFileSync(file, "utf8")).toBe(external);
   } finally {
     await close();
@@ -164,7 +177,8 @@ test("B03 斜杠合法前缀、键盘循环、滚动重定位及切文档清理"
   const { page, vault, close } = await openApp();
   try {
     const file = path.join(vault, "菜单边界.md");
-    writeFileSync(file, Array.from({ length: 24 }, (_, index) => `第 ${index + 1} 段`).join("\n\n") + "\n");
+    // 让第 14 段之后有足够的滚动空间，即使在高窗口也能滚动完整的 70 px。
+    writeFileSync(file, Array.from({ length: 64 }, (_, index) => `第 ${index + 1} 段`).join("\n\n") + "\n");
     writeFileSync(path.join(vault, "另一位.md"), "切换目标\n");
     await gotoNotes(page);
     await treeItem(page, "另一位.md").click();
@@ -193,7 +207,12 @@ test("B03 斜杠合法前缀、键盘循环、滚动重定位及切文档清理"
     const original = await menu.boundingBox();
     if (!original) throw new Error("菜单没有布局");
     const scroller = page.getByTestId("editor-scroll-container");
-    await scroller.evaluate((element) => element.scrollBy(0, 70));
+    const initialScroll = await scroller.evaluate((element) => {
+      const start = element.scrollTop;
+      element.scrollBy(0, 70);
+      return start;
+    });
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeCloseTo(initialScroll + 70, 0);
     await expect.poll(async () => Math.abs((await menu.boundingBox())!.y - original.y)).toBeGreaterThan(20);
     await expect(menu).toBeVisible();
     await expect(rich).toBeFocused();
