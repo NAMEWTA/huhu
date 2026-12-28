@@ -1,4 +1,4 @@
-import type { FileTree as FileTreeModel } from "@pierre/trees";
+import { FILE_TREE_TAG_NAME, type FileTree as FileTreeModel } from "@pierre/trees";
 import { useFileTree } from "@pierre/trees/react";
 import "../styles/file-tree-entry.css";
 import { FileTreeSurface } from "./FileTreeSurface.js";
@@ -64,6 +64,7 @@ export function FileTree({
   onSelect?: ((path: string) => void) | undefined;
   itemTestId?: string | undefined;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
   const items = useMemo(() => new Map(entries.map((entry) => [entry.path, entry])), [entries]);
   const paths = useMemo(() => entries.map(({ path, kind }) => (kind === "directory" ? `${path}/` : path)), [entries]);
   const knownDirectories = useMemo(() => {
@@ -175,15 +176,17 @@ export function FileTree({
   }, [expanded, model, onToggle]);
 
   useLayoutEffect(() => {
-    let shadow: ShadowRoot | null | undefined;
+    // The connected Pierre element owns its shadow root before the first frame.
+    // Listen there immediately so End cannot focus a row before we can reveal it.
+    const host = panel.current?.querySelector<HTMLElement>(FILE_TREE_TAG_NAME);
+    const shadow = host?.shadowRoot;
+    if (!host || !shadow) return;
     const sync = () => {
-      const host = model.getFileTreeContainer();
-      shadow = host?.shadowRoot;
-      const tree = shadow?.querySelector('[role="tree"]');
+      const tree = shadow.querySelector('[role="tree"]');
       if (tree?.getAttribute("aria-label") !== label) tree?.setAttribute("aria-label", label);
-      const list = shadow?.querySelector<HTMLElement>("[data-file-tree-virtualized-list]");
-      if (host && list?.style.height) host.style.blockSize = `min(42vh, ${list.style.height})`;
-      for (const row of shadow?.querySelectorAll<HTMLElement>('[data-item-path][data-type="item"]') ?? []) {
+      const list = shadow.querySelector<HTMLElement>("[data-file-tree-virtualized-list]");
+      if (list?.style.height) host.style.blockSize = `min(42vh, ${list.style.height})`;
+      for (const row of shadow.querySelectorAll<HTMLElement>('[data-item-path][data-type="item"]')) {
         const path = row.dataset.itemPath?.replace(/\/$/, "");
         if (path === undefined) continue;
         const entry = items.get(path);
@@ -207,23 +210,19 @@ export function FileTree({
       }
     };
     const observer = new MutationObserver(sync);
-    const frame = requestAnimationFrame(() => {
-      sync();
-      shadow?.addEventListener("focusin", revealFocus);
-      if (shadow)
-        observer.observe(shadow, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-          attributeFilter: ["aria-expanded", "data-item-path", "data-item-parked", "style"],
-        });
+    shadow.addEventListener("focusin", revealFocus);
+    observer.observe(shadow, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-expanded", "data-item-path", "data-item-parked", "style"],
     });
+    sync();
     return () => {
-      cancelAnimationFrame(frame);
-      shadow?.removeEventListener("focusin", revealFocus);
+      shadow.removeEventListener("focusin", revealFocus);
       observer.disconnect();
     };
-  }, [items, itemTestId, label, model, focusMountedRow]);
+  }, [items, itemTestId, label, focusMountedRow]);
 
   function activate(event: MouseEvent) {
     const row = event.nativeEvent
@@ -272,7 +271,7 @@ export function FileTree({
   }
 
   return (
-    <div className="hu-file-tree">
+    <div className="hu-file-tree" ref={panel}>
       <FileTreeSurface
         style={panelSelectionStyle}
         model={model}

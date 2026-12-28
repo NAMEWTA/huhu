@@ -3698,7 +3698,7 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     const shared = pendingPush.getByRole("treeitem", { name: "共享.md", exact: true });
     await pendingPush.getByRole("treeitem", { selected: true }).press("End");
     await expect(shared).toBeFocused();
-    await shared.scrollIntoViewIfNeeded();
+    await expect(shared).toBeInViewport({ ratio: 0.9 });
     // Pierre 在虚拟树滚动期间暂时关闭指针命中。
     await expect(shared).toHaveCSS("pointer-events", "auto");
     await shared.click();

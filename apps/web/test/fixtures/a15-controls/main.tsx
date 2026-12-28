@@ -19,7 +19,12 @@ const loadPage: LoadFileTreePage = async (_directory, cursor, signal) => {
     signal.addEventListener("abort", abort, { once: true });
   });
   signal.throwIfAborted();
-  return { entries: [{ path: "second.md", kind: "file" }] };
+  return {
+    entries: Array.from({ length: 40 }, (_, i) => ({
+      path: `page-${String(i).padStart(2, "0")}.md`,
+      kind: "file" as const,
+    })),
+  };
 };
 function Fixture() {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());

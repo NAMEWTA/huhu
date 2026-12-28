@@ -186,7 +186,9 @@ test("远端树只读取已展开的目录，加载新页后保留原来的文�
   ]);
 });
 
-test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", async () => {
+test.each(["首帧前", "正常绘制"] as const)("%s可通过 End 到达尚未挂载的目录列表末尾并预览文件", async (phase) => {
+  // 目录响应与键盘输入可能在同一帧内完成，不依赖本机的绘制快慢。
+  if (phase === "首帧前") vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
   const loadPage = async () => ({
     entries: [...Array.from({ length: 36 }, (_, index) => file(`entry-${index}.txt`)), file("readme.txt")],
   });
@@ -212,6 +214,9 @@ test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", asy
     reveal.mockClear();
     await key(row("entry-0.txt"), "End");
     await vi.waitFor(() => expect(row("readme.txt")).toBeDefined());
+    await vi.waitFor(() =>
+      expect(host.querySelector("file-tree-container")?.shadowRoot?.activeElement).toBe(row("readme.txt")),
+    );
     await vi.waitFor(() => expect(reveal.mock.contexts).toContain(row("readme.txt")));
     expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
   } finally {

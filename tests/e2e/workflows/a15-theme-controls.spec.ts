@@ -7,9 +7,11 @@ import path from "node:path";
 test("A15 共享按钮、分类栏、目录分页的真实禁用样式与独立链接色", async () => {
   test.setTimeout(90_000);
   const root = path.resolve(import.meta.dirname, "../../..");
+  const fixture = "test/fixtures/a15-controls/index.html";
   const server = await createServer({
     configFile: false,
     root: path.join(root, "apps/web"),
+    optimizeDeps: { entries: [fixture] },
     resolve: { dedupe: ["react", "react-dom"] },
     server: { host: "127.0.0.1", port: 0, fs: { allow: [root] } },
   });
@@ -20,7 +22,7 @@ test("A15 共享按钮、分类栏、目录分页的真实禁用样式与独立�
     const address = server.httpServer?.address();
     if (!address || typeof address === "string") throw new Error("未取得隔离夹具端口");
     const page = await browser.newPage();
-    await page.goto(`http://127.0.0.1:${address.port}/test/fixtures/a15-controls/index.html`);
+    await page.goto(`http://127.0.0.1:${address.port}/${fixture}`);
     const native = page.getByRole("button", { name: "原生禁用预览" });
     const aria = page.getByRole("button", { name: "ARIA 禁用选项" });
     const swipe = page.getByRole("tab", { name: "已选且禁用" });
@@ -97,6 +99,24 @@ test("A15 共享按钮、分类栏、目录分页的真实禁用样式与独立�
     await page.emulateMedia({ forcedColors: "none" });
     await page.getByRole("button", { name: "结束测试分页" }).click();
     await expect(more).toHaveCount(0);
+
+    // 模拟工具面板的可用高度小于树本身。键盘移动必须同时露出外围面板中被裁掉的行。
+    const panel = page.locator(".hu-directory-file-tree");
+    await panel.evaluate((node) => {
+      node.style.maxBlockSize = "90px";
+      node.style.overflow = "auto";
+    });
+    const tree = panel.getByRole("tree", { name: "夹具目录" });
+    const first = tree.getByRole("treeitem", { name: "first.md", exact: true });
+    const last = tree.getByRole("treeitem", { name: "page-39.md", exact: true });
+    await expect(last).not.toBeInViewport();
+    await first.press("End");
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 0.9 });
+    await expect.poll(() => panel.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press("Home");
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 0.9 });
   } finally {
     try {
       await browser?.close();
