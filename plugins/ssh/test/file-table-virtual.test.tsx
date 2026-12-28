@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { FileIcon, FileRowIcon } from "@huhu/ui";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
@@ -85,6 +86,47 @@ test("虚拟目录只为已注册文档的列头和安全字形启用字重轴�
     vi.unstubAllGlobals();
   }
 });
+test("虚拟文件行按原顺序合并同笔画的绝对路径，保留混合图形、相对起点和 Markdown", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    for (const [name, dir, merged] of [
+      ["trace.LOG", false, true],
+      ["笔记.txt", false, true],
+      ["README", false, true],
+      ["photo.png", false, false],
+      ["example.ts", false, false],
+      ["笔记.md", false, false],
+      ["folder.txt", true, false],
+    ] as const) {
+      await act(() =>
+        root.render(
+          <>
+            <FileIcon name={name} dir={dir} />
+            <FileRowIcon name={name} dir={dir} />
+          </>,
+        ),
+      );
+      const original = host.firstElementChild!;
+      const glyph = host.lastElementChild!;
+      expect(host.childElementCount).toBe(2);
+      expect(glyph.cloneNode(false).isEqualNode(original.cloneNode(false))).toBe(true);
+      if (!merged) {
+        expect(glyph.isEqualNode(original)).toBe(true);
+        continue;
+      }
+      const paths = Array.from(original.children, (path) => path.getAttribute("d"));
+      expect(paths.length).toBeGreaterThan(1);
+      expect(glyph.childElementCount).toBe(1);
+      expect(glyph.querySelector("path")?.getAttribute("d")).toBe(paths.join(" "));
+    }
+  } finally {
+    await act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 test("5000个合成文件实际FileTable只挂窗口、键盘到两端、保留跨窗口勾选和单一上下文菜单", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const element = document.createElement("div");
@@ -123,18 +165,24 @@ test("5000个合成文件实际FileTable只挂窗口、键盘到两端、保留�
     await act(() => root.render(<Pane scope="local-fixture-A" items={entries} />));
     const viewport = element.querySelector<HTMLElement>("[data-file-virtual]")!;
     expect(viewport).toBeTruthy();
+    const strokes = '[data-testid="files-open"] svg[data-file-icon="text"][aria-hidden="true"] > path';
+    const firstWindow = element.querySelectorAll('[data-testid="files-row"]');
+    expect(firstWindow.length).toBeGreaterThan(1);
+    expect(element.querySelectorAll(strokes)).toHaveLength(firstWindow.length);
     Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 320 });
     await act(() => viewport.dispatchEvent(new Event("scroll")));
     expect(element.querySelectorAll('[data-testid="files-row"]').length).toBeLessThan(60);
     expect(element.querySelector("table")?.getAttribute("aria-rowcount")).toBe("5001");
     expect(factory).not.toHaveBeenCalled();
     const first = row("fixture-0000.txt")!;
+    expect(first.querySelectorAll(strokes)).toHaveLength(1);
     await act(() => first.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     const firstOpen = first.querySelector<HTMLElement>('[data-testid="files-open"]')!;
     await act(() => firstOpen.focus());
     await key(firstOpen, "End");
     const last = row("fixture-4999.txt")!;
     expect(last).toBeTruthy();
+    expect(last.querySelectorAll(strokes)).toHaveLength(1);
     expect(row("fixture-0000.txt")).toBeUndefined();
     expect(document.activeElement).toBe(last.querySelector('[data-testid="files-open"]'));
     await act(() => last.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
@@ -157,6 +205,7 @@ test("5000个合成文件实际FileTable只挂窗口、键盘到两端、保留�
     });
     const again = row("fixture-0000.txt")!;
     expect(again).toBeTruthy();
+    expect(again.querySelectorAll(strokes)).toHaveLength(1);
     expect(again.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
     await act(() => again.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 })));
     expect(document.querySelectorAll('[role="menu"]').length).toBe(1);

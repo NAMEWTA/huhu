@@ -10,7 +10,7 @@ import * as Image from "lucide-react/icons/image";
 import * as Volume2 from "lucide-react/icons/volume-2";
 import * as FileArchive from "lucide-react/icons/file-archive";
 import * as FileType from "lucide-react/icons/file-type";
-import type { LucideIcon } from "lucide-react";
+import { Icon as LucideGlyph, type LucideIcon, type LucideIconData } from "lucide-react";
 import type { SVGProps } from "react";
 
 /**
@@ -109,9 +109,9 @@ export function fileIconKind(name: string): FileIconKind {
 type IconKind = FileIconKind | "folder" | "folder-open";
 
 type LucideModule = { default: LucideIcon };
-type LucideGeometry = { node: [string, Record<string, string>][] };
+type LucideKind = Exclude<IconKind, "markdown">;
 
-const LUCIDE_ICONS: Record<Exclude<IconKind, "markdown">, LucideModule> = {
+const LUCIDE_ICONS: Record<LucideKind, LucideModule> = {
   text: FileText,
   json: FileBraces,
   pdf: FileType,
@@ -134,13 +134,15 @@ const svgAttributes =
   'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const viewBoxFor = (kind: IconKind) => (kind === "markdown" ? MARKDOWN_FILE_ICON_VIEWBOX : "0 0 24 24");
 
+function lucideGeometry(kind: LucideKind) {
+  // The icon subpath exports the node table at runtime, but its declarations only expose default.
+  return (LUCIDE_ICONS[kind] as LucideModule & { __iconData: LucideIconData }).__iconData;
+}
+
 function svgBody(kind: IconKind): string {
   if (kind === "markdown") return `<path fill="currentColor" d="${MARKDOWN_FILE_ICON_PATH_D}"/>`;
-  // Lucide's build-time node table supplies the same geometry as its React component.
-  // The icon subpath exports the node table at runtime, but its declarations only expose default.
-  const { __iconData } = LUCIDE_ICONS[kind] as LucideModule & { __iconData: LucideGeometry };
-  return __iconData.node
-    .map(
+  return lucideGeometry(kind)
+    .node.map(
       ([tag, { key: _key, ...attrs }]) =>
         `<${tag} ${Object.entries(attrs)
           .map(([key, value]) => `${key}="${value}"`)
@@ -150,7 +152,7 @@ function svgBody(kind: IconKind): string {
 }
 
 export function fileIconSprite() {
-  const kinds: IconKind[] = ["markdown", ...(Object.keys(LUCIDE_ICONS) as Exclude<IconKind, "markdown">[])];
+  const kinds: IconKind[] = ["markdown", ...(Object.keys(LUCIDE_ICONS) as LucideKind[])];
   const icon = (kind: IconKind) => ({ name: `huhu-tree-${kind}`, viewBox: viewBoxFor(kind) });
   return {
     icon,
@@ -206,4 +208,35 @@ export function FileIcon({ name, dir = false, open = false, size = 16, ...rest }
   }
   const Icon = LUCIDE_ICONS[kind].default;
   return <Icon size={size} aria-hidden data-file-icon={dir ? "folder" : kind} {...rest} />;
+}
+
+const rowGlyphs: Partial<Record<LucideKind, LucideIconData>> = {};
+
+// File rows only use Lucide's default unfilled stroke. Each absolute M starts an
+// independent subpath. Preserve mixed shapes, relative starts and per-path styling.
+function rowGeometry(kind: LucideKind): LucideIconData {
+  const cached = rowGlyphs[kind];
+  if (cached) return cached;
+  const data = lucideGeometry(kind);
+  const merge =
+    data.node.length > 1 &&
+    data.node.every(
+      ([tag, attrs, children]) =>
+        tag === "path" &&
+        !children &&
+        attrs.d?.startsWith("M") &&
+        Object.keys(attrs).every((name) => name === "d" || name === "key"),
+    );
+  const glyph: LucideIconData = merge
+    ? { ...data, node: [["path", { key: "stroke", d: data.node.map(([, attrs]) => attrs.d).join(" ") }]] }
+    : data;
+  rowGlyphs[kind] = glyph;
+  return glyph;
+}
+
+/** 文件表固定尺寸的装饰图标。按类别复用几何，文件名和目录状态只属于当前行。 */
+export function FileRowIcon({ name, dir }: Pick<FileIconProps, "name" | "dir">) {
+  const kind = dir ? "folder" : fileIconKind(name);
+  if (kind === "markdown") return <FileIcon name={name} />;
+  return <LucideGlyph icon={rowGeometry(kind)} size={16} aria-hidden data-file-icon={kind} />;
 }

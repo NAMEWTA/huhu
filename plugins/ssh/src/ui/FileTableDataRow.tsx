@@ -1,6 +1,6 @@
 import { GripVertical, MoreVertical } from "lucide-react";
 import { memo, type RefCallback } from "react";
-import { Button, FileIcon, IconButton } from "@huhu/ui";
+import { Button, FileIcon, FileRowIcon, IconButton } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 type RowProps = {
@@ -45,6 +45,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
   openMenu,
   onOpen,
 }: RowProps) {
+  const EntryIcon = rowIndex === undefined ? FileIcon : FileRowIcon;
   const selectable = entry.type === "file" || entry.type === "dir";
   const checkbox = selection && selectable && (
     <input
@@ -108,7 +109,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
             variableWeight={rowIndex !== undefined && /^[\x20-\x7e]+$/.test(entry.name)}
             data-testid="files-open"
           >
-            <FileIcon name={entry.name} dir={entry.type === "dir"} />
+            <EntryIcon name={entry.name} dir={entry.type === "dir"} />
             <span className="ssh-file-open-label">{entry.name}</span>
           </Button>
         ) : (
