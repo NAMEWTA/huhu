@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 原规模门槛复验
+
+Windows 独立桌面 `85716cffd`。`025bfa988` 去除重复声明后，size400 执行 `pnpm check:source-size` 通过，未放宽原限额。type400-tests 测试项目、type-kernel-400 与 type-workbench-app-400 类型通过。desk-400 的 `pnpm build`、web-400 的 Web 构建与 okcss-400 的 `pnpm check:ok-css` 通过。w400-route 对两端入口样式与字体取证 1/1。此处记录命令成功，预算仍须分路径核对。整仓终验另计。
+
 ## 2026-12-28 · 切库组件与规模约束
 
 Windows x64 `cffaf924d`，type-workbench-app-395、type-workbench-395、type-desktop-395 和 type395-tests 四个类型检查通过，两个宿主构建成功。size395 失败，`packages/workbench-app/src/workbench.tsx` 465 LF，高于前版 462。`025bfa988` 的 DesktopViews 从实际注入对象推导，去掉重复的 SSH 窗口和切库声明。未调整规模基准。主检出上该差异的 u396-format、u396-lint、u396-windows 桌面启动 4/4 通过。仍需干净检出重验规模、类型及双端投影。

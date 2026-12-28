@@ -1,5 +1,19 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-28 · Windows 读取时固定本次库根
+
+`a0deda983` 用于普通文件读取与知识快照读前检查。仅对本机 Windows、规范拼写、非受保护段、普通单链接文件采用原生精确路径判断。每次先确认库根，观察目标状态，最后再确认真实路径。缺失仍向上探测，不能仅凭旧状态复用路径。写目标沿通用解析，写入前的版本读取也会重新执行本次读取检查。未增加权限、摘要或文件状态缓存。
+
+独立桌面，主检出 `85716cffd` 加对应差异。`node node_modules/vitest/vitest.mjs run <单文件> --maxWorkers=1`。u401-ordinary-red 3 过、1 败，普通读取尚未使用原生复核。第一版优化将真实文件解析提前。u403red-during 返回数值链接数，误走通用分支，1 过、4 未选。u403b-during 按当时实际选项返回大整数，目录中途改为库外联接时未报错，1 败、4 未选。调整顺序后，夹具按实参返回匹配类型。u403-auth 的发布凭据读取实际带 read 意图，旧参数断言失败，5 过、1 败。修正期望并改为无论意图都禁止缺失治理目录时访问下层提交。
+
+u403c 的 ordinary-read-path 5/5，knowledge-authorization.engine 6/6。u403 的 paths、path-missing-probes、search-projected-hit-native、index-snapshot-responsiveness 各 5/5，search-directory-identity 1/1，watch-receipts-perf 9/9。八个文件共 41/41。保留同轮状态检查中途和两轮读取之间替换目录、缺失、I/O 异常、多链接与撤权反例。
+
+## 2026-12-28 · 列表授权与交付检查
+
+`ee7e285f3` 对 Windows 的 notes.list 文件行和 vault.indexSnapshot 文件条目采用同一套普通文件判断。每次投影独立检查文件与库根的实际拼写、普通文件和链接数，其他形状继续原解析。检索和读文件授权策略未改。两轮交付间即使版本戳未动也要重新授权。
+
+Windows 独立桌面，主检出 `bac0b955b` 加该差异。Vitest 单 worker 逐文件。u397-listing-red 两个列表用例未观察到预期的原生路径检查，2 败、1 过、2 未选。修订后 u399 的 search-projected-hit-native 5/5，index-snapshot-responsiveness 5/5，knowledge-access 7/7，knowledge-matched-path-projection 4/4，search-path-syntax-integration 1/1。含首次投影后撤权，第二次交付剔除该行。`85716cffd` 上 v-k12-400 外部插件 34 过、1 平台跳过。上述结果不代表 L3 检索预算通过，编辑器本轮回读失败见 [A19](19-flagship-notes-tasks-automations-polish-and-split.md)。
+
 ## 2026-12-28 · 索引内核、导入复测和持久写入失败
 
 Windows x64，旧 `81ed9dc1d` 与新 `639cf5c36`，与下节共用 E2 原始驱动、L3 输入及进程口径。单位为毫秒和字节。e2-old393-index 和 e2-392-dispatcher-index 的 index 子项各 51 过、0 败、0 超时、0 跳过。构建各 1 次，旧 619.74，新 538.36。峰值 RSS 分别 235405312、202391552。

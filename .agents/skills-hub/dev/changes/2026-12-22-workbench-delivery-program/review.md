@@ -1,5 +1,17 @@
 # 工作台独立审查
 
+## 2026-12-28 · 单次读取内的目录替换
+
+首版原生解析把文件路径检查提前到状态观察之前。独立审查指出窗口内父目录若被换成指向库外的联接，原顺序能拒绝，首版却可能读出其他文件。u403b-during 复现，`a0deda983` 按原序检查，独立复审已确认该项修复。版本读取与写目标边界和测试结果见 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。
+
+`5922b0981` 的滑尺独立复审未发现当前入口的取消、失捕、禁用、父值替换或辅助功能回归。后续如接入 React Activity 隐藏保留，需要增加拖动中隐藏后重显测试。真实按住和松手的 31 次核对与 19:03 的一次保存回读分别记录。
+
+## 2026-12-28 · 两次授权与滑尺按住状态
+
+`ee7e285f3` 的文件行优化经独立复核，Windows 检索和其他形状保留原解析，未缓存授权。建议补充的两次投影之间撤权用例已加入 index-snapshot-responsiveness。见 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。
+
+B13 原测量草案提前取消了失败清理，并依赖后续动画帧处理超时。`85716cffd` 保留清理至零计划回读，引入独立计时，记录失败和未运行，每次按住时核对父字段。见 [B13](../2026-12-22-git-graph-and-vault-files/evidences/13-time-arc.md)。
+
 ## 2026-12-28 · 宿主投影与持久库回滚
 
 独立审查确认 Web 和桌面原共用客户端块带入切库、示例保存和启动页。复核新增投影守卫时又发现设置按钮收到点击事件的反例。`cffaf924d` 已修，复验见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 与 [A17](../2026-12-22-product-perfection-overhaul/evidences/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md)。
