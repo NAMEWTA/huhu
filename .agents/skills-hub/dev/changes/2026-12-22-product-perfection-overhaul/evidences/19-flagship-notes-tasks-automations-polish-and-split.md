@@ -1,5 +1,42 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 实际恢复队列与热读
+
+Windows 隔离桌面，干净检出 `28c4c815c`，启用 HUHU_F11_BENCH=1 和 HUHU_F11_ASSERT_ACTIVITY=1，执行 `pnpm exec vitest run plugins/tasks/test/activity-reconciliation.test.ts --maxWorkers=1`。pl383-f11 1/1，0 失败、0 超时。每档保留两笔活动，重启完成恢复后再暖机一次，测五次。每档每次均低于原断言的 25 次读。p95 按升序第 5 个样本。原始 traces 在 pl383-f11.log，日志 SHA-256 为 `92d757d9c42390d4364968b283ab8d842d59c2315b5e41f25938be7b5c316239`。
+
+| 历史数 | 最大读次数 | 读取字节 p95 | 检查 p95 ms | HTTP 响应 p95 ms | RSS 峰值 B |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 8 | 15712 | 18.6 | 40.02 | 625307648 |
+| 1000 | 8 | 15856 | 23.4 | 31.73 | 543649792 |
+| 10000 | 8 | 15936 | 59.67 | 68.07 | 585138176 |
+
+此处仅证明热读次数及实际输入输出，不用五次结果推断整体耗时改善。同一提交另跑 v-deps-383，`pnpm exec vitest run apps/cli/test/startup-dependencies.test.ts --maxWorkers=1`，1/1。
+
+## 2026-12-28 · 干净检出复核
+
+Windows 独立桌面 `28c4c815c` 执行 `pnpm --filter @huhu/cli run build`，退出 0。`pnpm exec vitest run plugins/notes/test/knowledge-context-client.engine.test.ts --maxWorkers=1` 再次 1/1，无失败、超时或跳过。v-context-383 整例 22.33 s，完整进程 38.18 s。
+
+## 2026-12-28 · CLI 启动依赖与派遣恢复
+
+`943b9a174ef94a83b89f07efedefa44fd903a2a5`。独立桌面真实 Node 客户端先运行版本命令，u382-deps-red 实际加载了 HTTP 服务、MCP SDK 和文件监听。命令改从 kernel/ingress 与 vault/client 读取同一请求大小上限和端点查询函数，移除桌面 CLI 打包专用的监听替身。独立服务端与 engine/serve 的加载方式保留。
+
+主检出 `c9723f7d0` 加 CLI 差异。u382-deps 和加子进程时限后的 u383-client 各 1/1，核对实际版本、客户端模块和三个不应加载的模块。u382-context 的 knowledge-context-client 原例 1/1，22421 ms。原 15 秒单次 CLI 调用时限、上下文检查、过期、重连、换主体、失效和断线断言都保留。未能还原前次子进程退出原因，这次定向通过不能单独证明首败原因。
+
+pl381-f11 在 47780cfab 显式开启，0 档完成。1000 档再次开库时，轮询 5 s 尚未观察到 TaskDispatch.check。实际调用顺序为 boot 放行 schedulingReady，任务插件 startRecovery 通过 setImmediate 调度首次检查。`28c4c815c` 改为等该队列一轮，断言已真实调用，等原检查结束后才采样。未直接调用恢复来代替启动，180 s 整例时限、三档输入与每档五次热读保持不变。
+
+## 2026-12-28 · 三目录实际退出状态
+
+干净检出 `47780cfab2f4deb5ee9f1ad7f4d18f8abe357372`。Windows 独立桌面，每次一个插件，`pnpm exec vitest run plugins/<插件>/ --maxWorkers=1 --no-file-parallelism`。复核文末 11 个原入口的 LF 计数仍与前表相同。pl379 每组的原日志、标准错误及退出记录保存在本机 2026-12-26-delivery-0948 下，经摘要及首尾提交核对。
+
+| 本机批次 | 测试文件 | 通过 | 非显式超时失败 | 明确报超时 | 跳过 | 退出码 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| pl379-tasks | 35 | 701 | 0 | 0 | 2 | 0 |
+| pl379-automations | 26 | 205 | 0 | 0 | 0 | 0 |
+| pl379-notes | 84 | 857 | 1 | 0 | 2 | 1 |
+
+- 任务的 TW6 需要 POSIX，F11 另设 HUHU_F11_BENCH。笔记的两项分别是知识目录的替换链接和 Windows 当前无法创建的相对文件符号链接。三组 stderr 有 React act 警告。
+- 笔记先前的五个失败项均复验通过。此次唯一失败是 knowledge-context-client.engine.test.ts 的真实 CLI 与 MCP 失效、过期、换主体和断开链路。发生在 CLI 的 knowledge.context.check，整例用时 56933 ms，示例客户端返回 HUHU_CLI_UNAVAILABLE。上一次 pl358 同例用时 41704 ms，结果为通过。本次未能取得子进程失败原因，不能据此认定超时或服务端判错。
+
 ## 2026-12-28 · 任务和笔记失败项复验
 
 在 Windows 独立桌面串行执行 Vitest，按文件或指定用例筛选。最初检出为 `8193e384e` 加下述差异。u372 从 `1f4dd388c` 加任务测试差异开始。此处列定向结论，未把未匹配的用例计为通过。

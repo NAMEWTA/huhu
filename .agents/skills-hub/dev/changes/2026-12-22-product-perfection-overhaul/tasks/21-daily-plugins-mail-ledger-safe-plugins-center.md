@@ -20,7 +20,7 @@
 ## 验收
 - [x] `PluginCenterModule` 完整通过 K06 四条开关与四维状态（启用/运行/开放/授权/摘要重信）单测与拟新增 Playwright spec。
 - [x] Mail 事件化同步（去 1.5s 轮询与局部 30s 时钟）、安全表格属性与 `/` / `Ctrl+Shift+F` 内搜通过单测；Ledger 报表精度、导入表格虚拟化、ECharts memo 与 `sliding-number` 余额联动通过单测；Safe 统一 `safe-*` 类与 `hinge-lock` 先清敏顺序通过单测。
-- [ ] 本票 4 个 >950 LF 文件（`MailModule.tsx`、`message-cache.ts`、`mail.css`、`PersonalWorkspace.tsx`）及关联大文件（`MailComposer.tsx`、`Records.tsx`、`Budgets.tsx`、`ledger.css`）拆解完成，原有与新增单测全绿。
+- [x] 本票 4 个 >950 LF 文件（`MailModule.tsx`、`message-cache.ts`、`mail.css`、`PersonalWorkspace.tsx`）及关联大文件（`MailComposer.tsx`、`Records.tsx`、`Budgets.tsx`、`ledger.css`）拆解完成，原有与新增单测全绿。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run` 覆盖 `packages/workbench/test/` 与 `plugins/{mail,ledger,safe}/test/`；提交 Playwright spec 名单交 Lead 串行执行。

@@ -2,6 +2,14 @@
 
 原票：[同名任务](../tasks/15-card-settings.md)。
 
+## 2026-12-28 · 独立桌面与受邀 Web
+
+Windows 独立桌面，干净检出 `75c7f1b82ce89ab5556118a6a5d7843ef8788080`。相对于构建点 `28c4c815c`，只改动六份 E2E 文件。type384-tests 退出 0。以下为 `pnpm e2e tests/e2e/workflows/<名称>.spec.ts --forbid-only --workers=1` 的分项结果。w384-zoom、w384-storage、w384-combo4 共 2、5、1 项，合计 8 项均首次通过，无跳过或重试。B14 和 B15 共享外观用例，整批按一项计。原始 list、JSON 和起止提交及日志摘要保存在本机 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 同名前缀文件。
+
+- b15-dashboard-card-settings 1/1。真实 Electron 与独立 Web 分别走整板编辑、取消、保存及重载。另在桌面设置实际 200% 缩放并确认 320×568 视口，核对分组尺寸、改标题、完成、触发器回焦、整板取消，恢复 100% 检查已保存结果。整段仅一次提交。
+- board-authorization 1/1。编辑时及保存途中撤权，同页更换主体后只显示已提交的整板。
+- storage-appearance 1/1。受邀 Web 八组外观，触控、滚动、回焦与取消后回读。两处安装包入口同步使用新版测试辅助函数。已核对调用和类型，尚未执行安装包内用例。空板、冲突、关窗等另按终验对象检查。
+
 ## 对象、范围与结论（历史冻结，不是最终交付）
 - 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
 - 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。

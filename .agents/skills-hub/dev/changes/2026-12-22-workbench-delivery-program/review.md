@@ -1,5 +1,14 @@
 # 工作台独立审查
 
+## 2026-12-28 · 工作台缩放
+
+独立审查检查桌面缩放分支是否实际改动渲染比例，保存回读是否仍覆盖 100%，以及两处安装包调用是否沿用同一辅助函数。修正后在 `75c7f1b82` 的 Electron 与独立 Web 验证通过。见 [B14](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) 与 [B15](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md)。安装包入口当前仅核对源码及类型。
+
+## 2026-12-28 · 恢复时序与客户端启动
+
+- SSH 独立审查先发现 Web 投影校验只将待查路径转小写，现对两边统一处理。另两个反例是模块交付前先保存下次启动设置，以及插件策略变动而插件列表本身不变。按引擎冻结首次快照，撤销时同时通知订阅者，新一轮读才可以连接。已补回归和两份偏好模块的混合分块检查，见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。
+- CLI 独立审查确认 8 MiB 输入限制和真实端点校验共用原定义，桌面 CLI 的监听替身移除不涉及 Linux 服务端监听。新增真实进程 15 秒时限。首败未暴露子进程具体原因，记录见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。
+
 ## 2026-12-28 · 首建、Wiki 与邮件回调
 
 - [A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md) 和 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) 的独立审查要求覆盖预登记后撞上外来暂存文件、同一读取线程遇到相同标签而正文不同的场景。两组反例已加入正式测试。受限检索的物理路径核对跨越异步等待，不能仅凭同一文件标识省掉复核。

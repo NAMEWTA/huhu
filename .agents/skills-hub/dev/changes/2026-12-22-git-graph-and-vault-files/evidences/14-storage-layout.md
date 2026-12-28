@@ -2,6 +2,15 @@
 
 原票：[同名任务](../tasks/14-storage-layout.md)。
 
+## 2026-12-28 · 独立桌面与受邀 Web
+
+Windows 独立桌面，干净检出 `75c7f1b82ce89ab5556118a6a5d7843ef8788080`。相对于构建点 `28c4c815c`，只改动六份 E2E 文件。type384-tests 退出 0。以下为 `pnpm e2e tests/e2e/workflows/<名称>.spec.ts --forbid-only --workers=1` 的分项结果。w384-zoom、w384-storage、w384-combo4 共 2、5、1 项，合计 8 项均首次通过，无跳过或重试。B14 和 B15 共享外观用例，整批按一项计。原始 list、JSON 和起止提交及日志摘要保存在本机 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 同名前缀文件。
+
+- storage-layout 1/1。Electron 实际缩放和视口切换后，按四个分区逐一读取包含块和内容，验证索引卡布局、键盘切换与原文件。b14-storage-geometry.json 共 16 条。1600×950 的 100% 宽度为 910 px，390×740 的 100% 为 318 px，320×568 的 200% 为 258 px，恢复宽屏后为 910 px。每轮四个分区均取得上述宽度，横向超出最大 0 px。
+- storage-authorization 2/2。受邀主体只能读取授权范围内的文件和统计，撤权后清空预览，不能管理整库索引或中止所有者重建。桌面所有者可取消并继续检索。
+- storage-behavior 2/2。两次独立进程重开验证备份提示，另验重建取消与重试、清除确认、同名数据包拒绝和开关回读。
+- storage-appearance 1/1。受邀 Web 八组外观触控和滚动。仍待最终整合版本的 U、P 交叉验证和实机平台结论。
+
 ## 对象、范围与结论（历史冻结，不是最终交付）
 - 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
 - 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。

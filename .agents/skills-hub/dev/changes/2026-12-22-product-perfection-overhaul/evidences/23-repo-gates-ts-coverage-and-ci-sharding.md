@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 桌面恢复与 CLI 依赖
+
+Windows 独立桌面干净检出 `28c4c815c1626c9a3c31efcd86f6c43e90484985`。size383 的 `pnpm check:source-size` 通过，2010 个文件共 362606 LF。按 workbench-app、plugin-ssh、cli 顺序逐包执行 `pnpm --filter @huhu/<包> run typecheck`，再执行 `pnpm exec tsc --noEmit -p tsconfig.json`，均退出 0。desk-383 执行 `pnpm build`，web-383 和 build-cli-383 各自执行包内 build，okcss-383 单独执行 `pnpm check:ok-css`，全部通过，冲突三类均为 0。未在开发阶段重复跑全仓类型检查。
+
 ## 2026-12-28 · 授权会话和召回类型
 
 Windows 独立桌面，两次干净检出。按包依次执行 pnpm --filter 对应包 run typecheck，根项目使用 `pnpm exec tsc --noEmit -p tsconfig.json`。
