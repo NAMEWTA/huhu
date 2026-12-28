@@ -1,5 +1,11 @@
 # 工作台独立审查
 
+## 2026-12-28 · 首建、Wiki 与邮件回调
+
+- [A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md) 和 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) 的独立审查要求覆盖预登记后撞上外来暂存文件、同一读取线程遇到相同标签而正文不同的场景。两组反例已加入正式测试。受限检索的物理路径核对跨越异步等待，不能仅凭同一文件标识省掉复核。
+- [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 的同步测试保留首次许可拒绝、历史与入站检查。周期计划竞争是待证原因。手工同步测试对两个计划的暂停状态有单独断言。
+- [A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md) 已查实原生引擎使用 mailCapabilityDescriptors，包含全部四个 OAuth 描述符。移除测试补登记。审查提出端口重分配中途取消，实测旧代码监听两次，补入先失败再通过的回归用例。
+
 ## 2026-12-28 · 暂扣改名、数据包导入与首建索引
 
 - A12 独立审查复现了分段观察时旧名删除与新名创建被人为拆批的风险。原生同次投递、轮询与内容没有改变的改名都已加入真实磁盘测试。实际改动只在新路径报告一次。范围及首败见 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。

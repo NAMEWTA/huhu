@@ -1,5 +1,11 @@
 # 10 内核、Vault 与传输底座等价加固 — 交付证据
 
+## 2026-12-28 · 同一父目录下的纯新建
+
+Windows 独立桌面，`8193e384e` 加相关工作区差异，收于 `0876303b3`。在有发布前检查、无逐步回调、无额外提交证明的纯新建批次内，同一目录的后续暂存路径与首个文件一同登记父目录身份。逐文件重新授权，记录句柄和受理状态后才能发布。三个同目录文件最多写入十次日志。没有换用延时刷盘。
+
+u362-creation-red 初测 4 过、3 败。除日志写入次数外，移动父目录后，无论有无同名替代目录，旧实现均错误完成。u367-creation 8/8，含父目录变化、同名竞争和子进程退出后恢复。外来暂存文件即使同内容也保留并标记 needs_attention。按文件分别执行 Vitest，exclusive / parents / owned / skills / operations 各 1、2、4、1、98 项通过，以上共 114/114，无跳过。批次和退出码见本机 2026-12-26-delivery-0948 下的 u367 同名日志。实际启动收益须由 E1 另验。
+
 - **票据**：[tasks/10-engine-vault-and-transport-hardening.md](../tasks/10-engine-vault-and-transport-hardening.md)
 - **分支与提交**：
   - 实施分支：`feat/a10-engine-vault-hardening`（基线 `83c8832e4`，最终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585`）

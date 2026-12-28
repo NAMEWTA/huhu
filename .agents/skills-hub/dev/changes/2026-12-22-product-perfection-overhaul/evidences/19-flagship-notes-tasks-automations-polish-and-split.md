@@ -1,5 +1,54 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 任务和笔记失败项复验
+
+在 Windows 独立桌面串行执行 Vitest，按文件或指定用例筛选。最初检出为 `8193e384e` 加下述差异。u372 从 `1f4dd388c` 加任务测试差异开始。此处列定向结论，未把未匹配的用例计为通过。
+
+| 修复提交 | 批次 | 执行与回读 |
+| --- | --- | --- |
+| 606ccf68c | u362-scene | task-graph-scene 19/19。按 TypeScript 语法区分纯类型和运行时，继续查静态导入、再导出及样式依赖。 |
+| 1f4dd388c | u364-domain | domain-exposure 的 shared capabilities default off，CLI 与 MCP 2/2。notes.referenceCreate 仅供工作台，两个外部入口核对 40 项。 |
+| 1f4dd388c | u367-owner、hot | 召回用例传入 memory.remember 必填的 scope。W09 原失败的 indexedSeq 为 0、commitSeq 为 3，测试替身拦掉首次构建。现在等真实启动完成再停止监听，断言索引已建好。召回边界与 W09 热查各 1/1。 |
+| 1f4dd388c | u367-wiki-probe | Git sync filters Wiki，1/1，55372 ms。每次请求使用对应预览确认，检查许可、明确排除、遗忘清理、未发布祖先和入站拒绝。 |
+| 9e83176b3 | u372-plans | automation-task-chain 全文件 12/12，每日每周场景 1124 ms。保留原 5000 ms 时限和任务重开、通知计数断言。 |
+
+Wiki 补确认后的 u364-wiki 在第二次发送前返回 VERSION_CONFLICT。全自动计划可能在手工操作之间改变引用，首败未记录具体失配字段。手动用例显式检查两个周期计划均暂停，按预览只发送 A.md 等允许的文件，授权生成的 Wiki 页命中排除。实际测试使用临时本地裸仓。未对冲突自动重试，产品的范围和版本复核保持原样。
+
+u367-plans 在 5073 ms 再次超时。u369-timeline 中，模拟跨天后的一轮调度耗时 2953 ms。u371-timeline 的领取阶段约 25 ms，同轮触发提醒和默认派遣扫描，两个动作分别 10 和 3135 ms。扫描调用真正的本机 CLI 探测器，测试此前只替换了可用性读取。测试同时替换探测并核对恰好调用一次，保留调度、领取和历史回执。已移除计时语句。真实 CLI 另按 HomeCLI 用例验证。
+
+## 2026-12-28 · 三插件原用例和新增用例
+
+Windows x64 独立桌面，验收检出 `a81263c060887cfedef3b13bac8c912b24f9d395`，各组前后均无工作区改动。由 Lead 分插件执行 `pnpm exec vitest run plugins/<插件目录>/ --maxWorkers=1 --no-file-parallelism`，临时库在 C 盘。工作目录 2026-12-26-delivery-0948 中按批次名读取 .log、.err、.gate.jsonl，逐一核对退出码、日志摘要与检出提交。超时从失败数中单列。
+
+| Windows 批次 | 文件 | 通过 | 断言失败 | 超时 | 跳过 | 退出码 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| pl358-tasks | 35 | 697 | 1 | 2 | 2 | 1 |
+| pl358-automations | 26 | 205 | 0 | 0 | 0 | 0 |
+| pl358-notes | 84 | 853 | 5 | 0 | 2 | 1 |
+
+笔记的 5 项失败来自 4 个文件。Wiki 同步没有取得预览确认，CLI 与 MCP 把新建任务引用的工作台专有入口计入共享项，W09 第一轮热查用例的冷查返回 partial，召回边界用例调用 memory.remember 时缺必填的 scope。两项跳过为相对符号链接移动和替换链接同字节的测试，本机无法创建对应链接或由用例明确跳过 Windows。
+
+任务插件的关系图检查将 task-graph-projection.ts 的两行纯类型引入当作运行时代码。另两例的时限均为 5000 ms，HTTP MCP 待办依赖与重试耗时 7265 ms，每日每周提醒重开耗时 5066 ms。两项跳过分别为 TW6 的 POSIX 用户身份能力和需显式启用的 F11 成本基准。保留原时限重试，关系图依赖须区分类型、跨行导入、静态再导出和 CSS 导入，继续检查首屏懒加载。
+
+
+pl362-persistence-http 按原时限单跑 HTTP MCP 普通待办和依赖管理，1/1 通过，3133 ms。pl362-automation-task-chain 的每日与每周重开仍超时，5064 ms。pl364-f11 对 activity-reconciliation.test.ts 同时启用 HUHU_F11_BENCH=1 与 HUHU_F11_ASSERT_ACTIVITY=1，1/1 通过。两项活动任务固定，0 / 1000 / 10000 个已关闭项各 5 个样本全部正确，读取次数 p95 为 8 / 16 / 8，响应 p95 为 79.69 / 112.04 / 42.58 ms。结果只覆盖 F11 活动任务成本。均在 a81263c06 验收检出执行。
+
+按上述提交的 Git 对象核对 LF 数。拆分前数据与全仓统计见 [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)。
+
+| 入口文件 | LF |
+| --- | ---: |
+| `plugins/automations/src/engine/plan-service.ts` | 946 |
+| `plugins/notes/src/engine/knowledge/recall.ts` | 814 |
+| `plugins/notes/src/ui/KnowledgeMemory.tsx` | 796 |
+| `plugins/notes/src/ui/NotesModule.tsx` | 837 |
+| `plugins/notes/src/ui/documents/DocumentSession.ts` | 809 |
+| `plugins/notes/src/ui/notes.css` | 222 |
+| `plugins/tasks/src/engine/dispatch.ts` | 823 |
+| `plugins/tasks/src/engine/index.ts` | 835 |
+| `plugins/tasks/src/ui/TaskEditor.tsx` | 912 |
+| `plugins/tasks/src/ui/TasksModule.tsx` | 912 |
+| `plugins/tasks/src/ui/tasks.css` | 20 |
+
 ## 2026-12-28 · 文件树打开路径
 
 `42bb45d44` 保留目录可读性、代次、打开序号和技能来源复核。普通文件无需再查当前目录条目，后发的普通打开仍使之前的技能文件复核失效。原实现的新增测试记录一次额外扫描。Windows 主检出 `35b1294f7` 附对应差异，逐文件运行 Vitest 的 resource-tree-events.test.tsx 41/41。仍须三插件同版全验。

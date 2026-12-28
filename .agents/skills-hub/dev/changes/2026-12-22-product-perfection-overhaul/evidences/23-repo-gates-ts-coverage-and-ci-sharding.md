@@ -1,5 +1,29 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 授权会话和召回类型
+
+Windows 独立桌面，两次干净检出。按包依次执行 pnpm --filter 对应包 run typecheck，根项目使用 `pnpm exec tsc --noEmit -p tsconfig.json`。
+
+- `77e05923d` 的 type376 中 vault、plugin-mail、plugin-tasks、kernel 和根测试项目均通过。plugin-notes 的召回用例在三处把可能不存在的保存引用直接传入请求，报 TS2322。size376 执行 `pnpm check:source-size` 报 oauth-sessions.ts 636 LF 超出原上限 628。
+- `7428cbae0` 参照消息缓存的描述符模块拆出 OAuth 描述符。引擎仍从同一处注册，u377 的取消与 Web 回调 4/4，授权目录 1/1。召回用例在读取前检查实际保存引用，`47780cfab` 对应 u378-owner 1/1。两组定向用例在 77e05923d 加相应差异运行。
+- 干净检出 `47780cfab2f4deb5ee9f1ad7f4d18f8abe357372` 的 size379 按原门槛通过，2009 个文件、362543 LF。type379 的 plugin-mail、plugin-notes 均通过。当前只覆盖此次受影响的项目。
+
+## 2026-12-28 · 回查命中位置的 Windows 复验
+
+干净检出 `a81263c060887cfedef3b13bac8c912b24f9d395`，独立桌面串行复验。下列三项退出码均为 0。原始失败及作业见下节。未推送、未重新运行 CI，跨系统结论待最终主线工作流。
+
+- v359-vendor 执行 `pnpm --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts src/vendor/open-knowledge/app/src/editor/extensions/CodeBlockView.dom.test.tsx --maxWorkers=1`，13/13 通过，无跳过。
+- v359-lint 执行 `pnpm exec oxlint -c oxlint.json`，逐一传入原报错的 5 个文件，0 报错。包含 useNotesSecondaryViews、workbench-motion、transfer-center-progress、host-sidebar 和 storage-behavior。
+- v359-evidence 执行 `node scripts/check-development-evidence.mjs`，57 个 Change、730 对原票与报告通过。
+
+## 2026-12-28 · 回查 main 原始首败
+
+[main 的 CI](https://github.com/NAMEWTA/huhu/actions/runs/51878149489) 对应 e39ebed98。只读回查作业，无手动重跑。另有旧整合提交的 CI 594，二者分列。
+
+- [编辑器供应商测试](https://github.com/NAMEWTA/huhu/actions/runs/51878149489/job/160390926237) 的 CodeBlockView.dom.test.tsx 在 HTML 预览编辑弹窗读取 editor.view.dom 时失败。9176 通过、1 失败、2 跳过。整合提交 f99ded285 已为模拟编辑器补入真实 DOM 节点，等待按需编辑器出现后检查 HTML 语言。
+- [Windows](https://github.com/NAMEWTA/huhu/actions/runs/51878149489/job/160390926700) 和 [macOS](https://github.com/NAMEWTA/huhu/actions/runs/51878149489/job/160390926539) 在 pnpm lint 报 5 处。Windows 依次记录 useNotesSecondaryViews 未用导入、工作台动效可选链、传输进度展开、主机侧栏非空断言和存储行为 finally。
+- [Ubuntu](https://github.com/NAMEWTA/huhu/actions/runs/51878149489/job/160390926671) 的 check-development-evidence 报旧交接路径。整合线已删除原件和失效引用。
+
 ## 2026-12-28 · 构建行数回归
 
 干净检出 `fdfb38cae`，桌面、引擎与资料库逐包 typecheck 通过。pnpm check:source-size 首败为 vault-index.ts 506 行，冻结上限 500。`0bd051b9b` 把本地同步片段交给已有 IndexBuildRows，在让出后取消不会再开空事务。初建和重建测试 14/14，资料库 typecheck 通过，按原命令复验 S 口径 2008 个文件、362477 LF，vault-index.ts 500 行。未变更门槛。

@@ -1,5 +1,47 @@
 # A21 · 21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 描述符与真实注册
+
+`7428cbae0` 按同模块惯例将授权能力和输入输出定义分离，保持入口和注册表一致。行数与类型复验见 [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)。`47780cfab` 在 Windows 独立桌面执行 `pnpm exec vitest run packages/workbench/test/plugin-center --maxWorkers=1`，w379-center 的插件中心 23/23 通过，0 跳过。完整目录按 pl379 批次分别核对。
+
+## 2026-12-28 · 邮件回调端口与取消
+
+Windows 独立桌面逐文件 Vitest。u368、u370 在 `8193e384e` 加工作区差异，u373 至 u375 在 `1f4dd388c` 加差异，修复收于 `77e05923d`。
+
+- u368-mail-red 把首次临时端口固定为 10080，旧实现仍将该端口交给浏览器。复用内核 listenHttp 分配允许的回环端口后，u370-outlook 真实临时回调和切换传输 1/1。引擎已登记所有 OAuth 描述符，移除夹具补登记，u370-catalog 实机引擎停用和重开 1/1。
+- 锁定 Safe 时保存账号、通过测试资料库迁移到新设备的用例在 u368-accounts 原时限复跑 2673 ms。u368 与 u370 的账号文件均为 2/2。首轮超时原因尚未单独证实。
+- 独立审查提出停用时正在释放禁用端口的反例。u373-cancel-red 确认错误地监听两次。绑定期间纳入清理等待，每次申请前检查取消。启动浏览器后，单次调用的取消不再控制已启动的授权会话。
+- u374-oauth 全文件 16/16，u374-listen 内核端口分配 1/1，u374-cancel 回调文件 4/4。u374-lint 指出测试把 this 保存到局部变量。改为核对侦听对象，u375-lint 和 u375-cancel 4/4 均通过，无二次监听或浏览器启动。
+
+## 2026-12-28 · 三插件完整目录
+
+Windows x64 独立桌面，验收检出 `a81263c060887cfedef3b13bac8c912b24f9d395`，各组前后均无工作区改动。由 Lead 分插件执行 `pnpm exec vitest run plugins/<插件目录>/ --maxWorkers=1 --no-file-parallelism`，临时库在 C 盘。工作目录 2026-12-26-delivery-0948 中按批次名读取 .log、.err、.gate.jsonl，逐一核对退出码、日志摘要与检出提交。超时从失败数中单列。
+
+| Windows 批次 | 文件 | 通过 | 断言失败 | 超时 | 跳过 | 退出码 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| pl358-mail | 30 | 218 | 0 | 0 | 0 | 1 |
+| pl360-mail | 30 | 216 | 1 | 1 | 0 | 1 |
+| pl358-ledger | 22 | 171 | 0 | 0 | 0 | 0 |
+| pl358-safe | 6 | 159 | 0 | 0 | 0 | 0 |
+
+邮件 30 个文件的断言均通过，但 Vitest 报 `[vitest-worker]: Timeout calling "onTaskUpdate"`，进程退出码 1。数项 React 状态更新另有 act 警告。保留首败，复验要覆盖原 30 个文件并确认退出码。首轮无业务用例超时。账本和保险箱分别为 171/171 与 159/159。
+
+pl360-mail 在相同提交上保留 30 文件，临时库和日志都在 C 卷。216 通过，2 失败。Outlook 重新授权时回调的 fetch 返回 bad port，追到 oauth-engine.test.ts 的 callback 与本地授权监听器。Windows 的 TCP 动态端口为 1024–15000，包含 Fetch 禁止的端口。原日志无具体分配值。另一项为锁定 Safe 后迁移邮件账号，26960 ms 超出 5000 ms。按原时限分别回归，整组还须重测。
+
+
+按上述提交的 Git 对象核对 LF 数。拆分前数据与全仓统计见 [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)。
+
+| 入口文件 | LF |
+| --- | ---: |
+| `plugins/ledger/src/ui/Budgets.tsx` | 491 |
+| `plugins/ledger/src/ui/Records.tsx` | 810 |
+| `plugins/ledger/src/ui/ledger.css` | 377 |
+| `plugins/mail/src/engine/message-cache.ts` | 889 |
+| `plugins/mail/src/ui/MailComposer.tsx` | 897 |
+| `plugins/mail/src/ui/MailModule.tsx` | 32 |
+| `plugins/mail/src/ui/mail.css` | 6 |
+| `plugins/safe/src/ui/PersonalWorkspace.tsx` | 923 |
+
 ## 2026-12-27 · Windows 安装身份和停用恢复
 
 `d6dcebef4` 将卸载和擦除绑定到安装实例、包版本和内容摘要。重装同一包会有新的实例标识。撤授权与重新信任沿用当前标识，迟到的确认不能删除替换后的数据。结果不明先收起确认并重读。形成该提交的工作区用 Vitest 跑 `external-plugins` 34 过 1 条件跳过、`plugin-center` 23/23。定向 `keepalive-business`、`system-motion`、CLI 分别 6、1、1 项通过，另有 74、22、17 项未选。`plugin-startup` 首跑 HomeCLI 初始化超时，5/6，保持时限重跑 6/6。

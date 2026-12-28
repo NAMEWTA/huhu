@@ -1,5 +1,17 @@
 # 工作台开发交接
 
+## 2026-12-28 10:59 · 召回、同步和邮件回调
+
+本机整合产品与独立验收检出为 `47780cfab2f4deb5ee9f1ad7f4d18f8abe357372`。远端 10:37 重取成功。仍只有 main、整合线，分别为 e39ebed98、546575934。836 项合并链无异常，双方 main 仍缺 440 项。保留独立的 accounting-firm-books 在途工作及原标签、stash。未推送或启动新工作流。
+
+1. [A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md) 新建父目录身份与崩溃恢复 114/114，[A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) 标签与首建 31/31。含外来暂存文件保护和跨线程有序结果。运行数据仍需 E1、E2 原驱动核对。
+2. [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 任务图、提醒、HTTP MCP、F11、召回、W09 热查、CLI 和 MCP、Wiki 手工确认均已定向复核。[A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md) 已复现并修正禁用端口和取消重绑，跨设备账号、OAuth、插件中心定向通过。按 pl379 的 mail、tasks、automations、notes、safe、ledger 顺序串行复核完整目录。需读取 .gate.jsonl 最后一行及原日志，断言全过但进程超时也按失败。
+3. [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 主线 CI 旧首败位置、本轮源码规模与类型首败已定向通过。A12、A14、A18 仍有性能和真实宿主缺口。B 的 15 票及五组组合、全仓终验、两轮主线、知识、单次补丁和回收均待办。
+
+## 2026-12-28 10:14 · 插件验收首轮
+
+本地整合线 `8193e384e`，10:09 远端复核无变化。验收检出 `a81263c06`。依次查看 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 和 [A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md) 的 pl358 首败及复验范围。自动化、保险箱、账本完整目录通过。任务有 1 项断言失败、2 项超时、2 项跳过。邮件进程超时。笔记目录仍在本机串行验收，已发现工作台同步预览确认与工作台专有能力清单两处旧断言。下次按日志终态回读，任何一个用例未收齐都不能签收全组。主线旧 CI 的作业与错误见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md)。未触发新工作流。
+
 ## 2026-12-28 09:50 · 按需导入、索引与引擎计时
 
 整合线和验收检出 `a81263c060887cfedef3b13bac8c912b24f9d395`。两个验收检出使用 Windows 的 core.symlinks=false，旧端为 81ed9dc1d。09:40 远端 main 与整合线各在 e39ebed98、546575934，未推送新内容。主检出另有独立的 2026-12-28-accounting-firm-books 在途工作，保持原样。
