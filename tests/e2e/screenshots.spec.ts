@@ -8,6 +8,8 @@ import { newVaultId } from "../../packages/contracts/src/ids.js";
 import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault-metadata.js";
 import { electronEnvironment, openScreenshotApp, rmTree, root, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeItem } from "./helpers/tree.js";
+import type { AccountsView } from "../../plugins/ledger/src/shared/entries.js";
+import { calendarTrigger } from "./helpers/date-fields.js";
 import { addComment } from "./helpers/note-comment.js";
 import { call } from "./knowledge/session-slow-bridge.js";
 
@@ -412,19 +414,10 @@ test("公开示例 1440×900：现金账户与每日收支图", async () => {
     const { id: bookId } = await call<{ id: string }>(page, "ledger.books.create", {
       name: "日常开支",
       defaultCurrency: "CNY",
-      firstAccount: { name: "现金" },
+      firstAccount: { name: "工资卡", type: "bank" },
     });
-    const accounts = () =>
-      call<{ book: { revision: string }; zone: string; businessDate: string; accounts: { id: string }[] }>(
-        page,
-        "ledger.accounts.list",
-        { bookId },
-      );
-    const {
-      zone,
-      businessDate,
-      accounts: [account],
-    } = await accounts();
+    const accounts = () => call<AccountsView>(page, "ledger.accounts.list", { bookId });
+    const { zone, businessDate, book } = await accounts();
     const categories = new Map<string, string>();
     const entries = [
       ["插画稿费", "income", "稿费", "26000"],
@@ -435,7 +428,16 @@ test("公开示例 1440×900：现金账户与每日收支图", async () => {
       ["书店返款", "income", "其他", "4500"],
       ["湖畔午餐", "expense", "餐饮", "3200"],
     ] as const;
-    const count = Math.min(Number(businessDate.slice(-2)), entries.length);
+    const dateFor = (i: number) =>
+      new Date(Date.parse(businessDate) - (entries.length - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+    // The opening balance only includes transactions on or after its business date.
+    const { id: accountId } = await call<{ id: string }>(page, "ledger.accounts.create", {
+      bookId,
+      expectedRevision: book.revision,
+      openingMinor: "0",
+      effectiveBusinessDate: dateFor(0),
+      account: { name: "现金", type: "cash", currency: "CNY", labels: { accountTypeId: null, bankId: null } },
+    });
     for (const [i, [title, type, category, amountMinor]] of entries.entries()) {
       if (!categories.has(category)) {
         const { id } = await call<{ id: string }>(page, "ledger.dictionaries.save", {
@@ -446,8 +448,6 @@ test("公开示例 1440×900：现金账户与每日收支图", async () => {
         });
         categories.set(category, id);
       }
-      const offset = Math.max(0, count - 1 - i);
-      const date = new Date(Date.parse(businessDate) - offset * 86_400_000).toISOString().slice(0, 10);
       await call(page, "ledger.records.create", {
         bookId,
         expectedRevision: (await accounts()).book.revision,
@@ -455,10 +455,10 @@ test("公开示例 1440×900：现金账户与每日收支图", async () => {
         title,
         record: {
           type,
-          accountId: account!.id,
+          accountId,
           currency: "CNY",
           amountMinor,
-          occurredAt: ledgerBusinessDayRange(date, zone).from,
+          occurredAt: ledgerBusinessDayRange(dateFor(i), zone).from,
           categoryId: categories.get(category),
           tagIds: [],
           payee: null,
@@ -468,14 +468,25 @@ test("公开示例 1440×900：现金账户与每日收支图", async () => {
       });
     }
     expect((await call<{ total: number }>(page, "ledger.records.list", { bookId })).total).toBe(entries.length);
+    expect((await accounts()).accounts.find((row) => row.id === accountId)?.balanceMinor).toBe("46900");
     await page.getByTestId("rail-module-ledger").click();
     const panel = page.getByTestId("ledger-module");
     await expect(panel.getByText("湖畔午餐", { exact: true })).toBeVisible();
     await expect(panel.getByText("现金", { exact: true }).first()).toBeVisible();
     await capture(page, wide, "账本总览");
     await page.getByTestId("ledger-nav-reports").click();
-    await expect(panel.getByText("每日收支", { exact: true })).toBeVisible();
-    if (count > 1) await expect(panel.getByTestId("ledger-chart-daily-flow").locator("canvas").first()).toBeVisible();
+    const period = calendarTrigger(panel.getByRole("group", { name: "报表期间", exact: true }));
+    await period.click();
+    await page
+      .getByRole("dialog", { name: "选择报表期间" })
+      .getByRole("button", { name: "近 30 天", exact: true })
+      .click();
+    await expect(period).toBeFocused();
+    await expect(panel.getByRole("heading", { name: "每日收支", exact: true })).toBeVisible();
+    const daily = panel.getByTestId("ledger-chart-daily-flow").locator("canvas").first();
+    await expect(daily).toBeVisible();
+    await daily.scrollIntoViewIfNeeded();
+    await expect(daily).toBeInViewport();
     await expect(panel.getByRole("heading", { name: "支出分类分布", exact: true })).toBeVisible();
     await capture(page, wide, "账本报表");
   });
