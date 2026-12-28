@@ -1945,10 +1945,16 @@ test.describe("v001 修复", () => {
         await expect(terminal).toHaveAttribute("data-state", "open");
         await expect.poll(() => core.attached).toContain(homeAddress);
         if (state === "terminal" || state === "space-terminal") {
-          await terminal.locator(".xterm-helper-textarea").focus();
+          await confirm(currentTerminal.getByText("外部 · 只读观察", { exact: true }));
+          await confirm(terminal.getByText("观察模式 · 不能输入", { exact: true }));
+          const input = terminal.locator(".xterm-helper-textarea");
+          await input.focus();
+          await expect(input).toBeFocused();
           await page.keyboard.type("pwd");
           await page.keyboard.press("Enter");
-          await expect.poll(() => Buffer.concat(core.input).toString()).toContain("pwd");
+          const { agents } = await call<{ agents: { address: string }[] }>(page, "homecli.sessions.live", {});
+          expect(agents).toContainEqual(expect.objectContaining({ address: homeAddress }));
+          expect(core.input).toEqual([]);
         } else if (state === "after-exit") {
           const line = core.terminals.get(homeAddress)!;
           Object.assign(line, { state: "finished", finished_ms: Date.now(), exit_code: 0 });
@@ -2029,8 +2035,19 @@ test.describe("v001 修复", () => {
       await button(files, "更多").click();
       const more = page.getByRole("menu").filter({ visible: true });
       if (state === "hidden") {
-        await more.getByRole("menuitemcheckbox", { name: "显示隐藏文件" }).click();
-        await confirm(files.getByText(".env.example", { exact: true }));
+        const toggle = more.getByRole("menuitemcheckbox", { name: "显示隐藏文件", exact: true });
+        const hidden = files.getByText(".env.example", { exact: true });
+        await expect(toggle).toBeChecked();
+        await confirm(hidden);
+        await toggle.click();
+        await expect(more).toBeHidden();
+        await expect(hidden).toHaveCount(0);
+        await confirm(files.getByText("README.md", { exact: true }));
+        await button(files, "更多").click();
+        await expect(toggle).not.toBeChecked();
+        await toggle.click();
+        await expect(more).toBeHidden();
+        await confirm(hidden);
       } else if (state === "archive" || state === "backend") {
         const title = state === "archive" ? /远端.*ZIP.*归档/ : /文件后端与权限/;
         await menuItem(more, title).click();
