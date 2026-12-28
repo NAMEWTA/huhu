@@ -26,13 +26,15 @@ test("B07 实库隐藏和清空只改变树，保留暂存后编辑、搜索和�
       git("add", "--", name, ".gitignore");
       git("commit", "-qm", "显示规则基线");
       writeFileSync(join(root, name), "# 已暂存的一版\n");
-      git("add", "--", name);
-      writeFileSync(join(root, name), text);
     }),
   );
   try {
     await engineReady(page);
     const git = (...args: string[]) => runGraphGit(vault, args);
+    // Stage through the workbench so the first write receipt exists before comparing complete Git snapshots.
+    expect(await call(page, "git.stage", { paths: [name] }, "b07-stage")).toMatchObject({ ok: true });
+    expect(git("show", ":" + name)).toBe("# 已暂存的一版");
+    writeFileSync(join(vault, name), text);
     const hits = async () =>
       (await call<{ hits: { path: string }[] }>(page, "vault.search", { query: term })).hits.map((hit) => hit.path);
     await expect.poll(hits, { timeout: 30_000 }).toEqual([name]);
