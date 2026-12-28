@@ -1,5 +1,23 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-28 · 批注实机复验
+
+`a61ed78b0`，Windows 独立桌面，桌面构建、独立 Web 构建、行数和 check:ok-css 全部通过。桌面及双入口 Web 的 rich 脚本为 834021 B，独立 Web 为 834081 B。构建中保留命令节点与提及标记，没有 composer-slash-menu 或 composer-slash-ghost。该脚本不能代替整页计量。
+
+`pnpm e2e` 选择 comments-s4、comments-persistence，1 worker。运行中 Chromium 的批注框接收合成 ClipboardEvent 的 HTML 和纯文本。用 CDP 进行中文组合输入，检查提交前无磁盘评论，提交后核对命令、提及、中文和正文，重开编辑后再保存回读。未使用系统剪贴板，未手工测试操作系统输入法。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w464-comment | 12 | 0 | 0 | `a0455b05e67c81573031c8bcdf56253a2134df08ae1e04ee7ec1d7539fcb21e0` |
+
+## 2026-12-28 · 批注与代理命令菜单的加载边界
+
+`4f109b945`。普通批注与命令输入共用编辑器和序列化。批注保留命令节点和提及，只有配置了命令的输入才创建菜单扩展。文档的斜杠菜单保持独立。没有在输入事件中临时加载脚本。
+
+Windows 主检出 `b1c376ea1` 加改动，定向 Vitest 逐文件 1 worker。u461-red-ownership 在原实现中确实打入 composer-slash-menu，失败 1/1。u462-ownership 改后 1/1，`pnpm --filter @huhu/editor exec vitest run -c vitest.vendor.config.ts <文件>` 分别跑新增的 comment-mention 1/1、固定上游 suggestion-ime-triggers 31/31、mention-rank-slow 2/2。组件反例覆盖已有内容和组合标志，真实粘贴事件、组合输入与回读另由运行中的编辑器核验。
+
+与 [A18](18-command-palette-q2a-dynamic-island-and-motion.md) 一起按 `node scripts/ok-patches.mjs` 的 refresh-replay、refresh-catalog 重新登记。随后 check、replay、check-vendor-directories、check-catalog 均通过。固定点 OK 7621 个文件、Orca 39025 个文件。重放 1598 个文件，集合和字节均零差异。692 条补丁登记无漏项或多余项，未修改上游原测试。编辑器类型、notes 类型和根测试类型通过。构建后仍需逐入口核算实取字节。
+
 ## 2026-12-28 · 首页编辑样式和宿主主题
 
 `6a80a72cc` 将卡片调整的手柄、设置和预览样式留到用户选择自定义时。只读网格同步定位、保持图片可交互、隐藏未启用的手柄。加载失败可重试，重试中取消不挂载迟到的控制项。`9f94be6e9` 按固定上游段落摘要排除未挂载的规则。工作台只消去同一编辑器根中被更高层无条件主题映射覆盖的默认变量，独立验证页沿用原变量。

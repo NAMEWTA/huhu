@@ -1,5 +1,9 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-28 · 数据与存储实机图
+
+`b1c376ea1`，Windows x64 独立桌面，1440 × 900。`pnpm e2e tests/e2e/screenshots.spec.ts -g 数据与存储四个分区 --workers=1 --forbid-only` 1/1，0 重试。使用山海笔记示例资料库。逐张核对文件筛选及预览、索引统计和未完成的操作、对外分享和 SSH 提示、存储规则的目录与保留条件。按原字节放入 [工作台图解](../../../../../../docs/workbench.md)，文件名分别为 storage-files、storage-index、storage-sharing、storage-rules。没有真实账号、密钥或机器上的绝对路径。通过场景与首败见 [B14](../../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md)。仅覆盖上述四个状态，不能替代其他宿主、安装包和全图复核。
+
 ## 2026-12-28 · 分享包、随库凭据和离线手册
 
 `7c2f81e82` 修正导出和分享确认中的 SSH 范围。`b271a6b87` 同步 README、技能目录、内置插件开发说明、huhu-guide 与其 CLI、MCP 参考。区分独立 Web 的 `apps/web/out/standalone` 与双入口构建的 `apps/web/dist`，区分看板草稿、应用更改、未决写入回查和实际提交。图解与 MCP 手册区分本机备份、分享和关闭应用后复制完整库。实机复验按 [B14](../../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) 与 B15 分列。

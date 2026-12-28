@@ -1,5 +1,32 @@
 # B14 · B14 修正数据与存储四个分区 · 验证进展（未签收）
 
+## 2026-12-28 · 授权中的存储分区与同名目标
+
+Windows x64 独立桌面与无头 Chromium。`3bc938296` 保持导航可用，等实际资料库信息到达后才开放对应功能。读取失败可从原分区重试，外层滚动容器为聚焦控件留出间距。先在 `ce44a1c95` 验证新反例，u458-red 1 失败、7 未选。u460 两份存储文件 10/10，工作台和根测试类型、定向格式、lint、stylelint、CSS 层次、类、归属和重复检查通过。首轮构建成功，行数检查发现 StoragePage 570 LF 超过上次的 566。`b1c376ea1` 复用同一文件浏览组件和清单类型，页面 543 LF。u461 布局、进度及样式归属 11/11，两项类型及定向格式、lint 通过。干净检出再跑桌面与 Web 构建、行数、`pnpm check:ok-css` 均通过。
+
+按 `pnpm e2e <spec> --forbid-only --workers=1` 串行，0 重试、0 跳过。storage 为 storage-appearance、storage-layout、storage-authorization、storage-behavior。gallery 选择 screenshots 的数据与存储四个分区，package 为 package-byte-progress 与 versioning-package-history。effects 是 B07 的 display-rule-effects，故障另见[该票](07-display-ignore.md)。表中超时指整项 Playwright 超时，单条断言等候失败列入失败。
+
+`3bc938296` 如下。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w460-storage | 5 | 1 | 0 | `090f8b5fbf3440d34da15c41b1b247d6571519648ce2d15c274496409d221bd4` |
+| w460-effects | 0 | 1 | 0 | `7430c5e3412aab735550686d34e4412843eb564f4fac4aef222eafe2be5f5b49` |
+| w460-gallery | 1 | 0 | 0 | `e478e04198b381e2119fd4637cb2b067df847e5dd7bc355304cae2199232895d` |
+| w460-package | 3 | 0 | 0 | `65a3c5ed615c73ec01507f9c1f9f8b6d345ba0edb5a8061320b0751ec6310488` |
+
+`b1c376ea1` 如下。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w461-storage | 6 | 0 | 0 | `1a472c3e73342d93a67857676b9223f3d0be97dacf9fdafff8906bf978e20ded` |
+| w461-gallery | 1 | 0 | 0 | `75e304685f6b7e379932d62ccb5b317b11a89124fa3cd8f23530e017450d8836` |
+| w461-effects | 0 | 1 | 0 | `c73fb157573db4869b4ae1db9a5a116e483fc3a843f6dfa4b694c1e761f8ea4a` |
+
+- w460 的窄窗下载按钮已完整可见，四主题两明暗共八组通过。1,200 篇样本的受邀 Web 在第 5 秒仍等待存储模块，未进入重建。保留 w456 同类失败。两轮同名导入均核对同一目标、意图、次数、INVALID_INPUT 与目标目录必须为空的明确提示，哨兵和原件不变。
+- w461 保留原 5 秒断言。受邀端通过实际连接确认重建仍在进行、不能管理索引，实际取消请求被拒，同一代重建仍运行。桌面所有者随后取消并检索原索引。另验授权增减、已打开的预览撤回、两次重开开关、触控、键盘、主滚动和宽窄布局。本轮通过，前两次加载抖动原因未证实。
+- 从受邀页导航到取得统计 8,933 ms。首页概览、最近笔记请求分占 1,446 和 1,631 ms，最慢脚本请求 3,161 ms，与两次读取的区间重叠。只记录请求类型和相对时间，没有记录邀请和请求正文。单轮不证明性能达标。
+
 ## 2026-12-28 · 存储复验的两个首败
 
 干净检出 `0f092cc79`。Windows x64 独立桌面，重建桌面与 Web 后串行 `pnpm e2e <spec> --forbid-only --workers=1`。三批 10 过、2 失败，没有重试、整例超时或跳过。保留下表的 Playwright JSON 和相同批次的日志。

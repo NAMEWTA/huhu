@@ -1,5 +1,11 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-28 · 文件树菜单与已提交视图一致
+
+`4f109b945`。动作回调变化不再让整个树重新提交。改为向当前树显式传菜单，去掉全局动作注册。只有视图提交才替换视图中的回调与路径判断。打开菜单时固定其有效性判断，收藏文字可变，结构变化后拒绝把旧动作交给同名新文件。仍授权的过期点击会提示重新打开菜单，旧会话失权后不向新会话投递。
+
+Windows `b1c376ea1` 加测试增量。u461-red-tree 41 过、12 失败，u461-red-filetree 19 过、2 失败。旧实现缺少菜单快照接口，另有回调变化引起无关提交的反例。修改后单文件 Vitest 依次核对 resource-tree-events 53/53、notes-module-complete-owners 14/14、note-editor-menu-render 8/8、编辑器 file-tree-feedback 21/21。覆盖挂起的过滤或收藏、失权再授权、复制前后路径复核、目录事件、同名替换、已开菜单的 Enter 与重新打开。上游来源与类型核验见 [A14](14-single-graph-dual-entry-and-lazy-chunks.md)。这些用例未测首帧或 INP。
+
 ## 2026-12-28 · 真实编辑器和整轮交互
 
 `878dec91a`，Windows x64 独立桌面与无头浏览器。`node run.mjs --root <检出> --suite interactions --host <宿主> --case round --mode formal --runs 6 --power unknown --load busy --hz unknown`，L1。桌面首批 e13-446 第一轮在 interaction-setup 准备阶段超时，该轮 16 个动作未运行。后 5 轮 80 个动作成功，INP 依次为 112, 96, 80, 96, 96 ms。六轮不齐，不取该批分位。
