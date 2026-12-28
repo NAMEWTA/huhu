@@ -32,6 +32,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { nextPlanSlot } from "../../plugins/automations/src/engine/clock.js";
+import { exportPackage, Vault } from "../../packages/vault/src/index.js";
 import { AUTOMATION_DATABASE_PATH } from "../../packages/vault/src/paths.js";
 import {
   DOMAIN_AUTOMATION_ACTIONS,
@@ -117,6 +118,54 @@ async function stubPick(app: ElectronApplication, ...paths: string[]): Promise<v
     })) as typeof dialog.showOpenDialog;
   }, paths);
 }
+
+test("A14 启动页按需加载导入，坏包失败后可以重试并恢复到独立资料库", async () => {
+  const base = mkdtempSync(path.join(tmpdir(), "huhu-launch-import-"));
+  const source = path.join(base, "源库");
+  const destination = path.join(base, "目标");
+  let app: ElectronApplication | undefined;
+  try {
+    mkdirSync(source);
+    const vault = await Vault.open(source, { create: true });
+    const sourceId = vault.id;
+    await vault.close();
+    const body = "# 迁移核对\r\n\r\n原始字节\r\n";
+    writeFileSync(path.join(source, "迁移核对.md"), body);
+    const archive = path.join(base, "资料库.zip");
+    await exportPackage(source, archive);
+    const broken = path.join(base, "损坏.zip");
+    writeFileSync(broken, "bad zip");
+    mkdirSync(destination);
+    writeFileSync(path.join(destination, "保留.txt"), "keep");
+
+    app = await launchBare("--user-data-dir=" + path.join(base, "profile"));
+    const page = await app.firstWindow();
+    const button = page.getByTestId("vault-import");
+    await expect(button).toBeVisible({ timeout: 20000 });
+    await stubPick(app, broken, destination);
+    await button.click();
+    await expect(page.getByTestId("vault-error")).toBeVisible();
+    expect(readdirSync(destination)).toEqual(["保留.txt"]);
+
+    await stubPick(app, archive, destination);
+    await button.click();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30000 });
+    const dirs = readdirSync(destination, { withFileTypes: true }).filter((item) => item.isDirectory());
+    expect(dirs).toHaveLength(1);
+    const restored = path.join(destination, dirs[0]!.name);
+    const { id } = JSON.parse(readFileSync(path.join(restored, ".huhu/vault.json"), "utf8"));
+    expect(id).toBeTruthy();
+    expect(id).not.toBe(sourceId);
+    expect(readFileSync(path.join(destination, "保留.txt"), "utf8")).toBe("keep");
+    for (const folder of [source, restored]) expect(readFileSync(path.join(folder, "迁移核对.md"), "utf8")).toBe(body);
+    await page.getByRole("button", { name: "知识库" }).first().click();
+    await expect(treeItem(page, "迁移核对")).toBeVisible();
+  } finally {
+    const folder =
+      existsSync(destination) && readdirSync(destination, { withFileTypes: true }).find((item) => item.isDirectory());
+    await closeHomecliFixture(folder ? path.join(destination, folder.name) : source, app, base);
+  }
+});
 
 test("启动页：重启自动恢复最后一次选择和只读状态，主动关闭后回到启动页，目录被替换时不初始化", async () => {
   test.setTimeout(120_000);
