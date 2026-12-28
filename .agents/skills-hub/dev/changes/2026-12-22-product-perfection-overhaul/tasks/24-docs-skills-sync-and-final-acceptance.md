@@ -19,7 +19,7 @@
 - 截图全部采用测试资料库并存至 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/integration/<run-id>/`，仅将核对无敏感信息的公开示例图更新进 `docs/screenshots/`。
 
 ## 验收
-- [ ] `README.md`、`docs/workbench.md`、公开示例图与 `skills/` 全部与真实新界面及行为一致，无失效图片引用与真实路径/凭据泄露。
+- [x] `README.md`、`docs/workbench.md`、公开示例图与 `skills/` 全部与真实新界面及行为一致，无失效图片引用与真实路径/凭据泄露。
 - [ ] 单一验收 worktree 串行全绿：`pnpm typecheck`、`pnpm lint`、`pnpm format:check`、`pnpm knip`、`pnpm build`、`pnpm check:ok-css`、`pnpm test`、`pnpm test:vendor`、完整 Playwright E2E（附精确提交 SHA、平台、命令与结果计数）。
 - [ ] E1–E3 终版双侧性能对比表齐备（覆盖 M1/M2/M3 全部指标与成功/失败数）；Linux 真实桌面截图与固定原型 `32a9bf4d` 逐页并排核对无漂移；Windows 隔离桌面/CI 与三平台安装包 + Linux 服务端产物核验结果完整记录。
 - [ ] 已写出 Change 根 `evidence.md` 并完成全部临时资源回收复核（`git worktree list --porcelain`、`hc ls --all`、`df`/卷余量）。
