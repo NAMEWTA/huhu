@@ -1,5 +1,13 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 切库组件与规模约束
+
+Windows x64 `cffaf924d`，type-workbench-app-395、type-workbench-395、type-desktop-395 和 type395-tests 四个类型检查通过，两个宿主构建成功。size395 失败，`packages/workbench-app/src/workbench.tsx` 465 LF，高于前版 462。`025bfa988` 的 DesktopViews 从实际注入对象推导，去掉重复的 SSH 窗口和切库声明。未调整规模基准。主检出上该差异的 u396-format、u396-lint、u396-windows 桌面启动 4/4 通过。仍需干净检出重验规模、类型及双端投影。
+
+## 2026-12-28 · 暂存与监听复测的构建身份
+
+干净提交 `639cf5c36`。Windows x64 独立桌面依次执行 `pnpm build`、Web 包 build、`pnpm check:source-size`、Vault 包 typecheck 和 `pnpm exec tsc --noEmit -p tsconfig.json`，均通过。size391 统计 2010 个文件、362644 LF。桌面三类 CSS 冲突为 0，仍有大块提示。v-cli-391 运行 `pnpm exec vitest run apps/cli/test/cli.test.ts --maxWorkers=1`，18/18。未用包类型代替全仓。
+
 ## 2026-12-28 · 投影、样式、源码规模与清单夹具
 
 Windows 独立桌面，干净提交 `f6a692e08`。type-versioning-388 的 plugin-versioning 包类型检查、type388-tests 的 `pnpm exec tsc --noEmit -p tsconfig.json`、size388 的 `pnpm check:source-size` 均通过，2010 个文件共 362615 LF。桌面与 Web 构建、真实 Windows 解包目录的检查见 [A14](14-single-graph-dual-entry-and-lazy-chunks.md)。

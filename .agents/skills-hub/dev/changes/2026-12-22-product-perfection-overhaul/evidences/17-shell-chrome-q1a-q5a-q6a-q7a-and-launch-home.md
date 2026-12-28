@@ -1,5 +1,20 @@
 # A17 · 17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室 · 验证进展（未签收）
 
+## 2026-12-28 · 从设置切库的目标与导览
+
+独立审查发现设置按钮直接传递点击事件，备份弹窗会把事件识别为目标资料库。Windows 主检出 `d1e9bf698` 叠加差异。u393-vault-params-red 打印完整事件差异时终止，无有效结果。改为只比参数个数后 u394-params-red 复现一败、8 未选，期望零，实际一。`cffaf924d` 改为无参调用。u394-vault-switch 9/9。保留顶栏明确目的地、草稿、导出和关闭操作，Web 只收共享视图。
+
+定向 Vitest 每次一文件，u393-tour-entries 4/4，app-shell-motion 43/43，save-demo 3/3，desktop-ssh-startup 4/4。u393-workbench-plugin-filter 1 过、8 败，首次「同一路径掉线卸载任务面板」超过 5 秒，后续 7 项出现 onopen 和 act 错误。保持时限和原断言，u394-filter 9/9，u394-cold-filter 单独新进程 1 过、8 未选。整体验收仍须观察。
+
+干净 `cffaf924d`，Windows x64 独立桌面 Playwright，单 worker，无重试。切库前备份核对标题、说明和关闭按钮。覆盖真实启动、受管示例、崩溃恢复、提醒、计划跨库、Web 300 / 320 / 390 导览和首页样式。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w395-backup | 4 | 0 | 0 | `963cdff21d56bc7782570061e623e63e0f006412d41bd74b7b7d8dd9f960c21f` |
+| w395-launch | 7 | 0 | 0 | `5fe5e3a4807c6ae30069195f9dd2d41d82c4f93266d901655beb448bf85a17a8` |
+| w395-tour | 1 | 0 | 0 | `5f978cbc7b86dc56670df85e7441b86182b86997e27412c25a96e736ade93872` |
+| w395-route | 1 | 0 | 0 | `21d5432f38d907fc391942f0f5ef0e4bd3969b0c6d614e7aebbde08b75998cbc` |
+
 原票：[同名任务](../tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）

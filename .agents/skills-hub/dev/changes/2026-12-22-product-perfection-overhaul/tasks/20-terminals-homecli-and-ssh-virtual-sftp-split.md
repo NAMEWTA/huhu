@@ -17,7 +17,7 @@
 
 ## 验收
 - [x] HomeCLI 空态、观察模式避让、标签关闭资源回收、有界 pre-attach 队列、移除压测代码与 4 套 Provider 收敛通过单测；HomeCLI 与 SSH 隔离验证无状态串扰。
-- [x] SSH 5,000 项 SFTP 首屏渲染目标 ≤ 50ms（对比 [01](01-perf-baselines-e1-e3.md) E2 基线），实测仅挂载可视窗口 DOM 行，键盘定位、滚出后菜单目标、每主机 `.huhu/local/ssh-bookmarks.json` 隔离、中断断点续传（`dot-progress`）、非可见标签停轮询与弹出窗归位全部通过单测及拟新增 E2E spec。
+- [ ] SSH 5,000 项 SFTP 首屏渲染目标 ≤ 50ms（对比 [01](01-perf-baselines-e1-e3.md) E2 基线），实测仅挂载可视窗口 DOM 行，键盘定位、滚出后菜单目标、每主机 `.huhu/local/ssh-bookmarks.json` 隔离、中断断点续传（`dot-progress`）、非可见标签停轮询与弹出窗归位全部通过单测及拟新增 E2E spec。
 - [x] 本票 10 个 >950 LF 文件全部按职责拆解完成，CSS 首行 `@layer` 与 `check-css-classes.mjs` 全绿。
 
 ## 验证入口

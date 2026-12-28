@@ -1,5 +1,9 @@
 # A22 · 22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 重建后再验原生双库
+
+`639cf5c36` 重建两端，Windows 独立桌面。w391-scopegit 的 versioning-explicit-scope.spec.ts 2/2，24821 和 33307 ms。w391-refs 5/5，含断线及撤权。图谱端到端在 D、C 两卷均走到取消冲突后的 Git 回读。[组合及哈希](../../2026-12-22-workbench-delivery-program/evidence.md#两卷图谱与双资料库复验)。
+
 ## 2026-12-28 · 显式范围的两库复验
 
 Windows 独立桌面，干净检出 `f6a692e08` 及本次桌面与 Web 构建。w388-scopegit 执行 `pnpm e2e tests/e2e/workflows/versioning-explicit-scope.spec.ts --forbid-only --workers=1`。两个 K02 原生桌面用例均通过，无重试、跳过、失败或超时。覆盖取消、两库隔离、显式账本及 MCP、附件回读和恢复。w388-refs 的四个 spec 共 5/5，含撤权、断线与只放弃已核实的工作区修改。前一版 w385-scopegit 的 1 败保留，未由耗时差推断产品性能。路径及原始结果摘要见[总编排](../../2026-12-22-workbench-delivery-program/evidence.md#真实构建和操作回读)。

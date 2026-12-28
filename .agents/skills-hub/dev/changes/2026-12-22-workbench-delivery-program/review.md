@@ -1,5 +1,11 @@
 # 工作台独立审查
 
+## 2026-12-28 · 宿主投影与持久库回滚
+
+独立审查确认 Web 和桌面原共用客户端块带入切库、示例保存和启动页。复核新增投影守卫时又发现设置按钮收到点击事件的反例。`cffaf924d` 已修，复验见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 与 [A17](../2026-12-22-product-perfection-overhaul/evidences/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md)。
+
+独立复审确认 `14a6b8eaa` 区分私有内存与持久库提交，测试仍覆盖持久失败标记、回滚和授权。大库回读的时间线能定位列表等待，尚不能归因到单次物理路径解析。下一步需确认每轮仍重新检查物理文件、授权、正文与链接，保留撤权、中断、文件替换与目录联接反例。
+
 ## 2026-12-28 · 监听更新归属与 Windows 分段计时
 
 监听独审指出同一次应用里可能包含多批刷新。仅记录路径会把已处理的更新误用在下一次删除上。128 项反例实际复现，`a4c391594` 追加事件修订检查，独立复核确认已处理的修订不能再进入等待，重复事件和回执仍走原路径。定向重跑见 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。

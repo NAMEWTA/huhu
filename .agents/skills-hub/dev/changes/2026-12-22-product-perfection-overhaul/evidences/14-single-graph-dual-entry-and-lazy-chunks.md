@@ -1,5 +1,31 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-28 · 桌面切库入口的实取边界
+
+Windows x64，干净提交 `cffaf924dcb671a46917a68161ee70a5cf932bda`，仍为 0.0.23。原 `639cf5c36` 两端均包含 LaunchPage、VaultMenu、VaultSwitchDialog 和 save-demo。新桌面入口提供组件，双宿主只共享上下文与导览。desk-395 的 `pnpm build` 含 CSS 冲突校验，web-395 的 Web 包 build 通过。对照 renderer-graph、各宿主 renderer-assets.json 和实际文件 SHA-256，桌面 886 个文件，LaunchPage 位于 desktop-DLwhZ9cy.js，其余三项和 desktop-vault-switch 位于 desktop-workbench-BZaEWe0P.js。Web 883 个文件，五个模块均不在其可达文件中。主检出 u393-projection 运行 `node --test scripts/renderer-projection.test.mjs`，22/22。
+
+e13-395-desktop-assets-all-l1、e13-395-web-assets-all-l1，独立桌面正式资产探针。L1 为 200 笔记，无库时为 0。负载忙，供电未知，每条适用路径一次。5 过、0 败、0 超时、3 不适用。Desktop 无 Web 登录或 Web 直达，Web 无桌面无库启动。按实取字节报告，末列为入口到操作及尾段结束的新增量。
+
+| 宿主 | 路径 | JS gzip | CSS 原始 | 字体 | JS 解析或编译 ms | 首个有效操作 ms | 入口后 JS / CSS / 字体 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| desktop | blank | 301419 | 63725 | 542320 | 6.37 | 1439.29 | 0 / 0 / 0 |
+| desktop | home | 409251 | 144998 | 492080 | 7.38 | 1218.68 | 14897 / 1522 / 57740 |
+| web | login | 301853 | 63593 | 428668 | 32.79 | 1012.98 | 117035 / 82795 / 183596 |
+| web | home | 403991 | 144866 | 492080 | 51.34 | 813.42 | 14897 / 1522 / 57740 |
+| web | notes | 1304923 | 414039 | 612220 | 143.81 | 2973.73 | 0 / 0 / 0 |
+
+原始驱动未提供归属。以每个 JS 和 CSS 响应的散列和字节唯一匹配同宿主清单，核对实际磁盘文件与构建图，再对照同版 w395-route 归属，共 414 次。入口禁用插件独占 0，混合块、宿主与共享依赖保留在其余列。桌面两场分别缺 50、92 条 Resource Timing，使用构建原字节与响应校验，不推算传输字节。
+
+| 入口 | 独占插件 | 独占 JS / CSS | 其余 JS / CSS | 至尾段实取 JS / CSS 个数 |
+| --- | --- | ---: | ---: | ---: |
+| desktop blank | 无 | 0 / 0 | 301419 / 63725 | 40 |
+| desktop home | tasks | 3993 / 0 | 405258 / 144998 | 82 |
+| web login | 无 | 0 / 0 | 301853 / 63593 | 78 |
+| web home | tasks | 3993 / 0 | 399998 / 144866 | 78 |
+| web notes | notes、tasks | 10409 / 0 | 1294514 / 414039 | 136 |
+
+独立的 w395-route 七个页面及过渡均无内联脚本和 CSP 违规，SSH Startup 由 0 次请求变为显式开启后 1 次。页面注入样式另有 14916 字节，直达笔记及从笔记进首页 16245 字节。无库和登录达标，双端 Home CSS、Web 直达 Notes JS 和 CSS 超预算。其中受来源校验保护的编辑器样式 upload-CtvY3vFr.css 实取 249472 字节。不能把首屏必要资源延后就算达标。此轮未打包 Linux 服务端。
+
 ## 2026-12-28 · Windows 解包目录与实际投影
 
 Windows x64 独立桌面，干净提交 `f6a692e081fc5834e5f05680f03a9c7614b2779b`。desk-388 运行 `pnpm build`，含桌面 CSS 冲突检查，三类冲突均为 0。web-388 构建 Web。bundle-389 在该检出执行 `pnpm --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never`。Electron 44.9.1，未签名、未安装、未发布。其他平台的可选依赖警告不计作对应平台取证。
