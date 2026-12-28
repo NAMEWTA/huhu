@@ -152,6 +152,37 @@ test("B02 文件树全选后返回差异来源，焦点和选中项按完整路�
   });
 });
 
+test("B02 返回未挂载的选中行时，用户已移走的焦点不被夺回", async () => {
+  const target = "z.md";
+  const entries = [...Array.from({ length: 40 }, (_, i) => file(`entry-${i}.md`)), file(target)];
+  const focus = { current: null as (() => void) | null };
+  await act(async () =>
+    root.render(
+      <>
+        <FileTree label="变更文件" entries={entries} selected={target} focusSelectedRef={focus} />
+        <button onClick={() => focus.current?.()}>返回文件</button>
+        <button>切换面板</button>
+      </>,
+    ),
+  );
+  await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
+  const initial = rows().find((entry) => entry.dataset.itemParked !== "true")!;
+  await act(() => initial.focus());
+  await key(initial, "Home");
+  await vi.waitFor(() => expect(row("entry-0.md")).toBeDefined());
+  const mounted = () =>
+    rows().find((entry) => entry.dataset.itemPath === target && entry.dataset.itemParked !== "true");
+  expect(mounted()).toBeUndefined();
+  const [back, outside] = host.querySelectorAll("button");
+  await act(() => {
+    back!.focus();
+    back!.click();
+    outside!.focus();
+  });
+  await vi.waitFor(() => expect(mounted()?.getAttribute("aria-selected")).toBe("true"));
+  expect(document.activeElement).toBe(outside);
+});
+
 test("远端树只读取已展开的目录，加载新页后保留原来的文件和兄弟目录", async () => {
   const page2 = deferredPage();
   const load = vi.fn(async (path: string, cursor: string | undefined): Promise<FileTreePage> => {
