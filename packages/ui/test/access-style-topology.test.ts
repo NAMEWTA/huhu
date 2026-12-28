@@ -203,6 +203,11 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
     expect(workspace, selector).not.toContain(selector);
   }
   expect(access).toContain('.hu-modal[data-dialog-layout="steps"] > .hu-modal-footer');
+  // LaunchPage opens both of its ActionMenus before a vault has been selected.
+  for (const selector of [".hu-anchored-popover", ".hu-anchored-surface", ".hu-action-menu", ".hu-action-menu-group"]) {
+    expect(access, selector).toContain(selector);
+    expect(workspace, selector).not.toContain(selector);
+  }
   expect(workspace).toContain(".hu-completion-feedback");
   for (const selector of [
     ".hu-titlebar-search-panel",
@@ -210,7 +215,9 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
     ".hu-file-input",
     ".hu-crossfade-pane",
     ".hu-page-head",
-    ".hu-action-menu-group",
+    ".hu-slide-drawer[data-side=",
+    ".hu-search-surface",
+    ".hu-form-surface",
   ]) {
     expect(access, selector).not.toContain(selector);
     expect(workspace, selector).toContain(selector);

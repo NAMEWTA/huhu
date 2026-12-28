@@ -19,6 +19,10 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
   ];
   const shared = [
     ".hu-page-body",
+    ".hu-anchored-popover",
+    ".hu-anchored-surface",
+    ".hu-action-menu",
+    ".hu-slide-drawer",
     ".hu-table",
     ".hu-sortable-list",
     ".hu-settings-row",
@@ -121,6 +125,10 @@ const commonSkin = {
   "dialog.hu-modal[data-dialog-layout=detail-drawer]": ["feature", "workbench-preview-drawer"],
   ".hu-metric-cell": ["feature", "workbench-dashboard-controls"],
   ".hu-segmented.hu-compact-tabs": ["feature", "workbench-note-tabs"],
+  ".hu-anchored-popover": ["access", "workbench-overlays"],
+  ".hu-anchored-surface": ["access", "workbench-overlays"],
+  ".hu-action-menu": ["access", "workbench-overlays"],
+  ".hu-slide-drawer": ["workspace", "workbench-workspace-popovers"],
   ".hu-table": ["feature", "workbench-tables"],
   ".hu-sortable-list": ["feature", "workbench-reorder"],
   ".hu-settings-row": ["workspace", "workbench-workspace-settings"],

@@ -8,6 +8,41 @@ import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
+async function expectLaunchMenu(page: Page, trigger: string, label: string) {
+  const menu = page.getByRole("menu", { name: label });
+  const geometry = await menu.evaluate((surface, id) => {
+    const opener = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+    const item = surface.querySelector<HTMLElement>('[role="menuitem"]')!;
+    // The inner surface scales on entry. The positioning layer stays at its final size.
+    const layer = surface.closest(".hu-anchored-popover")!;
+    const box = layer.getBoundingClientRect();
+    const style = getComputedStyle(surface);
+    return {
+      display: style.display,
+      overflow: style.overflowY,
+      position: getComputedStyle(layer).position,
+      itemDisplay: getComputedStyle(item).display,
+      itemHeight: item.offsetHeight,
+      width: box.width,
+      gap: Math.max(box.top - opener.bottom, opener.top - box.bottom),
+      overlap: Math.min(box.right, opener.right) - Math.max(box.left, opener.left),
+      inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+    };
+  }, trigger);
+  expect(geometry).toMatchObject({
+    display: "grid",
+    overflow: "auto",
+    position: "fixed",
+    itemDisplay: "flex",
+    inside: true,
+  });
+  expect(geometry.itemHeight).toBeGreaterThanOrEqual(32);
+  expect(Math.abs(geometry.width - 228)).toBeLessThan(2);
+  expect(Math.abs(geometry.gap - 5)).toBeLessThan(2);
+  expect(geometry.overlap).toBeGreaterThan(0);
+  return menu;
+}
+
 test("A17 受管示例首次不选目录，重启和继续保留内容，新副本与失败重试均不覆盖", async () => {
   test.setTimeout(240_000);
   const home = mkdtempSync(path.join(tmpdir(), "huhu-example-"));
@@ -56,10 +91,19 @@ test("A17 受管示例首次不选目录，重启和继续保留内容，新副�
     await expect(page.getByTestId("vault-demo")).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".shell-launch-highlights li")).toHaveCount(3);
     await page.getByTestId("vault-preview").click();
-    const themes = page.getByRole("menu", { name: "预览启动页主题" }).getByRole("menuitem");
+    const preview = await expectLaunchMenu(page, "vault-preview", "预览启动页主题");
+    const themes = preview.getByRole("menuitem");
     await expect(themes).toHaveCount(8);
     await themes.last().click();
     await expect(page.getByTestId("vault-launch")).toHaveAttribute("data-mode", "dark");
+    const more = page.getByTestId("vault-demo-more");
+    await more.press("Enter");
+    const options = await expectLaunchMenu(page, "vault-demo-more", "更多示例选项");
+    await expect(options.getByTestId("vault-demo-folder")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(options).toBeHidden();
+    await expect(more).toBeFocused();
+    await expect(page.locator('link[data-huhu-style-slot="55"]')).toHaveCount(0);
     const displayed = await page.getByTestId("vault-demo-path").innerText();
     await page.getByTestId("vault-demo").click();
     await engineReady(page);
