@@ -215,7 +215,9 @@ export function CommandPalette(props: CommandPaletteProps) {
     let alive = true;
     client
       .call<ExternalCommandRef[]>("plugins.commands.list", {})
-      .then((items) => alive && setPluginList({ owner: client, snapshot, items }))
+      .then((items) => {
+        if (alive) setPluginList(items.length ? { owner: client, snapshot, items } : undefined);
+      })
       .catch(() => {
         if (alive) setExtensionFailed(true);
       });

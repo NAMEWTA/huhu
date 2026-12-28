@@ -515,6 +515,29 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
   expect(panel()).toBeNull();
 });
 
+test("扩展返回空清单时保留已有排序和当前键盘选择", async () => {
+  const response = Promise.withResolvers<unknown[]>();
+  const call = vi.fn((name: string) => (name === "plugins.commands.list" ? response.promise : Promise.resolve([])));
+  registry.setEnabledPlugins(["demo"]);
+  await mount({ vaultId: "empty", call } as unknown as EngineClient);
+  await modK();
+  expect(call).toHaveBeenCalledWith("plugins.commands.list", {});
+  await key(input(), { key: "ArrowDown" });
+  const selected = input().getAttribute("aria-activedescendant");
+  expect(selected).toBeTruthy();
+  const rank = vi.spyOn(paletteModel, "rankItems");
+  try {
+    await act(async () => response.resolve([]));
+    expect(input().getAttribute("aria-activedescendant")).toBe(selected);
+    expect(rank).not.toHaveBeenCalled();
+    await type("邮");
+    expect(options()).toEqual(["邮件"]);
+    expect(rank).toHaveBeenCalled();
+  } finally {
+    rank.mockRestore();
+  }
+});
+
 test("没有扩展和远端命中时，移动选中项复用排序，修改查询仍更新候选", async () => {
   await mount(null);
   await modK();
