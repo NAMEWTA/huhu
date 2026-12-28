@@ -192,7 +192,7 @@ function workbenchUsage(editorRoot) {
       try {
         if (
           sourceDigest(localeOwners, (file) => readFileSync(workspace + file, "utf8")) !==
-          "76c1557a988a79605392f5aa8319ce706a3c39190abdde7f66d1fb185bbcff49"
+          "8e65289499f9203101585b5d3db928120ada1f14782c1fed5a9e0c26785ea2f4"
         )
           return;
       } catch {
