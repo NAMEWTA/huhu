@@ -476,7 +476,7 @@ test("公开示例 1440×900：现金账户与每日收支图", async () => {
     await page.getByTestId("ledger-nav-reports").click();
     await expect(panel.getByText("每日收支", { exact: true })).toBeVisible();
     if (count > 1) await expect(panel.getByTestId("ledger-chart-daily-flow").locator("canvas").first()).toBeVisible();
-    await expect(panel.getByText("支出分类分布", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "支出分类分布", exact: true })).toBeVisible();
     await capture(page, wide, "账本报表");
   });
 });
