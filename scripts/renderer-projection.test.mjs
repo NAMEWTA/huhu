@@ -430,6 +430,8 @@ test("desktop-only adapter entries remain disallowed if a shared module imports 
   for (const name of [
     "packages/workbench-app/src/desktop-workbench.tsx",
     "plugins/ssh/src/ui/desktop-windows-entry.ts",
+    "plugins/ssh/src/ui/runtime-entry.ts",
+    "plugins/ssh/src/ui/SshStartup.tsx",
   ]) {
     f.write(f.root, name, "export {}; ");
     f.graph["assets/shared.js"].modules.push(rendererGraphModuleSource(f.root, path.join(f.root, name)));

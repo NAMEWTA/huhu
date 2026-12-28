@@ -23,6 +23,7 @@ import {
   readStartupPreferences,
   restoredRuns,
   saveStartupPreferences,
+  startupForClient,
 } from "../src/ui/startup-preferences.js";
 import type { WorkspaceRun } from "../src/shared/workspace.js";
 
@@ -40,10 +41,13 @@ test("S13 文件栏按可用宽度给终端至少留 320 像素，窄屏切到�
 test("startup settings stay on this device and Vault, restoring eligible runs within the pane limit", () => {
   const host = `host-owned-${"a".repeat(32)}`;
   const values = { hostIds: [host], restore: "last" } as const;
-  saveStartupPreferences("primary", { ...values, hostIds: [...values.hostIds] });
+  const engine = { vaultId: "primary" };
+  saveStartupPreferences(engine, { ...values, hostIds: [...values.hostIds] });
+  expect(startupForClient(engine)).toEqual(defaultStartupPreferences);
+  expect(startupForClient({ vaultId: "primary" })).toEqual(values);
   expect(readStartupPreferences("primary")).toEqual(values);
   expect(readStartupPreferences("other")).toEqual(defaultStartupPreferences);
-  expect(() => saveStartupPreferences("primary", { hostIds: [host, host], restore: "all" })).toThrow();
+  expect(() => saveStartupPreferences(engine, { hostIds: [host, host], restore: "all" })).toThrow();
   const run = (id: string, count: number, phase: WorkspaceRunPane["phase"] = "reconnect"): WorkspaceRun => ({
     id,
     name: id,

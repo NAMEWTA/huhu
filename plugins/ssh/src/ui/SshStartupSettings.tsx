@@ -9,10 +9,10 @@ import {
 } from "./startup-preferences.js";
 
 export function SshStartupSettings() {
-  const { vaultId } = useEngine();
+  const engine = useEngine();
   const desktop = Boolean(host());
   const hosts = useCapability<{ id: string; name: string }[]>("ssh.hosts.list", {}, { enabled: desktop });
-  const [saved, setSaved] = useState(() => readStartupPreferences(vaultId));
+  const [saved, setSaved] = useState(() => readStartupPreferences(engine.vaultId));
   const [draft, setDraft] = useState(saved);
   const [notice, setNotice] = useState("");
   const changed = JSON.stringify(saved) !== JSON.stringify(draft);
@@ -32,7 +32,7 @@ export function SshStartupSettings() {
       onSubmit={(event) => {
         event.preventDefault();
         try {
-          saveStartupPreferences(vaultId, draft);
+          saveStartupPreferences(engine, draft);
           setSaved(draft);
           setNotice("已保存到本机的当前 Vault，下次启动生效。");
         } catch {

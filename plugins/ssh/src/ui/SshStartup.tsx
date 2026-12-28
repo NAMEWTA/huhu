@@ -1,24 +1,34 @@
-import type { PluginStatus } from "@huhu/contracts";
-import { useCapability, useEngine } from "@huhu/workbench";
-import { useEffect, useRef } from "react";
+import { useEngine, type EngineClient } from "@huhu/workbench";
+import { useLayoutEffect, type RefObject } from "react";
 import type { WorkspaceRun } from "../shared/workspace.js";
 import { lastWorkspace } from "./device-preferences.js";
-import { readStartupPreferences, restoredRuns } from "./startup-preferences.js";
+import { startupForClient, restoredRuns } from "./startup-preferences.js";
 
-export function SshStartup() {
+export function SshStartup({
+  started,
+  capture,
+}: {
+  started: RefObject<EngineClient | undefined>;
+  capture(current: () => boolean): () => boolean;
+}) {
   const engine = useEngine();
-  const plugins = useCapability<PluginStatus[]>("plugins.list", {});
-  const started = useRef<typeof engine>(undefined);
-  const enabled = plugins.data?.some(({ id, runtimeState }) => id === "ssh" && runtimeState === "active");
-  useEffect(() => {
-    if (!enabled || started.current === engine) return;
-    started.current = engine;
-    const { hostIds, restore } = readStartupPreferences(engine.vaultId);
+  useLayoutEffect(() => {
+    if (started.current === engine) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const current = capture(() => !signal.aborted && started.current !== engine);
     async function start() {
+      if (!current()) return;
+      const { hostIds, restore } = startupForClient(engine);
       const pending =
-        restore === "manual" ? [] : await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list").catch(() => []);
+        restore === "manual"
+          ? []
+          : await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {}, { signal }).catch(() => []);
+      if (!current()) return;
       const restored = restoredRuns(restore, pending, lastWorkspace(engine.vaultId));
       const restoredHosts = new Set(restored.flatMap(({ panes }) => panes.map(({ hostId }) => hostId)));
+      // Only a cancelled read may be tried again. Never replay a write with an unknown outcome.
+      started.current = engine;
       await Promise.allSettled([
         ...restored.map(({ id }) => engine.call("ssh.workspace.runs.reconnect", { id }, { write: true })),
         ...hostIds
@@ -26,7 +36,8 @@ export function SshStartup() {
           .map((hostId) => engine.call("ssh.connect", { hostId, background: true }, { write: true })),
       ]);
     }
-    void start();
-  }, [enabled, engine]);
+    void Promise.resolve().then(start);
+    return () => controller.abort();
+  }, [capture, engine, started]);
   return null;
 }

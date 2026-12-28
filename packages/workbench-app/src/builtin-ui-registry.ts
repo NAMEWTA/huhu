@@ -119,10 +119,14 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
     return !this.intentClosed && this.hasVisiblePlugin(id) && !this.isIntentBlocked(id);
   }
 
+  /** A stop and restart can be batched into a single render with no visible disabled state. */
+  intentGeneration(id: string) {
+    return this.canDeliverIntent(id) ? (this.intentRevision.get(id) ?? 0) : undefined;
+  }
+
   captureIntent(id: string, current: () => boolean) {
-    const revision = this.intentRevision.get(id) ?? 0;
-    const allowed = current() && this.canDeliverIntent(id);
-    return () => allowed && current() && this.canDeliverIntent(id) && (this.intentRevision.get(id) ?? 0) === revision;
+    const revision = current() ? this.intentGeneration(id) : undefined;
+    return () => revision !== undefined && current() && this.intentGeneration(id) === revision;
   }
 
   /** A confirmed event is a fence now, not when the asynchronous list refresh happens to settle. */
@@ -169,6 +173,7 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
   discardPendingIntents() {
     ++this.intentFence;
     for (const id of this.entries.keys()) this.discardIntent(id);
+    this.changed();
   }
 
   /** Engine closing ends delivery to this registry; a replacement client gets its own registry. */

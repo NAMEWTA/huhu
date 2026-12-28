@@ -33,10 +33,14 @@ const runtimeVirtualIds = new Set([
 const runtimeVirtualSources = new Set([...runtimeVirtualIds].map((id) => `virtual:${id.slice(1)}`));
 // These adapters are native window entry points, even though their packages also
 // export genuinely shared, embedded Web views. Never classify all SSH UI as native.
-const desktopOnlySources = new Set([
-  "packages/workbench-app/src/desktop-workbench.tsx",
-  "plugins/ssh/src/ui/desktop-windows-entry.ts",
-]);
+const desktopOnlySources = new Set(
+  [
+    "packages/workbench-app/src/desktop-workbench.tsx",
+    "plugins/ssh/src/ui/desktop-windows-entry.ts",
+    "plugins/ssh/src/ui/runtime-entry.ts",
+    "plugins/ssh/src/ui/SshStartup.tsx",
+  ].map((source) => source.toLowerCase()),
+);
 const normalizedSource = (name) =>
   name &&
   !name.includes("\0") &&

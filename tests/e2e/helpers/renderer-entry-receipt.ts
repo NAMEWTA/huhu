@@ -8,7 +8,58 @@ import {
   rendererDigest,
 } from "../../../packages/contracts/src/renderer-assets.js";
 
+import type { RendererGraphNode } from "../../../scripts/renderer-projection.mjs";
 import { entryBuildRoot, type RendererNetwork } from "./renderer-network-ledger.js";
+
+// A JS chunk is exclusive only if *every* bundled module belongs to the same plugin.
+// A stylesheet may have several issuers. Retain its shared classification unless all agree.
+function entryOwnership() {
+  const path = "apps/desktop/out/renderer-graph";
+  const { graph } = JSON.parse(readFileSync(path + "/renderer-graph.json", "utf8")) as {
+    graph: Record<string, RendererGraphNode>;
+  };
+  const exclusive = new Map<string, string>();
+  const issuers = new Map<string, string[]>();
+  for (const [name, node] of Object.entries(graph)) {
+    const plugin = node.modules[0]?.match(/^plugins\/([^/]+)\//)?.[1];
+    if (plugin && node.modules.every((source) => source.startsWith("plugins/" + plugin + "/")))
+      exclusive.set(name, plugin);
+    for (const asset of node.assets) {
+      const users = issuers.get(asset) ?? [];
+      users.push(name);
+      issuers.set(asset, users);
+    }
+  }
+  for (const [asset, users] of issuers) {
+    const owner = exclusive.get(users[0]!);
+    if (asset.endsWith(".css") && owner && users.every((name) => exclusive.get(name) === owner))
+      exclusive.set(asset, owner);
+  }
+  const preferences = ["plugins/ssh/src/ui/startup-preferences.ts", "plugins/ssh/src/ui/device-preferences.ts"].map(
+    (source) => {
+      const names = Object.keys(graph).filter((name) => graph[name]!.modules.includes(source));
+      expect(names, source).toHaveLength(1);
+      return names[0]!;
+    },
+  );
+  const startup = Object.keys(graph).filter((name) =>
+    graph[name]!.modules.includes("plugins/ssh/src/ui/SshStartup.tsx"),
+  );
+  expect(startup).toHaveLength(1);
+  const ssh = startup[0]!;
+  expect(loadRendererManifest(entryBuildRoot("desktop"), "desktop").files[ssh]?.required).toBe(false);
+  expect(loadRendererManifest(entryBuildRoot("web"), "web").files[ssh]).toBeUndefined();
+  return {
+    ssh,
+    preferences,
+    owner(name: string, digest: string) {
+      // The independent Web build must not supply a graph for the desktop build's web projection.
+      expect(graph[name], name + " is missing from the measured build").toBeDefined();
+      expect(rendererDigest(readFileSync(rendererAssetFile(path, name))), name + " graph digest").toBe(digest);
+      return exclusive.get(name) ?? null;
+    },
+  };
+}
 
 type ProbeWindow = Window & { huhuE1AssetProbe?: { overflow: boolean; late: boolean } };
 
@@ -163,6 +214,7 @@ export async function entryReceipt(
   for (const name of obs.sheets)
     expect(seen.has(name), scenario + " applied stylesheet had no observed request").toBe(true);
   // Paths here are immutable manifest keys, never URLs, page content, tokens or private filesystem paths.
+  const ownership = entryOwnership();
   const assets = [...seen].sort().map((name) => {
     const meta = manifest.files[name]!;
     const bytes = readFileSync(rendererAssetFile(root, name, meta));
@@ -180,6 +232,7 @@ export async function entryReceipt(
     return {
       name,
       kind: css ? "css" : js ? "js" : "font",
+      exclusivePlugin: css || js ? ownership.owner(name, meta.sha256) : null,
       raw: bytes.length,
       gzip9: js ? gzipSync(bytes, { level: 9 }).byteLength : null,
       required: meta.required,
@@ -200,6 +253,8 @@ export async function entryReceipt(
   const result = {
     host,
     scenario,
+    sshStartup: ownership.ssh,
+    sshPreferences: ownership.preferences,
     networkDocuments: chromium.documents,
     observedPages: chromium.observedPages,
     scriptPolicy: {

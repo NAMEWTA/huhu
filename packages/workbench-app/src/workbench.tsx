@@ -93,7 +93,7 @@ const SshFileWindow = deferredUi("SSH 文件", () =>
 ).component;
 
 export interface DesktopViews {
-  Startup: ComponentType;
+  Startup: ComponentType<{ registry: BuiltinUiRegistry }>;
   TerminalWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshTerminalWindow>>;
   ToolWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshToolWindow>>;
   WorkspaceWindow: ComponentType<
@@ -421,7 +421,7 @@ function WorkbenchShell({
       {endpoint ? <VaultAppearance /> : null}
       {endpoint ? <LedgerDeletionConnection /> : null}
       {endpoint ? <DocumentSessionConnection /> : null}
-      {endpoint && !browser && host() && desktopViews ? <desktopViews.Startup /> : null}
+      {endpoint && !browser && host() && desktopViews ? <desktopViews.Startup registry={registry} /> : null}
       {shell}
       {endpoint ? (
         <PluginFilter

@@ -20,6 +20,22 @@ import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
+type PluginState = { id: string; desiredEnabled: boolean; runtimeState: string };
+type Receipt = Awaited<ReturnType<typeof entryReceipt>>;
+
+function checkPlugins(receipt: Receipt, active: ReadonlySet<string>) {
+  const unexpected = receipt.assets.filter(
+    (asset) =>
+      asset.name === receipt.sshStartup ||
+      receipt.sshPreferences.includes(asset.name) ||
+      (asset.exclusivePlugin && !active.has(asset.exclusivePlugin)),
+  );
+  expect(
+    unexpected.map(({ name }) => name),
+    receipt.scenario + " inactive plugin assets",
+  ).toEqual([]);
+}
+
 const taskTitle = "首屏组件归属任务";
 async function visibleHome(page: Page, seeded = false) {
   const home = page.getByTestId("home-dashboard");
@@ -86,6 +102,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await expect(page.getByTestId("vault-open")).toBeVisible({ timeout: 20_000 });
     await measure(async () => {
       const noVault = await entryReceipt(page, "desktop", "no-vault", info, desktopNetwork);
+      checkPlugins(noVault, new Set());
       expect(noVault.assets.some((a) => a.dashboard)).toBe(false);
       const skin = await observeAccessSkin(page, "desktop", "gate", false);
       assertSkinTransfer(skin, noVault);
@@ -109,8 +126,14 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     }, vault);
     await page.getByTestId("vault-open").click();
     await visibleHome(page);
+    const activePlugins = async () => {
+      const plugins = await call<PluginState[]>(page, "plugins.list", {});
+      expect(plugins.find(({ id }) => id === "ssh")).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
+      return new Set(plugins.filter(({ runtimeState }) => runtimeState === "active").map(({ id }) => id));
+    };
     await measure(async () => {
       const transition = await entryReceipt(page, "desktop", "vault-to-home", info, desktopNetwork, "transition");
+      checkPlugins(transition, await activePlugins());
       expect(transition.assets.some((a) => a.dashboard)).toBe(true);
       assertSkinTransfer(await observeAccessSkin(page, "desktop", "home", true), transition);
     });
@@ -122,8 +145,11 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     page = await launch(); // Same private profile; no HUHU_VAULT override or synthetic startup state.
     await expect(page.getByTestId("vault-name")).toContainText("fixture-vault");
     await visibleHome(page, true);
+    let sshStartup: string | undefined;
     await measure(async () => {
       const restored = await entryReceipt(page, "desktop", "restored-home", info, desktopNetwork);
+      sshStartup = restored.sshStartup;
+      checkPlugins(restored, await activePlugins());
       expect(restored.assets.some((a) => a.dashboard)).toBe(true);
       const skin = await observeAccessSkin(page, "desktop", "home", false);
       assertSkinTransfer(skin, restored);
@@ -139,6 +165,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await expect(login.getByLabel("网页访问密钥", { exact: true })).toBeEditable();
     await measure(async () => {
       const signedOut = await entryReceipt(login, "web", "login", info, loginNetwork);
+      checkPlugins(signedOut, new Set());
       expect(signedOut.assets.some((a) => a.dashboard)).toBe(false);
       const skin = await observeAccessSkin(login, "web", "gate", false);
       assertSkinTransfer(skin, signedOut);
@@ -155,6 +182,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
       }, new URL(link).hash);
       await visibleHome(login, true);
       const transition = await entryReceipt(login, "web", "login-to-home", info, loginNetwork, "transition");
+      checkPlugins(transition, await activePlugins());
       expect(transition.assets.some((a) => a.dashboard)).toBe(true);
       assertSkinTransfer(await observeAccessSkin(login, "web", "home", true), transition);
     });
@@ -175,6 +203,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await expect(editor).toBeVisible();
     await measure(async () => {
       const notes = await entryReceipt(direct, "web", "direct-notes", info, directNetwork);
+      checkPlugins(notes, await activePlugins());
       expect(notes.assets.some((a) => a.dashboard)).toBe(false);
       expect(
         notes.assets.some((a) => a.editorScope),
@@ -187,9 +216,28 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await visibleHome(direct, true);
     await measure(async () => {
       const switched = await entryReceipt(direct, "web", "notes-to-home", info, directNetwork);
+      checkPlugins(switched, await activePlugins());
       expect(switched.assets.some((a) => a.dashboard)).toBe(true);
       const skin = await observeAccessSkin(direct, "web", "notes-to-home", true);
       assertSkinTransfer(skin, switched);
+    });
+    await measure(async () => {
+      if (!sshStartup) throw new Error("未能识别 SSH 恢复入口");
+      const asset = sshStartup;
+      const fetched = async () => (await desktopNetwork.snapshot()).responses.get(asset) ?? 0;
+      expect(await fetched()).toBe(0);
+      await call(page, "plugins.setEnabled", { id: "ssh", enabled: true });
+      await expect
+        .poll(
+          async () =>
+            (await call<PluginState[]>(page, "plugins.list", {})).find(({ id }) => id === "ssh")?.runtimeState,
+        )
+        .toBe("active");
+      await expect.poll(fetched).toBe(1);
+      await info.attach("a14-ssh-activation", {
+        contentType: "application/json",
+        body: JSON.stringify({ asset, before: 0, after: 1 }),
+      });
     });
     if (failed.length) throw failed[0];
   }, [
