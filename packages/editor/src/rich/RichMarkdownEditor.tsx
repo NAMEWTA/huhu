@@ -249,7 +249,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   onChangeRef.current = onChange;
   const retainSession = useRef(props.retainSession);
   retainSession.current = props.retainSession;
-  const lastEmitted = useRef(markdownFileBody(value));
+  const lastEmitted = useRef("");
   const lastDeliveredFile = useRef<string | undefined>(undefined);
   const mixedEnvelope = useRef<string | null>(null);
   // 会话即时接收事务。组合结束通知只控制后台读盘和保存时机。
@@ -334,10 +334,8 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       // 复用 park 住的 provider 时，Y.Doc 里可能是旧文本：以 Y.Doc 为准，随后由 value 副作用决定是否 replaceRawBody
       lastEmitted.current = yt.toString();
       const currentFile = valueRef.current;
-      mixedEnvelope.current =
-        hasMixedMarkdownLineEndings(currentFile) && markdownFileBody(currentFile) === lastEmitted.current
-          ? currentFile
-          : null;
+      const aligned = markdownFileBody(currentFile) === lastEmitted.current;
+      mixedEnvelope.current = aligned && hasMixedMarkdownLineEndings(currentFile) ? currentFile : null;
       lastDeliveredFile.current = undefined;
       const stopFileHistory = observeMarkdownFileHistory(yt, mixedEnvelope, () => documentHistory(p.document));
       const observer = (_event: Y.YTextEvent, tr: Y.Transaction) => {
@@ -349,6 +347,8 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
         stopFileHistory();
         yt.unobserve(observer);
       };
+      // Parked stale text must be replaced by the value effect before Tiptap mounts.
+      setRichReady(p.richReady && aligned);
       setOwned({ docName, provider: p });
     };
     const cancelSync = pooled.whenSynced(onSynced);
@@ -392,8 +392,8 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   useEffect(() => {
     const yt = ytextRef.current;
     if (!provider || !yt) return;
-    const body = markdownFileBody(value);
     if (value === lastDeliveredFile.current) return;
+    const body = markdownFileBody(value);
     mixedEnvelope.current = hasMixedMarkdownLineEndings(value) ? value : null;
     if (body === yt.toString()) return;
     lastDeliveredFile.current = undefined;
