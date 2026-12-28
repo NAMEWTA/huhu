@@ -1,14 +1,17 @@
 # 随 Huhu 源码交付的内置插件
 
-工作台的侧栏模块、设置页和首页卡片随应用打包，在工作台启动时注册。用户要这类界面时，需要修改 Huhu 源码并交付应用构建。知识库 `plugins/notes/` 提供模块、首页卡片和 Engine 能力。设置页的注册方式可参考 `plugins/versioning/src/ui/index.tsx` 中的 `settingsPages`。以下路径均从 **Huhu 源码根目录** 起算。
+工作台的侧栏模块、设置页和首页卡片随应用打包，在工作台启动时注册。用户要这类界面时，需要修改 Huhu 源码并交付应用构建。知识库 `plugins/notes/` 提供模块、首页卡片和 Engine 能力。设置页的注册方式可参考 `plugins/versioning/src/ui/contributions.tsx` 中的 `settingsPages`。以下路径均从 **Huhu 源码根目录** 起算。
 
 | 接入点 | 可参照的实现 | 编写新插件时要做的事 |
 | --- | --- | --- |
-| 工作区包和清单 | `plugins/notes/package.json`、`plugins/notes/huhu-plugin.json` | 在 `plugins/<id>/` 创建工作区包，使用 `@huhu/plugin-<id>` 和 `origin: "builtin"`。按实际用途导出 `./manifest`、`./engine`、`./ui` 和需要共享的 `./shared`。清单的 `contributes` 列出实际提供的模块、设置页、命令、卡片或能力 ID。 |
+| 工作区包和清单 | `plugins/notes/package.json`、`plugins/notes/huhu-plugin.json` | 在 `plugins/<id>/` 创建工作区包，使用 `@huhu/plugin-<id>` 和 `origin: "builtin"`。导出 `./manifest`、`./engine`、`./ui-meta` 和 `./ui`，按需提供 `./ui-widget`、`./ui-settings` 与 `./shared`。清单的 `contributes` 列出实际提供的模块、设置页、命令、卡片或能力 ID。 |
+| 内置插件登记 | `packages/contracts/src/builtin-plugin-meta.ts` | 在 `builtinPluginMeta` 登记插件 ID、包名、样式前缀、默认启用、依赖、激活与页面保留策略。核对这些值与清单及两端的登记一致。桌面打包配置从这里取内置插件包名。 |
 | 业务能力 | `plugins/notes/src/engine/index.ts` | 用 `defineCapabilityDescriptor` 声明能力名、插件归属、作用域、风险、开放策略和 Zod 输入输出。在 `apply(ctx, api)` 中用 `api.defineCapability(bindCapability(描述符, 处理函数))` 绑定同一个描述符。业务逻辑可像 Notes 一样放在服务中。 |
-| Engine 启动 | `apps/engine/src/boot.ts`、`apps/engine/package.json` | 引入工作区依赖，先用 `registry.declareDescriptors` 登记描述符，再用 `plugins.register` 注册解析后的清单及 `apply`。由传入的 `api` 使用 Vault、事件和插件服务。为插件自建的监听器、定时器等用 `ctx.effect` 返回清理函数。 |
-| 工作台注册 | `plugins/notes/src/ui/index.tsx`、`packages/workbench-app/src/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。在 `@huhu/workbench-app` 声明插件依赖，并核对 `apps/desktop/electron.vite.config.ts` 的 Engine 源码打包列表。 |
-| 首页卡片（如需） | `plugins/notes/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。Engine 将共享定义传给 `registerHomeCapabilities`，UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
+| Engine 启动 | `apps/engine/src/builtin-engine-registry.ts`、`apps/engine/package.json` | 引入工作区依赖，登记 `meta`、`capabilities` 和 `create`。由 `create` 返回解析后的清单和 `apply`。`boot.ts` 统一声明能力并调用 `registerBuiltinPlugins`。由传入的 `api` 使用 Vault、事件和插件服务。为插件自建的监听器、定时器等用 `ctx.effect` 返回清理函数。 |
+| 工作台注册 | `plugins/notes/src/ui/contributions.tsx`、`packages/workbench-app/src/builtin-ui-registry.ts` | 在 `@huhu/workbench-app` 声明插件依赖。参考 `createNotesContributions`，通过 `./ui-meta` 登记模块、命令、设置页和卡片的元数据。用 `deferredUi` 按需载入实际组件，主页面通过 `withFeatureSkin` 加载所需样式，对照同目录 `feature-skin.ts` 选择适用的样式组。 |
+| 首页卡片（如需） | `plugins/notes/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。在 Engine 登记项的 `homeWidget` 填写 `order` 和 `definition`，供 `registerHomeWidgets` 汇总。UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
+
+需要可编辑的卡片配置时，参考 `plugins/tasks/src/ui/HomeWidget.tsx` 的 `TasksHomeWidgetConfig`。读取当前实例的 `config`，遵循 `disabled`，用 `onChange` 更新看板草稿。点 **完成** 只关闭设置，整板写入交给 **保存布局**。若允许复制，用两个同名实例分别修改配置，核对取消编辑能恢复原值，保存后重开能分别读回。
 
 ## 区分启用、运行与开放
 
@@ -16,7 +19,7 @@
 
 `activation` 控制期望开启后的启动时机。默认 `vault-open` 会在打开 Vault 时协调启动，`on-demand` 等到获准调用插件声明的能力时才启动。在桌面端 **MCP 管理 → 工具目录 → 工具** 设置 CLI 和 MCP 共用的工具开放范围。
 
-插件中心行尾开关和详情开关表示 `desiredEnabled`。加载失败、等待依赖和按需激活时，实际运行状态可能不同。复用工作台现有的 `plugins.setEnabled` 和 `plugins.resetToDefault` 流程，保留依赖确认、写入保护和失败原因。可从 `packages/workbench/src/plugins/PluginCenterModule.tsx` 对照。新建资料库的默认集合由 `packages/kernel/test/builtin-plugin-defaults.test.ts` 验证。十项内置插件分别在 `plugins/<id>/huhu-plugin.json` 声明自身。以 MCP 管理为例，清单位于 `plugins/mcp/huhu-plugin.json`，来源和策略由 `src/engine` 处理，管理界面由 `src/ui` 提供。插件中心和左栏共用 `packages/workbench/src/plugins/plugin-order.ts`，界面顺序独立于引擎依赖顺序。
+插件中心行尾开关和详情开关表示 `desiredEnabled`。加载失败、等待依赖和按需激活时，实际运行状态可能不同。复用工作台现有的 `plugins.setEnabled` 和 `plugins.resetToDefault` 流程，保留依赖确认、写入保护和失败原因。可从 `packages/workbench/src/plugins/usePluginCenterActions.ts` 对照。新建资料库的默认集合由 `packages/kernel/test/builtin-plugin-defaults.test.ts` 验证。十项内置插件分别在 `plugins/<id>/huhu-plugin.json` 声明自身。以 MCP 管理为例，清单位于 `plugins/mcp/huhu-plugin.json`，来源和策略由 `src/engine` 处理，管理界面由 `src/ui` 提供。插件中心和左栏共用 `packages/workbench/src/plugins/plugin-order.ts`，界面顺序独立于引擎依赖顺序。
 
 ## 约束插件边界
 
@@ -91,6 +94,8 @@ export function NoteForm({ onCreate, onCancel, pending }: { onCreate(body: strin
 专业绘图的登记精确到适配器文件、绘图库、配置操作和允许的角色。沿用 `scripts/ui-author-policy.mjs` 的 `drawingSurfaces`，在维护该规则的变更中登记新适配器。账本的 `LedgerChart.tsx` 和 `LedgerCanvas.tsx` 已登记 ECharts 的 `setOption`，可从宿主读取语义绘图色并配置图表。把图表旁的工具栏、筛选和菜单继续写成普通控件。相同绘图代码移到未登记的文件时，检查会报 `unregistered-drawing`。
 
 ## 提交前检查
+
+改动内置插件登记时，运行 `node scripts/check-plugin-manifests.mjs` 核对清单、共享元数据和两端的实际登记。
 
 在源码根执行 `node scripts/check-ui-authors.mjs`。检查从桌面渲染进程和 Web 工作台入口追踪可达的脚本与样式。它遇到违规会返回非零，并输出文件、行列、规则及替代写法。可单独运行该检查。根 `pnpm lint` 已包含它，CI 通过根 lint 执行。
 

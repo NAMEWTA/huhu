@@ -52,6 +52,7 @@ huhu call notes.read --input-json '{"path":"城市漫步/沿河慢行路线.md"}
 - 用户要求创建笔记时，可执行 `huhu call notes.create --input-json '{"name":"想法","template":"quick-note","body":"整理周末路线"}' --json`。按返回的 `id` 和 `path` 核对结果。内置模板有 `blank`、`quick-note`、`meeting`、`project`、`daily`。自定义模板从 `notes.templates.list` 取 `templatePath`，正文追加在模板后。
 - 文件树顶部可用 **全部收起** 和 **定位当前文件**，新建和导入在底部。**全部展开** 只在 **档案** 中提供。
 - 找不到文件时先核对标签筛选。点 **显示已隐藏项目** 可临时查看，标签筛选仍生效。点 **显示规则** 中的 **移除此行** 会立即修改当前资料库的规则。隐藏不改变文件内容或访问权限。
+- 经授权调用 `notes.hidden.get` 只能读到当前可操作的具体隐藏路径和 `version`。`paths` 为空时仍可能有通配规则。调用 `notes.hidden.set` 时用 `kind: "literalPaths"`，将该版本填入 `expectedVersion`，在 `add` 和 `remove` 中列出获准的 `{ path, kind }`。沿用同一意图键核对结果。要查看或编辑整份规则，请在工作台打开 **设置 → 知识库 → 文件显示忽略规则（.notesshowignore）**。
 - 批注需要正文选区或具体属性。删除按钮会直接删除该线程，正文保留。
 - 档案从 **知识库 → 档案** 管理。用 `archives.types.list` 查询类型，再按能力目录使用 `archives.list` 与 `archives.read`。受管根是 `.huhu/notes/archives/`。类型目录中的 `index.md` 定义字段，记录目录中的 `index.md` 存字段值与正文。创建普通的 `Archives/` 目录不会注册档案。
 
@@ -75,6 +76,8 @@ huhu call notes.read --input-json '{"path":"城市漫步/沿河慢行路线.md"}
 
 工作台的 **按范围提交并推送** 和 **同步** 都可能先生成本地提交。分开核对已有提交涉及的路径和工作区更改。历史里含已排除的文件时会停止推送。仅合入对端改动时，选 **拉取**。分叉后可能在本地生成合并提交。若发生冲突，先核对本地提交和远端状态。冲突解决期间新增的其他改动要另行预览并确认。
 
+普通 Git 同步可能带上邮件、模型和 SSH 凭据，包括 SSH 解锁密钥。发送前核对远端和可读取历史的人员范围。Git 远端认证和 MCP 外部来源凭据不随普通 Git 同步传送，但会随桌面 **本机备份** 迁移。
+
 外部工具只有在已获授权并实际开放时才能使用 `sync.preview` 和 `sync.run`。按当前能力描述提供 `expected`，绑定仓库、HEAD、目标和认证修订。结果未知时用原意图键查回执。用户只要求推送现有提交时，不要用 `sync.run` 代替。
 
 ## HomeCLI 工作台
@@ -95,11 +98,13 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 
 ## SSH 与客户端文件
 
-**远程连接** 独立管理 SSH，不能用 HomeCLI 的机器绑定替代 SSH 授权。先核对当前主体已获授的工具和 SSH 范围。配置新主机需要 Vault SSH 配置管理权。用 `ssh.resources.host.get` 取得路由修订，拨号后按原 attempt 和跳点核对指纹，再打开文件会话。主机认证输入使用 `huhu call ssh.hosts.configure --input-file -`，由受保护输入通道传入 JSON。
+**远程连接** 独立管理 SSH，不能用 HomeCLI 的机器绑定替代 SSH 授权。先核对当前主体已获授的工具和 SSH 范围。用 `ssh.resources.host.get` 取得已有主机的修订及路由修订，拨号后按原 attempt 和跳点核对指纹，再打开文件会话。
 
-已保存的 SSH 密码随当前资料库的完整副本迁移。新设备仍须逐跳核对主机指纹。本机保存的信任决定不会随密码复制。
+配置主机时用 `huhu call ssh.hosts.configure --input-file -`，由受保护输入通道传入 JSON。输入中必须有本次的 `intentKey`。新建时需要 Vault SSH 配置管理权，填 `expectedRevision: null`。编辑时用原 `hostId`、`expectedRevision` 和 `routeRevision`。新启用跳板还需该跳板的 `jumpRouteRevision`。改动地址、端口、用户名、认证方式或跳板时先核对管理授权。
 
-未保存的目标可用 `ssh.quickConnections.start` 创建临时密码终端。查询原 ID 的 `status`，按原跳点和提示分别调用 `trust` 与 `answer`。读取、输入及关闭沿用同一 ID。临时连接最长保留五分钟。
+首次保存主机凭据或副本需要解锁时，请用户在工作台 **远程连接** 中设置或输入独立加密口令。CLI、MCP 无权提交 `vaultPassphrase`。已保存的 SSH 密码随当前资料库的完整副本迁移。桌面 **对外分享** 和网页导出会排除 SSH 解锁密钥，但仍可能包含主机配置、凭据密文和受口令保护的密钥封装。新设备仍须逐跳核对主机指纹。本机保存的信任决定不会随密码复制。
+
+有 SSH 配置管理权时，未保存的目标可用 `ssh.quickConnections.start` 创建临时密码终端。查询原 ID 的 `status`，按原跳点和提示分别调用 `trust` 与 `answer`。读取、输入及关闭沿用同一 ID。临时连接最长保留五分钟。
 
 - `huhu ssh upload <客户端文件> <远端路径> --session <ID> --intent-key <键> --json` 从 CLI 所在机器按块读取。沿用原键和同一文件可续传，摘要变化会拒绝。覆盖需要 `--expected-revision`。
 - `huhu ssh download <远端路径> <客户端文件> --session <ID> --json` 校验块偏移、摘要和远端修订，再发布客户端文件。替换已有客户端文件需要 `--overwrite`。
@@ -128,7 +133,7 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 
 ## 计划与触发记录
 
-核对时刻时先确认来源。在工作台拖动滑尺只是编辑字段，松手后还要回到原表单。任务提醒用 **保存提醒**，自动化计划用 **保存计划**。遇到夏令时跳过或重复的时刻，按原表单提示调整，再核对日期、时区和生效时间。若保存结果不确定，先查原操作，避免重复创建。
+核对时刻时先确认来源。在工作台拖动滑尺只是编辑字段，松手后还要回到原表单。在任务详情新增提醒用 **保存提醒**，编辑已有提醒用 **应用更改**。在自动化中新建计划用 **保存计划**。遇到夏令时跳过或重复的时刻，按原表单提示调整，再核对日期、时区和生效时间。保存结果不明时，按提示核对原提醒或原请求。若时区已变，尚未受理的重复提醒可能按新时区排期，请先确认用户意图。
 
 计划列表和触发历史都必须提供 `limit`，取值为 1 到 100。查询下一页时将返回的 `nextCursor` 作为 `cursor`，沿用原筛选条件。要取得当前主体跨页可见的来源，在计划列表查询中加入 `includeSources` 并设为 `true`，按返回的 `sources` 筛选。
 
