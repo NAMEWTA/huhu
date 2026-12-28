@@ -466,7 +466,7 @@ test("追加下一页期间保留已确认图谱，切换引用取消旧页且�
   expect(row(commits[0]!.id)).toBeTruthy();
 });
 
-test("重开图谱在异步载入后只滚动一次，焦点留在返回入口", async () => {
+test("重开和刷新图谱在异步载入后各定位一次，焦点留在发起按钮", async () => {
   const scroll = vi.fn();
   const load: LoadGitHistory = async (request) =>
     request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file(request, "正文");
@@ -500,6 +500,15 @@ test("重开图谱在异步载入后只滚动一次，焦点留在返回入口",
     expect(document.activeElement?.textContent).toContain("返回工作区");
     scroll.mockClear();
     await render("根");
+    expect(scroll).not.toHaveBeenCalled();
+    const refresh = host.querySelector<HTMLButtonElement>('[aria-label="刷新提交"]')!;
+    refresh.focus();
+    await click(refresh);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(row(base.id));
+    expect(document.activeElement).toBe(refresh);
+    scroll.mockClear();
+    await render("");
     expect(scroll).not.toHaveBeenCalled();
   } finally {
     if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);

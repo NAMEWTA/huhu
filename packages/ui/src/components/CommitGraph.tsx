@@ -253,7 +253,15 @@ function RepositoryGraph({
             </Button>
           ) : null}
           {data && !refs.some(({ kind }) => kind === "remote") ? <small>没有已获取的远端引用</small> : null}
-          <IconButton icon={RotateCw} label="刷新提交" onClick={() => setRevision((value) => value + 1)} />
+          <IconButton
+            icon={RotateCw}
+            label="刷新提交"
+            onClick={() => {
+              // A new series clears the virtual list. Reveal only the OID the fresh pages confirm.
+              reopen.current = requested;
+              setRevision((value) => value + 1);
+            }}
+          />
         </div>
         {result?.error ? <p role="alert">{result.error}</p> : null}
         {!data && (!result || result.pending) ? <p role="status">正在读取提交…</p> : null}
