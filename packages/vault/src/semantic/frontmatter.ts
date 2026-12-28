@@ -1,5 +1,6 @@
 import { isMap, isScalar } from "yaml";
 import {
+  decodeFrontmatterData,
   decodeFrontmatterYaml,
   encodeFrontmatterYaml,
   encodePatchedFrontmatterYaml,
@@ -41,12 +42,7 @@ export interface ParsedFrontmatter {
 
 export function parseFrontmatter(text: string): ParsedFrontmatter {
   const doc = splitDocument(text);
-  if (doc.yaml === null) return { doc, data: {}, errors: [] };
-  const ydoc = decodeFrontmatterYaml(doc.yaml);
-  const errors = ydoc.errors.map((e) => e.message);
-  const js = errors.length ? {} : (ydoc.toJS() as unknown);
-  const data = js && typeof js === "object" && !Array.isArray(js) ? (js as Record<string, unknown>) : {};
-  return { doc, data, errors };
+  return { doc, ...decodeFrontmatterData(doc.yaml) };
 }
 
 function sameJson(a: unknown, b: unknown): boolean {

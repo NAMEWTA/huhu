@@ -43,6 +43,15 @@ export function decodeFrontmatterYaml(source: string, uniqueKeys = true): Docume
   return parseDocument(source, { ...CODEC_SCHEMA_OPTIONS, uniqueKeys });
 }
 
+export function decodeFrontmatterData(yaml: string | null): { data: Record<string, unknown>; errors: string[] } {
+  if (yaml === null) return { data: {}, errors: [] };
+  const parsed = decodeFrontmatterYaml(yaml);
+  const errors = parsed.errors.map((e) => e.message);
+  const js = errors.length ? {} : (parsed.toJS() as unknown);
+  const data = js && typeof js === "object" && !Array.isArray(js) ? (js as Record<string, unknown>) : {};
+  return { data, errors };
+}
+
 export function encodeFrontmatterYaml(doc: Document): string {
   return doc.toString(STRINGIFY_OPTIONS);
 }

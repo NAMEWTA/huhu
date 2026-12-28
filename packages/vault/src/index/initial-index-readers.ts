@@ -88,6 +88,7 @@ class Reader {
 export class IndexBuildRows {
   readonly notes = new Map<string, NoteMeta>();
   readonly failures = new Set<string>();
+  private readonly headers = new Map<string, readonly string[]>();
   constructor(
     private readonly source: IndexSourceReader,
     private readonly search: SearchIndex,
@@ -110,7 +111,8 @@ export class IndexBuildRows {
     return next === end ? next : false;
   }
   local(path: string) {
-    if (!this.source.indexFile(path, this.notes, this.search, undefined, this.suppressed)) this.failures.add(path);
+    if (!this.source.indexFile(path, this.notes, this.search, undefined, this.suppressed, this.headers))
+      this.failures.add(path);
   }
   accept(row: InitialRow) {
     if (row.kind === "ready") {

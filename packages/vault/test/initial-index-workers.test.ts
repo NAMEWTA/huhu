@@ -42,7 +42,23 @@ async function withLibrary(run: (root: string, index: VaultIndex) => Promise<voi
 
 test("首建与本地重建按让出点提交私有 FTS，每个同步片段只提交一次", async () => {
   await withLibrary(async (root, index) => {
-    const snapshot = takeSnapshot(root);
+    const repeated = [12, 13, 62];
+    for (const i of repeated) {
+      writeFileSync(
+        path.join(root, "Foxtrot/note-" + i + ".md"),
+        "---\ntags: [batch, batch]\n---\n# title" + i + "\nCommon [[target" + i + "]] word" + i,
+      );
+    }
+    const entries = takeSnapshot(root);
+    const ordered = Array.from({ length: 83 }, (_, i) => "Foxtrot/note-" + i + ".md");
+    const snapshot = new Map([...ordered.map((name) => [name, entries.get(name)!] as const), ...entries]);
+    const checkRepeated = () => {
+      expect(index.allTags()).toContainEqual({ tag: "batch", count: 3 });
+      for (const i of repeated) {
+        expect(index.backlinks("target" + i + ".md")).toEqual([{ path: ordered[i], title: "title" + i }]);
+        expect(index.query("word" + i).hits.map((row) => row.path)).toEqual([ordered[i]]);
+      }
+    };
     const counts: number[] = [];
     const original = DatabaseSync.prototype.exec;
     let open = false;
@@ -63,9 +79,11 @@ test("首建与本地重建按让出点提交私有 FTS，每个同步片段只�
       expect(await index.build(undefined, snapshot, reader)).toBe(true);
       const hits = index.query("common", { limit: 100 }).hits;
       expect(hits).toHaveLength(83);
+      checkRepeated();
       expect(counts.splice(0)).toEqual([12, 50, 62, 83]);
       expect(await index.build(undefined, snapshot)).toBe(true);
       expect(index.query("common", { limit: 100 }).hits).toEqual(hits);
+      checkRepeated();
       expect(counts.splice(0)).toEqual([49, 83]);
 
       const controller = new AbortController();

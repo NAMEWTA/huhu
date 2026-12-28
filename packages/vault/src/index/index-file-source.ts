@@ -12,7 +12,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { KINDS } from "@huhu/contracts";
-import { parseFrontmatter } from "../semantic/frontmatter.js";
+import { splitDocument } from "../semantic/frontmatter.js";
+import { decodeFrontmatterData } from "../semantic/frontmatter-codec.js";
 import { normalizeRelPath } from "../paths.js";
 import { folderNoteDir } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
@@ -21,6 +22,32 @@ import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { SearchDoc, SearchIndex, SearchSource } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
+
+// Only a private build can reuse a tag projection. Cap the whole text as a
+// short substring can keep the backing storage of its document alive.
+type BuildTags = Map<string, readonly string[]>;
+function indexFields(text: string, cache?: BuildTags) {
+  const { body, yaml } = splitDocument(text);
+  const key = cache && yaml && yaml.length <= 512 && text.length <= 4096 && !yaml.includes("\uFFFD") ? yaml : null;
+  const prior = key && cache?.get(key);
+  if (prior) return { body, data: {} as Record<string, unknown>, tags: [...prior] };
+  const { data, errors } = decodeFrontmatterData(yaml);
+  const value = data["tags"];
+  const raw = Array.isArray(value) ? value : [value];
+  const tags = [...new Set(raw.flatMap((tag) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))];
+  if (
+    cache &&
+    key &&
+    cache.size < 64 &&
+    !errors.length &&
+    Object.keys(data).length === 1 &&
+    Object.hasOwn(data, "tags") &&
+    raw.length <= 64 &&
+    raw.every((tag) => typeof tag === "string")
+  )
+    cache.set(key, [...tags]);
+  return { body, data, tags };
+}
 
 export function searchFileKey(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.birthtimeNs].join("\0");
@@ -192,7 +219,7 @@ export class IndexSourceReader {
   }
 
   /** Observe a single private candidate without handing a caller the live writer. */
-  observe(rel: string, stat: BigIntStats, suppressed: ReadonlySet<string>) {
+  observe(rel: string, stat: BigIntStats, suppressed: ReadonlySet<string>, headers?: BuildTags) {
     const notes = new Map<string, NoteMeta>();
     const capture: { row?: { doc: SearchDoc; source: SearchSource } } = {};
     const writer: Pick<SearchIndex, "upsert" | "withdraw"> = {
@@ -201,7 +228,7 @@ export class IndexSourceReader {
       },
       withdraw() {},
     };
-    if (!this.indexFile(rel, notes, writer, stat, suppressed) || !capture.row) return;
+    if (!this.indexFile(rel, notes, writer, stat, suppressed, headers) || !capture.row) return;
     const note = notes.get(rel);
     return { ...capture.row, ...(note && { note }) };
   }
@@ -212,6 +239,7 @@ export class IndexSourceReader {
     search: Pick<SearchIndex, "upsert" | "withdraw">,
     expected: BigIntStats | undefined,
     suppressed: ReadonlySet<string>,
+    headers?: BuildTags,
   ): boolean {
     if (suppressed.has(rel)) {
       notes.delete(rel);
@@ -245,28 +273,19 @@ export class IndexSourceReader {
       return true;
     }
     const { bytes, ...proof } = source;
-    const fm = parseFrontmatter(bytes.toString("utf8"));
-    const body = fm.doc.body;
-    const meta = fm.data["huhu"] as { kind?: unknown; id?: unknown } | undefined;
+    const { body, data, tags } = indexFields(bytes.toString("utf8"), headers);
+    const meta = data["huhu"] as { kind?: unknown; id?: unknown } | undefined;
     const huhuKind = typeof meta?.kind === "string" ? meta.kind : undefined;
     const knowledgeKind = huhuKind === "memory" || huhuKind === "wiki" ? huhuKind : undefined;
-    const typedKnowledge = knowledgeKind && KINDS[knowledgeKind].schema.safeParse(fm.data).success;
+    const typedKnowledge = knowledgeKind && KINDS[knowledgeKind].schema.safeParse(data).success;
     // 文件夹笔记（文件夹里的 index.md）没有显式标题时，以文件夹名为标题（不取 H1）
     const folder = folderNoteDir(rel);
     const title =
-      typeof fm.data["title"] === "string"
-        ? (fm.data["title"] as string)
+      typeof data["title"] === "string"
+        ? data["title"]
         : folder !== null
           ? path.posix.basename(folder)
           : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
-    const yamlTags = fm.data["tags"];
-    const tags = [
-      ...new Set(
-        (Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) =>
-          typeof tag === "string" && tag.trim() ? [tag.trim()] : [],
-        ),
-      ),
-    ];
     const links = parseWikiLinks(body);
     if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
