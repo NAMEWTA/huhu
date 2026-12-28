@@ -1,10 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { validateWorkspacePackage } from "@huhu/plugin-homecli/engine";
-import { validateMailPackage } from "@huhu/plugin-mail/engine";
-import { prepareKnowledgeRestore } from "@huhu/plugin-notes/engine";
-import { validateSafePackage } from "@huhu/plugin-safe/engine";
-import { importPackage } from "@huhu/vault";
 
 export interface RecentVault {
   path: string;
@@ -58,27 +53,6 @@ export function copyDemoVault(demoRoot: string, target: string): OpenFailure | n
     });
   }
   return null;
-}
-
-/** 导入数据包到空目录；失败不留文件（importPackage 保证）。 */
-export function importPackageTo(zipPath: string, target: string): OpenFailure | null {
-  const bad = checkEmptyTarget(target);
-  if (bad) return bad;
-  try {
-    importPackage(zipPath, target, {
-      regenerateId: true,
-      prepareStaging: (files) => prepareKnowledgeRestore(files, undefined, false),
-      validateStaging(files, restored) {
-        validateSafePackage(files);
-        validateMailPackage(files, restored);
-        validateWorkspacePackage(files, restored);
-      },
-    });
-    return null;
-  } catch (e) {
-    const err = e as { code?: string; message?: string };
-    return fail(err.code ?? "INVALID_INPUT", err.message ?? String(e));
-  }
 }
 
 export function remember(recent: RecentVault[], entry: RecentVault): RecentVault[] {

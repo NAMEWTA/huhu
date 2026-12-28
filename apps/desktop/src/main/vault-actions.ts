@@ -3,7 +3,11 @@ import { existsSync, mkdtempSync, readdirSync, rmdirSync, statSync } from "node:
 import path from "node:path";
 import { assertTrusted } from "./window-recovery.js";
 import type { ManagedDemos } from "./managed-demos.js";
-import { checkEmptyTarget, checkOpenable, copyDemoVault, importPackageTo, type OpenResult } from "./vault-session.js";
+import { checkEmptyTarget, checkOpenable, copyDemoVault, type OpenResult } from "./vault-session.js";
+
+function preparationError(cause: unknown): OpenResult {
+  return { ok: false, code: "INVALID_INPUT", message: cause instanceof Error ? cause.message : String(cause) };
+}
 
 async function prepareVaultTarget(
   target: string,
@@ -20,7 +24,7 @@ async function prepareVaultTarget(
     if (result.ok) created = undefined;
     return result;
   } catch (cause) {
-    return { ok: false, code: "INVALID_INPUT", message: cause instanceof Error ? cause.message : String(cause) };
+    return preparationError(cause);
   } finally {
     if (created) {
       try {
@@ -80,11 +84,21 @@ export function registerVaultActions({
     assertTrusted(event.senderFrame?.url);
     if (typeof zip !== "string" || typeof target !== "string")
       return { ok: false, code: "INVALID_INPUT", message: "请选择数据包和一个空目录" };
-    return prepareVaultTarget(
-      target,
-      async (destination) =>
-        importPackageTo(zip, destination) ?? openVault(destination, { create: false, readOnly: false }),
-    );
+    // Reserve the switch before loading validators. A later open must
+    // not overtake the import, and openVault would enqueue a second time.
+    return enqueue(async () => {
+      try {
+        const { importPackageTo } = await import("./vault-import.js");
+        assertTrusted(event.senderFrame?.url);
+        return prepareVaultTarget(
+          target,
+          async (destination) =>
+            importPackageTo(zip, destination) ?? openVaultNow(destination, { create: false, readOnly: false }, true),
+        );
+      } catch (cause) {
+        return preparationError(cause);
+      }
+    });
   });
   function describeDemos(path: string | null) {
     try {

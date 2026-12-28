@@ -10,7 +10,7 @@ import { machineId, Vault } from "@huhu/vault";
 import { unzipSync, zipSync } from "fflate";
 import { assert, expect, test, vi } from "vitest";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
-import { importPackageTo } from "../../desktop/src/main/vault-session.js";
+import { importPackageTo } from "../../desktop/src/main/vault-import.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 import {
   WORKSPACE_DOCUMENT,
@@ -430,7 +430,7 @@ test.skipIf(!coreBinary)(
       writeFileSync(path.join(receipts, "fixture.json"), "{}");
       const sourceClient = await core.ensure();
       const sourceTerminal = await sourceClient.call<{ address: string }>("terminal.run", {
-        argv: ["/bin/sh"],
+        argv: process.platform === "win32" ? [process.env["COMSPEC"] ?? "cmd.exe", "/d"] : ["/bin/sh"],
         cwd: vaultPath,
         name: "source-layout-fixture",
         no_parent: true,
