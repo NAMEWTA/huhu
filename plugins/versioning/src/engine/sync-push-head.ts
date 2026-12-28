@@ -1,4 +1,4 @@
-import { outgoingCommits, outgoingPaths } from "./sync-outgoing.js";
+import { outgoingPaths } from "./sync-outgoing.js";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -6,7 +6,7 @@ import { loadSession } from "./conflicts/session.js";
 import type { GitRunner } from "./git.js";
 import { VaultGit } from "./repo.js";
 import { httpTarget, isPlainSyncRemote, toolRemote } from "./remote-auth.js";
-import { gitTree } from "./safe-git.js";
+import type { gitTree } from "./safe-git.js";
 import type { SyncConfig, SyncConfigStore, StoredSyncConfig } from "./sync-config-store.js";
 import type { KnowledgeSyncPolicy, SyncContent } from "./sync-content.js";
 import {
@@ -125,26 +125,27 @@ export class SyncPushHead {
     return syncOid.unwrap().parse(fields[0]);
   }
 
-  private async pushHeadCommits(head: string, upstream: string | null, signal: AbortSignal): Promise<string[]> {
-    if (upstream === head) return [];
-    if (
-      upstream &&
-      (await this.owner.git.run(["merge-base", "--is-ancestor", upstream, head], { signal, okCodes: [1] })).code !== 0
-    )
-      throw this.pushHeadChanged();
-    return outgoingCommits(this.owner.git, head, upstream, signal, 1000);
-  }
-
   private async verifyPushHead(
     source: Awaited<ReturnType<SyncPushHead["pushHeadSource"]>>,
     upstream: string | null,
     signal: AbortSignal,
   ) {
+    const { head } = source;
+    if (upstream === head) return { commits: [], policy: undefined };
+    if (
+      upstream &&
+      (await this.owner.git.run(["merge-base", "--is-ancestor", upstream, head], { signal, okCodes: [1] })).code !== 0
+    )
+      throw this.pushHeadChanged();
     const policy = this.owner.knowledgeSync?.();
-    const issue = await this.owner.validateCandidate(await gitTree(this.owner.git, source.head));
-    if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
-    await this.owner.content.verifyOutbound(source.head, upstream, source.config.exclude, signal, policy);
-    return policy;
+    const commits = await this.owner.content.verifyOutbound(head, upstream, source.config.exclude, signal, policy, {
+      limit: 1000,
+      validateHead: async (tree) => {
+        const issue = await this.owner.validateCandidate(tree);
+        if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
+      },
+    });
+    return { commits, policy };
   }
 
   previewPushHead(signal?: AbortSignal, check?: () => void, owner = "local"): Promise<PushHeadPreview> {
@@ -156,8 +157,7 @@ export class SyncPushHead {
         const source = await this.pushHeadSource(active);
         const id = randomUUID();
         const upstream = await this.readBranchSnapshot(source.config, source.auth, active, id);
-        const commits = await this.pushHeadCommits(source.head, upstream, active);
-        if (commits.length) await this.verifyPushHead(source, upstream, active);
+        const { commits } = await this.verifyPushHead(source, upstream, active);
         const paths = await outgoingPaths(this.owner.git, commits, active, 10000);
         const approval: PushHeadApproval = {
           id,
@@ -249,9 +249,8 @@ export class SyncPushHead {
           (await this.readPushHeadRemote(source, approval.id, active)) !== approval.upstream
         )
           throw this.pushHeadChanged();
-        if (!(await this.pushHeadCommits(source.head, approval.upstream, active)).length)
-          throw errors.invalidInput("没有待推送的已提交内容");
-        const policy = await this.verifyPushHead(source, approval.upstream, active);
+        const { commits, policy } = await this.verifyPushHead(source, approval.upstream, active);
+        if (!commits.length) throw errors.invalidInput("没有待推送的已提交内容");
         const latest = await this.pushHeadSource(active);
         if (
           !this.matchesPushHead(approval, latest, true) ||

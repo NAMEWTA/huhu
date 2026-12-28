@@ -471,16 +471,37 @@ test("只推送的远端预览可用于新配置的空 bare 目标，不改变�
   put(a.root, "Notes/first.md", "first\n");
   git(a.root, "add", "Notes/first.md");
   git(a.root, "commit", "-qm", "first");
+  const parent = git(a.root, "rev-parse", "HEAD").trim();
+  put(a.root, "Notes/first.md", "second\n");
+  git(a.root, "commit", "-qam", "second");
   const head = git(a.root, "rev-parse", "HEAD").trim();
   const config = readFileSync(path.join(a.root, ".git", "config"));
-  const preview = await a.sync.previewPushHead();
-  expect(preview.approval).toMatchObject({ upstream: null, head, remote });
-  expect(preview.commits).toEqual([head]);
-  expect(preview.paths).toEqual(["Notes/first.md"]);
-  expect(readFileSync(path.join(a.root, ".git", "config"))).toEqual(config);
-  expect(await a.sync.pushHead(preview.approval)).toMatchObject({ pushed: true, remoteHead: head });
-  expect(git(remote, "rev-parse", "main").trim()).toBe(head);
-  expect(readFileSync(path.join(a.root, ".git", "config"))).toEqual(config);
+  const observed = vi.spyOn(GitRunner.prototype, "run");
+  const checkReads = () => {
+    const calls = observed.mock.calls.map(([args]) => args);
+    expect(calls.filter(([op]) => op === "rev-list")).toEqual([["rev-list", "--max-count=1001", head]]);
+    expect(calls.filter(([op]) => op === "ls-tree")).toEqual([
+      ["ls-tree", "-rz", head],
+      ["ls-tree", "-rz", parent],
+    ]);
+    observed.mockClear();
+  };
+  try {
+    const preview = await a.sync.previewPushHead();
+    expect(preview.approval).toMatchObject({ upstream: null, head, remote });
+    expect(preview.commits).toEqual([head, parent]);
+    expect(preview.paths).toEqual(["Notes/first.md"]);
+    expect(readFileSync(path.join(a.root, ".git", "config"))).toEqual(config);
+    checkReads();
+    expect(await a.sync.pushHead(preview.approval)).toMatchObject({ pushed: true, remoteHead: head });
+    expect(git(remote, "rev-parse", "main").trim()).toBe(head);
+    expect(git(remote, "show", "main^:Notes/first.md").trim()).toBe("first");
+    expect(git(remote, "show", "main:Notes/first.md").trim()).toBe("second");
+    expect(readFileSync(path.join(a.root, ".git", "config"))).toEqual(config);
+    checkReads();
+  } finally {
+    observed.mockRestore();
+  }
 });
 
 test("只推送在另一设备先更新目标或本地另做提交时拒绝旧预览，不拉取或合并", async () => {

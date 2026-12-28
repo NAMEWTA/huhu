@@ -330,13 +330,18 @@ export class SyncContent {
     exclude: readonly string[],
     signal: AbortSignal,
     policy: KnowledgeSyncPolicy | undefined,
-  ): Promise<void> {
-    const outgoing = await outgoingCommits(this.git, head, upstream, signal);
+    pushHead?: { limit: number; validateHead(tree: Awaited<ReturnType<typeof gitTree>>): Promise<void> },
+  ) {
+    // A review and its eventual send each enumerate and validate their own history.
+    const outgoing = await outgoingCommits(this.git, head, upstream, signal, pushHead?.limit);
+    if (pushHead && !outgoing.length) return outgoing;
+    const candidate = pushHead ? await gitTree(this.git, head) : undefined;
+    if (pushHead && candidate) await pushHead.validateHead(candidate);
     const retained = exclude.length && upstream && outgoing.length ? await gitTree(this.git, upstream) : undefined;
     const checked = new Set<string>();
     for (const oid of new Set([head, ...outgoing])) {
       if (signal.aborted) throw gitCancelled();
-      const tree = await gitTree(this.git, oid);
+      const tree = oid === head && candidate ? candidate : await gitTree(this.git, oid);
       this.verifyAllowed(tree);
       await validateCredentialTree(this.git, tree, exclude);
       if (
@@ -355,5 +360,6 @@ export class SyncContent {
         throw errors.invalidInput("待推送的 Git 提交含已排除的保险箱成员，无法推送整代资料");
       await this.safeGit.validate(safe);
     }
+    return outgoing;
   }
 }
