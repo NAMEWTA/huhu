@@ -1,5 +1,15 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 投影、样式、源码规模与清单夹具
+
+Windows 独立桌面，干净提交 `f6a692e08`。type-versioning-388 的 plugin-versioning 包类型检查、type388-tests 的 `pnpm exec tsc --noEmit -p tsconfig.json`、size388 的 `pnpm check:source-size` 均通过，2010 个文件共 362615 LF。桌面与 Web 构建、真实 Windows 解包目录的检查见 [A14](14-single-graph-dual-entry-and-lazy-chunks.md)。
+
+- v-asar-fixtures-390、v-size-fixtures-390、v-css-fixtures-390 按文件使用 `node --test`。scripts 下的 renderer-projection.test.mjs 22/22，check-source-size.test.mjs 5/5，check-ok-class-collisions.test.mjs 24/24，均无跳过。
+- v-plugin-fixtures-390 将 Vitest 文件交给 Node 测试运行器，启动时缺少 Vitest 内部状态，退出 1，产品断言未运行。v-plugin-fixtures-391 在同一提交执行 `pnpm exec vitest run apps/engine/test/plugin-manifests.test.mjs --maxWorkers=1`，75/75，无跳过。
+- v-plugin-390、v-css-390 直接由 Node 执行 scripts/check-plugin-manifests.mjs 和 scripts/check-css-classes.mjs，分别为 10 个内置插件、684 个能力无漂移和 1742 类、13 项登记例外。两个脚本均通过。
+
+本地 gate 日志的 command 字段对直接执行 Node 的任务也带有 pnpm 前缀。上述直接调用以实际启动参数及日志为准。全仓类型、静态门禁和固定候选仍待终验。
+
 ## 2026-12-28 · 桌面恢复与 CLI 依赖
 
 Windows 独立桌面干净检出 `28c4c815c1626c9a3c31efcd86f6c43e90484985`。size383 的 `pnpm check:source-size` 通过，2010 个文件共 362606 LF。按 workbench-app、plugin-ssh、cli 顺序逐包执行 `pnpm --filter @huhu/<包> run typecheck`，再执行 `pnpm exec tsc --noEmit -p tsconfig.json`，均退出 0。desk-383 执行 `pnpm build`，web-383 和 build-cli-383 各自执行包内 build，okcss-383 单独执行 `pnpm check:ok-css`，全部通过，冲突三类均为 0。未在开发阶段重复跑全仓类型检查。

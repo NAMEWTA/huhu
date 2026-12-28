@@ -1,5 +1,24 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-28 · 暂扣路径的更新与跨批删除
+
+Windows 独立桌面，`1c564ef1d` 加相应工作区差异，收于 `a4c391594`。批处理观察到独立原生创建和一个等待改名配对的文件时，更新与删除都可能让原批退回同步处理。u389-held-red 的更新未等计时器，3 过、1 败、10 未选。首次按路径区分后，u389-cross-red 让 128 项的私有观察失效并在同一次异步处理里消耗旧更新，再向同一路径投递删除，实际仍等待。4 过、1 败、10 未选。
+
+最终同时核对原生事件类型和修订，只认刷新边界之后的单个更新。继续排除重复事件、同名与路径重叠、回执、改名归属已变、已确认的删除和停止。只等现有的 250 ms 批次边界，原批重新读盘至多一次。暂扣文件仍由下一批独立判定。反例核对了通知顺序、次数、索引命中与删除后空结果。
+
+u390 按文件运行 `node node_modules/vitest/vitest.mjs run packages/vault/test/<文件> --maxWorkers=1`。共 70 过、0 败、3 跳过。跳过为两个仅 Linux 的子目录订阅用例和一个排除 Windows 的自写回声用例。格式和定向 lint 通过。下表不代替 2000 项原始 E2 的阻塞计量。
+
+| 文件 | 通过 | 跳过 |
+| --- | ---: | ---: |
+| watch-renewal-window.test.ts | 15 | 0 |
+| watch-renewed-fresh-owner.test.ts | 2 | 0 |
+| watch-native-fresh-snapshot.test.ts | 15 | 0 |
+| watch-final-burst.test.ts | 1 | 0 |
+| watch-staged-creation.test.ts | 9 | 0 |
+| watcher-creation-transaction.test.ts | 3 | 0 |
+| watch-create-receipt.test.ts | 4 | 0 |
+| watcher.test.ts | 21 | 3 |
+
 ## 2026-12-28 · K12 外部插件
 
 Windows 独立桌面，干净检出 `28c4c815c`。v-k12-383 运行 `pnpm exec vitest run apps/engine/test/external-plugins.test.ts --maxWorkers=1`，34 过、0 败、1 项按平台跳过。不能据此代替真实路径写前复核和 E2 的同口径对照。

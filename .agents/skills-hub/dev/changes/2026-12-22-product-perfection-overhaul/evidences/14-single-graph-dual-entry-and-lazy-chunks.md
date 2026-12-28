@@ -1,5 +1,16 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-28 · Windows 解包目录与实际投影
+
+Windows x64 独立桌面，干净提交 `f6a692e081fc5834e5f05680f03a9c7614b2779b`。desk-388 运行 `pnpm build`，含桌面 CSS 冲突检查，三类冲突均为 0。web-388 构建 Web。bundle-389 在该检出执行 `pnpm --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never`。Electron 44.9.1，未签名、未安装、未发布。其他平台的可选依赖警告不计作对应平台取证。
+
+v-asar-390 执行 `node scripts/check-asar-contents.mjs apps/desktop/release/win-unpacked/resources/app.asar --projections apps/desktop/out/renderer apps/web/dist`，通过。ASAR 回读 0.0.23、上述完整提交、1046 项、共享 877 项。以下文件均位于本次 win-unpacked。专用 Node 夹具见 [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)。入口预算按前次请求实测仍有超额。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| HUHU.exe | 246634496 | `4f512e9ac2beae2287b380c8bb6879e6443a46aeb8f33e24fcbac9fe60f139d6` |
+| resources/app.asar | 17125356 | `749f938df159a96155fd5a6557d8e5c4984a342f0989c3138ec2b02b7a1a2e56` |
+
 ## 2026-12-28 · E1 的解析、可操作和尾段
 
 Windows 独立桌面 `28c4c815c`，L1，共享负载，电源及刷新率未知。e13-w27 的 `run.mjs --suite assets --case all --tier L1 --mode formal --runs 1`，host 分别为 desktop 和 web。各走独立进程，首尾产品提交及构建身份一致。适用路径 5/5，无失败、超时或跳过。桌面登录、桌面直达 Notes 及 Web 无库三项不适用。

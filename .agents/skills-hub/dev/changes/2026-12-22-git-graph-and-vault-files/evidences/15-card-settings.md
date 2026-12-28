@@ -1,5 +1,9 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-28 · Windows 解包目录中的整板事务
+
+干净提交 `f6a692e08` 的 Electron Windows x64 解包目录。独立桌面用 `HUHU_PACKAGED_EXE` 指向本次 win-unpacked/HUHU.exe。wp389-card 执行 `pnpm e2e:packaged tests/e2e/packaged/packaged.spec.ts -g "看板两张卡片" --workers=1 --forbid-only`，1/1。核实两张卡片的移除、取消、整板保存和重开回读。wp389-smoke 另 4/4。没有重试、跳过或实际设备安装。文件身份见 [A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。正式安装包和同候选完整矩阵仍待核对。
+
 原票：[同名任务](../tasks/15-card-settings.md)。
 
 ## 2026-12-28 · 独立桌面与受邀 Web

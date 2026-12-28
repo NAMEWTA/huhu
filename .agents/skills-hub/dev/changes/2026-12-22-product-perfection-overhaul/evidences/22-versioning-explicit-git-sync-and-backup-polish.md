@@ -1,5 +1,9 @@
 # A22 · 22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 显式范围的两库复验
+
+Windows 独立桌面，干净检出 `f6a692e08` 及本次桌面与 Web 构建。w388-scopegit 执行 `pnpm e2e tests/e2e/workflows/versioning-explicit-scope.spec.ts --forbid-only --workers=1`。两个 K02 原生桌面用例均通过，无重试、跳过、失败或超时。覆盖取消、两库隔离、显式账本及 MCP、附件回读和恢复。w388-refs 的四个 spec 共 5/5，含撤权、断线与只放弃已核实的工作区修改。前一版 w385-scopegit 的 1 败保留，未由耗时差推断产品性能。路径及原始结果摘要见[总编排](../../2026-12-22-workbench-delivery-program/evidence.md#真实构建和操作回读)。
+
 ## 2026-12-28 · 显式范围预览
 
 Windows 独立桌面 `75c7f1b82`。w385-scopegit 使用 `pnpm e2e tests/e2e/workflows/versioning-explicit-scope.spec.ts --workers=1`。独立附件不自动关联、再明确同意后在新设备恢复原件和关联通过。双 Vault 首次选择账本正文及附件，预览按钮仍禁用，5000 ms 未见预期 state.json 路径，未进入后续收发和取消。1 过、1 败，无跳过。w385-refs 另验普通工作区只放弃未暂存内容通过。原勾选记录不能作为这次重跑通过的依据。
