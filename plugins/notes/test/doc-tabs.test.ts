@@ -119,6 +119,22 @@ describe("docTabs reducer", () => {
     expect(run(s, { type: "prune", alive: new Set() }).tabs).toEqual([home]);
   });
 
+  test("普通索引刷新不能关闭专用技能页，切库或显式关闭仍移除技能标签", () => {
+    const skill: DocTab = { kind: "file", vaultId: "v1", path: ".agents/skills/个人/SKILL.md", view: "agents" };
+    const removed = f("已删除.md");
+    const opened = run(
+      createDocTabsState("v1"),
+      { type: "open", tab: removed },
+      { type: "open", tab: skill },
+    );
+    const pruned = run(opened, { type: "prune", alive: new Set() });
+    expect(pruned.tabs).toEqual([skill]);
+    expect(activeTab(pruned)).toEqual(skill);
+    expect(run(pruned, { type: "prune", alive: new Set() })).toBe(pruned);
+    expect(run(pruned, { type: "close", key: tabKey(skill) }).tabs).toEqual([]);
+    expect(run(pruned, { type: "switchVault", vaultId: "v2" }).tabs).toEqual([]);
+  });
+
   test("prune：不存在的文件标签消失，档案视图标签保留；活动标签被移除则回退", () => {
     let s = run(
       createDocTabsState("v1"),
