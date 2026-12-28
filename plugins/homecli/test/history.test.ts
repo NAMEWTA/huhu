@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { readTranscript } from "../src/engine/history/transcript.js";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   HistoryProjection,
   isPiHistoryFile,
@@ -357,70 +357,83 @@ describe("历史扫描", async () => {
     expect(isPiHistoryFile(initial.file, initial.nativeSessionId, initial.historyId)).toBe(false);
   });
 
-  test("Codex 和 Pi 在 2,000 条较新的外部会话中按 Space 查询，明示身份始终核对原文件", async () => {
-    const home = realpathSync(tmp());
-    const root = realpathSync(tmp());
-    const other = realpathSync(tmp());
-    const pi = path.join(home, "pi");
-    mkdirSync(pi);
-    const old = new Date("2026-09-01T00:00:00Z");
-    const codexRows = [{ type: "session_meta", payload: { id: nativeId, cwd: root } }];
-    const selectedCodex = codexFile(home, "2026-09-01", nativeId, codexRows, old);
-    codexFile(home, "2026-11-01", randomUUID(), [{ type: "session_meta", payload: { id: "new-in-space", cwd: root } }]);
-    const piRecord = path.join(pi, "selected.jsonl");
-    const piHeader = { type: "session", id: "pi-selection", cwd: root };
-    writeFileSync(piRecord, jl(piHeader));
-    utimesSync(piRecord, old, old);
-    for (let i = 0; i < 2001; i++) {
-      codexFile(home, "2026-11-01", randomUUID(), [
-        { type: "session_meta", payload: { id: `other-${i}`, cwd: other } },
-      ]);
-      writeFileSync(path.join(pi, `${i}.jsonl`), jl({ type: "session", id: `other-${i}`, cwd: other }));
+  describe("大型会话目录", () => {
+    function prepareHistory() {
+      const home = realpathSync(tmp());
+      const root = realpathSync(tmp());
+      const other = realpathSync(tmp());
+      const pi = path.join(home, "pi");
+      mkdirSync(pi);
+      const old = new Date("2026-09-01T00:00:00Z");
+      const codexRows = [{ type: "session_meta", payload: { id: nativeId, cwd: root } }];
+      const selectedCodex = codexFile(home, "2026-09-01", nativeId, codexRows, old);
+      codexFile(home, "2026-11-01", randomUUID(), [{ type: "session_meta", payload: { id: "new-in-space", cwd: root } }]);
+      const piRecord = path.join(pi, "selected.jsonl");
+      const piHeader = { type: "session", id: "pi-selection", cwd: root };
+      writeFileSync(piRecord, jl(piHeader));
+      utimesSync(piRecord, old, old);
+      for (let i = 0; i < 2001; i++) {
+        codexFile(home, "2026-11-01", randomUUID(), [
+          { type: "session_meta", payload: { id: `other-${i}`, cwd: other } },
+        ]);
+        writeFileSync(path.join(pi, `${i}.jsonl`), jl({ type: "session", id: `other-${i}`, cwd: other }));
+      }
+      return { home, root, other, pi, selectedCodex, codexRows, piHeader, piRecord };
     }
-    let tick = 0;
-    const projection = new HistoryProjection(undefined, () => tick);
-    const options = { roots: [root], home, env: { PI_CODING_AGENT_SESSION_DIR: pi } };
-    const page = await projection.scan(options);
-    expect(page.entries.map(({ nativeSessionId }) => nativeSessionId).sort()).toEqual(
-      ["new-in-space", nativeId, piHeader.id].sort(),
-    );
-    expect(page.entries[0]?.nativeSessionId).toBe("new-in-space");
-    const codex = page.entries.find(({ nativeSessionId }) => nativeSessionId === nativeId)!;
-    const piEntry = page.entries.find(({ nativeSessionId }) => nativeSessionId === piHeader.id)!;
-    const reference = ({ provider, nativeSessionId, historyId }: typeof codex) => ({
-      provider,
-      nativeSessionId,
-      historyId,
+
+    // 4,002 份外部会话的造数与扫描分开计时。查询、追加、替换和冲突复查仍在同一用例中。
+    let fixture: ReturnType<typeof prepareHistory>;
+    beforeEach(() => {
+      fixture = prepareHistory();
     });
-    expect(page.limitedProviders).toEqual([]);
-    expect(
-      (await projection.scan({ ...options, roots: [other, root] })).entries.find(
-        ({ historyId }) => historyId === codex.historyId,
-      ),
-    ).toBe(codex);
-    expect((await projection.resolve(options, reference(codex))).selected).toEqual(codex);
 
-    appendFileSync(piRecord, jl({ type: "message", message: { role: "user", content: "追加标题" } }));
-    const appended = (await projection.resolve(options, reference(piEntry))).selected;
-    expect(appended).toMatchObject({ historyId: piEntry.historyId, title: "追加标题" });
-    expect(appended?.revision).not.toBe(piEntry.revision);
-    renameSync(selectedCodex, `${selectedCodex}.old`);
-    writeFileSync(selectedCodex, jl(...codexRows));
-    expect((await projection.resolve(options, reference(codex))).selected).toBeUndefined();
-    const replacement = (await projection.scan(options)).entries.find(
-      ({ nativeSessionId }) => nativeSessionId === nativeId,
-    )!;
-    expect(replacement.historyId).not.toBe(codex.historyId);
+    test("Codex 和 Pi 在 2,000 条较新的外部会话中按 Space 查询，明示身份始终核对原文件", async () => {
+      const { home, root, other, pi, selectedCodex, codexRows, piHeader, piRecord } = fixture;
+      let tick = 0;
+      const projection = new HistoryProjection(undefined, () => tick);
+      const options = { roots: [root], home, env: { PI_CODING_AGENT_SESSION_DIR: pi } };
+      const page = await projection.scan(options);
+      expect(page.entries.map(({ nativeSessionId }) => nativeSessionId).sort()).toEqual(
+        ["new-in-space", nativeId, piHeader.id].sort(),
+      );
+      expect(page.entries[0]?.nativeSessionId).toBe("new-in-space");
+      const codex = page.entries.find(({ nativeSessionId }) => nativeSessionId === nativeId)!;
+      const piEntry = page.entries.find(({ nativeSessionId }) => nativeSessionId === piHeader.id)!;
+      const reference = ({ provider, nativeSessionId, historyId }: typeof codex) => ({
+        provider,
+        nativeSessionId,
+        historyId,
+      });
+      expect(page.limitedProviders).toEqual([]);
+      expect(
+        (await projection.scan({ ...options, roots: [other, root] })).entries.find(
+          ({ historyId }) => historyId === codex.historyId,
+        ),
+      ).toBe(codex);
+      expect((await projection.resolve(options, reference(codex))).selected).toEqual(codex);
 
-    const profile = path.join(home, ".codex");
-    const archive = path.join(profile, "archived_sessions");
-    mkdirSync(archive);
-    writeFileSync(path.join(archive, path.basename(selectedCodex)), "无法解析的同 UUID 副本");
-    expect(nativeHistorySourceMatches(replacement, profile)).toBe(false);
-    tick += 3001;
-    const refreshed = await projection.scan(options);
-    expect(refreshed.candidates.get("codex")?.get(nativeId)).toBeNull();
-    expect(refreshed.entries.find(({ nativeSessionId }) => nativeSessionId === piHeader.id)).toEqual(appended);
+      appendFileSync(piRecord, jl({ type: "message", message: { role: "user", content: "追加标题" } }));
+      const appended = (await projection.resolve(options, reference(piEntry))).selected;
+      expect(appended).toMatchObject({ historyId: piEntry.historyId, title: "追加标题" });
+      expect(appended?.revision).not.toBe(piEntry.revision);
+      renameSync(selectedCodex, `${selectedCodex}.old`);
+      writeFileSync(selectedCodex, jl(...codexRows));
+      expect((await projection.resolve(options, reference(codex))).selected).toBeUndefined();
+      const replacement = (await projection.scan(options)).entries.find(
+        ({ nativeSessionId }) => nativeSessionId === nativeId,
+      )!;
+      expect(replacement.historyId).not.toBe(codex.historyId);
+
+      const profile = path.join(home, ".codex");
+      const archive = path.join(profile, "archived_sessions");
+      mkdirSync(archive);
+      writeFileSync(path.join(archive, path.basename(selectedCodex)), "无法解析的同 UUID 副本");
+      expect(nativeHistorySourceMatches(replacement, profile)).toBe(false);
+      tick += 3001;
+      const refreshed = await projection.scan(options);
+      expect(refreshed.candidates.get("codex")?.get(nativeId)).toBeNull();
+      expect(refreshed.entries.find(({ nativeSessionId }) => nativeSessionId === piHeader.id)).toEqual(appended);
+    });
   });
 });
 
