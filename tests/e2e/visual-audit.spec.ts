@@ -1454,6 +1454,10 @@ async function openWiki(audit: Audit, build: boolean) {
   if (build) {
     await button(wiki(page), "立即更新").click();
     await waitForWikiBuild(page, 1);
+    const publish = wiki(page).getByRole("list", { name: "构建阶段" }).getByRole("listitem").last();
+    await expect(publish).toContainText("Validate / Publish");
+    await expect(publish).toContainText("完成");
+    await expect(button(wiki(page), "立即更新")).toBeEnabled();
   }
   await confirm(wiki(page));
 }
