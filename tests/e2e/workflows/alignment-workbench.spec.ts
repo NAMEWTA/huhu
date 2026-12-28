@@ -286,6 +286,7 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
   await page.keyboard.insertText(extra);
   await page.keyboard.press("Control+s");
   await expect.poll(() => disk(target + "index.md")).toContain(extra);
+  await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
   await page.getByTestId("archive-open-record-view").click();
   await expect(page.getByTestId("archive-body")).toContainText(extra);
 
@@ -304,6 +305,8 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
   await expect(archiveFile(page, "点位.json")).toBeVisible();
   await addFile(page, "note", "纪要", files["纪要.md"]);
   await expect(page.getByTestId("markdown-editor")).toContainText(files["纪要.md"]);
+  await expect.poll(() => disk(dir + "/纪要.md")).toContain(files["纪要.md"]);
+  await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
   await page.getByTestId("archive-breadcrumb").click();
   await expect(archiveFile(page, "纪要.md")).toBeVisible();
   expect(
