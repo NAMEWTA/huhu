@@ -126,6 +126,8 @@ export class GitRunner {
       "core.autocrlf=false",
       "-c",
       "core.fsmonitor=false",
+      // 深层资料库中的凭据版本路径可能超过 MAX_PATH，仅对本次 Git 调用启用长路径。
+      ...(process.platform === "win32" ? ["-c", "core.longpaths=true"] : []),
       ...(this.o.gitDir ? ["--git-dir", this.o.gitDir, "--work-tree", this.o.workTree] : ["-C", this.o.workTree]),
     ];
     return new Promise((resolve, reject) => {

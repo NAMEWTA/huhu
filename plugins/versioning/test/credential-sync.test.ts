@@ -15,7 +15,7 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
   const base = mkdtempSync(path.join(tmpdir(), "huhu-auth-sync-"));
   const remote = path.join(base, "remote");
   const source = path.join(base, "source");
-  const target = path.join(base, "target");
+  const target = path.join(base, process.platform === "win32" ? "target-" + "v".repeat(64) : "target");
   const git = (...args: string[]) => execFileSync("git", args, { windowsHide: true, encoding: "utf8" });
   const sync = (folder: string) => {
     const client = new VaultSync(folder, undefined, {}, undefined, false);
@@ -44,6 +44,7 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
     git("-C", source, "checkout", "-q", "-B", "main");
     git("init", "-q", "--initial-branch=main", target);
     git("-C", target, "config", "core.autocrlf", "true");
+    if (process.platform === "win32") git("-C", target, "config", "core.longpaths", "false");
     for (const id of ["mail", "mcp", "versioning"]) {
       await owner(before, id).save({
         entityId: "account",
@@ -60,12 +61,18 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
     const sent = git("-C", remote, "ls-tree", "-r", "--name-only", "main").split("\n");
     expect(sent).not.toContain(extra);
     expect(sent.filter((file) => file.endsWith(".key"))).toHaveLength(1);
-    expect(sent.filter((file) => file.endsWith(".bin"))).toHaveLength(1);
+    const envelopes = sent.filter((file) => file.endsWith(".bin"));
+    expect(envelopes).toHaveLength(1);
+    const [value] = envelopes;
+    assert(value);
+    if (process.platform === "win32") expect(path.join(target, value).length).toBeGreaterThan(259);
     const attributes = path.join(target, ".git", "info", "attributes");
     writeFileSync(attributes, "*.bin text eol=crlf\n");
     await expect(b.run("pull")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     rmSync(attributes);
     await b.run("pull");
+    if (process.platform === "win32")
+      expect(git("-C", target, "config", "--local", "core.longpaths").trim()).toBe("false");
     const checkout = git("-C", target, "rev-parse", "HEAD");
     await b.run("push");
     expect(git("-C", target, "rev-parse", "HEAD")).toBe(checkout);
@@ -88,7 +95,7 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
     }
 
     const damaged = path.join(base, "damaged");
-    git("clone", "-q", "-b", "main", "--no-local", remote, damaged);
+    git("clone", "-q", "-b", "main", "--no-local", "-c", "core.longpaths=true", remote, damaged);
     git("-C", damaged, "rm", "-q", "--", key);
     git(
       "-C",
@@ -108,7 +115,6 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
       owner(after, "mail").use("account", ["password"], async (_, values) => values.get("password") === password),
     ).resolves.toBe(true);
     git("-C", damaged, "restore", "--source", "HEAD^", "--staged", "--worktree", "--", key);
-    const value = sent.find((file) => file.endsWith(".bin"))!;
     writeFileSync(path.join(damaged, value), Buffer.alloc(0));
     git("-C", damaged, "add", "--", value);
     git(
