@@ -11,6 +11,7 @@ import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
 import type { KnowledgeForget } from "../src/engine/knowledge/forget.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { exportPackage } from "@huhu/vault";
+import { tryFileSymlink } from "./fixtures/file-symlink.js";
 import { knowledgeFixture } from "./fixtures/knowledge.js";
 import { hashKnowledgeBytes, knowledgeSourceTags } from "../src/engine/knowledge/normalize-source.js";
 
@@ -423,23 +424,23 @@ test("quarantines forged authority, duplicate ids, invalid YAML and unsafe conte
   expect(f.files.read(page.path)!.bytes.toString()).toContain("未审核");
 });
 
-test.skipIf(process.platform === "win32")(
-  "does not follow a replacement symlink even when the bytes match",
-  async () => {
-    const f = fixture();
-    const memory = pages(f);
-    const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
-    const doc = f.catalog.documents.read(owner(), id, revision);
-    f.put("other.md", doc.text);
-    rmSync(f.files.abs(doc.path));
-    symlinkSync(f.files.abs("other.md"), f.files.abs(doc.path));
-    await f.catalog.reconcile();
-    expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
-    expect(f.files.read("other.md")!.bytes.toString()).toBe(doc.text);
-    rmSync(f.files.abs(doc.path));
-    symlinkSync(f.files.abs("other.md"), f.files.abs("alias.md"));
-    f.put(doc.path, doc.text + "\n[[alias]]");
-    await f.catalog.reconcile();
-    expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
-  },
-);
+test("does not follow a replacement symlink even when the bytes match", async ({ skip }) => {
+  const f = fixture();
+  const memory = pages(f);
+  const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
+  const doc = f.catalog.documents.read(owner(), id, revision);
+  f.put("other.md", doc.text);
+  const probe = path.join(f.root, "link-probe.md");
+  if (!tryFileSymlink(f.files.abs("other.md"), probe)) return skip("当前 Windows 环境不允许创建文件符号链接");
+  rmSync(probe);
+  rmSync(f.files.abs(doc.path));
+  symlinkSync(f.files.abs("other.md"), f.files.abs(doc.path));
+  await f.catalog.reconcile();
+  expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
+  expect(f.files.read("other.md")!.bytes.toString()).toBe(doc.text);
+  rmSync(f.files.abs(doc.path));
+  symlinkSync(f.files.abs("other.md"), f.files.abs("alias.md"));
+  f.put(doc.path, doc.text + "\n[[alias]]");
+  await f.catalog.reconcile();
+  expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
+});

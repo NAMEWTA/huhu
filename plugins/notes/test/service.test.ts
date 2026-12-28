@@ -15,6 +15,7 @@ import { listDir, OperationLog, SystemDeletion, VaultFiles, VaultIndex, versionO
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { NotesService } from "../src/engine/service.js";
 import { todayInZone } from "@huhu/contracts";
+import { tryFileSymlink } from "./fixtures/file-symlink.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -58,20 +59,6 @@ async function setup(
   return { svc, root, rebuild, vf, ops, systemFolder };
 }
 const rd = (root: string, p: string) => readFileSync(path.join(root, p), "utf8");
-
-function tryFileSymlink(target: string, link: string): boolean {
-  try {
-    symlinkSync(target, link, "file");
-    return true;
-  } catch (error) {
-    if (
-      process.platform === "win32" &&
-      ["EPERM", "EACCES", "ENOSYS"].includes((error as NodeJS.ErrnoException).code ?? "")
-    )
-      return false;
-    throw error;
-  }
-}
 
 test("系统回收站拒收时保留文件，确认后删除", async () => {
   const { svc, root } = await setup({ "note.md": "原件" });

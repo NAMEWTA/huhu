@@ -1833,11 +1833,45 @@ test("TW6 明确的新轮次从选中的消息和产物版本继续，保持任�
   expect(dispatchSnapshotText(snapshot)).not.toContain("changed after acceptance");
 });
 
-test.skipIf(!process.getuid)("TW6 本机名额在两个 Vault 的规则之间共享，原生等待释放活动但未知仍占位", async () => {
+function isolateDeviceLimits(configured: boolean) {
   const config = tempVault();
   vi.stubEnv("XDG_CONFIG_HOME", config);
+  if (!configured) return;
   mkdirSync(path.join(config, "huhu"));
   writeFileSync(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
+}
+
+test("TW6 无本机名额时，两库各自保留未知派遣，工作台不报告虚假的设备占用", async () => {
+  // Windows cannot acquire a per-user Unix socket, even with limits on disk.
+  // On POSIX an isolated empty config exercises the same public result.
+  isolateDeviceLimits(process.platform === "win32");
+  const fake = executor();
+  fake.dispatch = vi.fn<TaskDispatchExecutor["dispatch"]>().mockResolvedValue("unknown");
+  fixture.executor = fake;
+  const vaults: RunningEngine[] = [];
+  for (const name of ["first", "second"]) {
+    const engine = await start(tempVault({ homecli: true }), true);
+    vaults.push(engine);
+    const task = await createDispatchable(engine, name);
+    const receipt = await fixture.rule!.acceptRule(intent(task), rule("without-budget-" + name));
+    await waitDispatch(engine, receipt, { state: "unknown" });
+  }
+  for (const engine of vaults) {
+    await vi.waitFor(async () => {
+      expect(await call(engine, "tasks.dispatch.resources", {})).toMatchObject({
+        ok: true,
+        data: {
+          vault: { active: 1, unknown: 1, pending: 0 },
+          device: { active: { limit: null, occupied: null }, retained: { limit: null, occupied: null } },
+        },
+      });
+    });
+  }
+  expect(fake.dispatch).toHaveBeenCalledTimes(2);
+});
+
+test.skipIf(!process.getuid)("TW6 本机名额在两个 Vault 的规则之间共享，原生等待释放活动但未知仍占位", async () => {
+  isolateDeviceLimits(true);
   const fake = executor();
   fixture.executor = fake;
   const first = await start(tempVault({ homecli: true }), true);
