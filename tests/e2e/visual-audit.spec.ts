@@ -273,12 +273,20 @@ async function taskDialog(page: Page) {
 async function agentTaskDialog(page: Page) {
   const editor = await taskDialog(page);
   await editor.getByTestId("task-type").selectOption("agent");
-  const expand = button(editor, /展开 Agent 执行目标/);
   const fields = editor.getByTestId("task-agent-fields");
-  const available = fields.getByRole("combobox", { name: "任务 CLI", exact: true }).locator('option:not([value=""])');
-  await expect.poll(async () => (await expand.isVisible()) || (await available.count()) > 0).toBe(true);
-  if (await expand.isVisible()) await expand.click();
   await confirm(fields);
+  const space = fields.getByRole("combobox", { name: "工作目录（Space）", exact: true });
+  const cli = fields.getByRole("combobox", { name: "任务 CLI", exact: true });
+  await expect(cli).toBeDisabled();
+  const local = space.locator('option[value]:not([value=""])').first();
+  await expect(local).toBeAttached();
+  const spaceId = (await local.getAttribute("value"))!;
+  await space.selectOption(spaceId);
+  await expect(space).toHaveValue(spaceId);
+  await expect(cli).toBeEnabled();
+  await expect(cli.locator('option[value]:not([value=""])').first()).toBeAttached();
+  await editor.getByTestId("task-available-at").scrollIntoViewIfNeeded();
+  await expect(cli).toBeInViewport();
   return editor;
 }
 async function taskStatus(page: Page, single: boolean) {
