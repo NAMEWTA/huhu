@@ -290,7 +290,25 @@ test("W08 自动归档达到双门槛后只发布一次，下一时槽等待且�
     await verifyJob(page, enabled, waiting, "scheduled", "no-change");
     const notes = await memoryTab(page);
     await notes.getByRole("button", { name: "整理：计划已暂停" }).click();
-    const receipt = receiptFor(page, plan, waiting);
+    // 暂停请求生效前可能已有后续时槽。最近触发跟随计划，历史详情按刚核对的发生编号打开。
+    const paused = await planFor(page);
+    expect(paused.intent).toBe("paused");
+    const latest = paused.lastOccurrence;
+    if (!latest) throw new Error("暂停后的计划缺少最近触发");
+    const inspector = page.getByTestId("rule-detail");
+    const summary = inspector.getByTestId("knowledge-receipt");
+    await expect(summary).toHaveAttribute("data-job-plan", plan.planId);
+    await expect(summary).toHaveAttribute("data-job-id", latest.occurrenceId);
+    await expect(summary.getByRole("status")).toHaveText("等待整理 · 未满 24 小时");
+    await inspector.getByRole("button", { name: "查看触发记录", exact: true }).click();
+    const record = page.locator(`tr[data-occurrence-id="${waiting.jobId}"]`);
+    await record.hover();
+    await record.getByRole("button", { name: /^查看触发记录/ }).click();
+    const detail = page.getByTestId("occurrence-detail");
+    await expect(detail).toHaveAttribute("data-occurrence-id", waiting.jobId);
+    const receipt = detail.getByTestId("knowledge-receipt");
+    await expect(receipt).toHaveAttribute("data-job-plan", plan.planId);
+    await expect(receipt).toHaveAttribute("data-job-id", waiting.jobId);
     await expect(receipt.getByRole("status")).toHaveText("等待整理 · 未满 24 小时");
     await expect(receipt).toContainText("模型调用 0 次");
     expect(waiting).toMatchObject({ completedAt: null, lastSuccessfulAt: completed.completedAt });
