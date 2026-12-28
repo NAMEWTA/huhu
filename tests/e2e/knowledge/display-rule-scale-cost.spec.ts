@@ -6,7 +6,7 @@ import { runGraphGit } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openRestartableOwnedApp, root as desktopRoot, withPluginChoices } from "../helpers/launch.js";
 import { treeFolder } from "../helpers/tree.js";
 import { percentile } from "../helpers/ux-motion-trace.js";
-import { graphMemory } from "../workflows/versioning-graph-cost-probe.js";
+import { desktopProcessMemory } from "../helpers/desktop-process-memory.js";
 import {
   changeRules,
   checkRows,
@@ -43,7 +43,7 @@ type Sample = {
   pages?: number[];
   projection?: Awaited<ReturnType<typeof checkRows>>;
   verificationMs?: number;
-  memory?: Awaited<ReturnType<typeof graphMemory>>;
+  memory?: Awaited<ReturnType<typeof desktopProcessMemory>>;
   receipt?: string;
 };
 
@@ -126,7 +126,7 @@ async function measure(session: Session, item: Sample, expected: string[], previ
     const saved = readFileSync(join(vault, ".huhu/notes/ui-preferences.json"), "utf8");
     expect(JSON.parse(saved)).toEqual({ displayIgnore: text });
     item.stage = "memory";
-    item.memory = await graphMemory(app, page, vault);
+    item.memory = await desktopProcessMemory(app, page, vault);
     return receipt;
   } finally {
     calls.stop();

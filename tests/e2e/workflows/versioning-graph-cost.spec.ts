@@ -11,8 +11,8 @@ import {
 } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openRestartableOwnedApp, root as desktopRoot, withPluginChoices } from "../helpers/launch.js";
 import { percentile } from "../helpers/ux-motion-trace.js";
+import { desktopProcessMemory } from "../helpers/desktop-process-memory.js";
 import {
-  graphMemory,
   observeGraphAction,
   watchGitCalls,
   verifyScopeReset,
@@ -196,7 +196,7 @@ for (const count of [1001, 10_000]) {
     const samples: Sample[] = [];
     const gitCallsByRound: GitCall[][] = [];
     const resets: ScopeReset[] = [];
-    const memory: Awaited<ReturnType<typeof graphMemory>>[] = [];
+    const memory: Awaited<ReturnType<typeof desktopProcessMemory>>[] = [];
     const report = test.info().outputPath("graph-cost.json");
     const isolated = mkdtempSync(join(tmpdir(), "huhu-graph-cost-"));
     let session: Awaited<ReturnType<typeof openRestartableOwnedApp>> | undefined;
@@ -287,7 +287,7 @@ for (const count of [1001, 10_000]) {
         } finally {
           stop();
         }
-        memory.push(await graphMemory(app, page, vault));
+        memory.push(await desktopProcessMemory(app, page, vault));
         completed++;
         save();
       }

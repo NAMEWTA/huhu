@@ -14,6 +14,7 @@ import { calendarTrigger, expectDate, expectTime, fillDate, fillTime } from "../
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { openApp, openOwnedApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
+import { measureTimeArc } from "./time-arc-cost.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function expectCentered(dialog: Locator) {
@@ -1554,7 +1555,7 @@ test("B12 B13 受邀 Web 触控末行编辑与取消回焦，连续横拖四时�
 
 test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口", async () => {
   test.setTimeout(150_000);
-  const { app, page, close } = await test.step("B13-native-01-open-app", () => openOwnedApp());
+  const { app, page, vault, close } = await test.step("B13-native-01-open-app", () => openOwnedApp());
   let firstFailure: { error: unknown } | undefined;
   let disposeFailedLayout: (() => Promise<void>) | undefined;
   try {
@@ -1605,7 +1606,7 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     const dial = clock.getByRole("slider", { name: "时刻滑尺", exact: true });
     await test.step("B13-native-14-clock-value", () => expect(dial).toHaveAttribute("aria-valuetext", "07:15"));
     // The fixture still owns this uncommitted plan and its clock only until
-    // the original layout gate completes. No later journey may use this disposer.
+    // the layout and optional pointer measurements complete. No later journey may use this disposer.
     disposeFailedLayout = () => b13DisposeFailedNativeLayout(page, clock, dialog, list);
     await test.step("B13-layout-native-shortcut-targets", async () => {
       const runtime = await app.evaluate(() => ({
@@ -1616,6 +1617,22 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       expect(runtime.chromium).toMatch(/^\d{1,3}\.\d{1,4}\.\d{1,8}\.\d{1,8}$/);
       await b13ExpectReadableShortcutTargets(clock.locator(".hu-time-arc"), runtime);
     });
+    if (process.env["HUHU_TIME_ARC_PERF"] === "1") {
+      await test.step("B13 时刻滑尺首拖与 30 次热拖动", () =>
+        measureTimeArc(
+          app,
+          page,
+          vault,
+          dial,
+          async (minute) => {
+            await expectTime(time, minute);
+            await expectDate(startOn, "2099-04-13");
+          },
+          async () => {
+            expect((await list()).plans).toHaveLength(0);
+          },
+        ));
+    }
     disposeFailedLayout = undefined;
     await test.step("B13-native-minute-boundaries", () =>
       b13CheckMinuteBoundaries(clock.locator(".hu-time-arc"), async (minute) => {
@@ -1790,13 +1807,13 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
         cleanupFailures.push(new Error("B13 failed-layout owned application close", { cause: error }));
       }
       if (cleanupFailures.length) {
-        throw new AggregateError([firstFailure.error, ...cleanupFailures], "B13 original layout failure and cleanup");
+        throw new AggregateError([firstFailure.error, ...cleanupFailures], "B13 original failure and cleanup");
       }
     });
   }
 });
 
-// Only the early failed-layout path of the isolated Native fixture calls this.
+// Only an early layout or pointer measurement failure of the isolated Native fixture calls this.
 // Use the existing user-facing dismissal sequence; never accept a save or
 // mutate another page, and never silently claim that an unknown draft is gone.
 async function b13DisposeFailedNativeLayout(
