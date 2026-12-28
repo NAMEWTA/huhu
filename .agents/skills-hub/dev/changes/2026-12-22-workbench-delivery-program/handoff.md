@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-29 00:58 · c9c7952d4 的串行验收
+
+`c9c7952d414e9198f74b49ed0788e6fa7110d9e2` 的 14 项检查、Windows 解包和 ASAR、9 项实包及上游套件均已回读。上游 9204 过，6 跳过。详见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 与 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。
+
+00:55 启动 `final488-e2e`。单 worker，1633 项，桌面独立运行。指定本提交桌面构建，启用图谱、显示规则、日弧测量和合成库截图。先在 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 查同名命令、输出、JSON、失败 trace 和进程。勿在同一候选重开全量 E2E。单机串行，等待退出后登记首败、超时、排除项和末尾状态，继续同版全量自有测试与 E1 至 E3、组合核对。未合主线、推送或发行。
+
 ## 2026-12-29 00:33 · 虚拟文件树修正和下一版
 
 `1a5d3b158` 本机全量单测退出 1，唯一失败为文件树末行滚动。`f9ec6cd9c` 修正后双构建、样式、同步预览、窄屏图谱及浏览器夹具通过。`c9c7952d4` 再补挂载期间移焦，定向 10/10。见 [A15](../2026-12-22-product-perfection-overhaul/evidences/15-design-system-v2-themes-and-typography.md)、[A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)、[B02](../2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md) 及[独立审查](review.md)。

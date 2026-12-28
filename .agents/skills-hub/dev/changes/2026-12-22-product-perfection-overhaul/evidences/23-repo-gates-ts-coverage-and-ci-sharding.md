@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 · 文件树修正后的全仓检查
+
+`c9c7952d414e9198f74b49ed0788e6fa7110d9e2`，Windows x64，独立桌面，干净检出。按下节 14 条命令及相同口径执行 final488、web-488 与 size488，逐项核对原始日志和提交，全部退出 0。回执合并 SHA-256 为 `5077966880e25e0c96e8e39e7f149fa21acf3fcca1c3cfc3923fe7b07ca9b91b`。4032/4032 自有类型根，10 个内置插件 684 项能力无漂移。口径 S 为 2029 文件、363472 LF。对照 `e39ebed98` 的 28 个文件最大 947 LF。行数和分片 28/28。本地解包与上游测试见 [A24](24-docs-skills-sync-and-final-acceptance.md)，Linux 专项保留。
+
 ## 2026-12-28 · 1a5d3b158 与主线的检查结果
 
 Windows x64，`1a5d3b15809688267bd76427ba4b1091834a954d`。同一干净分离检出，独立桌面。依次执行 final481 的 knip、format-check、lint、typecheck、build、check-ok-css，web-481、size481 及 final481 的 evidence、plugin、version、ratchet、shards、prior。沿用下方对应命令，14 项退出码均为 0，逐项核验提交、清洁状态、日志哈希。按批次名升序拼接批次名、LF、原始 .gate.jsonl 后 SHA-256 为 `ea5a60f5c2ea9e1000039e93510c60132a5765f063160db7da610f448b24fb7b`。

@@ -1,5 +1,22 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-29 · c9c7952d4 的 Windows 解包和上游用例
+
+`c9c7952d414e9198f74b49ed0788e6fa7110d9e2`，Windows x64，独立桌面，干净检出。按本页 1a5d3b158 同命令串行执行 `final488-bundle`、`final488-asar` 和 `final488-packaged`。桌面解包与 Web 投影符合清单，ASAR 共 1047 项、共享 894 项。0.0.23 未签名本地包。9 个实包操作均通过，零重试、零跳过。按本次测试库、名称和终止状态回收遗留 HC 终端。
+
+- `HUHU.exe` 246634496 B，SHA-256 `36fce2fe16e2d390e84dc715334f248b7ec1ca1dedd966a7e1d46f1e5d4c5f57`
+- `resources/app.asar` 17156051 B，SHA-256 `f6aad35cd44189ab00c26fcd307a9b47d3f611aba8f8cb3dfb8a0ca12916823f`
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| final488-packaged | 9 | 0 | 0 | `18009aaab1a1c124fce114a1b49eb760aefeb1369454c02e9c24ffe25c647975` |
+
+`final488-vendor` 执行 `pnpm test:vendor`，539/539 个文件通过。9210 项中通过 9204、失败 0、跳过 6，退出 0。ok-node 通过 4168、跳过 4，ok-app 通过 5036、跳过 2。执行文件数和类型扫描中的上游文件总数 552 分列。`packages/editor/test-results/vendor.json` 的 SHA-256 为 `23c8c77cb1472cda8ac5da6732d03434e90998b3ed5ab511e7ab332050270edd`。
+
+- `git-repository.test.ts` 有两个非 Windows 权限场景，不可读的 Git 公共目录指针与无权访问的祖先。
+- `terminal-launch.test.ts` 两次 PowerShell 解析器回读因当前 PATH 无 pwsh 跳过。Windows PowerShell 5.1 不提供夹具要求的 `-EscapeHandling EscapeNonAscii`，需使用 PowerShell 7。
+- `shared.dom.test.tsx` 与 `trailing-affordance.dom.test.ts` 的上游菜单键位和编辑器预留区各显式跳过一项。保留原始声明。
+
 ## 2026-12-29 · 第二轮全量单测与文件树修正
 
 `1a5d3b15809688267bd76427ba4b1091834a954d`，Windows 独立桌面。2026-12-28 23:06 至次日 00:22，`final481-test` 执行 `pnpm test --maxWorkers=1 --minWorkers=1`，退出 1。Node 210/210。Vitest 746 文件中 722 过、1 败、23 跳过，7558 项中 7423 过、1 败、134 跳过。核对前轮 16 个失败及两个未捕获错误，本轮均未再现。原 Node 工程检查 3 项已在 210 项内，Vitest 不再重复收集这个文件。输出摘要 `7dcff29dbeb3b2dbe4ff58a610be6d826544a06bc04b6ccc3e34a3d57693f050`，错误输出摘要 `81d911d16a5ba93cce7ae66128055165d20ccf71d044dd86eba3f0e2c581cbb6`。有 React 测试环境警告。未把跳过算通过。
