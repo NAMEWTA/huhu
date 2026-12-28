@@ -323,6 +323,60 @@ test("B14 前一 Vault 的迟到失败不改变新 Vault 的提示开关、保�
   expect(fixture.persisted.get("b")?.storage.promptBackupBeforeClose).toBe(true);
 });
 
+test("B14 资料库统计未返回时仍可选分区，但不能按未知权限导入、重建或清除", async () => {
+  const pending = deferred<unknown>();
+  const read = fixture.read.getMockImplementation()!;
+  fixture.read.mockImplementation((id, name) => (name === "vault.info" ? pending.promise : read(id, name)));
+  await mount();
+  expect(storageTab("索引与恢复")).toBeTruthy();
+  await click(storageTab("导出与迁移"));
+  expect(storageTab("导出与迁移").getAttribute("aria-selected")).toBe("true");
+  expect(actionButton("storage-import")).toBeNull();
+  expect(actionButton("storage-export")).toBeNull();
+  await click(storageTab("索引与恢复"));
+  expect(storageTab("索引与恢复").getAttribute("aria-selected")).toBe("true");
+  expect(message("storage-counts")).toBeUndefined();
+  expect(actionButton("storage-reindex")).toBeNull();
+  expect(actionButton("storage-index-clear")).toBeNull();
+  expect(container.querySelector('[data-testid="settings-storage"] [role="status"]')?.textContent).toContain("加载中");
+  await act(async () => pending.resolve(await read("a", "vault.info")));
+  expect(storageTab("索引与恢复").getAttribute("aria-selected")).toBe("true");
+  expect(message("storage-counts")).toContain("2 个文件 · 1 篇笔记");
+  expect(actionButton("storage-reindex").disabled).toBe(false);
+  expect(actionButton("storage-index-clear").disabled).toBe(false);
+  expect(fixture.action).not.toHaveBeenCalled();
+});
+
+test("B14 读取统计失败后重试，沿用所选分区和最新权限", async () => {
+  const read = fixture.read.getMockImplementation()!;
+  const pending = deferred<unknown>();
+  let attempts = 0;
+  fixture.read.mockImplementation(async (id, name) => {
+    if (name !== "vault.info") return read(id, name);
+    if (++attempts === 1) return pending.promise;
+    return {
+      name: "受限示例",
+      counts: { files: 4, notes: 3 },
+      indexing: false,
+      readOnly: false,
+      indexScopeAllowed: false,
+    };
+  });
+  await mount();
+  await click(storageTab("索引与恢复"));
+  await act(async () => pending.reject(new Error("统计读取中断")));
+  const error = container.querySelector('[role="alert"]')!;
+  expect(error.textContent).toContain("统计读取中断");
+  expect(actionButton("storage-index-clear")).toBeNull();
+  await click(error.querySelector("button")!);
+  expect(attempts).toBe(2);
+  expect(storageTab("索引与恢复").getAttribute("aria-selected")).toBe("true");
+  expect(message("storage-counts")).toContain("4 个文件 · 3 篇笔记");
+  expect(actionButton("storage-index-clear").disabled).toBe(true);
+  expect(actionButton("storage-reindex").disabled).toBe(true);
+  expect(fixture.action).not.toHaveBeenCalled();
+});
+
 test("B14 受限工作台可看统计，重建、取消和清除随资料库权限变化", async () => {
   const data = {
     name: "合成资料库",

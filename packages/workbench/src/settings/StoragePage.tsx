@@ -175,16 +175,11 @@ export function StoragePage() {
       if (run === reindexRun.current) setCancelling(false);
     }
   }
-  if (info.isError)
-    return (
-      <div role="alert" className="shell-storage-status-danger">
-        {info.error instanceof Error ? info.error.message : String(info.error)}
-      </div>
-    );
-  if (!info.data) return <p>{t.loading}</p>;
-  const indexing = info.data.indexing || busy === "reindex";
+  // The four tabs are local. Don't mount a pane with unknown or stale permissions.
+  const vaultInfo = info.isError ? undefined : info.data;
+  const indexing = vaultInfo?.indexing || busy === "reindex";
   // managedFiles is a bounded projection, not total Vault occupancy or the search index.
-  const listed = files.isError ? undefined : files.data;
+  const listed = !vaultInfo || files.isError ? undefined : files.data;
   return (
     <div data-testid="settings-storage" className="shell-storage-view">
       <section className="shell-storage-ownership hu-card">
@@ -193,7 +188,7 @@ export function StoragePage() {
         </div>
         <div className="hu-flex-fill">
           <div className="row">
-            <h2>{info.data.name}</h2>
+            <h2>{vaultInfo?.name ?? "当前资料库"}</h2>
             <Badge tone="success">Markdown + JSON</Badge>
           </div>
           <p>笔记、任务、设置和模块凭据保存在资料库内。搜索索引可从原文件重建。</p>
@@ -246,7 +241,16 @@ export function StoragePage() {
         panes={[
           {
             key: tab,
-            node: (
+            node: info.isError ? (
+              <div role="alert" className="shell-storage-status-danger">
+                <p>{info.error instanceof Error ? info.error.message : String(info.error)}</p>
+                <Button onClick={() => void info.refetch()} disabled={info.isFetching}>
+                  重试读取资料库信息
+                </Button>
+              </div>
+            ) : !vaultInfo ? (
+              <p role="status">{t.loading}</p>
+            ) : (
               <>
                 {tab === "files" ? (
                   <StorageFileBrowser
@@ -262,7 +266,7 @@ export function StoragePage() {
                   <div className="shell-storage-two-cards">
                     <SettingsGroup title={c.indexTitle}>
                       <p data-testid="storage-counts">
-                        {c.counts(info.data.counts["files"] ?? 0, info.data.counts["notes"] ?? 0)}
+                        {c.counts(vaultInfo.counts["files"] ?? 0, vaultInfo.counts["notes"] ?? 0)}
                         {indexing ? `（${c.indexing}）` : ""}
                       </p>
                       <p className="hu-hint-text">{c.indexNote}</p>
@@ -273,7 +277,7 @@ export function StoragePage() {
                         <Button
                           icon={RefreshCw}
                           onClick={() => void reindex()}
-                          disabled={!canManageIndex || busy !== null || info.data.indexing}
+                          disabled={!canManageIndex || busy !== null || vaultInfo.indexing}
                           loading={busy === "reindex"}
                           data-testid="storage-reindex"
                         >
@@ -350,7 +354,7 @@ export function StoragePage() {
                     <>
                       <p className="hu-hint-text">{c.packageBoundary}</p>
                       <p className="hu-hint-text">{c.shareCredentials}</p>
-                      <BrowserPackages key={engine.connectionGeneration} readOnly={info.data.readOnly} />
+                      <BrowserPackages key={engine.connectionGeneration} readOnly={vaultInfo.readOnly} />
                     </>
                   ) : (
                     <div className="hu-settings-stack">

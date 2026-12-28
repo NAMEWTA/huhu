@@ -3,7 +3,7 @@ import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, test, type Route } from "@playwright/test";
+import { expect, test, type Request, type Route } from "@playwright/test";
 import type { Settings } from "@huhu/contracts";
 import { openOwnedApp, openRestartableOwnedApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -199,14 +199,38 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
     const target = path.join(output.path, "同一恢复名");
     await storage.getByTestId("storage-import-zip").fill(zip);
     await storage.getByTestId("storage-import-target").fill(target);
-    await storage.getByTestId("storage-import").click();
+    const isImport = (request: Request) =>
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/call") &&
+      request.postDataJSON()?.capability === "vault.importPackage";
+    const imports: Request[] = [];
+    const recordImport = (request: Request) => {
+      if (isImport(request)) imports.push(request);
+    };
+    page.on("request", recordImport);
+    const importOnce = async () => {
+      const [reply] = await Promise.all([
+        page.waitForResponse((response) => isImport(response.request()), { timeout: 30_000 }),
+        storage.getByTestId("storage-import").click(),
+      ]);
+      const body = reply.request().postDataJSON();
+      expect(body.input).toEqual({ zipPath: zip, targetDir: target });
+      expect(body.intentKey).toEqual(expect.stringMatching(/\S/));
+      expect(body.idempotencyKey).toBe(body.intentKey);
+      return reply.json();
+    };
+    expect(await importOnce()).toMatchObject({ ok: true, data: { targetDir: target } });
     await expect(storage.getByTestId("storage-import-result")).toContainText("已导入", { timeout: 30_000 });
     expect(existsSync(path.join(target, ".huhu/vault.json"))).toBe(true);
     expect(readFileSync(path.join(target, note), "utf8")).toBe(original);
     const sentinel = path.join(target, "本次合成恢复目标需保留.txt");
     writeFileSync(sentinel, "同名拒绝后仍应存在\n");
-    await storage.getByTestId("storage-import").click();
+    const message = "数据包无效：目标目录必须为空";
+    expect(await importOnce()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message } });
     await expect(storage.getByTestId("storage-import-msg")).toHaveAttribute("role", "alert", { timeout: 20_000 });
+    await expect(storage.getByTestId("storage-import-msg")).toHaveText(message);
+    await expect(storage.getByTestId("storage-import-result")).toHaveCount(0);
+    await expect(storage.getByTestId("storage-import")).toBeEnabled();
     expect(readFileSync(sentinel, "utf8")).toBe("同名拒绝后仍应存在\n");
     expect(readFileSync(path.join(target, note), "utf8")).toBe(original);
     expect(createHash("sha256").update(readFileSync(zip)).digest("hex")).toBe(archiveSHA);
@@ -231,6 +255,9 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
     expect((await setting()).storage.promptBackupBeforeClose).toBe(false);
     expect(diskPrompt()).toBe(false);
     promptChanged = false;
+    page.off("request", recordImport);
+    expect(imports).toHaveLength(2);
+    expect(new Set(imports.map((request) => request.postDataJSON().intentKey)).size).toBe(2);
     expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
   } catch (error) {
     failures.push(error);

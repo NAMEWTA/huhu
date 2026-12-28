@@ -251,6 +251,45 @@ for (const size of [wide, { width: 1024, height: 768 }]) {
   });
 }
 
+test("公开示例 1440×900：数据与存储四个分区", async () => {
+  await withWorkbench(wide, async (page) => {
+    await navigate(page, "settings");
+    await page.getByTestId("settings-nav-data").click();
+    const storage = page.getByTestId("settings-storage");
+    const tab = (name: string) => storage.getByRole("tab", { name, exact: true });
+    await expect(storage.getByRole("heading", { name: vaultName, exact: true })).toBeVisible();
+    await expect(tab("文件结构")).toHaveAttribute("aria-selected", "true");
+    await storage.getByPlaceholder("搜索路径或文件名…").fill("湖畔");
+    const file = storage.getByTestId("storage-file");
+    await expect(file).toHaveCount(1);
+    await expect(file).toContainText(filename);
+    await file.click();
+    await expect(storage.getByTestId("storage-preview")).toContainText("清晨沿着湖东的小径");
+    await capture(page, wide, "存储文件结构");
+
+    await tab("索引与恢复").click();
+    await expect(storage.getByTestId("storage-counts")).toContainText("篇笔记已建立索引");
+    await expect(storage.getByTestId("storage-reindex")).toBeEnabled();
+    await expect(storage.getByTestId("storage-pending-ops")).toContainText("没有未完成的操作");
+    await capture(page, wide, "存储索引恢复");
+
+    await tab("导出与迁移").click();
+    await expect(tab("本机备份")).toHaveAttribute("aria-selected", "true");
+    await tab("对外分享").click();
+    await expect(tab("对外分享")).toHaveAttribute("aria-selected", "true");
+    const notice = storage.getByText(/持有原加密口令的人仍可解锁/);
+    await notice.scrollIntoViewIfNeeded();
+    await expect(notice).toBeInViewport({ ratio: 0.99 });
+    await expect(storage.getByTestId("storage-export")).toBeEnabled();
+    await capture(page, wide, "存储导出分享");
+
+    await tab("存储规则").click();
+    await expect(storage.getByTestId("storage-rules")).toContainText(".huhu/operations/");
+    await capture(page, wide, "存储规则");
+    expect((await call<{ text: string }>(page, "notes.read", { path: filename })).text).toBe(note);
+  });
+});
+
 test("截图 1440×900：启动页", async () => {
   mkdirSync(DIR!, { recursive: true });
   const profile = mkdtempSync(path.join(tmpdir(), "huhu-shots-profile-"));

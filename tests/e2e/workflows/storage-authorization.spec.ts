@@ -205,6 +205,8 @@ test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者�
       call<{ indexing: boolean; indexGeneration: string }>(page, "vault.info", { includeVersions: true });
     const guest = await storagePage(web);
     await guest.getByRole("tab", { name: "索引与恢复" }).click();
+    await expect(guest.getByTestId("storage-counts")).toContainText("篇笔记已建立索引");
+    await expect(guest.getByText("当前无法管理整库索引。", { exact: false })).toBeVisible();
     await expect(guest.getByTestId("storage-reindex")).toBeDisabled();
     await expect(guest.getByTestId("storage-index-clear")).toBeDisabled();
     const before = await index();

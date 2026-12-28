@@ -1,6 +1,10 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
+  /* Leave room for the focus outline at the edge of the scrollport. */
+  [data-settings-page="data"] > .shell-outer-scroll {
+    scroll-padding-block: 4px;
+  }
   .shell-storage-status-danger {
     color: var(--danger-text);
   }
