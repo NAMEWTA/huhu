@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { TaskFolder } from "@huhu/contracts";
+import postcss from "postcss";
+import ts from "typescript";
 import { expect, test } from "vitest";
 import { TaskFolderSnapshot } from "../src/engine/folders.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
@@ -255,25 +257,57 @@ test("竖排节点宽度随一层最多的节点数和容器宽度收窄，横�
   ).toBe(2);
 });
 
+function staticGraphImports(name: string, text: string): string[] {
+  const imports: string[] = [];
+  if (name.endsWith(".css")) {
+    postcss.parse(text, { from: name }).walkAtRules("import", (rule) => {
+      const value = /^(?:url\(\s*)?["']?([^"'\s)]+)/.exec(rule.params)?.[1];
+      if (value) imports.push(value);
+    });
+  } else {
+    const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest);
+    for (const item of file.statements) {
+      if (!ts.isImportDeclaration(item) && !ts.isExportDeclaration(item)) continue;
+      if (ts.isImportDeclaration(item) ? item.importClause?.isTypeOnly : item.isTypeOnly) continue;
+      if (item.moduleSpecifier && ts.isStringLiteral(item.moduleSpecifier)) imports.push(item.moduleSpecifier.text);
+    }
+  }
+  return imports.filter((source) => {
+    if (/^(?:@xyflow\/|elkjs(?:\/|$))/.test(source)) return true;
+    if (!name.endsWith(".css") && !source.startsWith(".")) return false;
+    const target = join(dirname(name), source.replace(/[?#].*$/, ""));
+    return /^(?:(?:graph-layout|TaskGraphView)(?:\.[jt]sx?)?|task-graph\.css)$/.test(target);
+  });
+}
+
+test("首屏允许整条类型导入和动态 import，拦截运行时导入、再导出与样式依赖", () => {
+  expect(
+    staticGraphImports(
+      "ui.tsx",
+      [
+        'import type { Node } from "@xyflow/react";',
+        'export type { Layout } from "./graph-layout.js";',
+        'const view = lazy(() => import("./TaskGraphView.js"));',
+        'import {\n ReactFlow,\n type Edge,\n} from "@xyflow/react";',
+        'export {\n layout\n} from "./graph-layout.js";',
+        'import "elkjs/lib/elk-api.js";',
+        'export * from "./TaskGraphView.js";',
+      ].join("\n"),
+    ),
+  ).toEqual(["@xyflow/react", "./graph-layout.js", "elkjs/lib/elk-api.js", "./TaskGraphView.js"]);
+  expect(staticGraphImports("ui.css", '@import url("./task-graph.css") layer(modules);')).toEqual(["./task-graph.css"]);
+  expect(staticGraphImports("ui.css", '@import "task-graph.css";')).toEqual(["task-graph.css"]);
+  expect(staticGraphImports("nested/ui.css", '@import "../task-graph.css";')).toEqual(["../task-graph.css"]);
+});
+
 test("React Flow 与 ELK 只被懒加载的关系图文件引用，首屏代码不静态导入", () => {
   const dir = join(import.meta.dirname, "../src/ui");
   const lazyOnly = new Set(["TaskGraphView.tsx", "graph-layout.ts", "task-graph.css"]);
   const offenders: string[] = [];
-  for (const name of readdirSync(dir)) {
+  for (const name of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
     if (lazyOnly.has(name) || !/\.(tsx?|css)$/.test(name)) continue;
     const text = readFileSync(join(dir, name), "utf8");
-    for (const line of text.split("\n")) {
-      // 只看导入语句（含多行导入的末行）；注释里提到包名不算。
-      if (
-        /^\s*(import\b.*\bfrom|import|export\b.*\bfrom)\s+["'](@xyflow\/|elkjs|\.\/graph-layout|\.\/task-graph\.css)/.test(
-          line,
-        ) ||
-        /\}\s*from\s+["'](@xyflow\/|elkjs|\.\/graph-layout)/.test(line)
-      )
-        offenders.push(`${name}: ${line}`);
-      // TaskGraphView 只允许类型导入和动态 import。
-      if (/^import\s+(?!type\b).*["']\.\/TaskGraphView\.js["']/.test(line)) offenders.push(`${name}: ${line}`);
-    }
+    for (const source of staticGraphImports(name, text)) offenders.push(name + ": " + source);
   }
   expect(offenders).toEqual([]);
   const views = readFileSync(join(dir, "TaskFolderViews.tsx"), "utf8");
