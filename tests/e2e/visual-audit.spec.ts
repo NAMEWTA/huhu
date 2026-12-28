@@ -29,6 +29,7 @@ import { calendarTrigger, fillDate, fillTime } from "./helpers/date-fields.js";
 import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
+import { waitForWikiBuild } from "./knowledge/wiki-build.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
 import {
   desktopCall as call,
@@ -1452,15 +1453,7 @@ async function openWiki(audit: Audit, build: boolean) {
   await tab(views(page), /^Wiki/).click();
   if (build) {
     await button(wiki(page), "立即更新").click();
-    await expect
-      .poll(
-        async () =>
-          (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {})).latestAttempt?.state,
-        {
-          timeout: 16_000,
-        },
-      )
-      .toBe("success");
+    await waitForWikiBuild(page, 1);
   }
   await confirm(wiki(page));
 }
@@ -1530,12 +1523,31 @@ test.describe("#18 知识库", () => {
           await confirm(dialog(page, state === "correct" ? "更正记忆" : "遗忘记忆"));
         } else if (state === "restored-tombstone") {
           if (!item.path) throw new Error("样例记忆没有受管路径");
-          await call(page, "notes.delete", { path: item.path });
-          await call(page, "memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
-          renameSync(
-            path.join(temp, "xdg-data", "Trash", "files", path.basename(item.path)),
-            path.join(vault, item.path),
-          );
+          const file = path.join(vault, item.path);
+          const original = readFileSync(file);
+          expect(original.toString("utf8")).toContain(memoryText);
+          const saved =
+            process.platform === "linux"
+              ? path.join(temp, "xdg-data", "Trash", "files", path.basename(item.path))
+              : path.join(temp, path.basename(item.path));
+          if (process.platform === "linux") {
+            await call(page, "notes.delete", { path: item.path });
+          } else {
+            // 外部移出并还原合成原件，不读写用户的系统回收站。
+            renameSync(file, saved);
+          }
+          expect(existsSync(file)).toBe(false);
+          expect(readFileSync(saved)).toEqual(original);
+          const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
+            mode: "apply",
+            ref: item.ref,
+            expectedRevision: item.revision,
+          });
+          expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
+          renameSync(saved, file);
+          expect(readFileSync(file)).toEqual(original);
+          await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
+          await expect(call(page, "knowledge.read", { ref: item.ref })).rejects.toThrow("NOT_FOUND");
           await button(notes(page), "返回文档").click();
           await treeSettled(page);
           await expect(treeItem(page, path.basename(item.path))).toHaveCount(0);
@@ -1588,7 +1600,11 @@ test.describe("#18 知识库", () => {
           await subview.getByRole("row").filter({ hasText: "独立待审核条目" }).dblclick();
           await confirm(page.getByRole("region", { name: "候选详情" }));
         } else if (id === "core") {
-          await confirm(subview.getByText(memoryText).first());
+          const pinned = subview.getByRole("list", { name: "常驻条目", exact: true });
+          await confirm(button(pinned, "经验 · 桌面发布前复核…"));
+          await expect(pinned).toContainText("参考既有经验 · 1 条独立证据");
+          await expect(pinned).not.toContainText(memoryText);
+          await expect(button(pinned, "移出核心")).toBeEnabled();
         }
       },
       notesSeed,
