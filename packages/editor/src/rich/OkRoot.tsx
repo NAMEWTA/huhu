@@ -176,7 +176,7 @@ export function OkRoot({
                   <OkFetchContext value={request}>
                     <PageListProvider>
                       <PropertyProvider>
-                        <CommentScopeProvider scope={commentScope}>
+                        <CommentScopeProvider {...(commentScope === undefined ? {} : { scope: commentScope })}>
                           <LocalReferenceContext value={localReferences ?? null}>{children}</LocalReferenceContext>
                         </CommentScopeProvider>
                       </PropertyProvider>
