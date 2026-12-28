@@ -22,7 +22,8 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
-import { type ReadOnlyRoot, readSnapshotBytes, sameFileSnapshot } from "./identity.js";
+import type { ReadOnlyRoot } from "./identity.js";
+import { readVaultBytes, type FileRead, type SingleFileRead } from "./read-file.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
 import { renameNoReplace } from "./rename.js";
 import { readAsset } from "./read-asset.js";
@@ -83,38 +84,6 @@ interface OperationWork<T> {
   run(scope: OperationScope): T;
 }
 
-type SingleFileRead = { expected: BigIntStats; changed: () => Error };
-
-/** A caller that has checked every segment can bind that observation to
- * the opened file. The physical root and target are still resolved afresh.
- * Read at most one byte past the observed length, including on growth. */
-function readObservedFile(absolute: string, { expected, changed }: SingleFileRead) {
-  const fd = openSync(
-    absolute,
-    fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0),
-  );
-  try {
-    const verify = () => {
-      const actual = fstatSync(fd, { bigint: true });
-      if (!actual.isFile() || actual.nlink !== 1n || !sameFileSnapshot(actual, expected)) throw changed();
-    };
-    verify();
-    const bytes = readSnapshotBytes(fd, expected.size);
-    verify();
-    const current = lstatSync(absolute, { bigint: true });
-    if (
-      !current.isFile() ||
-      current.nlink !== 1n ||
-      !sameFileSnapshot(current, expected) ||
-      BigInt(bytes.length) !== expected.size
-    )
-      throw changed();
-    return bytes;
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** Vault 内文件读写：路径守卫 + 版本校验 + 原子写 + 自写回执。 */
 export class VaultFiles {
   constructor(
@@ -173,31 +142,11 @@ export class VaultFiles {
     return existsSync(this.abs(rel));
   }
 
-  read(
-    rel: string,
-    result: "sha256",
-    observation?: SingleFileRead,
-  ): { bytes: Buffer; version: string; sha256: string } | null;
-  read(rel: string): { bytes: Buffer; version: string } | null;
-  read(
-    rel: string,
-    result?: "sha256",
-    observation?: SingleFileRead,
-  ): { bytes: Buffer; version: string; sha256?: string } | null {
-    let bytes: Buffer;
-    const revision = this.readOnlyRoot?.revision;
-    try {
-      const p = this.abs(rel, "read");
-      if (!observation && (!existsSync(p) || !statSync(p).isFile())) return null;
-      this.readOnlyRoot?.assertCurrent(revision);
-      bytes = observation ? readObservedFile(p, observation) : readFileSync(p);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (observation && (code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP")) throw observation.changed();
-      throw error;
-    } finally {
-      this.readOnlyRoot?.assertCurrent(revision);
-    }
+  read(rel: string, result: "sha256", observation?: SingleFileRead): (FileRead & { sha256: string }) | null;
+  read(rel: string): FileRead | null;
+  read(rel: string, result?: "sha256", observation?: SingleFileRead): (FileRead & { sha256?: string }) | null {
+    const bytes = readVaultBytes(this, rel, observation);
+    if (!bytes) return null;
     const sha256 = sha256Of(bytes);
     const version = versionFromDigest(sha256);
     return result === "sha256" ? { bytes, version, sha256 } : { bytes, version };
