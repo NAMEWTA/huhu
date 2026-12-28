@@ -93,16 +93,21 @@ export class IndexBuildRows {
     private readonly search: SearchIndex,
     private readonly suppressed: ReadonlySet<string>,
   ) {}
-  local = (path: string) => {
+  // Only private FTS rows share this transaction. Never keep the
+  // in-memory writer open across a worker response or an event-loop turn.
+  batch(write: () => undefined) {
+    this.search.commitCreationBatch(write);
+  }
+  local(path: string) {
     if (!this.source.indexFile(path, this.notes, this.search, undefined, this.suppressed)) this.failures.add(path);
-  };
-  accept = (row: InitialRow) => {
+  }
+  accept(row: InitialRow) {
     if (row.kind === "ready") {
       if (row.note) this.notes.set(row.path, row.note);
       this.search.upsert(row.doc, row.source);
     } else if (row.kind === "failed") this.failures.add(row.path);
     else this.local(row.path);
-  };
+  }
 }
 
 /** Two bounded synchronous readers. SQLite, FTS insertion order, purges,
@@ -118,8 +123,7 @@ export class InitialIndexReaders {
     entry: URL,
     root: string,
     paths: string[],
-    local: (path: string) => void,
-    accept: (row: InitialRow) => void,
+    rows: Pick<IndexBuildRows, "batch" | "local" | "accept">,
   ) {
     const stop = this.stop;
     if (Atomics.load(stop, 0)) return false;
@@ -140,14 +144,21 @@ export class InitialIndexReaders {
           // Register the owning build promise before any local read can
           // synchronously request close. The two requests are already in flight.
           if (start === 0) await Promise.resolve();
-          for (let i = start; i < ownEnd && !Atomics.load(stop, 0); i++) local(paths[i]!);
+          if (Atomics.load(stop, 0)) return;
+          rows.batch(() => {
+            for (let i = start; i < ownEnd && !Atomics.load(stop, 0); i++) rows.local(paths[i]!);
+          });
         })(),
       ]);
-      for (const slice of [first, second])
-        for (const row of slice) {
-          if (Atomics.load(stop, 0)) return false;
-          accept(row);
-        }
+      if (Atomics.load(stop, 0)) return false;
+      if (first.length || second.length)
+        rows.batch(() => {
+          for (const slice of [first, second])
+            for (const row of slice) {
+              if (Atomics.load(stop, 0)) return;
+              rows.accept(row);
+            }
+        });
     }
     return !Atomics.load(stop, 0);
   }
@@ -156,15 +167,14 @@ export class InitialIndexReaders {
     root: string,
     paths: string[],
     signal: AbortSignal | undefined,
-    local: (path: string) => void,
-    accept: (row: InitialRow) => void,
+    rows: Pick<IndexBuildRows, "batch" | "local" | "accept">,
   ) {
     if (signal?.aborted) return false;
     signal?.addEventListener("abort", this.cancel, { once: true });
     const errors = new Set<unknown>();
     let complete = false;
     try {
-      complete = await this.collect(entry, root, paths, local, accept);
+      complete = await this.collect(entry, root, paths, rows);
     } catch (error) {
       errors.add(error);
     }

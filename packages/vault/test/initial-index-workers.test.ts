@@ -2,6 +2,7 @@ import { mkdtempDisposableSync, mkdirSync, truncateSync, writeFileSync } from "n
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { IndexSourceReader } from "../src/index/index-file-source.js";
@@ -38,6 +39,74 @@ async function withLibrary(run: (root: string, index: VaultIndex) => Promise<voi
     await vault.close();
   }
 }
+
+test("首建与本地重建按让出点提交私有 FTS，每个同步片段只提交一次", async () => {
+  await withLibrary(async (root, index) => {
+    const snapshot = takeSnapshot(root);
+    const counts: number[] = [];
+    const original = DatabaseSync.prototype.exec;
+    let open = false;
+    let yielded = false;
+    const spy = vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
+      const fts =
+        (sql === "BEGIN" || sql === "COMMIT") && this.prepare("SELECT name FROM sqlite_schema WHERE name='docs'").get();
+      original.call(this, sql);
+      if (!fts) return;
+      open = this.isTransaction;
+      if (sql === "BEGIN")
+        queueMicrotask(() => {
+          if (open) yielded = true;
+        });
+      else counts.push(Number(this.prepare("SELECT count(*) AS n FROM docs").get()!.n));
+    });
+    try {
+      expect(await index.build(undefined, snapshot, reader)).toBe(true);
+      const hits = index.query("common", { limit: 100 }).hits;
+      expect(hits).toHaveLength(83);
+      expect(counts.splice(0)).toEqual([12, 50, 62, 83]);
+      expect(await index.build(undefined, snapshot)).toBe(true);
+      expect(index.query("common", { limit: 100 }).hits).toEqual(hits);
+      expect(counts).toEqual([49, 83]);
+      expect(yielded).toBe(false);
+      expect(open).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+}, 30000);
+
+test("私有 FTS 第二次提交失败不替换旧搜索，下一次重建仍可提交", async () => {
+  await withLibrary(async (root, index) => {
+    expect(await index.build()).toBe(true);
+    const before = index.query("common", { limit: 100 }).hits;
+    const generation = index.searchGeneration;
+    writeFileSync(path.join(root, "Foxtrot/note-0.md"), "newprivateword");
+    const original = DatabaseSync.prototype.exec;
+    let commits = 0;
+    let rolledBack = false;
+    const spy = vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(function (this: DatabaseSync, sql: string) {
+      const fts =
+        (sql === "COMMIT" || sql === "ROLLBACK") &&
+        this.prepare("SELECT name FROM sqlite_schema WHERE name='docs'").get();
+      if (fts && sql === "COMMIT" && ++commits === 2) throw new Error("private index commit");
+      original.call(this, sql);
+      if (fts && sql === "ROLLBACK") rolledBack = !this.isTransaction;
+    });
+    try {
+      await expect(index.build()).rejects.toThrow("private index commit");
+      expect(rolledBack).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(index.searchGeneration).toBe(generation);
+    expect(index.query("common", { limit: 100 }).hits).toEqual(before);
+    expect(index.query("newprivateword").hits).toEqual([]);
+    expect(await index.build()).toBe(true);
+    expect(index.searchGeneration).not.toBe(generation);
+    expect(index.query("newprivateword").hits.map((hit) => hit.path)).toEqual(["Foxtrot/note-0.md"]);
+    expect(index.searchCacheFailure).toBeUndefined();
+  });
+}, 30000);
 
 test("按快照顺序交给同一写入者，笔记元数据、超限、路径、同分排序和重建一致", async () => {
   await withLibrary(async (root, index) => {
@@ -149,10 +218,13 @@ test.each(["local", "reply"] as const)("同步 %s 首行触发取消后立即停
     "",
     Array.from({ length: 50 }, (_, i) => String(i)),
     undefined,
-    (path) => {
-      if (kind === "local") emit(path);
+    {
+      batch: (write) => write(),
+      local(path) {
+        if (kind === "local") emit(path);
+      },
+      accept: (row) => emit(row.path),
     },
-    (row) => emit(row.path),
   );
   expect({ done, rows }).toEqual({ done: false, rows: [kind === "local" ? "0" : "12"] });
 });

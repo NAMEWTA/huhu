@@ -244,15 +244,23 @@ export class VaultIndex {
       const fresh = started && first && !this.binding && !this.publication.withdrawn.size;
       if (initialReader && fresh && requested?.size === 0) {
         const readers = (this.initialReaders = new InitialIndexReaders());
-        const complete = await readers.run(initialReader, this.root, paths, signal, rows.local, rows.accept);
+        const complete = await readers.run(initialReader, this.root, paths, signal, rows);
         if (!complete || requested !== this.publication.requested) return false;
       } else {
         if (!this.built && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
+        // Preserve the yield before every 50th path, including the first.
         let i = 0;
-        for (const p of paths) {
-          if (++i % 50 === 0) await new Promise((r) => setImmediate(r));
-          if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
-          rows.local(p);
+        while (i < paths.length) {
+          if (i) await new Promise<void>((resolve) => setImmediate(resolve));
+          if (this.cancelRequested || signal?.aborted) return false;
+          const end = Math.min(paths.length, i === 0 ? 49 : i + 50);
+          rows.batch(() => {
+            for (; i < end; i++) {
+              if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return;
+              rows.local(paths[i]!);
+            }
+          });
+          if (i < end) return false;
         }
       }
       if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
