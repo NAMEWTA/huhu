@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 归属检查（DSC-06）：各插件 / 外壳 / 编辑器的 CSS 里定义的类，只能被它自己的包使用；被多个包使用的类必须在共享样式（packages/ui）里。
 // 历史遗留登记在 scripts/css-ownership-exceptions.json。packages/ui/src/styles 下不能再有 shared.css。
+import { generatedOkStyles } from "./ui-author-policy.mjs";
 import fs from "node:fs";
 import { repositoryFiles } from "./repository-files.mjs";
 import postcss from "postcss";
@@ -15,7 +16,7 @@ const files = repositoryFiles(process.cwd(), { includeUntracked: true }).filter(
     !f.startsWith("temp/") &&
     !f.includes("node_modules") &&
     !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
-    f !== "packages/editor/src/ok/ok-globals.css",
+    !generatedOkStyles.files.has(f),
 );
 const errors = [];
 if (files.includes("packages/ui/src/styles/shared.css"))

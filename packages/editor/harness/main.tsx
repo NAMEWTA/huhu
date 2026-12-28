@@ -1,5 +1,6 @@
 // 运行时验证页（SP-2 / SP-3 / SP-6）：LocalDocProvider + 上游 TiptapEditor / SourceEditor，宿主只提供内存文档源。
 import "../src/ok/ok-globals.css";
+import "../src/ok/ok-codemirror.css";
 import { I18nProvider } from "@lingui/react";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

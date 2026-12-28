@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 由上游 globals.css 生成 packages/editor/src/ok/ok-globals.css（decisions OP-D05）。
+// 由上游 globals.css 生成 ok-globals.css 与 ok-codemirror.css（decisions OP-D05）。
 // 文本改写见 PATCHES.md P-WP6-01：分层导入、不加载上游主题表、
 // 局部控件重置与 @source 重定向。PostCSS 构建阶段再处理选择器作用域与分层。
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SRC = join(ROOT, "packages/editor/src/vendor/open-knowledge/app/src/globals.css");
-const OUT = join(ROOT, "packages/editor/src/ok/ok-globals.css");
+const OUT = join(ROOT, "packages/editor/src/ok");
 
 let css = readFileSync(SRC, "utf8");
 const head = `@import "tailwindcss";
@@ -22,11 +22,13 @@ css = css.slice(head.length);
 // delimiters must trigger review, including any added runtime decoration.
 function omitSurface(start, end, digest) {
   const from = css.indexOf(start);
-  if (from < 0) return;
+  if (from < 0) return "";
   const to = css.indexOf(end, from);
   if (to < 0 || createHash("sha256").update(css.slice(from, to)).digest("hex") !== digest)
     throw new Error("上游样式变化，请重新核对 " + start);
+  const omitted = css.slice(from, to);
   css = css.slice(0, from) + css.slice(to);
+  return omitted;
 }
 // HUHU compares revisions with its own views. The adjacent Visimer canvas
 // and comment selection are live.
@@ -160,8 +162,49 @@ omitSurface(
   "/* Sonner toast interactivity",
   "723c3ebefb4ff45631eb7e471aaa32935db8aa6b0c5a00976236b980329cee36",
 );
-const prefix = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
-@layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;
+// Only move complete, reviewed CodeMirror rule groups, in upstream order.
+// The document inset, skill references and file-tree lint roles stay shared.
+const codeMirror = [
+  omitSurface(
+    "/* CodeMirror cursor styles (Source mode) */",
+    "section[data-editor-pane-id] {",
+    "a4433de05f15408c48b62d36d3a8f1fc3d20aecc233e596673520fffe2f5a63b",
+  ),
+  omitSurface(
+    "/* CodeMirror polish */",
+    "/* Button press feedback",
+    "56be8d6cd0f42d9468662e0c871e2f4bc87b6086e9348aa810ec26aa16b13005",
+  ),
+  omitSurface(
+    "/* ========================================================================\n   Source-view minimal polish",
+    "/* File-tree problem-indicator tokens",
+    "64c280d6dbc4a021673d73c9f21993efe0afeb5fec4a532570d3c65b095c34a0",
+  ),
+  omitSurface(
+    "/* Diagnostic tooltip + lint panel",
+    "/* WYSIWYG markdown-lint decorations",
+    "cf43621486a65621d791b7bd87edd13a41f939fef9e33777687c2bec65a79721",
+  ),
+  omitSurface(
+    "/* Tables — hanging indent only",
+    "/* V2 mode-toggle visibility",
+    "2b6a859d86c2f514860090a08d22ee01e987539447e6ac0910e502646d55099a",
+  ),
+  omitSurface(
+    "html:not([data-color-theme]):not(.dark) .cm-gutters {",
+    "html:not([data-color-theme]) .color-theme-picker",
+    "2de1b94baaa52cc324436fedf4a792ba134f842447530c8f9a8f824443da9ee0",
+  ),
+  omitSurface(
+    "html:not([data-color-theme]):not(.dark) .cm-content {",
+    'html:not([data-color-theme]):not(.dark) [data-slot="kbd"]',
+    "1fd77a06f8a9e323719c12ce103b4d51b53577cc2b7327b1e79cfa80df915773",
+  ),
+];
+if (css.includes("@source") && codeMirror.includes("")) throw new Error("上游样式变化，请重新核对 CodeMirror 规则段");
+const header = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
+@layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;`;
+const prefix = `${header}
 @import "tailwindcss/theme.css" layer(vendor.ok-theme);
 @import "tailwindcss/utilities.css" layer(vendor.ok-utilities) source(none);
 @import "tw-animate-css";
@@ -256,6 +299,11 @@ css = css
   .replace(/^(  --font-mono:) [^;\n]+;/gm, "$1 var(--font-code);")
   .replace(/^  font-family: var\(--font-geist-sans,[^;\n]+;/gm, "  font-family: var(--font-ui);")
   .replace(/^  font-family: ui-monospace,[^;\n]+;/gm, "  font-family: var(--font-code);");
-mkdirSync(join(ROOT, "packages/editor/src/ok"), { recursive: true });
-writeFileSync(OUT, css);
-console.log("wrote", OUT, css.split("\n").length, "lines");
+mkdirSync(OUT, { recursive: true });
+for (const [name, content] of [
+  ["ok-globals.css", css],
+  ["ok-codemirror.css", `${header}\n@reference "./ok-globals.css";\n\n${codeMirror.join("")}`],
+]) {
+  writeFileSync(join(OUT, name), content);
+  console.log("wrote", join(OUT, name), content.split("\n").length, "lines");
+}

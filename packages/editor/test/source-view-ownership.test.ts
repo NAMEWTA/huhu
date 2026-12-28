@@ -19,7 +19,8 @@ it("keeps full-source find-panel styles on the actual SourceEditor edge, not the
   expect(source).toMatch(/import ['"]\.\.\/cmd-f\.css['"];/u);
   expect(owner).toContain('@reference "../../../../ok/ok-globals.css";');
   expect(owner).toContain(".source-editor {");
-  // Full-page sizing and the shared text-doc padding remain immediately available.
-  expect(global).toMatch(/\.source-editor \.cm-editor\s*\{\s*min-height:\s*200px/u);
-  expect(global).toMatch(/\.source-editor \.cm-content,\s*\[data-text-doc-editor\] \.cm-content/u);
+  const code = read("ok/ok-codemirror.css");
+  expect(global).not.toContain(".source-editor .cm-editor");
+  expect(code).toMatch(/\.source-editor \.cm-editor\s*\{\s*min-height:\s*200px/u);
+  expect(code).toMatch(/\.source-editor \.cm-content,\s*\[data-text-doc-editor\] \.cm-content/u);
 });

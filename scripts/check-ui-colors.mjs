@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 界面代码不允许硬编码颜色：颜色只来自主题生成的 token（packages/ui/src/themes → themes.generated.css）。
 // 例外都写在 ALLOW 里并注明原因；CSS 另由 stylelint（.stylelintrc.json）检查。
+import { generatedOkStyles } from "./ui-author-policy.mjs";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -20,10 +21,7 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--"
   encoding: "utf8",
 })
   .split("\n")
-  .filter(
-    (f) =>
-      f && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css",
-  );
+  .filter((f) => f && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && !generatedOkStyles.files.has(f));
 const HEX = /(?<![\w&#/-])#[0-9a-fA-F]{3,8}\b/g;
 const FN = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/g;
 const bad = [];

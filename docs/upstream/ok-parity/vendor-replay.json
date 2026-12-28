@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "953583ea9d23e82415a775c0257200498c9713eb96ca39d5d9dd6fbb1631b833",
+      "sha256": "e89f22290429db7e1da25e1ee30054eff27d4cb45bae6320435596b08dd8844b",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -3079,7 +3079,7 @@
       "target": "app/src/editor/components/CodeMirrorPropInput.tsx",
       "upstream": "packages/app/src/editor/components/CodeMirrorPropInput.tsx",
       "blob": "78520079d5a68957ffba9e12db21f1b33e5029c1",
-      "sha256": "b7a3a758f21d92cc5d347c6390c400e260a31b3a6572e2db3aa19f2aeeb0a0d6",
+      "sha256": "83a6d552457d37da8eaac413998b002e8bf4fa35ac07f94dc89e1bba5fdf3f81",
       "method": "patch",
       "description": "PATCHES.md:758 - `app/src/editor/components/CodeMirrorPropInput.tsx`"
     },
@@ -3095,7 +3095,7 @@
       "target": "app/src/editor/components/CodePreviewEditModal.tsx",
       "upstream": "packages/app/src/editor/components/CodePreviewEditModal.tsx",
       "blob": "1f284bd3ad6e12bfb901804ea090dae2b073b202",
-      "sha256": "b40ac2c41f1c0d4838f6974202eb9c5d6c252b0d70cdf780c048396d8979a2bb",
+      "sha256": "5abad56e98de5a3001f1e3d6f7f7f84c175d2a5d146fedb875476c79aacd1357",
       "method": "patch",
       "description": "PATCHES.md:124 - `app/src/editor/components/CodePreviewEditModal.tsx`：保持 CodeMirror 的挂载 ref 稳定，输入触发渲染时不销毁正在编辑的视图。"
     },
@@ -3126,7 +3126,7 @@
       "target": "app/src/editor/components/DeferredCodePreviewEditModal.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "7314bcf7dec3db86c3ba4eea979dada07339fb70316f5804dea9d3c7e794fc05",
+      "sha256": "231404804d1b6e508d4536630c5eee8d52db0ebbfd5bd4f48546dd1ddcb78f72",
       "method": "local",
       "description": "PATCHES.md:721 - `app/src/editor/components/DeferredCodePreviewEditModal.tsx`：保留每个文档的单一对话框，等待时支持退出与切换；已关闭、被替代或节点已更换的请求不再显示。加载失败可取消或重试。"
     },
@@ -3289,7 +3289,7 @@
       "target": "app/src/editor/components/NodePropertyPanel.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "22dfd1eb03a26079b197f67639c87c793d435132f19b537fd0f4d0d824efaeb6",
+      "sha256": "63c68810bc504c028c825b0634c8f7e661ecb30e1e5c6f8a909d8d42f83911df",
       "method": "local",
       "description": "PATCHES.md:739 - `app/src/editor/components/NodePropertyPanel.tsx` 是属性面板按需入口；块 JSX、行内 JSX 和行内数学在原触发器或节点选中后才启用原 `PropPanel` 与语言控件。加载期间不抢正文焦点，离开、切换、取消、失败重试及已缓存的同手势均受原节点和原编辑视图约束。"
     },
@@ -3407,18 +3407,36 @@
       "description": "PATCHES.md:100 - `app/src/editor/components/Accordion.tsx`、`app/src/editor/components/Tabs.tsx`、`app/src/editor/utils/validate-css-length.ts`、`app/src/editor/utils/validate-media-url.ts`：翻译内置块默认标题以及属性提示和错误。"
     },
     {
+      "target": "app/src/editor/components/Video-demand.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "77b5390df89be92a1962ef733fa6c9bee69b5bd4e2c95e42ad294d3f8494a575",
+      "method": "local",
+      "description": "PATCHES.md:910 - `app/src/editor/components/Video-demand.dom.test.tsx` 覆盖首次请求、加载期间输入、切换来源、键盘播放、播放器导入失败后的重试和 YouTube 样式恢复。"
+    },
+    {
       "target": "app/src/editor/components/Video.dom.test.tsx",
       "upstream": "packages/app/src/editor/components/Video.dom.test.tsx",
       "blob": "4fcc64ffea79a222332e3edd41e9d836cc2f9160",
-      "sha256": "010d42f873520fc67b1f9b852b64b6a41e5662305e24c3f5fdfa6439b4ba914d",
-      "method": "copy"
+      "sha256": "b1c6a5c37e5d8cbb25703a0f317a3e31e8e89e641e471316ea62a11c84dc907c",
+      "method": "patch",
+      "description": "PATCHES.md:194 - `app/src/editor/components/Video.dom.test.tsx` 保留原有分类、参数、标题及交互断言，在对应的外部播放器渲染后读取其控件。"
     },
     {
       "target": "app/src/editor/components/Video.tsx",
       "upstream": "packages/app/src/editor/components/Video.tsx",
       "blob": "e200fb39beef5263c9f2d634a28cc4fd5b80285d",
-      "sha256": "74dafe40a9ed3338f5b51587920169d1d884318025cc6a6d5ac600c73905ebaa",
-      "method": "copy"
+      "sha256": "0a9175396fd50ceb11b3dc9030d1634ef0e9ab3c1cdeee3f78234c1599c3962d",
+      "method": "patch",
+      "description": "PATCHES.md:908 - `app/src/editor/components/Video.tsx` 沿用原有网址判断。本地视频与 Loom 直接渲染，命中 Vimeo 或 YouTube 时只加载相应播放器。等待期间保留尺寸，正文仍可编辑，切换来源后忽略过期结果，失败时可用键盘重试。"
+    },
+    {
+      "target": "app/src/editor/components/YouTubePlayer.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "4d74c82dab320b05670af3ad61dc0da6928d4b2fc629b9f7cc1b4c916e177c0f",
+      "method": "local",
+      "description": "PATCHES.md:909 - `app/src/editor/components/YouTubePlayer.ts` 把 YouTube 组件与样式放在同一个按需入口。沿用工作台的样式恢复逻辑，重试时先补齐本次导入失败的样式。"
     },
     {
       "target": "app/src/editor/components/code-input-overlays.css",
@@ -4479,7 +4497,7 @@
       "target": "app/src/editor/extensions/raw-mdx-view-runtime.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "08a204389ae8e60497157ca8e0567dc85f2676b9516626ab98cba680dfcfc106",
+      "sha256": "9ed6a2c3d81f61e9fc7836530c321302e595c5edbb830fd9160cc2de35189a65",
       "method": "local",
       "description": "PATCHES.md:770 - `app/src/editor/extensions/raw-mdx-view-runtime.ts`"
     },

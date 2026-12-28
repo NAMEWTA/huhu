@@ -1,3 +1,4 @@
+import { codeInputView } from '../../../../../../rich/code-input-view';
 import { Button } from '@huhu/ui/controls';
 import { useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import type { CodePreviewEditModalProps } from './CodePreviewEditModal';
@@ -198,6 +199,6 @@ export function createDeferredCodePreviewEditModal(load: () => Promise<Modal>) {
   };
 }
 
-export const DeferredCodePreviewEditModal = createDeferredCodePreviewEditModal(() =>
-  import('./CodePreviewEditModal').then((module) => module.CodePreviewEditModal),
+export const DeferredCodePreviewEditModal = createDeferredCodePreviewEditModal(
+  codeInputView(() => import('./CodePreviewEditModal').then((module) => module.CodePreviewEditModal)),
 );

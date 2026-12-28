@@ -1,3 +1,5 @@
+import { deferredUi } from '@huhu/ui/deferred';
+import { withViewStyles } from '@huhu/ui/view-styles';
 import { toDesktopAssetHref } from '@inkeep/open-knowledge-core/utils/asset-href';
 import { isLoomUrl, parseLoomUrl } from '@inkeep/open-knowledge-core/utils/loom-embed';
 import { isVimeoUrl } from '@inkeep/open-knowledge-core/utils/vimeo-embed';
@@ -5,10 +7,23 @@ import {
   type ParsedYouTubeUrl,
   parseYouTubeUrl,
 } from '@inkeep/open-knowledge-core/utils/youtube-embed';
-import Vimeo from '@u-wave/react-vimeo';
+import type { VimeoProps } from '@u-wave/react-vimeo';
 import { type CSSProperties, useEffect, useRef } from 'react';
-import LiteYouTubeEmbed from 'react-lite-youtube-embed';
-import 'react-lite-youtube-embed/dist/LiteYouTubeEmbed.css';
+import type { LiteYouTubeProps } from 'react-lite-youtube-embed';
+
+// Start the matching player on mount. Only its slot waits, so the editor stays interactive.
+const pendingPlayer = <div aria-busy="true" style={{ aspectRatio: 'var(--ok-video-ratio, 16 / 9)' }} />;
+const { component: Vimeo } = deferredUi<VimeoProps>(
+  'Vimeo',
+  () => import('@u-wave/react-vimeo').then((module) => module.default),
+  pendingPlayer,
+);
+const youtube = withViewStyles(() => import('./YouTubePlayer'), 'YouTube stylesheet unavailable');
+const { component: LiteYouTubeEmbed } = deferredUi<LiteYouTubeProps>(
+  'YouTube',
+  () => youtube.load().then((module) => module.default),
+  pendingPlayer,
+);
 
 interface VideoProps {
   src?: string;
@@ -40,6 +55,16 @@ function buildYouTubeParams(props: VideoProps, yt: ParsedYouTubeUrl): string | u
 function buildVideoWrapperStyle(props: VideoProps): CSSProperties | undefined {
   if (props.width === undefined) return undefined;
   return { width: props.width };
+}
+
+function playerSlotStyle(props: VideoProps): CSSProperties | undefined {
+  const width = Number(props.width);
+  const height = Number(props.height);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return buildVideoWrapperStyle(props);
+  }
+  const style = { width: props.width, '--ok-video-ratio': `${width} / ${height}` };
+  return style;
 }
 
 function buildYouTubeLiteStyle(props: VideoProps): CSSProperties | undefined {
@@ -74,7 +99,7 @@ function VimeoEmbed(props: VideoProps & { src: string }) {
   return (
     <div
       className="ok-video ok-video-vimeo"
-      style={buildVideoWrapperStyle(props)}
+      style={playerSlotStyle(props)}
       title={props.title}
     >
       <Vimeo
@@ -132,7 +157,7 @@ export function Video(props: VideoProps) {
     return <LoomEmbed {...props} src={props.src} />;
   }
   if (props.src !== undefined && isVimeoUrl(props.src)) {
-    return <VimeoEmbed {...props} src={props.src} />;
+    return <VimeoEmbed key={props.src} {...props} src={props.src} />;
   }
   const yt = props.src !== undefined ? parseYouTubeUrl(props.src) : null;
   if (yt !== null) {
@@ -140,8 +165,9 @@ export function Video(props: VideoProps) {
     const explicitWidth = props.width !== undefined;
     const explicitAspect = explicitWidth && props.height !== undefined;
     return (
-      <div className="ok-video ok-video-youtube" style={buildVideoWrapperStyle(props)}>
+      <div className="ok-video ok-video-youtube" style={playerSlotStyle(props)}>
         <LiteYouTubeEmbed
+          key={props.src}
           id={yt.id}
           title={props.title ?? 'YouTube video player'}
           cookie={!yt.noCookie}

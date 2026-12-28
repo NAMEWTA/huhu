@@ -14,6 +14,8 @@ const editorRoot = fileURLToPath(new URL("..", import.meta.url));
 const app = path.join(editorRoot, "src/vendor/open-knowledge/app/src");
 const fromApp = (name: string) => path.join(app, name);
 const globalCss = path.join(editorRoot, "src/ok/ok-globals.css");
+const codeCss = path.join(editorRoot, "src/ok/ok-codemirror.css");
+const codeTokens = path.join(editorRoot, "src/rich/codemirror-tokens.css");
 const vendorGlobal = fromApp("globals.css");
 const blobCss = fromApp("components/ok-blob.css");
 const inputCss = fromApp("editor/components/code-input-overlays.css");
@@ -21,8 +23,11 @@ const read = (filename: string) => readFileSync(filename, "utf8");
 const norm = (id: string) => id.replace(/\?[\s\S]*$/u, "").replaceAll("\\", "/");
 
 function owners(source: string) {
-  const found = { mascot: false, property: false, preview: false };
+  const found = { mascot: false, property: false, preview: false, code: false, tokens: false, shared: false };
   postcss.parse(source).walkRules((rule) => {
+    if (rule.selector.includes(".cm-ySelectionCaret")) found.code = true;
+    if (rule.selector.includes(".cm-searchMatch") && rule.toString().includes("var(--warning-bg)")) found.tokens = true;
+    if (rule.selector.includes(".ProseMirror") && rule.selector.includes(".cm-content")) found.shared = true;
     if (rule.selector.includes(".ok-blob-")) found.mascot = true;
     if (rule.selector.includes(".ok-prop-codemirror")) found.property = true;
     if (rule.selector.includes(".ok-codepreview-cm")) found.preview = true;
@@ -31,19 +36,31 @@ function owners(source: string) {
 }
 
 test("existing deferred presentation owners do not leave their private styles in the global editor sheet", () => {
-  // The old exact source fails here with actual selector ownership, not a
-  // missing new file. Keep ordinary document, collaborator and source rules.
+  // The vendor input remains complete. Only the two generated outputs split the code rules.
   for (const filename of [globalCss, vendorGlobal]) {
     const css = read(filename);
-    expect(owners(css)).toEqual({ mascot: false, property: false, preview: false });
+    expect(owners(css)).toEqual({
+      mascot: false,
+      property: false,
+      preview: false,
+      code: filename === vendorGlobal,
+      tokens: false,
+      shared: true,
+    });
     if (filename === vendorGlobal) expect(css).toContain(".ok-working-");
     else expect(css).not.toContain("ok-working-");
     expect(css).toContain(".collaboration-cursor__caret");
-    expect(css).toContain(".source-editor .cm-content");
+    expect(css.includes(".source-editor .cm-content")).toBe(filename === vendorGlobal);
     expect(css).toContain(".ProseMirror");
   }
-  expect(owners(read(blobCss))).toEqual({ mascot: true, property: false, preview: false });
-  expect(owners(read(inputCss))).toEqual({ mascot: false, property: true, preview: true });
+  const empty = { mascot: false, property: false, preview: false, code: false, tokens: false, shared: false };
+  expect(owners(read(blobCss))).toEqual({ ...empty, mascot: true });
+  expect(owners(read(inputCss))).toEqual({ ...empty, property: true, preview: true });
+  expect(owners(read(codeCss))).toEqual({ ...empty, code: true });
+  expect(owners(read(codeTokens))).toEqual({ ...empty, tokens: true });
+  const host = read(path.join(editorRoot, "src/rich/token-map.css"));
+  expect(host).toContain('.ok-root :is(.cm-content, [data-slot="kbd"])');
+  expect(host).not.toContain(".cm-searchMatch");
 });
 
 test("actual host scope and font mapping for each moved rule family, with an unrelated path rejected", async () => {
@@ -85,10 +102,13 @@ test("actual host scope and font mapping for each moved rule family, with an unr
   expect(decoy.css).toBe(mascot);
 });
 
-test("actual Vite scoped importer graph leaves both style owners off the eager editor paths", async () => {
+test("Vite keeps CodeMirror styles off rich, explorer and plain paths and reaches all four code views", async () => {
   const inputs = {
     rich: path.join(editorRoot, "src/rich/OkRoot.tsx"),
     explorer: path.join(editorRoot, "src/host/explorer.tsx"),
+    source: path.join(editorRoot, "src/rich/source-view.ts"),
+    raw: fromApp("editor/extensions/raw-mdx-view-runtime.ts"),
+    plain: path.join(editorRoot, "src/plain/PlainTextEditor.tsx"),
     handoff: fromApp("components/handoff/ExternalHandoffGate.tsx"),
     nodePanel: fromApp("editor/components/NodePropertyPanel.tsx"),
     preview: fromApp("editor/components/DeferredCodePreviewEditModal.tsx"),
@@ -97,6 +117,15 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
     [
       ...Object.values(inputs),
       globalCss,
+      codeCss,
+      codeTokens,
+      path.join(editorRoot, "src/rich/codemirror-styles.ts"),
+      path.join(editorRoot, "src/rich/codemirror-view.ts"),
+      path.join(editorRoot, "src/rich/code-input-view.ts"),
+      path.join(editorRoot, "src/rich/code-input-styles.ts"),
+      path.join(editorRoot, "src/rich/SourceEditorFrame.tsx"),
+      fromApp("editor/SourceEditor.tsx"),
+      fromApp("editor/extensions/RawMdxFallbackCMView.tsx"),
       path.join(editorRoot, "src/editor.css"),
       blobCss,
       inputCss,
@@ -167,10 +196,21 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
       if (asset.type !== "asset" || !asset.fileName.endsWith(".css")) continue;
       const bytes = Buffer.from(asset.source);
       expect(css.has(asset.fileName)).toBe(false);
+      const text = bytes.toString("utf8");
+      if (owners(text).code) {
+        expect(text).toContain("vendor.ok-rules");
+        expect(text).toContain("vendor.ok-host");
+        expect(text).toMatch(/\.cm-line:where\(\.ok-root,[^)]+\)\{[^}]*--list-hang/u);
+        expect(text).toMatch(/\.cm-scroller:where\(\.ok-root,[^)]+\)\{[^}]*var\(--font-code\)!important/u);
+        expect(text).toContain("::-webkit-scrollbar-thumb");
+        expect(text).toContain("--line-indent");
+        expect(text).toContain(".cm-searchMatch-selected");
+        expect(text).not.toMatch(/@apply|@reference|\.ProseMirror/u);
+      }
       css.set(asset.fileName, {
         bytes: bytes.length,
         sha256: createHash("sha256").update(bytes).digest("hex"),
-        families: owners(bytes.toString("utf8")),
+        families: owners(text),
       });
     }
   }
@@ -203,15 +243,26 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
   }
   const mascot = feature("mascot"),
     property = feature("property"),
-    preview = feature("preview");
+    preview = feature("preview"),
+    code = feature("code"),
+    tokens = feature("tokens"),
+    shared = feature("shared");
   expect(property).toBe(preview);
+  expect(code).toBe(tokens);
+  expect(code).not.toBe(property);
+  expect(code).not.toBe(shared);
   expect(mascot).not.toBe(property);
   const expectedRoots = Object.keys(inputs) as (keyof typeof inputs)[];
   for (const key of expectedRoots) {
     const eager = closure(key, false);
     expect(eager.has(mascot), key).toBe(false);
     expect(eager.has(property), key).toBe(false);
+    expect(eager.has(code), key).toBe(false);
+    expect(closure(key, true).has(property), key).toBe(["nodePanel", "preview"].includes(key));
+    expect(closure(key, true).has(code), key).toBe(["nodePanel", "preview", "source", "raw"].includes(key));
   }
+  expect(closure("rich", false).has(shared)).toBe(true);
+  expect(closure("explorer", false).has(shared)).toBe(true);
   expect(closure("handoff", true).has(mascot)).toBe(true);
   expect(closure("nodePanel", true).has(property)).toBe(true);
   expect(closure("preview", true).has(preview)).toBe(true);

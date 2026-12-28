@@ -1,0 +1,264 @@
+/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
+@layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;
+@reference "./ok-globals.css";
+
+/* CodeMirror cursor styles (Source mode) */
+.cm-ySelectionCaret {
+  position: relative;
+  border-left: 2px solid;
+  margin-left: -1px;
+  margin-right: -1px;
+  pointer-events: none;
+  word-break: normal;
+}
+
+.cm-ySelectionInfo {
+  position: absolute;
+  top: -1.4em;
+  left: -1px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #fff;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.cm-ySelection {
+  opacity: 0.3;
+}
+
+/* CodeMirror polish */
+.cm-editor {
+  font-size: 14px;
+  font-family: var(--font-mono);
+}
+
+/* SourceEditor (full-page source mode) reserves a usable baseline height;
+   nested CM instances inside PM NodeViews size to their content. */
+.source-editor .cm-editor {
+  min-height: 200px;
+}
+
+.cm-editor .cm-content {
+  padding: 0;
+}
+
+/* Restore the floating Ask AI composer's bottom inset for two full-page
+   CodeMirror surfaces: markdown source mode (`.source-editor`) and editable text
+   docs (`[data-text-doc-editor]`, the `.ts` / `.json` / `.txt` editor).
+   The `padding: 0` reset above ties on specificity with the shared
+   `.editor-doc-scroll :is(.ProseMirror, .cm-content)` inset rule and, being
+   later, zeroes it, so those surfaces' last lines would sit under the composer
+   while WYSIWYG clears. `[data-text-doc-editor]` scrolls inside CodeMirror's own
+   `.cm-scroller`; `.source-editor` sits in a content-sized ancestor chain, so its
+   `height: 100%` resolves to auto and the outer `.editor-doc-scroll` is what
+   scrolls. Either way the room has to come from padding the CONTENT, for a
+   different reason per host: padding the text-doc host would shrink its own scroll
+   box, cutting the gutter and the scrollbar off above the composer instead of
+   running them behind it, and padding the source host would reserve the height a
+   second time on top of this rule (the EITHER/OR below), while still ending its
+   gutter above the card (that host paints no scrollbar of its own, since it is
+   not the scroll parent).
+   `[data-mermaid-doc-editor]` takes the host route because the same wrapper also
+   hosts its non-scrolling diagram pane. Its source mode knowingly ends the
+   gutter and scrollbar above the composer, preserving one inset across that
+   diagram-first surface's mode switch. Scoped to these two hosts (not
+   `.cm-editor`) so nested code-block CM inside the WYSIWYG body is never padded,
+   and declared after the reset so it wins the tie. A full-page CM surface needs
+   EITHER this content restore OR a host-level `padding-bottom` like
+   `[data-mermaid-doc-editor]` above, never both, or it reserves two composer
+   heights and the last line floats a card above the composer. */
+.source-editor .cm-content,
+[data-text-doc-editor] .cm-content {
+  padding-bottom: var(--ask-composer-height, 0px);
+}
+
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+.cm-scroller {
+  @apply font-mono! scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted-foreground/30 dark:scrollbar-thumb-muted-foreground/50;
+}
+
+.cm-gutters.cm-gutters-before {
+  @apply border-none!;
+}
+
+:where(html[data-color-theme]) .cm-gutters {
+  @apply text-muted-foreground/80!;
+}
+
+.cm-lineNumbers .cm-gutterElement {
+  @apply pr-1! pl-4!;
+}
+
+.cm-line {
+  /* Per-line padding contract: pl-4 baseline + two per-line variables set inline
+     by source-polish view-plugin for the lines it decorates:
+       --list-hang  (set on .cm-list-item lines:  prefix width 2..8ch)
+       --line-indent (set on .cm-fenced-code-line lines: source-indent count)
+     Both fall back to 0 when unset, so non-decorated .cm-line elements render
+     identically to plain pl-4. The Tailwind ! modifier compiles to !important
+     and defeats CodeMirror 6's bundled .cm-line stylesheet; the additive calc
+     form incorporates the variables directly so the !important declaration
+     varies per-line rather than locking every line to a flat 1rem.
+     See .cm-list-item (hanging-indent) and .cm-fenced-code-line (wrap-preserve-
+     indent) rules later in this file for the original author comments. */
+  @apply ps-[calc(1rem+var(--list-hang,0ch)+var(--line-indent,0)*1ch)]!;
+  text-indent: calc(-1 * var(--list-hang, 0ch));
+}
+
+/* ========================================================================
+   Source-view minimal polish
+   ======================================================================== */
+
+/* Strikethrough — line-through, no color change. */
+.cm-del {
+  text-decoration: line-through;
+}
+
+/* List hanging-indent: wrapped continuation aligns under item text.
+   padding-inline-start pushes ALL visual lines right; text-indent pulls
+   only the FIRST visual line back - so the marker stays at its natural x
+   and wrapped continuations start under the item's text.
+   Redundant while .cm-line carries !important on padding-inline-start and
+   the view-plugin always sets --list-hang inline alongside .cm-list-item;
+   retained for documentation. Note the fallback path is not fully self-
+   consistent on its own: .cm-line's text-indent falls back to 0ch while
+   this rule's falls back to 2ch, so if the view-plugin ever stopped setting
+   --list-hang the two declarations would resolve to different values. In
+   practice the view-plugin sets the class and the variable atomically in
+   the same Decoration.line call, so they can't decouple. */
+.cm-list-item {
+  padding-inline-start: var(--list-hang, 2ch);
+  text-indent: calc(-1 * var(--list-hang, 2ch));
+}
+
+/* Fenced code - wrap-preserve-indent via padding-inline-start only (no text-indent).
+   The ViewPlugin sets --line-indent per-line to the leading-whitespace count.
+   NO tint, NO border - the code block visually blends with paragraph text
+   except for monospace font and syntax-highlight colors (already applied by CM).
+   Like .cm-list-item, redundant while .cm-line carries !important on padding-
+   inline-start and incorporates --line-indent in its additive calc; retained as
+   documentation. */
+.cm-fenced-code-line {
+  padding-inline-start: calc(var(--line-indent, 0) * 1ch);
+}
+
+/* Broken link affordance — wavy red underline (LSP convention).
+   Single canonical definition for both broken link-refs and broken
+   wikilinks — the "broken" concept has one visual form. The light-theme
+   red (55% L) loses contrast against the dark canvas (14.5% L background,
+   muted-fg at 70.8% L), so .dark lightens it to 72% L. */
+.cm-link-ref-broken,
+.cm-editor .cm-md-internal-link.cm-md-link-broken,
+.cm-editor .cm-wiki-link.cm-wiki-link-broken {
+  color: var(--broken-link-color);
+  text-decoration: underline wavy;
+  text-decoration-color: var(--broken-link-color);
+}
+
+/* Markdown linter (@codemirror/lint) — re-theme the default diagnostic surfaces
+   onto OK's tokens so warnings/errors read consistently in light and dark. The
+   wavy underline uses text-decoration (the same visual language as broken
+   refs above) rather than the library's SVG background, which doesn't track
+   our oklch palette. Severity colors: amber for warning, red for error. */
+.cm-editor .cm-lintRange-warning {
+  background: none;
+  text-decoration: underline wavy var(--lint-warning-color);
+  text-underline-offset: 0.2em;
+}
+.cm-editor .cm-lintRange-error {
+  background: none;
+  text-decoration: underline wavy var(--lint-error-color);
+  text-underline-offset: 0.2em;
+}
+/* Diagnostic tooltip + lint panel onto OK popover tokens. */
+.cm-tooltip.cm-tooltip-lint,
+.cm-panel.cm-panel-lint {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 0.25rem);
+}
+.cm-diagnostic {
+  border-left-width: 3px;
+}
+.cm-diagnostic-warning {
+  border-left-color: var(--lint-warning-color);
+}
+.cm-diagnostic-error {
+  border-left-color: var(--lint-error-color);
+}
+.cm-diagnosticAction {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: var(--radius-sm, 0.25rem);
+}
+
+/* Tables — hanging indent only, composed through .cm-line's additive-calc
+   via --list-hang (set inline by the source-polish view-plugin on
+   table-row/header lines — same mechanism lists use). Wrapped row
+   continuation aligns under the first cell's content, not under `|`. No
+   background, no border, no accent bar, no cell bands, NO font-size change —
+   table lines read as the same size as surrounding paragraph text. Like
+   .cm-list-item, redundant while .cm-line carries !important on
+   padding-inline-start and incorporates --list-hang; retained as
+   documentation. The prior standalone calc(8px + 2ch) was overridden by the
+   base !important while the negative text-indent leaked, pulling tables ~2ch
+   left of prose. */
+.cm-table-row,
+.cm-table-header {
+  padding-inline-start: var(--list-hang, 2ch);
+  text-indent: calc(-1 * var(--list-hang, 2ch));
+}
+
+html:not([data-color-theme]):not(.dark) .cm-gutters {
+  color: #606060;
+}
+
+html:not([data-color-theme]):not(.dark) .cm-content {
+  --muted-foreground: #5a5a5a;
+  --syntax-type: var(--color-yellow-800, oklch(0.476 0.114 61.907));
+  --link-color: var(--color-azure-700, oklch(0.4895 0.233 263.93));
+  --destructive: var(--color-red-800, oklch(0.444 0.177 26.899));
+}
+html:not([data-color-theme]).dark .cm-content {
+  --link-color: #8bb9ff;
+  --muted-foreground: oklch(0.78 0 0);
+  --destructive: var(--color-red-300, oklch(0.808 0.114 19.571));
+}
+html:not([data-color-theme]):not(.dark) .cm-selectionLayer {
+  --selection-soft: #e0ebfc;
+}
+
+html:not([data-color-theme]).dark .cm-selectionLayer {
+  --selection-soft: #20364d;
+}
+
+html:not([data-color-theme]) .cm-editor .cm-selectionBackground,
+html:not([data-color-theme]) .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background-color: var(--selection-soft);
+}
+
+html:not([data-color-theme]):not(.dark) .cm-editor .cm-searchMatch,
+html:not([data-color-theme]):not(.dark) .cm-editor .cm-selectionMatch {
+  background-color: rgb(230 198 76 / 24%);
+}
+html:not([data-color-theme]).dark .cm-editor .cm-searchMatch,
+html:not([data-color-theme]).dark .cm-editor .cm-selectionMatch {
+  background-color: rgb(155 122 39 / 16%);
+}
+html:not([data-color-theme]):not(.dark) .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+  background-color: #cbdcfa;
+}
+html:not([data-color-theme]).dark .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+  background-color: #243950;
+}

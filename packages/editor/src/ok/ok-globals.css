@@ -330,7 +330,9 @@
 
 /* Base styles */
 @layer base {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     box-sizing: border-box;
   }
   :where(button, input, select, textarea) {
@@ -426,9 +428,7 @@
   animation: agent-flash 2s var(--ease-out-strong) forwards;
   position: relative;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
-  .ProseMirror
-  > *:nth-child(-n + 3) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
   animation: agent-flash 2s var(--ease-out-strong) forwards;
   position: relative;
 }
@@ -444,19 +444,13 @@
   > *:nth-last-child(1 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
   animation-delay: 0ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
-  .ProseMirror
-  > *:nth-child(1) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(1) {
   animation-delay: 0ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
-  .ProseMirror
-  > *:nth-child(2) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(2) {
   animation-delay: 30ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
-  .ProseMirror
-  > *:nth-child(3) {
+[data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(3) {
   animation-delay: 60ms;
 }
 
@@ -480,9 +474,7 @@
     animation: ok-agent-flash-bar 2s ease forwards;
     box-shadow: inset 3px 0 0 var(--color-agent);
   }
-  [data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
-    .ProseMirror
-    > *:nth-child(-n + 3) {
+  [data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
     animation: ok-agent-flash-bar 2s ease forwards;
     box-shadow: inset 3px 0 0 var(--color-agent);
   }
@@ -520,37 +512,6 @@
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
-}
-
-/* CodeMirror cursor styles (Source mode) */
-.cm-ySelectionCaret {
-  position: relative;
-  border-left: 2px solid;
-  margin-left: -1px;
-  margin-right: -1px;
-  pointer-events: none;
-  word-break: normal;
-}
-
-.cm-ySelectionInfo {
-  position: absolute;
-  top: -1.4em;
-  left: -1px;
-  padding: 1px 6px;
-  border-radius: 6px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: #fff;
-  white-space: nowrap;
-  user-select: none;
-  pointer-events: none;
-  z-index: 10;
-}
-
-.cm-ySelection {
-  opacity: 0.3;
 }
 
 section[data-editor-pane-id] {
@@ -1706,9 +1667,7 @@ section[data-editor-pane-id] {
    widgets split a single link into sibling fragments inside its `[data-link]`
    wrapper; only the final fragment gets the cue. Wiki-link chips are
    paragraph-level siblings of each other, so they stay out of this rule. */
-.ProseMirror
-  [data-link]
-  [data-resolution-state="external"]:has(~ [data-resolution-state="external"])::after {
+.ProseMirror [data-link] [data-resolution-state="external"]:has(~ [data-resolution-state="external"])::after {
   content: none;
 }
 
@@ -2297,88 +2256,6 @@ body[data-editor-tab-dragging] * {
   outline-offset: 2px;
 }
 
-/* CodeMirror polish */
-.cm-editor {
-  font-size: 14px;
-  font-family: var(--font-mono);
-}
-
-/* SourceEditor (full-page source mode) reserves a usable baseline height;
-   nested CM instances inside PM NodeViews size to their content. */
-.source-editor .cm-editor {
-  min-height: 200px;
-}
-
-.cm-editor .cm-content {
-  padding: 0;
-}
-
-/* Restore the floating Ask AI composer's bottom inset for two full-page
-   CodeMirror surfaces: markdown source mode (`.source-editor`) and editable text
-   docs (`[data-text-doc-editor]`, the `.ts` / `.json` / `.txt` editor).
-   The `padding: 0` reset above ties on specificity with the shared
-   `.editor-doc-scroll :is(.ProseMirror, .cm-content)` inset rule and, being
-   later, zeroes it, so those surfaces' last lines would sit under the composer
-   while WYSIWYG clears. `[data-text-doc-editor]` scrolls inside CodeMirror's own
-   `.cm-scroller`; `.source-editor` sits in a content-sized ancestor chain, so its
-   `height: 100%` resolves to auto and the outer `.editor-doc-scroll` is what
-   scrolls. Either way the room has to come from padding the CONTENT, for a
-   different reason per host: padding the text-doc host would shrink its own scroll
-   box, cutting the gutter and the scrollbar off above the composer instead of
-   running them behind it, and padding the source host would reserve the height a
-   second time on top of this rule (the EITHER/OR below), while still ending its
-   gutter above the card (that host paints no scrollbar of its own, since it is
-   not the scroll parent).
-   `[data-mermaid-doc-editor]` takes the host route because the same wrapper also
-   hosts its non-scrolling diagram pane. Its source mode knowingly ends the
-   gutter and scrollbar above the composer, preserving one inset across that
-   diagram-first surface's mode switch. Scoped to these two hosts (not
-   `.cm-editor`) so nested code-block CM inside the WYSIWYG body is never padded,
-   and declared after the reset so it wins the tie. A full-page CM surface needs
-   EITHER this content restore OR a host-level `padding-bottom` like
-   `[data-mermaid-doc-editor]` above, never both, or it reserves two composer
-   heights and the last line floats a card above the composer. */
-.source-editor .cm-content,
-[data-text-doc-editor] .cm-content {
-  padding-bottom: var(--ask-composer-height, 0px);
-}
-
-.cm-editor.cm-focused {
-  outline: none;
-}
-
-.cm-scroller {
-  @apply font-mono! scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted-foreground/30 dark:scrollbar-thumb-muted-foreground/50;
-}
-
-.cm-gutters.cm-gutters-before {
-  @apply border-none!;
-}
-
-:where(html[data-color-theme]) .cm-gutters {
-  @apply text-muted-foreground/80!;
-}
-
-.cm-lineNumbers .cm-gutterElement {
-  @apply pr-1! pl-4!;
-}
-
-.cm-line {
-  /* Per-line padding contract: pl-4 baseline + two per-line variables set inline
-     by source-polish view-plugin for the lines it decorates:
-       --list-hang  (set on .cm-list-item lines:  prefix width 2..8ch)
-       --line-indent (set on .cm-fenced-code-line lines: source-indent count)
-     Both fall back to 0 when unset, so non-decorated .cm-line elements render
-     identically to plain pl-4. The Tailwind ! modifier compiles to !important
-     and defeats CodeMirror 6's bundled .cm-line stylesheet; the additive calc
-     form incorporates the variables directly so the !important declaration
-     varies per-line rather than locking every line to a flat 1rem.
-     See .cm-list-item (hanging-indent) and .cm-fenced-code-line (wrap-preserve-
-     indent) rules later in this file for the original author comments. */
-  @apply ps-[calc(1rem+var(--list-hang,0ch)+var(--line-indent,0)*1ch)]!;
-  text-indent: calc(-1 * var(--list-hang, 0ch));
-}
-
 /* Button press feedback — every interactive button gets scale(0.97) on :active.
    Emil principle: "Buttons must feel responsive to press." */
 button {
@@ -2442,20 +2319,8 @@ button:active:not(:disabled) {
 }
 
 .scroll-fade-mask {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    black 1rem,
-    black calc(100% - 1rem),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    black 1rem,
-    black calc(100% - 1rem),
-    transparent 100%
-  );
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, black 1rem, black calc(100% - 1rem), transparent 100%);
 }
 
 .scroll-fade-mask-bottom {
@@ -2502,11 +2367,7 @@ button:active:not(:disabled) {
       black calc(100% - 1.5rem),
       rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
     );
-    mask-image: linear-gradient(
-      to bottom,
-      black calc(100% - 1.5rem),
-      rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
-    );
+    mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%);
     animation-name: scroll-fade-bottom-out;
     animation-duration: auto;
     animation-timing-function: linear;
@@ -2660,10 +2521,7 @@ button:active:not(:disabled) {
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(
-    0.3773 0.1488 264.94 /
-    4%
-  ); /* based off of azure-900 with lower opacity */
+  --sidebar-accent: oklch(0.3773 0.1488 264.94 / 4%); /* based off of azure-900 with lower opacity */
   --sidebar-accent-foreground: var(--color-azure-600);
   --sidebar-hover: oklch(0.97 0 0);
   --sidebar-hover-foreground: oklch(0.145 0 0);
@@ -3030,8 +2888,7 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
  * keeps the soft in-range tint from compositing with the full-halo
  * selection paint if a future code path were to set both attributes. */
 @media (forced-colors: active) {
-  .ProseMirror
-    .jsx-component-wrapper[data-range-selected="true"]:not([data-selected="true"])::after {
+  .ProseMirror .jsx-component-wrapper[data-range-selected="true"]:not([data-selected="true"])::after {
     background: Highlight;
     opacity: 0.5;
   }
@@ -4134,17 +3991,12 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
 /* Suppress wrapper-level selection halo for File rows — see the comment
  * block above. The inner-row outline below is the selection feedback. */
 .ProseMirror .jsx-component-wrapper[data-component-type="file"][data-selected="true"]::after,
-.ProseMirror
-  .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"]::after {
+.ProseMirror .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"]::after {
   --selection-halo-opacity: 0;
 }
 
-.ProseMirror
-  .jsx-component-wrapper[data-component-type="file"][data-selected="true"]
-  a.ok-file-attachment,
-.ProseMirror
-  .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"]
-  a.ok-file-attachment {
+.ProseMirror .jsx-component-wrapper[data-component-type="file"][data-selected="true"] a.ok-file-attachment,
+.ProseMirror .jsx-component-wrapper[data-component-type="wikiembedfile"][data-selected="true"] a.ok-file-attachment {
   /* Selection feedback is the muted background only — no outline ring.
    * The full-width row + bg tint reads clearly as "this row is the
    * thing you've selected" without painting a hard rectangle. The
@@ -4553,8 +4405,7 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    parent and child chrome bars from overlapping at the top-right.
    When hovering a Card inside Cards, only the Card's icons show.
    When hovering the Cards container gap, only Cards' icons show. */
-.jsx-component-wrapper:hover:not(:has(.component-children .jsx-component-wrapper:hover))
-> .jsx-component-chrome {
+.jsx-component-wrapper:hover:not(:has(.component-children .jsx-component-wrapper:hover)) > .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
@@ -4567,8 +4418,7 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    SelectionStatePlugin (precedent #34) — a plain attribute-presence
    negation, so a parent whose descendant is the selected block doesn't
    paint chrome on both the parent AND the child. */
-.jsx-component-wrapper[data-selected="true"]:not([data-has-child-selected="true"])
-> .jsx-component-chrome {
+.jsx-component-wrapper[data-selected="true"]:not([data-has-child-selected="true"]) > .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
@@ -4580,17 +4430,14 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    border, padding, opacity) — the hint is conveyed by *presence*, not by
    styling the gear differently. Hover upgrades the pill to show every
    button via the hover rule above. */
-.jsx-component-wrapper[data-needs-config="true"]:not(
-  :has(.component-children .jsx-component-wrapper:hover)
-) > .jsx-component-chrome {
+.jsx-component-wrapper[data-needs-config="true"]:not(:has(.component-children .jsx-component-wrapper:hover))
+  > .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
 /* In hint mode (not hovering the wrapper itself), hide every chrome button
    except the properties trigger so the gear is the only affordance shown. */
-.jsx-component-wrapper[data-needs-config="true"]:not(:hover):not(
-    :has(.component-children .jsx-component-wrapper:hover)
-  )
+.jsx-component-wrapper[data-needs-config="true"]:not(:hover):not(:has(.component-children .jsx-component-wrapper:hover))
   > .jsx-component-chrome
   > button:not([aria-label*="properties"]) {
   display: none;
@@ -4747,10 +4594,7 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
     > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
     animation-name: agent-flash-dark;
   }
-  .dark
-    [data-agent-flash-state="editing"][data-agent-flash-position="prepend"]
-    .ProseMirror
-    > *:nth-child(-n + 3) {
+  .dark [data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
     animation-name: agent-flash-dark;
   }
 }
@@ -4762,71 +4606,6 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   animation-name: agent-flash-dark;
 }
 
-/* ========================================================================
-   Source-view minimal polish
-   ======================================================================== */
-
-/* Strikethrough — line-through, no color change. */
-.cm-del {
-  text-decoration: line-through;
-}
-
-/* List hanging-indent: wrapped continuation aligns under item text.
-   padding-inline-start pushes ALL visual lines right; text-indent pulls
-   only the FIRST visual line back - so the marker stays at its natural x
-   and wrapped continuations start under the item's text.
-   Redundant while .cm-line carries !important on padding-inline-start and
-   the view-plugin always sets --list-hang inline alongside .cm-list-item;
-   retained for documentation. Note the fallback path is not fully self-
-   consistent on its own: .cm-line's text-indent falls back to 0ch while
-   this rule's falls back to 2ch, so if the view-plugin ever stopped setting
-   --list-hang the two declarations would resolve to different values. In
-   practice the view-plugin sets the class and the variable atomically in
-   the same Decoration.line call, so they can't decouple. */
-.cm-list-item {
-  padding-inline-start: var(--list-hang, 2ch);
-  text-indent: calc(-1 * var(--list-hang, 2ch));
-}
-
-/* Fenced code - wrap-preserve-indent via padding-inline-start only (no text-indent).
-   The ViewPlugin sets --line-indent per-line to the leading-whitespace count.
-   NO tint, NO border - the code block visually blends with paragraph text
-   except for monospace font and syntax-highlight colors (already applied by CM).
-   Like .cm-list-item, redundant while .cm-line carries !important on padding-
-   inline-start and incorporates --line-indent in its additive calc; retained as
-   documentation. */
-.cm-fenced-code-line {
-  padding-inline-start: calc(var(--line-indent, 0) * 1ch);
-}
-
-/* Broken link affordance — wavy red underline (LSP convention).
-   Single canonical definition for both broken link-refs and broken
-   wikilinks — the "broken" concept has one visual form. The light-theme
-   red (55% L) loses contrast against the dark canvas (14.5% L background,
-   muted-fg at 70.8% L), so .dark lightens it to 72% L. */
-.cm-link-ref-broken,
-.cm-editor .cm-md-internal-link.cm-md-link-broken,
-.cm-editor .cm-wiki-link.cm-wiki-link-broken {
-  color: var(--broken-link-color);
-  text-decoration: underline wavy;
-  text-decoration-color: var(--broken-link-color);
-}
-
-/* Markdown linter (@codemirror/lint) — re-theme the default diagnostic surfaces
-   onto OK's tokens so warnings/errors read consistently in light and dark. The
-   wavy underline uses text-decoration (the same visual language as broken
-   refs above) rather than the library's SVG background, which doesn't track
-   our oklch palette. Severity colors: amber for warning, red for error. */
-.cm-editor .cm-lintRange-warning {
-  background: none;
-  text-decoration: underline wavy var(--lint-warning-color);
-  text-underline-offset: 0.2em;
-}
-.cm-editor .cm-lintRange-error {
-  background: none;
-  text-decoration: underline wavy var(--lint-error-color);
-  text-underline-offset: 0.2em;
-}
 /* File-tree problem-indicator tokens (file-tree-problem-indicators.ts). The
    tree renders inside a shadow root, and its CSS names this tree-owned pair
    rather than the editor's --lint-*-color directly. Aliasing them here at
@@ -4838,29 +4617,6 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   --ok-tree-problem-warning: var(--lint-warning-color);
   --ok-tree-problem-error: var(--lint-error-color);
 }
-/* Diagnostic tooltip + lint panel onto OK popover tokens. */
-.cm-tooltip.cm-tooltip-lint,
-.cm-panel.cm-panel-lint {
-  background-color: var(--popover);
-  color: var(--popover-foreground);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 0.25rem);
-}
-.cm-diagnostic {
-  border-left-width: 3px;
-}
-.cm-diagnostic-warning {
-  border-left-color: var(--lint-warning-color);
-}
-.cm-diagnostic-error {
-  border-left-color: var(--lint-error-color);
-}
-.cm-diagnosticAction {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  border-radius: var(--radius-sm, 0.25rem);
-}
-
 /* WYSIWYG markdown-lint decorations (markdown-lint-decorations.ts). Source mode
    underlines the exact error range; WYSIWYG has no source columns, so we flag
    the top-level block a diagnostic falls in with the SAME wavy underline visual
@@ -5034,23 +4790,6 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   display: none;
 }
 
-/* Tables — hanging indent only, composed through .cm-line's additive-calc
-   via --list-hang (set inline by the source-polish view-plugin on
-   table-row/header lines — same mechanism lists use). Wrapped row
-   continuation aligns under the first cell's content, not under `|`. No
-   background, no border, no accent bar, no cell bands, NO font-size change —
-   table lines read as the same size as surrounding paragraph text. Like
-   .cm-list-item, redundant while .cm-line carries !important on
-   padding-inline-start and incorporates --list-hang; retained as
-   documentation. The prior standalone calc(8px + 2ch) was overridden by the
-   base !important while the negative text-indent leaked, pulling tables ~2ch
-   left of prose. */
-.cm-table-row,
-.cm-table-header {
-  padding-inline-start: var(--list-hang, 2ch);
-  text-indent: calc(-1 * var(--list-hang, 2ch));
-}
-
 /* V2 mode-toggle visibility (FR9, V2 SPEC §8b) — replaces Tailwind's
    `hidden` (`display: none`) on the non-active editor's container during
    Visual ↔ Source mode flips. `content-visibility: hidden` skips browser
@@ -5177,7 +4916,8 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    `tests/stress/new-block-caret.e2e.ts`. */
 /* HUHU P-S3-03：用子选择器代替逐块 Decoration（见 chunk-wrapper-decoration.ts）；:where 让该规则特异性只有 `.ProseMirror`，
    下面的 selection / codeBlock 例外规则无需提高特异性即可覆盖。 */
-.ProseMirror[data-ok-cv] > :where(:not(.ok-chunk-skip, .ProseMirror-widget, .ProseMirror-gapcursor, .ProseMirror-trailingBreak)) {
+.ProseMirror[data-ok-cv]
+  > :where(:not(.ok-chunk-skip, .ProseMirror-widget, .ProseMirror-gapcursor, .ProseMirror-trailingBreak)) {
   content-visibility: auto;
   contain-intrinsic-size: 0 var(--ok-cv-h, 80px);
   transition: content-visibility 0s 32ms allow-discrete;
@@ -5349,19 +5089,12 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   background-color: var(--comment-reveal-fill);
 }
 
-html:not([data-color-theme]):not(.dark)
-  .raw-mdx-fallback-wrapper[data-severity="error"]
-  > div
-  > span {
+html:not([data-color-theme]):not(.dark) .raw-mdx-fallback-wrapper[data-severity="error"] > div > span {
   color: #a31524;
 }
 
 html:not([data-color-theme]) .file-tree-empty-text {
   color: var(--muted-foreground);
-}
-
-html:not([data-color-theme]):not(.dark) .cm-gutters {
-  color: #606060;
 }
 
 html:not([data-color-theme]) .color-theme-picker [data-state="off"]:not(:hover) {
@@ -5378,49 +5111,6 @@ html:not([data-color-theme]):not(.dark) .settings-sidebar-group-title[data-disab
 
 html:not([data-color-theme]).dark .settings-sidebar-group-title[data-disabled] {
   color: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
-}
-
-html:not([data-color-theme]):not(.dark) .cm-content {
-  --muted-foreground: #5a5a5a;
-  --syntax-type: var(--color-yellow-800, oklch(0.476 0.114 61.907));
-  --link-color: var(--color-azure-700, oklch(0.4895 0.233 263.93));
-  --destructive: var(--color-red-800, oklch(0.444 0.177 26.899));
-}
-html:not([data-color-theme]).dark .cm-content {
-  --link-color: #8bb9ff;
-  --muted-foreground: oklch(0.78 0 0);
-  --destructive: var(--color-red-300, oklch(0.808 0.114 19.571));
-}
-html:not([data-color-theme]):not(.dark) .cm-selectionLayer {
-  --selection-soft: #e0ebfc;
-}
-
-html:not([data-color-theme]).dark .cm-selectionLayer {
-  --selection-soft: #20364d;
-}
-
-html:not([data-color-theme]) .cm-editor .cm-selectionBackground,
-html:not([data-color-theme])
-  .cm-editor.cm-focused
-  > .cm-scroller
-  > .cm-selectionLayer
-  .cm-selectionBackground {
-  background-color: var(--selection-soft);
-}
-
-html:not([data-color-theme]):not(.dark) .cm-editor .cm-searchMatch,
-html:not([data-color-theme]):not(.dark) .cm-editor .cm-selectionMatch {
-  background-color: rgb(230 198 76 / 24%);
-}
-html:not([data-color-theme]).dark .cm-editor .cm-searchMatch,
-html:not([data-color-theme]).dark .cm-editor .cm-selectionMatch {
-  background-color: rgb(155 122 39 / 16%);
-}
-html:not([data-color-theme]):not(.dark) .cm-editor .cm-searchMatch.cm-searchMatch-selected {
-  background-color: #cbdcfa;
-}
-html:not([data-color-theme]).dark .cm-editor .cm-searchMatch.cm-searchMatch-selected {
-  background-color: #243950;
 }
 
 html:not([data-color-theme]):not(.dark) [data-slot="kbd"] {

@@ -1,0 +1,26 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+/* OK CSS may load after this chunk. Reserve its layers before registering the host mappings. */
+@layer vendor {
+  @layer ok-theme, ok-base, ok-components, ok-utilities, ok-rules, ok-host;
+}
+
+@layer vendor.ok-host {
+  .ok-root .cm-content {
+    --link-color: var(--link);
+    --syntax-type: var(--huhu-ok-syntax-type);
+    --destructive: var(--danger-text);
+  }
+
+  .ok-root .cm-selectionLayer {
+    --selection-soft: var(--selection);
+  }
+
+  .ok-root .cm-editor :is(.cm-searchMatch, .cm-selectionMatch) {
+    background-color: var(--warning-bg);
+  }
+
+  .ok-root .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+    background-color: var(--selection);
+  }
+}

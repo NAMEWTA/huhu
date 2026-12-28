@@ -16,16 +16,18 @@ const original =
   fence +
   "\n";
 type Owner = "property" | "modal";
-type SheetWitness = { mascot: number; property: number; modal: number; unreadable: number };
+type SheetWitness = { code: number; mascot: number; property: number; modal: number; unreadable: number };
 type FirstWitness = { sheets: SheetWitness; font: string; borderStyle: string; editorDisplay: string };
 type ProbeWindow = Window & { huhuDeferredOwnerFirst?: FirstWitness };
 
 function observeOwner({ owner, arm }: { owner: Owner; arm: boolean }): SheetWitness {
   function read(): SheetWitness {
-    const result = { mascot: 0, property: 0, modal: 0, unreadable: 0 };
+    const result = { code: 0, mascot: 0, property: 0, modal: 0, unreadable: 0 };
     function visit(rules: CSSRuleList) {
       for (const rule of rules) {
         if (rule instanceof CSSStyleRule) {
+          if (rule.selectorText.includes(".cm-ySelectionCaret") && rule.selectorText.includes(".ok-root"))
+            result.code++;
           if (rule.selectorText.includes(".ok-blob-z") && rule.style.fontFamily.trim() === "var(--font-ui)")
             result.mascot++;
           if (rule.selectorText.includes(".ok-prop-codemirror") && rule.style.minHeight === "4rem") result.property++;
@@ -88,6 +90,7 @@ async function cold(page: Page, owner: Owner, host: string, vault: string) {
   const editor = page.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"]');
   await expect(editor).toContainText("普通可直接编辑", { timeout: 40_000 });
   expect(await page.evaluate(observeOwner, { owner, arm: false })).toEqual({
+    code: 0,
     mascot: 0,
     property: 0,
     modal: 0,
@@ -113,6 +116,7 @@ async function first(page: Page, owner: Owner, vault: string) {
   // Real configured math and HTML preview are already readably visible. The
   // private property/modal CSS must still be absent until its actual control.
   expect(await page.evaluate(observeOwner, { owner, arm: true })).toEqual({
+    code: 0,
     mascot: 0,
     property: 0,
     modal: 0,
@@ -143,7 +147,7 @@ async function first(page: Page, owner: Owner, vault: string) {
     await expect(edit).toBeFocused();
   }
   const seen = await page.evaluate(() => (window as ProbeWindow).huhuDeferredOwnerFirst);
-  expect(seen?.sheets).toEqual({ mascot: 0, property: 1, modal: 1, unreadable: 0 });
+  expect(seen?.sheets).toEqual({ code: 1, mascot: 0, property: 1, modal: 1, unreadable: 0 });
   expect(seen?.font).toMatch(/JetBrains Mono/i);
   expect(seen?.borderStyle).toContain("solid");
   if (owner === "modal") expect(seen?.editorDisplay).toBe("flex");

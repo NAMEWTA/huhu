@@ -43,7 +43,7 @@ const isAuthor = (file) =>
     file,
   ) ||
   (file.startsWith("packages/editor/src/") &&
-    (!file.endsWith(".css") || file.startsWith("packages/editor/src/vendor/") || file === generatedOkStyles.file));
+    (!file.endsWith(".css") || file.startsWith("packages/editor/src/vendor/") || generatedOkStyles.files.has(file)));
 const isCoreCss = (file) => /^(?:packages\/ui\/src\/styles\/|packages\/workbench\/src\/shell\/)/.test(file);
 const slotProperty =
   /^(?:align-self|justify-self|place-self|order|grid-(?:area|column|row)(?:-[\w-]+)?|flex(?:-(?:grow|shrink|basis))?)$/;
@@ -80,7 +80,7 @@ function upstreamDigests(root) {
   return digests;
 }
 
-function isGeneratedOkCss(root, bytes, sourceDigest) {
+function isGeneratedOkCss(root, file, bytes, sourceDigest) {
   const source = path.join(root, generatedOkStyles.source);
   if (!sourceDigest || !existsSync(source)) return false;
   const sourceBytes = readFileSync(source);
@@ -96,10 +96,10 @@ function isGeneratedOkCss(root, bytes, sourceDigest) {
     const result = spawnSync(process.execPath, [generator], { encoding: "utf8" });
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error(result.stderr || result.stdout);
-    const generated = readFileSync(path.join(temp, generatedOkStyles.file));
+    const generated = readFileSync(path.join(temp, file));
     if (generated.equals(bytes)) return true;
     const formatter = path.join(scriptRoot, "node_modules/oxfmt/bin/oxfmt");
-    const formatted = spawnSync(process.execPath, [formatter, "--stdin-filepath", generatedOkStyles.file], {
+    const formatted = spawnSync(process.execPath, [formatter, "--stdin-filepath", file], {
       cwd: scriptRoot,
       input: generated,
     });
@@ -199,7 +199,7 @@ export function readAuthorSources(root, entries = rendererEntries) {
     const digest = upstream.get(file);
     if (
       (digest && sha256(bytes) === digest) ||
-      (file === generatedOkStyles.file && isGeneratedOkCss(root, bytes, upstream.get(generatedOkStyles.source)))
+      (generatedOkStyles.files.has(file) && isGeneratedOkCss(root, file, bytes, upstream.get(generatedOkStyles.source)))
     )
       professional.add(file);
     const text = bytes.toString("utf8");

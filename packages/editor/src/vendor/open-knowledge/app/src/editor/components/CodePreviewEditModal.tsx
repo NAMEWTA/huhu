@@ -33,7 +33,6 @@ import {
   relabelCodeMirrorContent,
 } from '@/editor/code-mirror-content-attributes';
 import { propEditorHighlight } from './CodeMirrorPropInput';
-import './code-input-overlays.css';
 
 type SupportedLanguage =
   | 'html'

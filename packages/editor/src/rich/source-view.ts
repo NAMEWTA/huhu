@@ -1,5 +1,8 @@
+import { codeMirrorView } from "./codemirror-view";
+
 type SourceCode = typeof import("./SourceEditorFrame");
 
+const loadSource = codeMirrorView(() => import("./SourceEditorFrame"));
 let code: SourceCode | undefined;
 let request: Promise<void> | undefined;
 
@@ -16,7 +19,7 @@ export function sourceOverlays(): SourceCode["sourceOverlayTools"] {
 /** Code only: no document, selection, request, or editor instance outlives its owner here. */
 export function preloadSourceMode(): Promise<void> {
   if (!request) {
-    request = import("./SourceEditorFrame").then(
+    request = loadSource().then(
       ({ SourceEditorFrame, sourceOverlayTools }) => {
         code = { SourceEditorFrame, sourceOverlayTools };
       },

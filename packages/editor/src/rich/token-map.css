@@ -145,24 +145,6 @@
     --muted-foreground: var(--huhu-ok-muted-text);
   }
 
-  .ok-root .cm-content {
-    --link-color: var(--link);
-    --syntax-type: var(--huhu-ok-syntax-type);
-    --destructive: var(--danger-text);
-  }
-
-  .ok-root .cm-selectionLayer {
-    --selection-soft: var(--selection);
-  }
-
-  .ok-root .cm-editor :is(.cm-searchMatch, .cm-selectionMatch) {
-    background-color: var(--warning-bg);
-  }
-
-  .ok-root .cm-editor .cm-searchMatch.cm-searchMatch-selected {
-    background-color: var(--selection);
-  }
-
   .ok-root.editor-ok-portal {
     font-family: var(--font-ui);
   }

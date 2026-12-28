@@ -21,7 +21,6 @@ import { tags } from '@lezer/highlight';
 import { mermaid } from 'codemirror-lang-mermaid';
 import { useEffect, useRef } from 'react';
 import { computeChange } from '../extensions/raw-mdx-text-change';
-import './code-input-overlays.css';
 
 type LanguageName = NonNullable<PropDefString['language']>;
 

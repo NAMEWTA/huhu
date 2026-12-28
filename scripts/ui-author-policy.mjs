@@ -29,6 +29,7 @@ export const alternatives = {
   "drawing-color": "宿主提供的语义绘图色",
 };
 
+/** @param {keyof typeof alternatives} id */
 export function authorMessage(id) {
   return `[${id}] 请使用 ${alternatives[id]}。`;
 }
@@ -41,11 +42,13 @@ export const visualRole =
   /^(?:text|muted|faint|panel|bg|chrome|line|accent|danger|success|warning|focus|on-|radius|shadow|fs-|font|surface)(?:-|$)|^(?:on-|fs-)/;
 export const colorValue = /#[\da-f]{3,8}(?![\da-f])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 
+/** @param {string} name */
 export function cssProperty(name) {
   if (name.startsWith("--") || name.includes("-")) return name.toLowerCase();
   return name.replace(/[A-Z]/g, (upper) => "-" + upper.toLowerCase());
 }
 
+/** @param {string} value */
 export function variableNames(value) {
   return [...value.matchAll(/\bvar\(\s*--([\w-]+)/g)].map((match) => match[1]);
 }
@@ -77,6 +80,10 @@ export const rowContentVariants = new Set([
 ]);
 export const interactionProperty =
   /^(?:cursor|pointer-events|text-decoration|(?:min-|max-)?(?:height|block-size|width|inline-size)|padding|line-height|transform|scale|translate|rotate)(?:-|$)/;
+/**
+ * @param {import("postcss-selector-parser").Node} node
+ * @returns {boolean}
+ */
 export function interactionState(node) {
   if (node.type === "pseudo")
     return (
@@ -93,7 +100,7 @@ export function interactionState(node) {
     return true;
   if (node.type === "class" || (node.type === "attribute" && ["class", "data-state"].includes(node.attribute)))
     return /^(?:is-)?(?:hover|active|pressed|current|selected|expanded|checked|disabled|highlighted|focused|busy)$/.test(
-      node.value,
+      node.value ?? "",
     );
   return false;
 }
@@ -108,7 +115,7 @@ export const upstreamReplaySources = [
 ];
 
 export const generatedOkStyles = {
-  file: "packages/editor/src/ok/ok-globals.css",
+  files: new Set(["packages/editor/src/ok/ok-globals.css", "packages/editor/src/ok/ok-codemirror.css"]),
   source: "packages/editor/src/vendor/open-knowledge/app/src/globals.css",
   generator: "scripts/ok-css-build.mjs",
 };
@@ -134,6 +141,10 @@ export const drawingSurfaces = new Map([
   ["plugins/ledger/src/ui/LedgerCanvas.tsx", ledgerChart],
 ]);
 
+/**
+ * @param {string} file
+ * @param {string} engine
+ */
 export function professionalDrawing(file, engine) {
   const surface = drawingSurfaces.get(file.replaceAll("\\", "/"));
   return surface && (engine === surface.engine || engine.startsWith(surface.engine + "/")) ? surface : undefined;

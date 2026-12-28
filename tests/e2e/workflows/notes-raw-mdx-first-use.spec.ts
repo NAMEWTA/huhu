@@ -47,6 +47,18 @@ function direct(link: string, file: string) {
 function freshReaderProbe() {
   const result = { firstVisibleWrapperHasNamedSource: null as boolean | null };
   (window as Window & { huhuRawFirst?: typeof result }).huhuRawFirst = result;
+  const code = new MutationObserver(() => {
+    const line = document.querySelector(".raw-mdx-fallback-wrapper .cm-content[contenteditable=true] .cm-line");
+    if (!line) return;
+    const root = document.documentElement;
+    // The first non-list line has one rem of logical padding in the hosted theme.
+    root.setAttribute(
+      "data-a14-first-mdx-indent",
+      String(getComputedStyle(line).paddingInlineStart === getComputedStyle(root).fontSize),
+    );
+    code.disconnect();
+  });
+  code.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["contenteditable"] });
   const sample = () => {
     for (const el of document.querySelectorAll(".raw-mdx-fallback-wrapper")) {
       if (!el.getClientRects().length) continue;
@@ -77,6 +89,7 @@ async function nativeEdit(page: Page, marker: string, filename: string) {
   await expect(cm).toBeVisible();
   await expect(cm).toContainText(offending);
   await expect(cm).toHaveAccessibleName(/\S/u);
+  await expect(page.locator("html")).toHaveAttribute("data-a14-first-mdx-indent", "true");
   const first = await page.evaluate(
     () =>
       (window as Window & { huhuRawFirst?: { firstVisibleWrapperHasNamedSource: boolean | null } }).huhuRawFirst

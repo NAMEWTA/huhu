@@ -1,3 +1,4 @@
+import { codeInputView } from '../../../../../../rich/code-input-view';
 import { Button } from '@huhu/ui/controls';
 import { Trans } from '@lingui/react/macro';
 import type { NodeViewProps } from '@tiptap/core';
@@ -298,8 +299,8 @@ export function createNodePropertyPanel(load: () => Promise<Panel>) {
   };
 }
 
-const useRequestedPanel = createNodePropertyPanel(() =>
-  import('./PropPanel').then((module) => module.PropPanel),
+const useRequestedPanel = createNodePropertyPanel(
+  codeInputView(() => import('./PropPanel').then((module) => module.PropPanel)),
 );
 
 export function readNodePropertyTarget(

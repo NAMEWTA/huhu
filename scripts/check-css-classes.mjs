@@ -3,6 +3,7 @@
 //  1) TS / TSX 里 class 上下文（className、cn()、classList、querySelector…）的字面量类名，必须在项目 CSS 里有定义（或属于第三方 / 状态类）；
 //  2) 项目 CSS 里的类名必须符合前缀规则：hu-（共享组件）、shell-（工作台）、插件前缀、editor-，状态类白名单，第三方类放行；
 //     不符合的历史类名登记在 scripts/css-class-exceptions.json（每项写明原因），新增的不符合类名会让检查失败。
+import { generatedOkStyles } from "./ui-author-policy.mjs";
 import { builtinPluginMeta } from "../packages/contracts/src/builtin-plugin-meta.ts";
 import fs from "node:fs";
 import { repositoryFiles } from "./repository-files.mjs";
@@ -38,7 +39,7 @@ function checkCssClasses() {
       !f.startsWith("temp/") &&
       !f.includes("node_modules") &&
       !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
-      f !== "packages/editor/src/ok/ok-globals.css",
+      !generatedOkStyles.files.has(f),
   );
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.includes("generated"));
   const tsFiles = files.filter(

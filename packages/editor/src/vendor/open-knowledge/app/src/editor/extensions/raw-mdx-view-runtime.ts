@@ -1,3 +1,4 @@
+import { codeMirrorView } from '../../../../../../rich/codemirror-view';
 import type { NodeViewProps } from '@tiptap/core';
 import type { ComponentType } from 'react';
 
@@ -36,5 +37,5 @@ export function createRawMdxViewOwner(importer: () => Promise<View>) {
 }
 
 export const rawMdxView = createRawMdxViewOwner(
-  () => import('./RawMdxFallbackCMView').then((module) => module.RawMdxFallbackView),
+  codeMirrorView(() => import('./RawMdxFallbackCMView').then((module) => module.RawMdxFallbackView)),
 );

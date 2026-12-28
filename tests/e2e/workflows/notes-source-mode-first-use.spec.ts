@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openOwnedApp } from "../helpers/launch.js";
-import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { createWebAccess, startLocalHost, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -116,17 +116,24 @@ test("direct Notes stays genuinely editable while a cold source-mode request wai
   }
 });
 
-type SourceStyleWitness = { panel: number; input: number; unreadable: number; stylesheetLinks: number };
+type SourceStyleWitness = { code: number; panel: number; input: number; unreadable: number; stylesheetLinks: number };
 
 async function firstSourceStyleWitness(page: Page, arm: boolean): Promise<SourceStyleWitness> {
   return page.evaluate((observe) => {
     const read = () => {
+      let code = 0;
       let panel = 0;
       let input = 0;
       let unreadable = 0;
       const links = new Set<string>();
       function walk(rules: CSSRuleList, href: string | null): void {
         for (const rule of Array.from(rules)) {
+          if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText.includes(".cm-ySelectionCaret") &&
+            rule.selectorText.includes(".ok-root")
+          )
+            code++;
           if (rule instanceof CSSStyleRule && rule.selectorText.includes(".source-editor")) {
             const isPanel =
               rule.selectorText.includes(".cm-panel.cm-search") && rule.style.getPropertyValue("display") === "flex";
@@ -165,7 +172,7 @@ async function firstSourceStyleWitness(page: Page, arm: boolean): Promise<Source
           unreadable++;
         }
       }
-      return { panel, input, unreadable, stylesheetLinks: links.size };
+      return { code, panel, input, unreadable, stylesheetLinks: links.size };
     };
     if (observe) {
       const root = document.querySelector('[data-testid="markdown-editor"]');
@@ -203,7 +210,7 @@ test("SourceEditor owns its search-panel stylesheet before the first real source
       const rich = editor.locator(".ProseMirror[contenteditable=true]").first();
       await expect(rich).toHaveText(original, { timeout: 40_000 });
       const cold = await firstSourceStyleWitness(page, true);
-      expect(cold).toEqual({ panel: 0, input: 0, unreadable: 0, stylesheetLinks: 0 });
+      expect(cold).toEqual({ code: 0, panel: 0, input: 0, unreadable: 0, stylesheetLinks: 0 });
       const toolbar = page.getByTestId("note-toolbar");
       await toolbar.getByRole("tab", { name: "源码", exact: true }).click();
       const cm = editor.locator(".source-editor .cm-content[contenteditable=true]");
@@ -212,6 +219,7 @@ test("SourceEditor owns its search-panel stylesheet before the first real source
       await expect.poll(() => page.getAttribute("html", "data-a14-cm-first-css")).not.toBeNull();
       const first = JSON.parse((await page.getAttribute("html", "data-a14-cm-first-css"))!) as SourceStyleWitness;
       expect(first.unreadable).toBe(0);
+      expect(first.code).toBe(1);
       expect(first.panel).toBeGreaterThan(0);
       expect(first.input).toBeGreaterThan(0);
       expect(first.stylesheetLinks).toBeGreaterThan(0);
@@ -232,5 +240,80 @@ test("SourceEditor owns its search-panel stylesheet before the first real source
     await verify(web);
   } finally {
     await context.close().finally(close);
+  }
+});
+
+test("A14 Web retries failed CodeMirror CSS before mounting source and preserves edits made while waiting", async ({
+  browser,
+}) => {
+  test.setTimeout(100_000);
+  const name = "源码样式重试.md";
+  const desktop = await openOwnedApp({}, (root) => writeFileSync(path.join(root, name), "正文保留\n"));
+  const release = Promise.withResolvers<void>();
+  let web: Page | undefined;
+  let listening = false;
+  try {
+    await expect(desktop.page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    const listener = await startLocalHost(desktop.page);
+    listening = true;
+    const { link } = await createWebAccess(desktop.page, listener, "源码样式重试");
+    const url = new URL(link);
+    url.pathname = "/notes/" + encodeURIComponent(name);
+    const page = (web = await browser.newPage({ viewport: { width: 1500, height: 960 } }));
+    await page.goto(url.href);
+    const editor = page.getByTestId("markdown-editor");
+    const rich = editor.locator(".ProseMirror[contenteditable=true]").first();
+    await expect(rich).toHaveText("正文保留", { timeout: 40_000 });
+    expect((await firstSourceStyleWitness(page, true)).code).toBe(0);
+    const requests: string[] = [];
+    await page.route(/\.css(?:\?.*)?$/u, async (route) => {
+      const href = route.request().url();
+      if (new URL(href).origin !== url.origin) return route.continue();
+      if (requests[0] === href) {
+        requests.push(href);
+        await release.promise;
+        return route.continue();
+      }
+      const response = await route.fetch({ maxRedirects: 0 });
+      if (!response.ok() || !(await response.text()).includes(".cm-ySelectionCaret"))
+        return route.fulfill({ response });
+      requests.push(href);
+      return route.abort("failed");
+    });
+    await page.getByTestId("note-toolbar").getByRole("tab", { name: "源码", exact: true }).click();
+    const failure = page.getByRole("alert").filter({ hasText: "未能加载源码编辑器。当前文档仍可使用。" });
+    await expect(failure).toBeVisible();
+    expect(requests).toHaveLength(1);
+    await expect(editor.locator(".cm-content")).toHaveCount(0);
+    await rich.click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText("甲");
+    await failure.getByRole("button", { name: "重试", exact: true }).click();
+    await expect.poll(() => requests.length).toBe(2);
+    await expect(rich).toHaveText("正文保留甲");
+    await expect(editor.locator(".cm-content")).toHaveCount(0);
+    release.resolve();
+    const source = editor.locator(".source-editor .cm-content[contenteditable=true]");
+    await expect(source).toContainText("正文保留甲");
+    await expect.poll(() => page.getAttribute("html", "data-a14-cm-first-css")).not.toBeNull();
+    const first = JSON.parse((await page.getAttribute("html", "data-a14-cm-first-css"))!) as SourceStyleWitness;
+    expect(first.code).toBe(1);
+    expect(first.panel).toBeGreaterThan(0);
+    expect(requests).toEqual([requests[0], requests[0]]);
+    await source.locator(".cm-line").filter({ hasText: "正文保留甲" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText("乙");
+    await expect.poll(() => readFileSync(path.join(desktop.vault, name), "utf8")).toContain("正文保留甲乙");
+  } finally {
+    release.resolve();
+    try {
+      await web?.close();
+    } finally {
+      try {
+        if (listening) await stopLocalHost(desktop.page);
+      } finally {
+        await desktop.close();
+      }
+    }
   }
 });

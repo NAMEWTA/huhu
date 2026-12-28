@@ -12,6 +12,7 @@ const web = "apps/web/src/main.tsx";
 const ok = "packages/editor/src/vendor/open-knowledge";
 const orca = "plugins/notes/src/vendor/orca/pdf";
 const generatedStyles = "packages/editor/src/ok/ok-globals.css";
+const generatedCode = "packages/editor/src/ok/ok-codemirror.css";
 const sourceEditor = `${ok}/app/src/editor/SourceEditor.tsx`;
 
 function sandbox(t) {
@@ -171,13 +172,18 @@ test("仓库的固定 OK 样式与生成样式都符合例外资格", (t) => {
   const files = ledger.files.filter(({ target }) => target === source || target === imported);
   assert.equal(files.length, 2);
   write(manifest, JSON.stringify({ upstreamCommit: ledger.upstreamCommit, files }));
-  for (const file of [`${ok}/${source}`, `${ok}/${imported}`, generatedStyles]) write(file, fromRepo(file));
+  for (const file of [`${ok}/${source}`, `${ok}/${imported}`, generatedStyles, generatedCode])
+    write(file, fromRepo(file));
   write(sourceEditor, 'import "../cmd-f.css";');
-  write(desktop, `import "../../../../${generatedStyles}"; import "../../../../${sourceEditor}";`);
+  write(desktop, `import "../../../../${generatedCode}"; import "../../../../${sourceEditor}";`);
 
   const { professional } = readAuthorSources(root, [desktop]);
-  assert.deepEqual([...professional].sort(), [generatedStyles, `${ok}/${imported}`].sort());
+  assert.deepEqual([...professional].sort(), [generatedStyles, generatedCode, `${ok}/${imported}`].sort());
   assert.deepEqual(checkUiAuthors(root, [desktop]), []);
+
+  write(generatedCode, fromRepo(generatedCode) + "\n.hu-btn { color: #102030; }\n");
+  assert.ok(!readAuthorSources(root, [desktop]).professional.has(generatedCode));
+  assert.ok(checkUiAuthors(root, [desktop]).some((issue) => issue.file === generatedCode));
 });
 
 test("an editor style reference is an author dependency, even without emitting the referenced sheet", (t) => {

@@ -170,6 +170,29 @@ test("the OK utility scan retains every local module reached by the renderer, la
   assert.deepEqual(missing, []);
 });
 
+test("editor generation keeps every CodeMirror rule with its declarations and original owner order", () => {
+  function rules(file, all = false) {
+    const result = [];
+    postcss.parse(readFileSync(path.resolve(root, file), "utf8")).walkRules((rule) => {
+      if (!all && !rule.selector.includes(".cm-")) return;
+      const parts = rule.nodes.filter((node) => node.type !== "comment").map((node) => node.toString());
+      result.push([rule.selector, ...parts].map((item) => item.replace(/\s+/gu, "")));
+    });
+    return result;
+  }
+  const vendorRules = rules(source + "/" + vendor + "globals.css");
+  const mixed = ([selector]) => selector.includes(".ProseMirror");
+  const shared = vendorRules.filter(mixed);
+  assert.equal(shared.length, 7);
+  assert.deepEqual(rules(sheet), shared);
+  const privateRules = rules(source + "/ok/ok-codemirror.css", true);
+  assert.deepEqual(
+    privateRules,
+    vendorRules.filter((rule) => !mixed(rule)),
+  );
+  assert.ok(readFileSync(path.resolve(root, sheet), "utf8").includes("--ok-tree-problem-warning"));
+});
+
 test("new rules inside excluded upstream surfaces require review before regeneration", () => {
   using temp = mkdtempDisposableSync(path.join(tmpdir(), "ok-css-drift-"));
   const generator = path.join(temp.path, "scripts/ok-css-build.mjs");
@@ -191,6 +214,13 @@ test("new rules inside excluded upstream surfaces require review before regenera
     "@keyframes undo-ready-dark",
     "[data-agents-panel-mount] {",
     ".ok-pointer-marker {",
+    ".cm-ySelectionInfo {",
+    ".cm-line {",
+    ".cm-list-item {",
+    ".cm-diagnostic {",
+    ".cm-table-row,",
+    "  color: #606060;",
+    ".cm-selectionLayer {",
   ]) {
     assert.ok(original.includes(marker), marker);
     writeFileSync(input, original.replace(marker, ".new-editor-decoration { display: block; }\n" + marker));

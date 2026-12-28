@@ -1,7 +1,7 @@
 /** Runs under the jsdom substrate (precedent #43). */
 
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import { useEffect, useRef } from 'react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { type ReactElement, useEffect, useRef } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.doMock('@u-wave/react-vimeo', () => {
@@ -47,6 +47,14 @@ vi.doMock('@u-wave/react-vimeo', () => {
 
 const { Video } = await import('./Video.tsx');
 
+async function renderPlayer(element: ReactElement) {
+  const result = render(element);
+  await waitFor(() => {
+    expect(result.container.querySelector('.yt-lite, [data-testid="vimeo-mock"]')).not.toBeNull();
+  });
+  return result;
+}
+
 describe('Video — YouTube dispatch', () => {
   afterEach(() => {
     cleanup();
@@ -66,8 +74,8 @@ describe('Video — YouTube dispatch', () => {
     'https://www.youtube.com/embed/dQw4w9WgXcQ',
     'https://m.youtube.com/watch?v=dQw4w9WgXcQ',
     'https://www.youtube.com/v/dQw4w9WgXcQ',
-  ])('renders a lite-embed wrapper for %s with the parsed ID in the thumbnail', (src) => {
-    const { container } = render(<Video src={src} />);
+  ])('renders a lite-embed wrapper for %s with the parsed ID in the thumbnail', async (src) => {
+    const { container } = await renderPlayer(<Video src={src} />);
     const wrapper = container.querySelector('.yt-lite') as HTMLElement | null;
     expect(wrapper).not.toBeNull();
     expect(wrapper?.style.backgroundImage ?? '').toContain('dQw4w9WgXcQ');
@@ -75,8 +83,8 @@ describe('Video — YouTube dispatch', () => {
     expect(container.querySelector('iframe')).toBeNull();
   });
 
-  test('clicking the play button mounts the iframe with the expected attributes', () => {
-    const { container } = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
+  test('clicking the play button mounts the iframe with the expected attributes', async () => {
+    const { container } = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
     const playBtn = container.querySelector('button[type="button"]');
     expect(playBtn).not.toBeNull();
     fireEvent.click(playBtn as HTMLButtonElement);
@@ -89,16 +97,16 @@ describe('Video — YouTube dispatch', () => {
     expect(iframe?.hasAttribute('allowfullscreen')).toBe(true);
   });
 
-  test('routes regular youtube.com paste to the standard host', () => {
-    const { container } = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
+  test('routes regular youtube.com paste to the standard host', async () => {
+    const { container } = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
     expect(container.querySelector('iframe')?.getAttribute('src') ?? '').toContain(
       'www.youtube.com/embed/dQw4w9WgXcQ',
     );
   });
 
-  test('preserves the privacy host when input uses youtube-nocookie.com', () => {
-    const { container } = render(
+  test('preserves the privacy host when input uses youtube-nocookie.com', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" />,
     );
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
@@ -107,8 +115,8 @@ describe('Video — YouTube dispatch', () => {
     );
   });
 
-  test('threads ?t=<seconds> into the iframe as ?start=', () => {
-    const { container } = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42" />);
+  test('threads ?t=<seconds> into the iframe as ?start=', async () => {
+    const { container } = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42" />);
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
     const src = container.querySelector('iframe')?.getAttribute('src') ?? '';
     expect(src).toContain('start=42');
@@ -121,52 +129,52 @@ describe('Video — YouTube dispatch', () => {
     expect(container.querySelector('video')).not.toBeNull();
   });
 
-  test('uses a default title on the lite-embed wrapper when none is provided', () => {
-    const { container } = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
+  test('uses a default title on the lite-embed wrapper when none is provided', async () => {
+    const { container } = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
     const wrapper = container.querySelector('.yt-lite') as HTMLElement | null;
     expect(wrapper?.getAttribute('data-title')).toBe('YouTube video player');
   });
 
-  test('passes through a custom title to the lite-embed wrapper', () => {
-    const { container } = render(
+  test('passes through a custom title to the lite-embed wrapper', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" title="Demo recording" />,
     );
     const wrapper = container.querySelector('.yt-lite') as HTMLElement | null;
     expect(wrapper?.getAttribute('data-title')).toBe('Demo recording');
   });
 
-  test('controls={false} routes to controls=0 on the post-activation iframe', () => {
-    const { container } = render(
+  test('controls={false} routes to controls=0 on the post-activation iframe', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" controls={false} />,
     );
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
     expect(container.querySelector('iframe')?.getAttribute('src') ?? '').toContain('controls=0');
   });
 
-  test('loop maps to loop=1&playlist=<id> (YouTube single-video loop convention)', () => {
-    const { container } = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" loop />);
+  test('loop maps to loop=1&playlist=<id> (YouTube single-video loop convention)', async () => {
+    const { container } = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" loop />);
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
     const src = container.querySelector('iframe')?.getAttribute('src') ?? '';
     expect(src).toContain('loop=1');
     expect(src).toContain('playlist=dQw4w9WgXcQ');
   });
 
-  test('playsinline maps to playsinline=1', () => {
-    const { container } = render(
+  test('playsinline maps to playsinline=1', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" playsinline />,
     );
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
     expect(container.querySelector('iframe')?.getAttribute('src') ?? '').toContain('playsinline=1');
   });
 
-  test('muted adds mute=1 to the iframe URL', () => {
-    const { container } = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" muted />);
+  test('muted adds mute=1 to the iframe URL', async () => {
+    const { container } = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" muted />);
     fireEvent.click(container.querySelector('button[type="button"]') as HTMLButtonElement);
     expect(container.querySelector('iframe')?.getAttribute('src') ?? '').toContain('mute=1');
   });
 
-  test('autoplay + muted mounts the iframe eagerly (skips the click facade)', () => {
-    const { container } = render(
+  test('autoplay + muted mounts the iframe eagerly (skips the click facade)', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" autoplay muted />,
     );
     const iframe = container.querySelector('iframe');
@@ -176,24 +184,24 @@ describe('Video — YouTube dispatch', () => {
     expect(src).toContain('mute=1');
   });
 
-  test('autoplay without muted falls back to the click facade', () => {
-    const { container } = render(
+  test('autoplay without muted falls back to the click facade', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" autoplay />,
     );
     expect(container.querySelector('iframe')).toBeNull();
     expect(container.querySelector('.yt-lite')).not.toBeNull();
   });
 
-  test('width + height also forward aspectWidth / aspectHeight to the lib', () => {
-    const { container } = render(
+  test('width + height also forward aspectWidth / aspectHeight to the lib', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" width={400} height={300} />,
     );
     const article = container.querySelector('.yt-lite') as HTMLElement | null;
     expect(article?.style.getPropertyValue('--aspect-ratio')).toBe('75%');
   });
 
-  test('width + height set inline aspect-ratio on the lite-embed', () => {
-    const { container } = render(
+  test('width + height set inline aspect-ratio on the lite-embed', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" width={400} height={300} />,
     );
     const wrapper = container.querySelector('.ok-video-youtube') as HTMLElement | null;
@@ -202,8 +210,8 @@ describe('Video — YouTube dispatch', () => {
     expect(article?.style.aspectRatio).toBe('400 / 300');
   });
 
-  test('width alone keeps the lib default 16/9 aspect ratio', () => {
-    const { container } = render(
+  test('width alone keeps the lib default 16/9 aspect ratio', async () => {
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" width={400} />,
     );
     const wrapper = container.querySelector('.ok-video-youtube') as HTMLElement | null;
@@ -212,9 +220,9 @@ describe('Video — YouTube dispatch', () => {
     expect(article?.style.aspectRatio).toBe('');
   });
 
-  test('poster overrides the YouTube thumbnail in the wrapper background', () => {
+  test('poster overrides the YouTube thumbnail in the wrapper background', async () => {
     const customPoster = '/assets/custom-thumb.jpg';
-    const { container } = render(
+    const { container } = await renderPlayer(
       <Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" poster={customPoster} />,
     );
     const wrapper = container.querySelector('.yt-lite') as HTMLElement | null;
@@ -235,21 +243,21 @@ describe('Video — Vimeo dispatch', () => {
     'https://vimeo.com/76979871/abc123def4',
     'https://vimeo.com/channels/staffpicks/76979871',
     'https://vimeo.com/groups/motion/videos/76979871',
-  ])('routes %s to the Vimeo wrapper (no native <video>, no YouTube facade)', (src) => {
-    const { container } = render(<Video src={src} />);
+  ])('routes %s to the Vimeo wrapper (no native <video>, no YouTube facade)', async (src) => {
+    const { container } = await renderPlayer(<Video src={src} />);
     expect(container.querySelector('.ok-video-vimeo')).not.toBeNull();
     expect(container.querySelector('.yt-lite')).toBeNull();
     expect(container.querySelector('video')).toBeNull();
   });
 
-  test('passes the source URL straight through to the lib `video` prop', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871/abc123def4" />);
+  test('passes the source URL straight through to the lib `video` prop', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871/abc123def4" />);
     const stub = container.querySelector('[data-testid="vimeo-mock"]') as HTMLElement | null;
     expect(stub?.getAttribute('data-video')).toBe('https://vimeo.com/76979871/abc123def4');
   });
 
-  test('sets a default accessible iframe title when no title prop is supplied', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871" />);
+  test('sets a default accessible iframe title when no title prop is supplied', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     const stub = container.querySelector('[data-testid="vimeo-mock"]') as HTMLElement | null;
     expect(stub?.getAttribute('data-onready')).toBe('true');
     const iframe = container.querySelector(
@@ -258,8 +266,8 @@ describe('Video — Vimeo dispatch', () => {
     expect(iframe?.title).toBe('Vimeo video player');
   });
 
-  test('threads custom title to the iframe (overrides default fallback)', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871" title="Walkthrough" />);
+  test('threads custom title to the iframe (overrides default fallback)', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871" title="Walkthrough" />);
     const iframe = container.querySelector(
       '[data-testid="vimeo-mock-iframe"]',
     ) as HTMLIFrameElement | null;
@@ -268,8 +276,8 @@ describe('Video — Vimeo dispatch', () => {
     expect(wrapper?.getAttribute('title')).toBe('Walkthrough');
   });
 
-  test('updates iframe title when title prop changes after mount (useEffect sync path)', () => {
-    const { rerender, container } = render(
+  test('updates iframe title when title prop changes after mount (useEffect sync path)', async () => {
+    const { rerender, container } = await renderPlayer(
       <Video src="https://vimeo.com/76979871" title="First" />,
     );
     const iframe = container.querySelector(
@@ -280,15 +288,15 @@ describe('Video — Vimeo dispatch', () => {
     expect(iframe?.title).toBe('Updated');
   });
 
-  test('Vimeo defaults: controls=true and playsInline=true when props unset', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871" />);
+  test('Vimeo defaults: controls=true and playsInline=true when props unset', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     const stub = container.querySelector('[data-testid="vimeo-mock"]') as HTMLElement | null;
     expect(stub?.getAttribute('data-controls')).toBe('true');
     expect(stub?.getAttribute('data-playsinline')).toBe('true');
   });
 
-  test('forwards descriptor props (autoplay / muted / loop / controls / playsinline) to the lib', () => {
-    const { container } = render(
+  test('forwards descriptor props (autoplay / muted / loop / controls / playsinline) to the lib', async () => {
+    const { container } = await renderPlayer(
       <Video
         src="https://vimeo.com/76979871"
         autoplay
@@ -306,21 +314,21 @@ describe('Video — Vimeo dispatch', () => {
     expect(stub?.getAttribute('data-playsinline')).toBe('false');
   });
 
-  test('mirrors `muted` into the reactive `volume` prop (0 when muted, 1 otherwise)', () => {
-    const muted = render(<Video src="https://vimeo.com/76979871" muted />);
+  test('mirrors `muted` into the reactive `volume` prop (0 when muted, 1 otherwise)', async () => {
+    const muted = await renderPlayer(<Video src="https://vimeo.com/76979871" muted />);
     expect(
       muted.container.querySelector('[data-testid="vimeo-mock"]')?.getAttribute('data-volume'),
     ).toBe('0');
     cleanup();
 
-    const unmuted = render(<Video src="https://vimeo.com/76979871" />);
+    const unmuted = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     expect(
       unmuted.container.querySelector('[data-testid="vimeo-mock"]')?.getAttribute('data-volume'),
     ).toBe('1');
   });
 
-  test('volume tracks muted reactively on rerender (the whole reason the prop exists)', () => {
-    const { rerender, container } = render(<Video src="https://vimeo.com/76979871" />);
+  test('volume tracks muted reactively on rerender (the whole reason the prop exists)', async () => {
+    const { rerender, container } = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     const stub = container.querySelector('[data-testid="vimeo-mock"]') as HTMLElement | null;
     expect(stub?.getAttribute('data-volume')).toBe('1');
     rerender(<Video src="https://vimeo.com/76979871" muted />);
@@ -329,8 +337,8 @@ describe('Video — Vimeo dispatch', () => {
     expect(stub?.getAttribute('data-volume')).toBe('1');
   });
 
-  test('responsive mode tracks the wrapper width — on by default, off when width set', () => {
-    const noWidth = render(<Video src="https://vimeo.com/76979871" />);
+  test('responsive mode tracks the wrapper width — on by default, off when width set', async () => {
+    const noWidth = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     expect(
       noWidth.container
         .querySelector('[data-testid="vimeo-mock"]')
@@ -338,7 +346,7 @@ describe('Video — Vimeo dispatch', () => {
     ).toBe('true');
     cleanup();
 
-    const withWidth = render(<Video src="https://vimeo.com/76979871" width={400} height={225} />);
+    const withWidth = await renderPlayer(<Video src="https://vimeo.com/76979871" width={400} height={225} />);
     const stub = withWidth.container.querySelector(
       '[data-testid="vimeo-mock"]',
     ) as HTMLElement | null;
@@ -347,31 +355,31 @@ describe('Video — Vimeo dispatch', () => {
     expect(stub?.getAttribute('data-height')).toBe('225');
   });
 
-  test('explicit width sets the wrapper inline style (overrides CSS default 720px)', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871" width={400} />);
+  test('explicit width sets the wrapper inline style (overrides CSS default 720px)', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871" width={400} />);
     const wrapper = container.querySelector('.ok-video-vimeo') as HTMLElement | null;
     expect(wrapper?.style.width).toBe('400px');
   });
 
-  test('no width omits the inline style so the CSS default applies', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871" />);
+  test('no width omits the inline style so the CSS default applies', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     const wrapper = container.querySelector('.ok-video-vimeo') as HTMLElement | null;
     expect(wrapper?.style.width).toBe('');
   });
 
-  test('threads `title` to the wrapper for native tooltip parity', () => {
-    const { container } = render(<Video src="https://vimeo.com/76979871" title="Walkthrough" />);
+  test('threads `title` to the wrapper for native tooltip parity', async () => {
+    const { container } = await renderPlayer(<Video src="https://vimeo.com/76979871" title="Walkthrough" />);
     const wrapper = container.querySelector('.ok-video-vimeo') as HTMLElement | null;
     expect(wrapper?.getAttribute('title')).toBe('Walkthrough');
   });
 
-  test('Vimeo wins over the HTML5 path; YouTube URLs still route to YouTube', () => {
-    const yt = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
+  test('Vimeo wins over the HTML5 path; YouTube URLs still route to YouTube', async () => {
+    const yt = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
     expect(yt.container.querySelector('.yt-lite')).not.toBeNull();
     expect(yt.container.querySelector('.ok-video-vimeo')).toBeNull();
     cleanup();
 
-    const vimeo = render(<Video src="https://vimeo.com/76979871" />);
+    const vimeo = await renderPlayer(<Video src="https://vimeo.com/76979871" />);
     expect(vimeo.container.querySelector('.ok-video-vimeo')).not.toBeNull();
     expect(vimeo.container.querySelector('.yt-lite')).toBeNull();
   });
@@ -482,13 +490,13 @@ describe('Video — Loom dispatch', () => {
     expect(wrapper?.style.width).toBe('400px');
   });
 
-  test('Loom wins over HTML5 path; YouTube + Vimeo URLs still route to their dispatchers', () => {
-    const yt = render(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
+  test('Loom wins over HTML5 path; YouTube + Vimeo URLs still route to their dispatchers', async () => {
+    const yt = await renderPlayer(<Video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />);
     expect(yt.container.querySelector('.yt-lite')).not.toBeNull();
     expect(yt.container.querySelector('.ok-video-loom')).toBeNull();
     cleanup();
 
-    const vimeo = render(<Video src="https://vimeo.com/22439234" />);
+    const vimeo = await renderPlayer(<Video src="https://vimeo.com/22439234" />);
     expect(vimeo.container.querySelector('.ok-video-vimeo')).not.toBeNull();
     expect(vimeo.container.querySelector('.ok-video-loom')).toBeNull();
     cleanup();

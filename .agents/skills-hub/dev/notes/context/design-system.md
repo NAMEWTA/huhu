@@ -29,7 +29,8 @@
   - `vendor`：**静态**第三方 CSS（xterm、katex，由使用它的包以 `@import … layer(vendor)` 引入）。
   - `components` 是共享组件层，由样式入口按依赖顺序导入。分层调整前核对现有覆盖关系。 [样式入口](../../../../../packages/ui/src/styles/index.css)
   - `shell`：工作台（`packages/workbench/src/shell/shell.css`）；`modules`：插件 `plugins/<id>/src/ui/<id>.css` 与编辑器 `packages/editor/src/editor.css`。
-  - **`vendor.ok-*` 子层（知识库编辑器重构，2026-11-18）**：OK 编辑器随源码带来的 Tailwind v4 样式只存在于 `packages/editor/src/ok/ok-globals.css`（由 `scripts/ok-css-build.mjs` 从上游 `globals.css` 生成，**不要手改**），放在 `vendor` 的子层 `vendor.ok-theme / ok-base / ok-utilities / ok-rules`，因此排在 Huhu 的 `components` / `shell` / `modules` 之前、不会压过它们。Tailwind 的 `@theme` 变量、shadcn 变量与 OK 的元素选择器 base 规则**全部限定在 `.ok-root` 内**（不输出到 `:root`，不引入全局 preflight）；OK 渲染的根与所有 Radix portal 都挂在 `.ok-root`（`#ok-portal-root`）。`packages/editor/src/rich/token-map.css` 把 OK 变量映射到 Huhu token（按语义，不按名字：`--muted` 在 Huhu 是文字色、在 shadcn 是背景色）。
+  - **`vendor.ok-*` 子层（知识库编辑器重构，2026-11-18）**：OK 编辑器的 Tailwind v4 样式分为 `packages/editor/src/ok/ok-globals.css` 和同目录的 `ok-codemirror.css`（由 `scripts/ok-css-build.mjs` 从上游 `globals.css` 生成，**不要手改**），放在 `vendor` 的子层 `vendor.ok-theme / ok-base / ok-utilities / ok-rules`，因此排在 Huhu 的 `components` / `shell` / `modules` 之前、不会压过它们。Tailwind 的 `@theme` 变量、shadcn 变量与 OK 的元素选择器 base 规则**全部限定在 `.ok-root` 内**（不输出到 `:root`，不引入全局 preflight）；OK 渲染的根与所有 Radix portal 都挂在 `.ok-root`（`#ok-portal-root`）。`packages/editor/src/rich/token-map.css` 把 OK 变量映射到 Huhu token（按语义，不按名字：`--muted` 在 Huhu 是文字色、在 shadcn 是背景色）。
+  - 源码模式、原始 MDX 增强编辑、代码属性面板和预览源码对话框在首次使用时共同加载 `ok-codemirror.css` 和 `rich/codemirror-tokens.css`。宿主令牌仍在 `vendor.ok-host` 层。正文留白、技能链接、文件树诊断颜色以及键帽与代码共用的令牌仍随普通笔记加载。
 - **不分层白名单**（现仅一个）：`packages/ui/src/styles/vendor-overrides.css`（覆盖 sonner）。原因：sonner 在**运行时**注入无层样式，不分层的普通声明永远压过分层声明，覆盖规则放进层里会失效，只能写第三方选择器。（原第二个白名单 `packages/editor/src/editor-cm.css` 随旧 CodeMirror 编辑器在知识库编辑器重构中删除；`PlainTextEditor` 的 CodeMirror 样式用 `EditorView.theme` 写在组件里。）
 - `!important` 只允许两种：减少动效、覆盖元素的内联样式 / 第三方样式；必须用 `/* stylelint-disable declaration-no-important -- 原因 */` 说明（`reportDescriptionlessDisables` 开启）。
 
@@ -107,7 +108,7 @@
 
 2026-11-23 按 `fc43ceef` 核对 OK 样式守护。桌面构建扫描所有 CSS 资产中的 `vendor.ok-*` 与 `properties.huhu-ok`。A 检查与宿主层的类名交集，B 检查宿主使用但自身缺少 CSS 规则的类名，C 检查选择器是否限定在 `.ok-root`；任一违规均失败。映射文件现在位于 `vendor.ok-host`，纳入检查，取代早期放在 `modules.huhu-ok` 的做法和仅 C 阻断的说明。产物守护与真实浮层视觉验证各有验收证据。 [碰撞守护](../../../../../scripts/check-ok-class-collisions.mjs) · [主题映射](../../../../../packages/editor/src/rich/token-map.css)
 
-`check-css-layers`、`check-css-classes`、`check-ui-colors` 跳过 `packages/editor/src/vendor/open-knowledge/` 与生成的 `ok-globals.css`，Huhu 自有代码仍受层级、类名、颜色字面量规则约束。其余检查涵盖样式归属与 `shared.css`、重复选择器基线 `scripts/css-duplicates-baseline.json` 及 stylelint 的 `declaration-no-important`。
+`check-css-layers`、`check-css-classes`、`check-ui-colors` 跳过 `packages/editor/src/vendor/open-knowledge/` 与生成的 `ok-globals.css`、`ok-codemirror.css`。两份生成样式都须由作者检查从固定上游来源复现。Huhu 自有代码仍受层级、类名、颜色字面量规则约束。其余检查涵盖样式归属与 `shared.css`、重复选择器基线 `scripts/css-duplicates-baseline.json` 及 stylelint 的 `declaration-no-important`。
 
 ### A09 渲染验收
 

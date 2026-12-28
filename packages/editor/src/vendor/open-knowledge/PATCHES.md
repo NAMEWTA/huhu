@@ -191,7 +191,7 @@
 - `app/src/editor/components/SrcAutocomplete.dom.test.tsx`
 - `app/src/editor/components/Tab.test.tsx`
 - `app/src/editor/components/Tabs.dom.test.tsx`
-- `app/src/editor/components/Video.dom.test.tsx`
+- `app/src/editor/components/Video.dom.test.tsx` 保留原有分类、参数、标题及交互断言，在对应的外部播放器渲染后读取其控件。
 - `app/src/editor/components/image-target-existence.test.ts`
 - `app/src/editor/components/live-doc-pool.dom.test.tsx`
 - `app/src/editor/components/mirror-source-names.test.ts`
@@ -900,3 +900,19 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts` 和 `app/src/lib/validation-store.ts` 共用诊断入口。源码模式仍可从本地规则生成配置。
 - `app/src/editor/lint-config-client.ts` 在宿主提供配置响应时加载 `app/src/editor/lint-config-data.ts`，失败后可重试。`app/src/components/PropertyPanelController.tsx` 从同一份已校验配置同步取得字段、枚举与诊断范围。切换文档和卸载时丢弃过期响应。
 - `app/src/editor/lint-config-client.ts` 在调用时通过当前宿主发出修复和规则写请求，仅在返回成功后加载响应校验。宿主切换不会把已发起的写入转给其他宿主。
+
+## A14 按笔记中的视频引用加载播放器
+
+固定来源为 [Open Knowledge 44a2e0a 的视频组件](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/components/Video.tsx)。
+
+- `app/src/editor/components/Video.tsx` 沿用原有网址判断。本地视频与 Loom 直接渲染，命中 Vimeo 或 YouTube 时只加载相应播放器。等待期间保留尺寸，正文仍可编辑，切换来源后忽略过期结果，失败时可用键盘重试。
+- `app/src/editor/components/YouTubePlayer.ts` 把 YouTube 组件与样式放在同一个按需入口。沿用工作台的样式恢复逻辑，重试时先补齐本次导入失败的样式。
+- `app/src/editor/components/Video-demand.dom.test.tsx` 覆盖首次请求、加载期间输入、切换来源、键盘播放、播放器导入失败后的重试和 YouTube 样式恢复。
+
+## A14 CodeMirror 样式与首用重试
+
+[固定上游样式](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/globals.css) 的本地来源仍为 `app/src/globals.css`。P-WP6-01 的生成器按已核对的规则段，把 CodeMirror 专用样式写入 `packages/editor/src/ok/ok-codemirror.css`。正文留白、技能链接、文件树诊断颜色仍由 `ok-globals.css` 提供。独立验证页直接装配源码编辑器，同步引入对应样式。
+
+- `app/src/editor/extensions/raw-mdx-view-runtime.ts` 与宿主源码入口共同等待编辑器样式。保留原始 MDX 可编辑过渡内容及原有失败重试。
+- `app/src/editor/components/NodePropertyPanel.tsx` 及 `app/src/editor/components/DeferredCodePreviewEditModal.tsx` 在请求实际面板或源码对话框时加载共用的 CodeMirror 样式。沿用原有独立的输入框覆盖规则、焦点、取消及重试。
+- `app/src/editor/components/CodeMirrorPropInput.tsx` 和 `app/src/editor/components/CodePreviewEditModal.tsx` 的输入框样式由两处入口共同加载。两者同时打开或首次失败后换入口，均等待同一份样式就绪后再显示编辑器。

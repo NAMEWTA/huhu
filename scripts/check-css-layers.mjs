@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 层检查（DSC-01）：项目 CSS 要么整体在 @layer 里，要么是不分层白名单文件（只允许第三方选择器）。
 // 规则见 .agents/skills-hub/dev/archive/changes/implemented/feature_2026-11-14-design-system-completion/spec.md §3.1–§3.2。
+import { generatedOkStyles } from "./ui-author-policy.mjs";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,7 +27,7 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--"
       !f.includes("node_modules") &&
       fs.existsSync(f) &&
       !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
-      f !== "packages/editor/src/ok/ok-globals.css",
+      !generatedOkStyles.files.has(f),
   );
 
 const posix = (p) => p.split(path.sep).join("/");

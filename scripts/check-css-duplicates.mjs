@@ -2,6 +2,7 @@
 // 重复选择器检查（DSC-09）：同一个文件（packages/ui/src/styles/components/*.css 视为同一个文件，它们在同一层、按顺序拼接）、同一个 at-rule 上下文里，相同的选择器不应出现多次。
 // 历史遗留（合并会改变同特异性规则的覆盖顺序）登记在 scripts/css-duplicates-baseline.json；新增的重复、或已登记的重复变多，检查失败。
 // 用法：node scripts/check-css-duplicates.mjs [--write]   --write 重新生成登记表（只在确认合并无法进行时使用）
+import { generatedOkStyles } from "./ui-author-policy.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -21,7 +22,7 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--"
       !f.startsWith(".agents/") &&
       !f.includes("generated") &&
       !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
-      f !== "packages/editor/src/ok/ok-globals.css",
+      !generatedOkStyles.files.has(f),
   );
 const found = {};
 // Preserve a single duplicate namespace for all synchronously imported shell owners: moving identical rules to separate files must never silence this check.
