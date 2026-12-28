@@ -8,6 +8,7 @@ import {
   type KnowledgeActor,
   type KnowledgeBinding,
 } from "./knowledge-access.js";
+import type { RecentNotesQuery } from "./knowledge-binding.js";
 import type { DispatcherDeps } from "./dispatcher.js";
 
 export const intentDigest = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
@@ -46,6 +47,7 @@ export class DispatchResults {
     binding: KnowledgeBinding | undefined,
     result: CapabilityResult<unknown>,
     executing = false,
+    recentNotes?: RecentNotesQuery,
   ): CapabilityResult<unknown> {
     const knowledge = this.d.knowledgeAccess;
     if (!knowledge || !knowledgeSurface(capability)) return result;
@@ -55,7 +57,8 @@ export class DispatchResults {
         return dispatchFailure(errors.notFound("资料不存在或不可访问"));
       if (!guard.active) return result;
       if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
-      if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data, executing) };
+      if (result.ok)
+        return { ...result, data: knowledge.project(actor, capability, binding, result.data, executing, recentNotes) };
       guard.assert(binding);
       const authorizedRevision =
         capability === "knowledge.read" && result.error.details?.["reason"] === "REVISION_UNAVAILABLE";

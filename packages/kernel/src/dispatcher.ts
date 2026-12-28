@@ -28,6 +28,7 @@ import {
   noteSaveVersion,
   type KnowledgeAccessGate,
 } from "./knowledge-access.js";
+import type { RecentNotesQuery } from "./knowledge-binding.js";
 import type { OperationReceipts } from "./operation-receipts.js";
 import { permissionsAllow } from "./permissions.js";
 import { intentDigest, completedDesktopNoteDeletion, dispatchFailure, DispatchResults } from "./dispatch-results.js";
@@ -146,29 +147,24 @@ export class Dispatcher {
     req: CapabilityRequest,
     signal: AbortSignal = new AbortController().signal,
     principal: string | McpSessionPrincipal = caller,
+    recentNotes?: RecentNotesQuery,
   ): Promise<CapabilityResult<unknown>> {
     if (typeof principal !== "string" && (principal.signal.aborted || principal.identity.caller !== caller))
       return dispatchFailure(errors.permissionDenied("MCP 会话已关闭"));
     const session = typeof principal === "string" ? undefined : principal.identity;
     const subject = typeof principal === "string" ? principal : mcpSessionSubject(principal.identity);
     const lifetime = typeof principal === "string" ? signal : AbortSignal.any([signal, principal.signal]);
-    return this.dispatch(
-      {
-        caller,
-        subject,
-        session,
-        ...(typeof principal !== "string" && principal.recovered && { recovered: true }),
-        ...(typeof principal !== "string" && principal.taskTools && { taskScoped: true }),
-      },
-      req,
-      lifetime,
-    );
+    const invocation: Invocation = { caller, subject, session };
+    if (typeof principal !== "string" && principal.recovered) invocation.recovered = true;
+    if (typeof principal !== "string" && principal.taskTools) invocation.taskScoped = true;
+    return this.dispatch(invocation, req, lifetime, recentNotes);
   }
 
   private async dispatch(
     invocation: Invocation,
     req: CapabilityRequest,
     signal: AbortSignal,
+    recentNotes?: RecentNotesQuery,
   ): Promise<CapabilityResult<unknown>> {
     if (signal.aborted) return this.results.cancelled();
     const { caller } = invocation;
@@ -180,6 +176,8 @@ export class Dispatcher {
       req.capability,
       bindKnowledgeResources(req.capability, req.input, def?.scope !== "read"),
       raw,
+      false,
+      recentNotes,
     );
     const result = this.deliverRead(invocation, invocation.readDefinition, projected);
     if (!isWorkbenchCaller(caller) && !caller.startsWith("plugin:")) {

@@ -28,12 +28,15 @@ export function registerHomeSummary(
     updatedAt: z.string(),
     snippet: z.string(),
   });
+  const updated = (relative: string) => index.entry(relative)?.mtimeMs ?? 0;
+  const recentQuery = { limit: 4, updated };
   const recentNotes = async (
     notes: { path: string; title: string }[],
     readText: (relative: string) => Promise<string>,
   ) => {
-    const updated = (relative: string) => index.entry(relative)?.mtimeMs ?? 0;
-    const recent = [...notes].sort((left, right) => updated(right.path) - updated(left.path)).slice(0, 4);
+    const recent = [...notes]
+      .sort((left, right) => updated(right.path) - updated(left.path))
+      .slice(0, recentQuery.limit);
     return Promise.all(
       recent.map(async ({ path: relative, title }) => ({
         path: relative,
@@ -49,13 +52,19 @@ export function registerHomeSummary(
       })),
     );
   };
-  const callHomeDependency = (ctx: CapabilityContext, capability: string, input: unknown) => {
+  const callHomeDependency = (
+    ctx: CapabilityContext,
+    capability: string,
+    input: unknown,
+    recent?: typeof recentQuery,
+  ) => {
     const principal = ctx.session ? { identity: ctx.session, signal: ctx.signal } : (ctx.subject ?? ctx.caller);
     return dispatcherRef.current?.call(
       ctx.caller as Caller,
       { capability, input, requestId: ctx.requestId },
       ctx.signal,
       principal,
+      recent,
     );
   };
   const selected = (id: string) => plugins.status(id)?.desiredEnabled === true;
@@ -82,7 +91,7 @@ export function registerHomeSummary(
     input: z.object({}),
     output: z.array(RecentNote),
     handler: async (hc) => {
-      const notes = await callHomeDependency(hc, "notes.list", { filter: "all" });
+      const notes = await callHomeDependency(hc, "notes.list", { filter: "all" }, recentQuery);
       if (!notes) throw new HuhuError("INTERNAL", "笔记读取暂不可用");
       if (!notes.ok) throw new HuhuError(notes.error.code, notes.error.message);
       const recent = await recentNotes(notes.data as { path: string; title: string }[], async (relative) => {

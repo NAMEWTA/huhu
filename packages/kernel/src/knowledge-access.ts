@@ -17,6 +17,8 @@ import {
   type KnowledgeActor,
   type KnowledgeBinding,
   type ProjectedFile,
+  type RecentNotesQuery,
+  recentVisibleNotes,
   projectedFile,
   PATH_KEYS,
   ID_KEYS,
@@ -25,14 +27,8 @@ import {
   noteSaveVersion,
   knowledgeSurface,
 } from "./knowledge-binding.js";
-export {
-  type KnowledgeActor,
-  type KnowledgeBinding,
-  KnowledgeBindingSchema,
-  noteSaveVersion,
-  knowledgeSurface,
-  bindKnowledgeResources,
-} from "./knowledge-binding.js";
+export { type KnowledgeActor, type KnowledgeBinding, noteSaveVersion, knowledgeSurface };
+export { KnowledgeBindingSchema, bindKnowledgeResources } from "./knowledge-binding.js";
 import {
   type SearchCheck,
   bytesObserver,
@@ -43,11 +39,8 @@ import {
   plainSearchPolicy,
   describePaths,
 } from "./knowledge-search-policy.js";
-export {
-  type KnowledgePathRule,
-  type KnowledgeAccessState,
-  publishKnowledgeSearchRules,
-} from "./knowledge-search-policy.js";
+export type { KnowledgePathRule, KnowledgeAccessState };
+export { publishKnowledgeSearchRules } from "./knowledge-search-policy.js";
 
 const DEFAULT_ROOTS = Object.values(KNOWLEDGE_ROOTS);
 const AT_OR_UNDER = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
@@ -396,6 +389,7 @@ export class KnowledgeAccessGate {
     binding: KnowledgeBinding | undefined,
     value: unknown,
     executing = false,
+    recentNotes?: RecentNotesQuery,
   ): unknown {
     if (!knowledgeSurface(capability)) return value;
     const guard = this.guard(actor, executing);
@@ -456,7 +450,12 @@ export class KnowledgeAccessGate {
         )
       );
     };
-    if (Array.isArray(value)) return value.filter((item) => visible(item, "items"));
+    if (Array.isArray(value)) {
+      const allowed = (item: unknown) => visible(item, "items");
+      return !executing && capability === "notes.list" && recentNotes
+        ? recentVisibleNotes(value, allowed, recentNotes)
+        : value.filter(allowed);
+    }
     const data = object(value);
     if (!data) return value;
     if (capability.startsWith("memory.") && KnowledgeRef.safeParse(data.ref).success) {

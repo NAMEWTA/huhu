@@ -59,6 +59,32 @@ export function noteSaveVersion(data: unknown): string | undefined {
 // Only paths in these public result rows denote projected files. A search path
 // or a file list entry never changes the treatment of a nested link or input.
 export type ProjectedFile = "search" | "listing";
+/** Process-local option for the recent notes card. No permission or note metadata crosses invocations. */
+export interface RecentNotesQuery {
+  readonly limit: number;
+  updated(path: string): number;
+}
+
+// Delivery only. The complete first projection must survive the await so that a newly
+// granted row cannot re-enter, and a newly edited visible note can still move to the top.
+export function recentVisibleNotes(
+  rows: readonly unknown[],
+  visible: (row: unknown) => boolean,
+  query: RecentNotesQuery,
+) {
+  const ordered = rows.map((row) => {
+    const path = object(row)?.path;
+    return { row, updated: typeof path === "string" ? query.updated(path) : 0 };
+  });
+  ordered.sort((left, right) => right.updated - left.updated);
+  const selected: unknown[] = [];
+  for (const { row } of ordered) {
+    if (visible(row)) selected.push(row);
+    if (selected.length === query.limit) break;
+  }
+  return selected;
+}
+
 export function projectedFile(
   capability: string,
   collection: string | undefined,
