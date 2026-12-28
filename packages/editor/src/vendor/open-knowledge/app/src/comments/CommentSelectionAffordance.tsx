@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { getOkPortalContainer } from '@/lib/ok-portal';
 import { Button } from '@/components/ui/button';
 import {
-  ComposerMentionInput,
+  CommentMentionInput,
   type ComposerMentionInputHandle,
 } from '@/editor/ComposerMentionInput';
 import {
@@ -226,7 +226,7 @@ export function CommentSelectionAffordance({
       style={{ position: 'fixed', top: 0, left: 0 }}
       data-testid="comment-composer"
     >
-      <ComposerMentionInput
+      <CommentMentionInput
         ref={inputRef}
         ariaLabel={t`Add a comment`}
         mentionRecency={{ currentDocName: docName, recentPaths: [] }}

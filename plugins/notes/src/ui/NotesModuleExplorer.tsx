@@ -45,6 +45,11 @@ export function useNotesExplorerLists(
   const filter = section === "tags" ? { tag } : section;
   const list = useCapability<NoteRef[]>("notes.list", { filter });
   const every = useCapability<NoteRef[]>("notes.list", { filter: "all" });
+  const allNotes = every.data;
+  const isFavorite = useCallback(
+    (path: string) => allNotes?.find((note) => note.path === path)?.favorite === true,
+    [allNotes],
+  );
   const dailyDates = useMemo(
     () =>
       new Set(
@@ -62,7 +67,7 @@ export function useNotesExplorerLists(
   useEffect(() => {
     if (tag && tags.data && !tags.data.some((item) => item.tag === tag)) setTag(null);
   }, [tag, tags.data]);
-  return { list, every, dailyDates, calendarToday, calendarDate, folders, tags };
+  return { list, every, isFavorite, dailyDates, calendarToday, calendarDate, folders, tags };
 }
 
 type ExplorerLists = ReturnType<typeof useNotesExplorerLists>;
@@ -226,7 +231,7 @@ export function renderNotesExplorer(
         for (const [from, to] of Object.entries(moved)) remapSelected(from, to);
         void refresh();
       }}
-      isFavorite={(path) => (every.data ?? []).find((x) => x.path === path)?.favorite === true}
+      isFavorite={lists.isFavorite}
       onMenuAction={(action, path, kind) => {
         const note: NoteRef = (every.data ?? []).find((x) => x.path === path) ?? {
           path,

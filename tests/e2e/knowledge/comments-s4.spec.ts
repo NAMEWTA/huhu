@@ -117,6 +117,63 @@ test("D01/D02：选区批注进真实存储，取消不留伪线程；选区浮�
   }
 });
 
+test("A14 批注保留粘贴的命令和提及，组合输入提交后重开编辑", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    const file = path.join(vault, "批注输入.md");
+    const source = "# 批注输入\n\n核对选区文字。\n";
+    writeFileSync(file, source);
+    writeFileSync(path.join(vault, "索引.md"), "# 索引\n");
+    await gotoNotes(page);
+    await treeItem(page, "批注输入.md").click();
+    await expect(prose(page)).toContainText("核对选区文字", { timeout: 30_000 });
+    await selectText(page, "选区文字");
+    await page.getByRole("button", { name: "添加批注" }).first().click();
+    const input = page.getByTestId("comment-composer").getByRole("textbox");
+    await input.click();
+    // Exercise the real paste handler without overwriting the system clipboard.
+    await input.evaluate((target) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "/review /原文 @索引.md");
+      data.setData(
+        "text/html",
+        '<p><span name="review" data-composer-command="review">/review</span> /原文 <span path="索引.md" label="索引.md" data-composer-mention="索引.md">@索引.md</span></p>',
+      );
+      target.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await expect(input.locator('[data-composer-command="review"]')).toBeVisible();
+    await expect(input.locator('[data-composer-mention="索引.md"]')).toBeVisible();
+    await input.press("End");
+    const ime = await page.context().newCDPSession(page);
+    try {
+      await ime.send("Input.imeSetComposition", { text: "fucha", selectionStart: 5, selectionEnd: 5 });
+      await expect(input).toContainText("fucha");
+      expect(commentFiles(vault)).toHaveLength(0);
+      await ime.send("Input.insertText", { text: "复查" });
+    } finally {
+      await ime.detach();
+    }
+    await expect(input).toContainText("复查");
+    await expect(page.getByTestId("composer-slash-hint")).toHaveCount(0);
+    await input.press("Enter");
+    const thread = page.getByTestId("comment-thread");
+    await expect(thread).toHaveCount(1);
+    const original = /\/review \/原文 @索引\.md\s*复查/;
+    await expect.poll(() => readAll(vault)).toMatch(original);
+    await thread.hover();
+    await thread.getByTestId("comment-edit").click();
+    const edit = thread.getByRole("textbox", { name: "编辑这条评论" });
+    await expect(edit).toContainText(original);
+    await edit.press("End");
+    await page.keyboard.insertText("完毕");
+    await thread.getByTestId("comment-edit-save").click();
+    await expect.poll(() => readAll(vault)).toMatch(/\/review \/原文 @索引\.md\s*复查完毕/);
+    expect(readFileSync(file, "utf8")).toBe(source);
+  } finally {
+    await close();
+  }
+});
+
 test("D03/D04/D05：点线程定位正文；前插内容锚点跟随；重复句子锚点唯一；删除原文变孤立不吸附；发表后继续编辑", async () => {
   const { page, vault, close } = await openApp();
   try {

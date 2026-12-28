@@ -1,4 +1,4 @@
-import { DisplayRulePreferences, noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
+import { DisplayRulePreferences, noteNamePrefix } from "@huhu/contracts";
 import { copyText, type useWorkbenchFeedback } from "@huhu/ui";
 import {
   host,
@@ -18,39 +18,8 @@ import { checkedTreePaths, isAgentsCopyMarker, prepareTreeCopy } from "./tree-pa
 import { treeChange } from "./tree-events.js";
 import { useDirectoryRefresh, useFolderCounts } from "./useDirectoryRefresh.js";
 import { r } from "./i18n.js";
+import type { ResourceTreeProps } from "./ResourceTree.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
-
-export interface ResourceTreeProps {
-  treeCommand?: { kind: "collapse" | "locate" } | undefined;
-  visibleFilePaths: ReadonlySet<string> | null;
-  indexEntries: VaultIndexSnapshot["entries"] | undefined;
-  /** 当前打开的文件路径（树据此高亮）。 */
-  selected: string | null;
-  selectedFolder?: string | null | undefined;
-  onOpenFile(path: string, restricted?: boolean): void;
-  onOpenAgentsFile?(path: string): void;
-  onOpenFolder(path: string): void;
-  /** A08：移动 / 重命名 / 复制 / 删除之前，先把打开着的相关文档落盘；false = 失败，操作取消。 */
-  beforeMutate(paths: string[]): Promise<boolean>;
-  holdOpenPaths<T>(from: string, move: () => Promise<T>): Promise<T>;
-  /** 内部改名 / 移动完成后的重定位（标签、选中项、展开状态）。 */
-  onMoved(moved: Record<string, string>): void;
-  onDelete(paths: string[]): void;
-  /** 右键菜单里 Huhu 既有能力（移动到… / 星标 / 保存版本…）：交给宿主打开既有对话框或调用既有能力。 */
-  onMenuAction(action: "move" | "favorite" | "version", path: string, kind: "file" | "folder"): void;
-  isFavorite(path: string): boolean;
-}
-
-function useThemeMode(): "light" | "dark" {
-  const read = () => (document.documentElement.dataset.mode === "dark" ? "dark" : "light");
-  const [mode, setMode] = useState<"light" | "dark">(read);
-  useEffect(() => {
-    const mo = new MutationObserver(() => setMode(read()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
-    return () => mo.disconnect();
-  }, []);
-  return mode;
-}
 
 export function useResourceTree(
   p: ResourceTreeProps,
@@ -58,6 +27,7 @@ export function useResourceTree(
   feedback: ReturnType<typeof useWorkbenchFeedback>,
 ) {
   const qc = useQueryClient();
+  const { vaultId, connectionGeneration } = engine;
   const owner = useRef<typeof engine | null>(engine);
   useLayoutEffect(() => {
     owner.current = engine;
@@ -70,6 +40,7 @@ export function useResourceTree(
   const [suspended, setSuspended] = useState(false);
   const pathLifetime = useRef<object | null>(null);
   const pathEpoch = useRef(0);
+  const menuEpoch = useRef(0);
   const treeChanged = useRef(false);
   useLayoutEffect(() => {
     const alive = {};
@@ -77,7 +48,7 @@ export function useResourceTree(
     return () => {
       if (pathLifetime.current === alive) pathLifetime.current = null;
     };
-  }, [engine, generation]);
+  }, [engine, generation, vaultId, connectionGeneration]);
   const { lastKnownZone } = useWorkbenchTimeZone();
   const newNotePrefix = useCallback(() => noteNamePrefix(new Date(), lastKnownZone), [lastKnownZone]);
   const chosenLocale = useKnowledgeEditorLocale();
@@ -103,20 +74,16 @@ export function useResourceTree(
   const ruleText = prefs?.displayIgnore;
   const ruleLines = useMemo(() => (ruleText === undefined ? [] : displayRuleLines(ruleText)), [ruleText]);
   const [showHidden, setShowHidden] = useState(false);
-  const pathView = useRef({ visible: p.visibleFilePaths, version: prefs?.version, readFailed, showHidden });
-  if (
-    pathView.current.visible !== p.visibleFilePaths ||
-    pathView.current.version !== prefs?.version ||
-    pathView.current.readFailed !== readFailed ||
-    pathView.current.showHidden !== showHidden
-  ) {
+  const pathView = useMemo(
+    () => ({ visible: p.visibleFilePaths, version: prefs?.version, readFailed, showHidden, predicate }),
+    [p.visibleFilePaths, prefs?.version, readFailed, showHidden, predicate],
+  );
+  useLayoutEffect(() => {
     pathEpoch.current++;
-    pathView.current = { visible: p.visibleFilePaths, version: prefs?.version, readFailed, showHidden };
-  }
+  }, [pathView]);
   const [managing, setManaging] = useState(false);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
   const loadedRef = useRef(loaded);
-  loadedRef.current = loaded;
   const openSequence = useRef(0);
   useEffect(() => {
     if (!ruleLines.length) {
@@ -129,14 +96,11 @@ export function useResourceTree(
     () => p.indexEntries && indexedFolderCounts(p.indexEntries, rules, p.visibleFilePaths),
     [p.indexEntries, rules, p.visibleFilePaths],
   );
-  const mode = useThemeMode();
 
   const hiddenRef = useRef(predicate);
-  hiddenRef.current = predicate;
   const prefsRef = useRef(prefs);
-  prefsRef.current = prefs;
-  const readableRef = useRef(false);
-  readableRef.current = !!prefs && !readFailed;
+  const readable = !!prefs && !readFailed;
+  const readableRef = useRef(readable);
   const grants = useDiscoveredCapabilities();
   const has = (name: string) => !grants.isError && grants.data?.some((c) => c.name === name) === true;
   const relative = has("notes.hidden.get") && has("vault.list");
@@ -149,17 +113,42 @@ export function useResourceTree(
     current.relative = relative ? (current.relative ?? {}) : null;
     current.full = full ? (current.full ?? {}) : null;
   }, [relative, full]);
-  const mayWrite = (name: string) =>
-    readableRef.current && !location.isError && location.data?.readOnly === false && has(name);
-  const writeAllowedRef = useRef(false);
-  writeAllowedRef.current = mayWrite("notes.hidden.set");
+  const mayWrite = (name: string) => readable && !location.isError && location.data?.readOnly === false && has(name);
+  const writeAllowed = mayWrite("notes.hidden.set");
+  const writeAllowedRef = useRef(writeAllowed);
   const writingRules = useRef(false);
   const showRef = useRef(showHidden);
-  showRef.current = showHidden;
-  const rootRef = useRef("");
-  rootRef.current = location.data?.root ?? "";
+  const rootRef = useRef(location.data?.root ?? "");
   const cb = useRef(p);
-  cb.current = p;
+
+  // Tree events must not observe the callbacks of a suspended render, or pick up
+  // commands from a replacement engine or a later grant of the same authority.
+  const maySelect = relative || (grants.data === undefined && !grants.isError);
+  const commands = useMemo(
+    () => ({ current: null as ResourceTreeProps | null }),
+    [engine, vaultId, connectionGeneration, generation, maySelect, pathView],
+  );
+  useLayoutEffect(() => {
+    loadedRef.current = loaded;
+    hiddenRef.current = predicate;
+    prefsRef.current = prefs;
+    readableRef.current = readable;
+    writeAllowedRef.current = writeAllowed;
+    showRef.current = showHidden;
+    rootRef.current = location.data?.root ?? "";
+    cb.current = p;
+    commands.current = maySelect ? p : null;
+    return () => {
+      commands.current = null;
+    };
+  });
+  const onDelete = useCallback(
+    (paths: string[]) => {
+      if (pathLifetime.current && generation === access.current && readableRef.current)
+        commands.current?.onDelete(paths);
+    },
+    [commands, generation],
+  );
 
   const deps = useMemo(
     () =>
@@ -181,7 +170,12 @@ export function useResourceTree(
           const state = query.state;
           if (state.status === "success" && state.fetchStatus === "idle" && !state.isInvalidated) return state.data;
         },
-        isCurrent: () => owner.current === engine && generation === access.current && !suspended,
+        isCurrent: () =>
+          owner.current === engine &&
+          engine.vaultId === vaultId &&
+          engine.connectionGeneration === connectionGeneration &&
+          generation === access.current &&
+          !suspended,
         isDisplayHidden: (path, kind) => hiddenRef.current(path, kind),
         getShowHidden: () => showRef.current,
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
@@ -192,7 +186,7 @@ export function useResourceTree(
         },
         getRoot: () => rootRef.current || "/",
       }),
-    [engine, generation, suspended, qc],
+    [engine, vaultId, connectionGeneration, generation, suspended, qc],
   );
 
   const { folderCount, retainCounts, discardCounts } = useFolderCounts(
@@ -210,6 +204,7 @@ export function useResourceTree(
     const change = treeChange(event);
     if (!change) return;
     treeChanged.current = true;
+    menuEpoch.current++;
     pathEpoch.current++;
     if (change.type === "access") {
       // Discard both the host's directory receipts and the child's rendered rows. Do not let
@@ -226,97 +221,102 @@ export function useResourceTree(
   });
 
   const native = host();
-  const allowed = (entry: HostFsEntry) =>
-    (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
-    (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
-  const beginPathAction = (kind: "full" | "relative") => {
-    const life = pathLifetime.current,
-      grant = pathGrants.current[kind],
-      epoch = pathEpoch.current,
-      vaultId = engine.vaultId;
-    const current = () =>
-      !!life &&
-      !!grant &&
-      pathGrants.current[kind] === grant &&
-      owner.current === engine &&
-      generation === access.current &&
-      readableRef.current &&
-      pathLifetime.current === life &&
-      pathEpoch.current === epoch &&
-      engine.vaultId === vaultId;
-    return { current, vaultId };
-  };
-  const hostPathActions = {
-    copyFull: native != null,
-    canCopyRestrictedPath: (path: string) => {
-      if (!pathLifetime.current || !readableRef.current || !pathGrants.current.relative) return false;
-      const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-      const entry = loadedRef.current.get(parent)?.entries.find((item) => item.path === path);
-      return (
-        !!entry &&
-        isAgentsCopyMarker(entry) &&
-        (showRef.current || !hiddenRef.current(path, entry.kind)) &&
-        (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(path))
-      );
-    },
-    revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
-    copy: async (paths: readonly string[], kind: "full" | "relative") => {
-      const { current, vaultId } = beginPathAction(kind);
-      try {
-        const { count, text } = await prepareTreeCopy(paths, kind, {
-          engine,
-          native,
-          list: deps.inspectDirectory,
-          allowed,
-          current,
-        });
-        if (!current()) throw new Error("原 Vault 已切换。");
-        const result = await copyText(
-          text,
-          native
-            ? async (value) => {
-                if (!current()) throw new Error("原 Vault 已切换。");
-                await native.copyText(value, { vaultId });
-              }
-            : undefined,
+  const hostPathActions = useMemo(() => {
+    const allowed = (entry: HostFsEntry) =>
+      (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
+      (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
+    const beginPathAction = (kind: "full" | "relative") => {
+      const life = pathLifetime.current,
+        grant = pathGrants.current[kind],
+        epoch = pathEpoch.current,
+        vaultId = engine.vaultId;
+      const current = () =>
+        !!life &&
+        !!grant &&
+        pathGrants.current[kind] === grant &&
+        owner.current === engine &&
+        generation === access.current &&
+        readableRef.current &&
+        pathLifetime.current === life &&
+        pathEpoch.current === epoch &&
+        engine.vaultId === vaultId;
+      return { current, vaultId };
+    };
+    return {
+      copyFull: native != null,
+      canCopyRestrictedPath: (path: string) => {
+        if (owner.current !== engine || generation !== access.current) return false;
+        if (!pathLifetime.current || !readable || !relative || !pathGrants.current.relative) return false;
+        const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+        const entry = loaded.get(parent)?.entries.find((item) => item.path === path);
+        const { visible, showHidden, predicate } = pathView;
+        return (
+          !!entry &&
+          isAgentsCopyMarker(entry) &&
+          (showHidden || !predicate(path, entry.kind)) &&
+          (entry.kind === "dir" || !visible || visible.has(path))
         );
-        if (result !== "copied") throw new Error("剪贴板不可用。");
-        if (!current()) {
+      },
+      revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
+      copy: async (paths: readonly string[], kind: "full" | "relative") => {
+        const { current, vaultId } = beginPathAction(kind);
+        try {
+          const { count, text } = await prepareTreeCopy(paths, kind, {
+            engine,
+            native,
+            list: deps.inspectDirectory,
+            allowed,
+            current,
+          });
+          if (!current()) throw new Error("原 Vault 已切换。");
+          const result = await copyText(
+            text,
+            native
+              ? async (value) => {
+                  if (!current()) throw new Error("原 Vault 已切换。");
+                  await native.copyText(value, { vaultId });
+                }
+              : undefined,
+          );
+          if (result !== "copied") throw new Error("剪贴板不可用。");
+          if (!current()) {
+            feedback(
+              locale === "en"
+                ? "Paths were copied, but the vault, permissions or selection changed. Check your clipboard."
+                : "路径已写入剪贴板，但资料库、权限或选区已变化，请核对。",
+              "warning",
+            );
+            return;
+          }
+          feedback(
+            locale === "en" ? `Copied ${count} paths` : `已复制 ${count} 项${kind === "full" ? "完整" : "相对"}路径`,
+            "success",
+          );
+        } catch {
           feedback(
             locale === "en"
-              ? "Paths were copied, but the vault, permissions or selection changed. Check your clipboard."
-              : "路径已写入剪贴板，但资料库、权限或选区已变化，请核对。",
-            "warning",
+              ? "Path copy failed. Check the selection and clipboard permission."
+              : "路径未复制，请确认选区及剪贴板权限后重试。",
+            "error",
           );
-          return;
-        }
-        feedback(
-          locale === "en" ? `Copied ${count} paths` : `已复制 ${count} 项${kind === "full" ? "完整" : "相对"}路径`,
-          "success",
-        );
-      } catch {
-        feedback(
-          locale === "en"
-            ? "Path copy failed. Check the selection and clipboard permission."
-            : "路径未复制，请确认选区及剪贴板权限后重试。",
-          "error",
-        );
-      }
-    },
-    ...(native?.openVaultFile && {
-      reveal: async (path: string) => {
-        const { current, vaultId } = beginPathAction("relative");
-        try {
-          await checkedTreePaths([path], { list: deps.inspectDirectory, allowed, current });
-          if (!current() || (await native.openVaultFile!(path, true, vaultId)) !== "revealed")
-            throw new Error("定位失败。");
-        } catch {
-          feedback(locale === "en" ? "Could not reveal this item." : "无法在系统文件管理器中显示当前项。", "error");
         }
       },
-    }),
-  };
+      ...(native?.openVaultFile && {
+        reveal: async (path: string) => {
+          const { current, vaultId } = beginPathAction("relative");
+          try {
+            await checkedTreePaths([path], { list: deps.inspectDirectory, allowed, current });
+            if (!current() || (await native.openVaultFile!(path, true, vaultId)) !== "revealed")
+              throw new Error("定位失败。");
+          } catch {
+            feedback(locale === "en" ? "Could not reveal this item." : "无法在系统文件管理器中显示当前项。", "error");
+          }
+        },
+      }),
+    };
+  }, [engine, generation, native, deps, locale, feedback, relative, full, readable, loaded, pathView]);
 
+  const refetchRules = hiddenQ.refetch;
   const writeHidden = useCallback(
     async (next: string, expectedVersion: string) => {
       if (
@@ -356,14 +356,14 @@ export function useResourceTree(
       } catch (e) {
         if (pathLifetime.current === life && writeAllowedRef.current) {
           feedback(e instanceof Error ? e.message : String(e), "error");
-          void hiddenQ.refetch();
+          void refetchRules();
         }
         return false;
       } finally {
         writingRules.current = false;
       }
     },
-    [engine, generation, qc, feedback, hiddenQ],
+    [engine, generation, qc, feedback, refetchRules],
   );
   const onHide = useCallback(
     async (path: string, kind: "file" | "folder") => {
@@ -382,16 +382,16 @@ export function useResourceTree(
   );
   const onOpen = useCallback(
     (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) => {
-      if (!pathLifetime.current || generation !== access.current || !readableRef.current) return;
+      if (!commands.current || !pathLifetime.current || generation !== access.current || !readableRef.current) return;
       const serial = ++openSequence.current;
-      if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
-      if (!t.path.startsWith(".agents/")) return cb.current.onOpenFile(t.path, t.restricted);
+      if (t.kind === "folder") return commands.current.onOpenFolder(t.path);
+      if (!t.path.startsWith(".agents/")) return commands.current.onOpenFile(t.path, t.restricted);
       const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
       const listed = loadedRef.current.get(parent)?.entries.find((entry) => entry.path === t.path);
       if (
         !t.restricted ||
         (listed?.agentsAccess !== "text" && listed?.agentsAccess !== "metadata") ||
-        !cb.current.onOpenAgentsFile
+        !commands.current.onOpenAgentsFile
       ) {
         feedback("当前技能文件不可用，请刷新目录。", "error");
         return;
@@ -420,39 +420,47 @@ export function useResourceTree(
             (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
             (!cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path))
           ) {
-            cb.current.onOpenAgentsFile?.(entry.path);
+            commands.current?.onOpenAgentsFile?.(entry.path);
           } else feedback("当前技能文件不可用，请刷新目录。", "error");
         })
         .catch(() => {
           if (current()) feedback("当前技能文件不可用，请刷新目录。", "error");
         });
     },
-    [deps, feedback, generation],
+    [deps, feedback, generation, commands],
   );
 
-  const menuItems = useCallback((path: string, kind: "file" | "folder") => {
-    const isNote = kind === "file" && /\.md$/i.test(path);
-    const epoch = pathEpoch.current;
-    const act = (a: "move" | "favorite" | "version") => () => {
-      if (pathLifetime.current && epoch === pathEpoch.current && readableRef.current)
-        cb.current.onMenuAction(a, path, kind);
-    };
-    return [
-      { id: "move", label: r.move, onSelect: act("move") },
-      ...(isNote
-        ? [
-            {
-              id: "favorite",
-              label: cb.current.isFavorite(path) ? r.unfavorite : r.favorite,
-              onSelect: act("favorite"),
-            },
-            { id: "version", label: r.saveVersion, onSelect: act("version") },
-          ]
-        : []),
-    ];
-  }, []);
+  const { isFavorite } = p;
+  const menuItems = useMemo(
+    () => ({
+      capture() {
+        const epoch = menuEpoch.current;
+        return () => !!commands.current && epoch === menuEpoch.current;
+      },
+      items(path: string, kind: "file" | "folder", current: () => boolean) {
+        const act = (action: "move" | "favorite" | "version") => () => {
+          if (!commands.current || !pathLifetime.current || !readableRef.current) return;
+          if (current()) commands.current.onMenuAction(action, path, kind);
+          else
+            feedback(
+              locale === "en" ? "Files changed. Reopen the menu." : "文件列表已变化，请重新打开菜单。",
+              "warning",
+            );
+        };
+        const move = { id: "move", label: r.move, onSelect: act("move") };
+        if (kind !== "file" || !/\.md$/i.test(path)) return [move];
+        return [
+          move,
+          { id: "favorite", label: isFavorite(path) ? r.unfavorite : r.favorite, onSelect: act("favorite") },
+          { id: "version", label: r.saveVersion, onSelect: act("version") },
+        ];
+      },
+    }),
+    [commands, feedback, isFavorite, locale],
+  );
 
   const explorer = {
+    onDelete,
     newNotePrefix,
     folderCount,
     hostPathActions,
@@ -462,12 +470,11 @@ export function useResourceTree(
     locale: chosenLocale,
     refreshToken: token,
     watchDirectories: deps.watchDirectories,
-    mode,
   };
   return {
     generation,
     pathLifetime,
-    writeAllowedRef,
+    writeAllowed,
     mayWrite,
     loaded,
     cb,

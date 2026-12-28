@@ -1,4 +1,4 @@
-import { type Editor, Extension, mergeAttributes, Node } from '@tiptap/core';
+import { type Editor, Extension, type ExtensionConfig, mergeAttributes, Node } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { PluginKey, Plugin as PmPlugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -256,7 +256,14 @@ function draftIsBarePill(doc: Editor['state']['doc']): boolean {
   return second.isText && /^\s*$/.test(second.text ?? '');
 }
 
-export const ComposerSlashCommand = Extension.create<SlashCommandOptions, SlashCommandStorage>({
+// A top-level Extension.create keeps the entire menu alive even in comment-only bundles.
+let baseSlashExtension: Extension<SlashCommandOptions, SlashCommandStorage> | undefined;
+export function createComposerSlashCommand(commands: SlashCommandItem[] | null) {
+  baseSlashExtension ??= Extension.create<SlashCommandOptions, SlashCommandStorage>(commandConfig);
+  return baseSlashExtension.configure({ commands });
+}
+
+const commandConfig: Partial<ExtensionConfig<SlashCommandOptions, SlashCommandStorage>> = {
   name: EXTENSION_NAME,
 
   addOptions() {
@@ -434,4 +441,4 @@ export const ComposerSlashCommand = Extension.create<SlashCommandOptions, SlashC
 
     return [tokenPlugin, suggestion];
   },
-});
+};

@@ -63,7 +63,7 @@
 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。
 - P-S5-02 `app/src/components/FileTree.tsx`：Q2 不提供“Open with AI”子菜单。删除未消费的代理交接参数、派遣钩子和窗口聚焦时的安装探测，保留工作区路径、文件分享、复制和系统定位。批注仍由原发送入口独立构造代理指令。删除仅由文件树引入的 `app/src/components/handoff/useInstalledAgents.ts`、`app/src/lib/handoff/install-detect.ts`，并移除 `app/src/components/file-tree-refresh.dom.test.tsx` 内对应的模拟模块。
 - P-S5-03 `app/src/components/FileTree.tsx`：恢复“作为模板导入”，由 `/api/template/import` 在源文件同级的 `模板/` 中创建副本并保留源文件。“从模板新建”选中项目后复用新建对话框，确认名称后直接写入最终路径。
-- P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx`、`app/src/lib/host-hidden.ts`：宿主可追加菜单项（`setHostMenuExtras`），用于 Huhu 既有的“移动到…”“星标”“保存版本…”。
+- P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx` 通过当前文件树的 `menuItems` 属性接收宿主的“移动到…”“星标”“保存版本…”。已打开的菜单随当前树的收藏状态更新。菜单在打开时保存宿主的有效性判断，同路径重绘不为失效动作重新授权。受限行不追加项。`app/src/lib/host-hidden.ts` 只保留隐藏操作。
 - 新增（非上游）：`app/src/lib/host-hidden.ts`；宿主侧 `host/routes/files.ts`、`host/explorer.tsx`、`host/ok-explorer.d.ts`、`harness/tree.{html,tsx}`。
 - P-S5-05 `app/src/components/ui/alert-dialog.tsx`、`app/src/components/ui/dialog.tsx`、`app/src/components/ui/dropdown-menu.tsx`、`app/src/components/ui/popover.tsx`、`app/src/components/ui/select.tsx`、`app/src/components/ui/tooltip.tsx`、`app/src/lib/ok-portal.ts`（新增）：文件树在原生抽屉内使用自己的 `DropdownMenuContainer`，主菜单及子菜单留在可交互区域。其余 Radix Portal 默认挂到 `#ok-portal-root.ok-root`（design §12“所有 OK 渲染的根与 portal 容器都挂 .ok-root”）；否则 body 上的浮层没有作用域化的 Tailwind 工具类，菜单宽度为 0。
   - B09 窄屏文件树位于原生对话框内时，由宿主通过 DropdownMenuContainer 传入本树的 .ok-root，避免主菜单和子菜单挂在浏览器已禁用的框外。普通树和其他编辑器继续使用公共浮层容器。
@@ -918,3 +918,12 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/components/CodeMirrorPropInput.tsx` 和 `app/src/editor/components/CodePreviewEditModal.tsx` 的输入框样式由两处入口共同加载。两者同时打开或首次失败后换入口，均等待同一份样式就绪后再显示编辑器。
 - P-WP6-01 继续从同一份固定上游样式生成文件。核对各段摘要后，排除未装配的设置页、上游页签拖动光标、外嵌框与图谱提示专用样式。保留外链阻止提示、空白占位、侧栏提示、块拖动手柄和键盘提示。
 - 工作台在生成物完成选择器隔离后，按同步引入的 `rich/token-map.css` 与层顺序，仅去掉 `vendor.ok-rules` 中已被宿主同一根选择器无条件覆盖的普通变量。暗色后代、条件声明与文件树独有值仍保留。独立验证页使用原生成物。
+
+## 工作台 A14 批注输入与命令菜单
+
+沿用[固定上游输入框](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/ComposerMentionInput.tsx)和[命令扩展](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/composer-mention/composer-slash-command.ts)。
+
+- `app/src/comments/CommentSelectionAffordance.tsx` 与 `app/src/comments/ThreadCard.tsx` 的批注输入同步使用提及功能，保留首键、组合输入、附件处理、权限和当前编辑器绑定。
+- `app/src/editor/ComposerMentionInput.tsx` 和 `app/src/editor/composer-mention/composer-mention.ts` 区分批注和可启用代理命令的输入入口。两者共用输入和序列化逻辑，始终保留命令节点，粘贴或恢复已有内容仍能读回。
+- `app/src/editor/composer-mention/composer-slash-command.ts` 仅在显式传入命令配置时创建菜单扩展，保留空配置和可用命令两种状态。文档编辑器的斜杠菜单独立装配。
+- `app/src/editor/composer-mention/comment-mention.dom.test.tsx` 核对批注中普通斜杠、命令节点、提及、组合输入、提交和取消。

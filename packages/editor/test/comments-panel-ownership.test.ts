@@ -16,6 +16,7 @@ const inputs = {
   rich: runtime("./rich"),
   inspector: path.join(notes, "CommentsHost.tsx"),
   tree: runtime("./ok-explorer"),
+  selection: path.join(app, "comments/CommentSelectionAffordance.tsx"),
 };
 const fileTree = path.join(app, "components/FileTree.tsx");
 const externalGate = path.join(app, "components/handoff/ExternalHandoffGate.tsx");
@@ -30,6 +31,13 @@ const panel = [
   "components/handoff/OpenInAgentMenuItem.tsx",
 ].map((file) => path.join(app, file));
 const normalize = (file: string) => file.replaceAll("\\", "/").replace(/\.[jt]sx?$/, "");
+const composer = [
+  "editor/ComposerMentionInput.tsx",
+  "editor/composer-mention/composer-mention.ts",
+  "editor/composer-mention/composer-slash-command.ts",
+  "editor/composer-mention/ComposerMentionMenu.tsx",
+  "editor/composer-mention/ComposerSlashMenu.tsx",
+].map((file) => path.join(app, file));
 const owners = [
   ...Object.values(inputs),
   fileTree,
@@ -37,6 +45,7 @@ const owners = [
   path.join(notes, "CommentsPanelSurface.tsx"),
   path.join(root, "src/rich/comments.tsx"),
   ...panel,
+  ...composer,
 ];
 if (manifest.exports["./comments-panel"]) owners.push(runtime("./comments-panel"));
 const files = new Map(owners.map((file) => [normalize(file), file]));
@@ -94,6 +103,18 @@ test("普通正文保留批注桥接，详情批注页首次打开才加载面�
   const closed = closure("inspector", false);
   const opened = closure("inspector", true);
   const tree = closure("tree", true);
+  const selection = closure("selection", false);
+  for (const surface of [selection, opened]) {
+    expect(surface.has(normalize(path.join(app, "editor/ComposerMentionInput.tsx")))).toBe(true);
+    expect(surface.has(normalize(path.join(app, "editor/composer-mention/ComposerMentionMenu.tsx")))).toBe(true);
+  }
+  // A partial module is expected: the command atom is part of the document
+  // schema. Inspect emitted code so a retained menu in that module fails too.
+  const code = Array.from(chunks.values(), (chunk) => chunk.code).join("\n");
+  expect(code).toContain("data-composer-command");
+  expect(code).toContain("composer-mention-option-");
+  expect(code).not.toContain("composer-slash-menu");
+  expect(code).not.toContain("composer-slash-ghost");
   expect(tree.has(normalize(fileTree))).toBe(true);
   expect(tree.has(normalize(externalGate))).toBe(false);
   expect(chunks.get("rich.js")?.exports).toEqual(

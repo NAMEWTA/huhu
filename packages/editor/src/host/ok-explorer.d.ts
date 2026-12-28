@@ -59,7 +59,18 @@ export interface OkExplorerProps {
   refreshToken?: number;
   watchDirectories?: import("./tree-refresh.js").WatchDirectories;
   mode?: "light" | "dark";
-  menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
+  menuItems?: {
+    capture(): () => boolean;
+    items(
+      path: string,
+      kind: "file" | "folder",
+      current: () => boolean,
+    ): readonly {
+      id: string;
+      label: string;
+      onSelect: () => void;
+    }[];
+  };
   activePath?: string | null;
   activeFolderPath?: string | null | undefined;
 }

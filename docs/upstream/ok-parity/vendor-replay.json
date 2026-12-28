@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "30956f5e86b9ea4bf46e9757cd2aa2de77c9ae4f0ce99c23def426dcdce72416",
+      "sha256": "13d96487992d4607fc32c0f811b0327974112d195673051e4f640d13d9e4f4cf",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -90,7 +90,7 @@
       "target": "app/src/comments/CommentSelectionAffordance.tsx",
       "upstream": "packages/app/src/comments/CommentSelectionAffordance.tsx",
       "blob": "1ac120109b8a0b62e820c0ef92f8b58a4ffa1dd5",
-      "sha256": "daa5c4134e0408d4a58a6bd49da41a8cec336fd66db700e90df848e155d3dc35",
+      "sha256": "bdab78e8e8572573c01e62218476d1333efdb93a074a31504d7e06093c14412a",
       "method": "patch",
       "description": "PATCHES.md:28 - P-S4-10 `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/anchor-decorations.tsx`：发起时冻结会话 revision 和编辑器文档，在取消、脱离视图或卸载时清理临时标记，回执只在同一活动视图触发导航。"
     },
@@ -150,7 +150,7 @@
       "target": "app/src/comments/ThreadCard.tsx",
       "upstream": "packages/app/src/comments/ThreadCard.tsx",
       "blob": "829fc7310feed64d843e6e9701f4761d3800725e",
-      "sha256": "32d1dfba6cdef587930fb260e4cc8975738289ce1a941d12e4556eed27edcbca",
+      "sha256": "c6bf90c3d42ba1b1bb8b7e08da0c03c8ef181e73e604c5d62b07f138c564838a",
       "method": "patch",
       "description": "PATCHES.md:22 - P-S4-05 `app/src/comments/ThreadCard.tsx`：Huhu 显示可编辑的选区或属性批注。直接删除线程，写入失败保留内容。"
     },
@@ -614,13 +614,13 @@
       "blob": "c569048dfa16cb97cf6ae8bc5ad3911f7cecb2cf",
       "sha256": "37ed5fb09dd7800110fb232b388c311fb0526552deaa0c3895e949cbb37767e9",
       "method": "patch",
-      "description": "PATCHES.md:66 - P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx`、`app/src/lib/host-hidden.ts`：宿主可追加菜单项（`setHostMenuExtras`），用于 Huhu 既有的“移动到…”“星标”“保存版本…”。"
+      "description": "PATCHES.md:66 - P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx` 通过当前文件树的 `menuItems` 属性接收宿主的“移动到…”“星标”“保存版本…”。已打开的菜单随当前树的收藏状态更新。菜单在打开时保存宿主的有效性判断，同路径重绘不为失效动作重新授权。受限行不追加项。`app/src/lib/host-hidden.ts` 只保留隐藏操作。"
     },
     {
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "8299de2552bbe8280dcbbad937080591899d6c1b5021e720bd7e2c9863038eaf",
+      "sha256": "0970fc1357362c376b5c62cde5bfd49c507175169f46e939c7e1ae5e0bfea2ed",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -2309,8 +2309,9 @@
       "target": "app/src/editor/ComposerMentionInput.tsx",
       "upstream": "packages/app/src/editor/ComposerMentionInput.tsx",
       "blob": "4ef83442255d581b0c4a8b327226d2a4a149cf32",
-      "sha256": "a1e4eadc4c172e0de0284829b6a949fd75408dd159d806906efcce7c2801213b",
-      "method": "copy"
+      "sha256": "c366fbd10d9b6c7c947d0cc6ce3c51e16d819287db68d5850f1120cbb64dfc12",
+      "method": "patch",
+      "description": "PATCHES.md:927 - `app/src/editor/ComposerMentionInput.tsx` 和 `app/src/editor/composer-mention/composer-mention.ts` 区分批注和可启用代理命令的输入入口。两者共用输入和序列化逻辑，始终保留命令节点，粘贴或恢复已有内容仍能读回。"
     },
     {
       "target": "app/src/editor/DocumentContext.tsx",
@@ -3603,6 +3604,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/composer-mention/comment-mention.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "fa2a6610d3c5ad34a99e5321bbabf643a9e64fae4c7e653002cb1c0c4d9371e5",
+      "method": "local",
+      "description": "PATCHES.md:929 - `app/src/editor/composer-mention/comment-mention.dom.test.tsx` 核对批注中普通斜杠、命令节点、提及、组合输入、提交和取消。"
+    },
+    {
       "target": "app/src/editor/composer-mention/composer-mention.test.ts",
       "upstream": "packages/app/src/editor/composer-mention/composer-mention.test.ts",
       "blob": "3a49dc70761373c00f27e907aec5012bed10c059",
@@ -3613,7 +3622,7 @@
       "target": "app/src/editor/composer-mention/composer-mention.ts",
       "upstream": "packages/app/src/editor/composer-mention/composer-mention.ts",
       "blob": "53c2f5d9d7a83d094d09732f9ac07a50761ecfb9",
-      "sha256": "78482454512d2a8218e6daed57829fb20ef11456c2e16063f596559e5547bea5",
+      "sha256": "e8a57b8648571541b9346c614774a936df108a15fcdda413df6c53cbe00ea7cc",
       "method": "patch",
       "description": "PATCHES.md:789 - `app/src/editor/composer-mention/composer-mention.ts`"
     },
@@ -3628,8 +3637,9 @@
       "target": "app/src/editor/composer-mention/composer-slash-command.ts",
       "upstream": "packages/app/src/editor/composer-mention/composer-slash-command.ts",
       "blob": "f6a467d2cf128ab167c977e514e1d47c61ff08a8",
-      "sha256": "81847e0d1a9bb07ed0e5d11867b81e7510d34bebb81f57126bd663546e9f5eab",
-      "method": "copy"
+      "sha256": "f71f9c5e69aa82e37936b3b82381c6a172f2249db346e98a1783e50831035df1",
+      "method": "patch",
+      "description": "PATCHES.md:928 - `app/src/editor/composer-mention/composer-slash-command.ts` 仅在显式传入命令配置时创建菜单扩展，保留空配置和可用命令两种状态。文档编辑器的斜杠菜单独立装配。"
     },
     {
       "target": "app/src/editor/composer-mention/mention-rank-slow.dom.test.tsx",
@@ -6917,7 +6927,7 @@
       "target": "app/src/lib/host-hidden.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "7e509cc2c4077158f51c02212224a16176fab3b4e4ad7f75800c95d7fc66d77a",
+      "sha256": "f889513c6cfa7b87c0a6a371e7e13aa967197cc398c7bc90571439c44f074a0a",
       "method": "local",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },

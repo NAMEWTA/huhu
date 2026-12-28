@@ -6,7 +6,7 @@ import "../ok/ok-globals.css";
 import { I18nProvider } from "@lingui/react";
 import { ThemeProvider } from "next-themes";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { FileTree, type HostTreePathActions } from "@/components/FileTree";
+import { FileTree, type HostTreeMenuItems, type HostTreePathActions } from "@/components/FileTree";
 import { PageListProvider } from "@/components/PageListContext";
 import { DropdownMenuContainer } from "@/components/ui/dropdown-menu";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -15,7 +15,7 @@ import { TreeRefresh, type WatchDirectories } from "./tree-refresh";
 import { useEditorLanguage } from "./use-editor-language";
 import { EditorLanguageNotice } from "./editor-language-notice";
 import { emitDocumentsChanged } from "@/lib/documents-events";
-import { setHostHiddenPaths, setHostMenuExtras } from "@/lib/host-hidden";
+import { setHostHiddenPaths } from "@/lib/host-hidden";
 import { i18n } from "#huhu-editor-locale";
 import { OkFetchContext } from "@/lib/ok-fetch";
 import { HostConfigProvider } from "./config-provider";
@@ -44,7 +44,7 @@ export interface OkExplorerProps {
   /** 外观：跟随 Huhu 主题。 */
   mode?: "light" | "dark";
   /** 宿主追加的右键菜单项（Huhu 既有能力：移动到… / 星标 / 保存版本…）。 */
-  menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
+  menuItems?: HostTreeMenuItems;
   /** 当前打开的文件（Vault 相对路径），树据此高亮。 */
   activePath?: string | null;
   /** Actual folder cursor, not a file or an inferred directory from an open document. */
@@ -120,12 +120,8 @@ export function OkExplorer({
   }, [deps, known, restricted]);
   useEffect(() => {
     setHostHiddenPaths({ hide: (p, k) => onHide(p, k) });
-    setHostMenuExtras(menuItems ? { items: menuItems } : null);
-    return () => {
-      setHostHiddenPaths(null);
-      setHostMenuExtras(null);
-    };
-  }, [onHide, menuItems]);
+    return () => setHostHiddenPaths(null);
+  }, [onHide]);
   useEffect(() => {
     if (refreshToken > 0) notifyExplorerChanged();
   }, [refreshToken]);
@@ -187,6 +183,7 @@ export function OkExplorer({
                               requestSystemDelete={onDelete}
                               folderCount={folderCount}
                               hostPathActions={hostPathActions}
+                              menuItems={menuItems}
                             />
                           </TreeRefresh>
                         </DropdownMenuContainer>

@@ -1,24 +1,57 @@
+import type { VaultIndexSnapshot } from "@huhu/contracts";
 import { Dialog, useWorkbenchFeedback } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { Button } from "@huhu/ui/controls";
 import { EyeOff, Eye } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { removeDisplayLine } from "./displayRules.js";
 import { r } from "./i18n.js";
-import { useResourceTree, type ResourceTreeProps } from "./useResourceTree.js";
+import { useResourceTree } from "./useResourceTree.js";
 
-export type { ResourceTreeProps } from "./useResourceTree.js";
+export interface ResourceTreeProps {
+  treeCommand?: { kind: "collapse" | "locate" } | undefined;
+  visibleFilePaths: ReadonlySet<string> | null;
+  indexEntries: VaultIndexSnapshot["entries"] | undefined;
+  /** 当前打开的文件路径（树据此高亮）。 */
+  selected: string | null;
+  selectedFolder?: string | null | undefined;
+  onOpenFile(path: string, restricted?: boolean): void;
+  onOpenAgentsFile?(path: string): void;
+  onOpenFolder(path: string): void;
+  /** A08：移动 / 重命名 / 复制 / 删除之前，先把打开着的相关文档落盘；false = 失败，操作取消。 */
+  beforeMutate(paths: string[]): Promise<boolean>;
+  holdOpenPaths<T>(from: string, move: () => Promise<T>): Promise<T>;
+  /** 内部改名 / 移动完成后的重定位（标签、选中项、展开状态）。 */
+  onMoved(moved: Record<string, string>): void;
+  onDelete(paths: string[]): void;
+  /** 右键菜单里 Huhu 既有能力（移动到… / 星标 / 保存版本…）：交给宿主打开既有对话框或调用既有能力。 */
+  onMenuAction(action: "move" | "favorite" | "version", path: string, kind: "file" | "folder"): void;
+  isFavorite(path: string): boolean;
+}
+
+function useThemeMode(): "light" | "dark" {
+  const read = () => (document.documentElement.dataset.mode === "dark" ? "dark" : "light");
+  const [mode, setMode] = useState<"light" | "dark">(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setMode(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+    return () => mo.disconnect();
+  }, []);
+  return mode;
+}
+
 // vendor 编辑器闭包很大：经 package exports 懒加载，notes 模块入口不静态引用（design §12）。
-const OkExplorer = lazy(() => import("@huhu/editor/ok-explorer").then((m) => ({ default: m.OkExplorer })));
+const OkExplorer = memo(lazy(() => import("@huhu/editor/ok-explorer").then((m) => ({ default: m.OkExplorer }))));
 
 /** 文件资源管理器：OK 文件树（真实文件系统）+ Huhu 的隐藏 / 计数。隐藏只作用于这里，`@` / 双链 / 搜索 / 标签不使用它。 */
 export function ResourceTree(p: ResourceTreeProps) {
   const engine = useEngine();
+  const mode = useThemeMode();
   const feedback = useWorkbenchFeedback();
   const {
     generation,
     pathLifetime,
-    writeAllowedRef,
+    writeAllowed,
     mayWrite,
     loaded,
     cb,
@@ -282,7 +315,7 @@ export function ResourceTree(p: ResourceTreeProps) {
                 variant="ghost"
                 controlSize="compact"
                 data-testid="notes-hidden-restore"
-                disabled={!writeAllowedRef.current}
+                disabled={!writeAllowed}
                 onClick={async () => {
                   if (await writeHidden(removeDisplayLine(prefs.displayIgnore, line), prefs.version))
                     feedback("已移除该行；仍受其他规则匹配的项目继续隐藏。", "success");
@@ -302,11 +335,11 @@ export function ResourceTree(p: ResourceTreeProps) {
         ) : mountExplorer ? (
           <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
             <OkExplorer
-              key={generation}
+              key={JSON.stringify([engine.vaultId, engine.connectionGeneration, generation])}
               {...explorer}
+              mode={mode}
               treeCommand={p.treeCommand}
               visibleFilePaths={p.visibleFilePaths}
-              onDelete={p.onDelete}
               deps={deps}
               activePath={p.selected}
               activeFolderPath={p.selectedFolder}

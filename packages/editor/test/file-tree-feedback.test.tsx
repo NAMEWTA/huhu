@@ -16,7 +16,11 @@ import {
   LINK_DECORATION_ICON_ID,
   RESTRICTED_DECORATION_ICON_ID,
 } from "../src/vendor/open-knowledge/app/src/components/file-tree-icon-sprite";
-import { FileTree, type FileTreeHandle } from "../src/vendor/open-knowledge/app/src/components/FileTree";
+import {
+  FileTree,
+  type FileTreeHandle,
+  type HostTreeMenuItems,
+} from "../src/vendor/open-knowledge/app/src/components/FileTree";
 import { PageListProvider } from "../src/vendor/open-knowledge/app/src/components/PageListContext";
 import { SidebarProvider } from "../src/vendor/open-knowledge/app/src/components/ui/sidebar";
 import { TooltipProvider } from "../src/vendor/open-knowledge/app/src/components/ui/tooltip";
@@ -93,14 +97,15 @@ function inlineFolderTree(entries: HostFsEntry[]) {
     await waitFor(() => expect(input()).toBeInstanceOf(HTMLInputElement));
     return input()!;
   };
-  const content = (visibleFilePaths: ReadonlySet<string> | null) => (
+  const content = (visibleFilePaths: ReadonlySet<string> | null, menuItems?: HostTreeMenuItems) => (
     <>
-      <FileTree ref={tree} requestSystemDelete={onDelete} visibleFilePaths={visibleFilePaths} />
+      <FileTree ref={tree} requestSystemDelete={onDelete} visibleFilePaths={visibleFilePaths} menuItems={menuItems} />
       <Toaster />
     </>
   );
   const view = renderTree(content(null));
   return {
+    showMenu: (items: HostTreeMenuItems) => view.rerender(content(null, items)),
     showOnly: (...paths: string[]) => view.rerender(content(new Set(paths))),
     entries,
     createFolder,
@@ -117,6 +122,65 @@ function inlineFolderTree(entries: HostFsEntry[]) {
     },
   };
 }
+
+test("已打开的文件树菜单随本树收藏状态更新，提交只调用新动作", async () => {
+  const { showMenu, root, close } = inlineFolderTree([newEntry(path)]);
+  const original = vi.fn();
+  const updated = vi.fn();
+  const capture = () => () => true;
+  const favorite = vi.fn<HostTreeMenuItems["items"]>(() => [{ id: "favorite", label: "收藏", onSelect: original }]);
+  try {
+    showMenu({ capture, items: favorite });
+    const row = () => root()?.querySelector(`[data-item-path="${path}"]`);
+    await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
+    fireEvent.contextMenu(row()!, { composed: true });
+    await screen.findByRole("menuitem", { name: "收藏" });
+    expect(favorite).toHaveBeenCalledWith(path, "file", expect.any(Function));
+    showMenu({ capture, items: () => [{ id: "favorite", label: "取消收藏", onSelect: updated }] });
+    const action = await screen.findByRole("menuitem", { name: "取消收藏" });
+    expect(screen.queryByRole("menuitem", { name: "收藏" })).toBeNull();
+    fireEvent.keyDown(action, { key: "Enter" });
+    await waitFor(() => expect(updated).toHaveBeenCalledOnce());
+    expect(original).not.toHaveBeenCalled();
+  } finally {
+    close();
+  }
+});
+
+test("重绘同一路径不能替仍打开的菜单续期，重新打开后才使用当前对象", async () => {
+  const { showMenu, root, close } = inlineFolderTree([newEntry(path)]);
+  const submit = vi.fn();
+  const expired = vi.fn();
+  let revision = 1;
+  const model = (): HostTreeMenuItems => ({
+    capture() {
+      const opened = revision;
+      return () => opened === revision;
+    },
+    items(_path, _kind, current) {
+      return [{ id: "move", label: "移动到", onSelect: () => (current() ? submit(revision) : expired()) }];
+    },
+  });
+  const row = () => root()?.querySelector(`[data-item-path="${path}"]`);
+  const action = () => screen.findByRole("menuitem", { name: "移动到" });
+  try {
+    showMenu(model());
+    await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
+    fireEvent.contextMenu(row()!, { composed: true });
+    await action();
+    revision++;
+    showMenu(model());
+    fireEvent.keyDown(await action(), { key: "Enter" });
+    await waitFor(() => expect(expired).toHaveBeenCalledOnce());
+    expect(submit).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "移动到" })).toBeNull());
+    fireEvent.contextMenu(row()!, { composed: true });
+    fireEvent.click(await action());
+    await waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith(2));
+  } finally {
+    close();
+  }
+});
 
 test("文件夹行内创建只在提交时写一次，取消、切走和文件删除均不调用上游清理", async () => {
   const { entries, createFolder, onDelete, writes, root, input, begin, view, close } = inlineFolderTree([

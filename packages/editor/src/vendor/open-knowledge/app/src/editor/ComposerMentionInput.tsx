@@ -1,10 +1,11 @@
 import { useLingui } from '@lingui/react/macro';
-import type { JSONContent } from '@tiptap/core';
+import type { Extensions, JSONContent } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { type DragEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { clearComposerDraft } from '@/components/composer-draft-store';
 import { isExternalFileDrag } from '@/components/file-tree-adapter';
 import {
+  commentMentionExtensions,
   type ComposerAttachmentPart,
   composerMentionExtensions,
   composerMentionSuggestionKey,
@@ -70,25 +71,7 @@ function textToParagraphs(text: string): JSONContent[] {
   }));
 }
 
-export function ComposerMentionInput({
-  ref,
-  ariaLabel,
-  ariaDescribedBy,
-  onEmptyChange,
-  onContentChange,
-  onMentionsChange,
-  onReady,
-  onSubmit,
-  onEscape,
-  className,
-  placeholder,
-  initialDoc,
-  disabled = false,
-  testId,
-  slashCommands,
-  mentionRecency,
-  attachmentDrop,
-}: {
+interface ComposerMentionInputProps {
   ref?: Ref<ComposerMentionInputHandle>;
   ariaLabel: string;
   ariaDescribedBy?: string;
@@ -106,7 +89,37 @@ export function ComposerMentionInput({
   slashCommands?: SlashCommandItem[] | null;
   mentionRecency?: MentionRecency;
   attachmentDrop: ComposerAttachmentDropPolicy;
-}) {
+}
+
+export function ComposerMentionInput(props: ComposerMentionInputProps) {
+  return <MentionInput {...props} extensions={composerMentionExtensions(props)} />;
+}
+
+// Comments support mentions and command nodes in pasted content, but have no agent command picker.
+export function CommentMentionInput(props: Omit<ComposerMentionInputProps, 'slashCommands'>) {
+  return <MentionInput {...props} extensions={commentMentionExtensions(props.placeholder)} />;
+}
+
+function MentionInput({
+  extensions,
+  ref,
+  ariaLabel,
+  ariaDescribedBy,
+  onEmptyChange,
+  onContentChange,
+  onMentionsChange,
+  onReady,
+  onSubmit,
+  onEscape,
+  className,
+  placeholder,
+  initialDoc,
+  disabled = false,
+  testId,
+  slashCommands,
+  mentionRecency,
+  attachmentDrop,
+}: ComposerMentionInputProps & { extensions: Extensions }) {
   const { t } = useLingui();
   const [slashHint, setSlashHint] = useState<SlashTokenHint | null>(null);
   const [dropRefusal, setDropRefusal] = useState<{ text: string; id: number } | null>(null);
@@ -137,7 +150,7 @@ export function ComposerMentionInput({
   });
 
   const editor = useEditor({
-    extensions: composerMentionExtensions({ placeholder, slashCommands }),
+    extensions,
     content: initialDoc ?? undefined,
     immediatelyRender: true,
     editable: !disabled,

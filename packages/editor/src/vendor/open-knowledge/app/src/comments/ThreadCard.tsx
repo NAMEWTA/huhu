@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getVisibleEditorForDoc } from '@/editor/active-editor';
 import {
-  ComposerMentionInput,
+  CommentMentionInput,
   type ComposerMentionInputHandle,
 } from '@/editor/ComposerMentionInput';
 import { getEditorView } from '@/editor/utils/get-editor-view';
@@ -368,7 +368,7 @@ export function ThreadCard({
 
       {editing ? (
         <div className="flex flex-col gap-1.5">
-          <ComposerMentionInput
+          <CommentMentionInput
             ref={editFieldRef}
             mentionRecency={{ currentDocName: thread.docName, recentPaths: [] }}
             ariaLabel={t`Edit this comment`}

@@ -2,10 +2,10 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { CrossfadeSwitch } from "@huhu/ui";
-import { act, useEffect, type ReactNode } from "react";
+import { act, startTransition, Suspense, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ResourceTree } from "../src/ui/explorer/ResourceTree.js";
-import { useResourceTree, type ResourceTreeProps } from "../src/ui/explorer/useResourceTree.js";
+import { ResourceTree, type ResourceTreeProps } from "../src/ui/explorer/ResourceTree.js";
+import { useResourceTree } from "../src/ui/explorer/useResourceTree.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -54,8 +54,26 @@ let engine = { vaultId: "notes-test", call: vi.fn() };
 // Mirror the two independent triggers in the editor host: the listing mounts
 // with a root read, and a positive refresh token broadcasts another refresh.
 const explorerReads: string[] = [];
+type ExplorerInput = ReturnType<typeof useResourceTree>["explorer"] & {
+  deps: typeof tree.deps;
+  activePath: string | null;
+  activeFolderPath?: string | null;
+  visibleFilePaths: ResourceTreeProps["visibleFilePaths"];
+  treeCommand: ResourceTreeProps["treeCommand"];
+};
+const commits: ExplorerInput[] = [];
+function menuFor({ menuItems }: ExplorerInput) {
+  return menuItems.items("a.md", "file", menuItems.capture());
+}
+const menus: ReturnType<typeof menuFor>[] = [];
 vi.mock("@huhu/editor/ok-explorer", () => ({
-  OkExplorer({ deps, refreshToken }: { deps: typeof tree.deps; refreshToken: number }) {
+  OkExplorer(input: ExplorerInput) {
+    const { deps, refreshToken } = input;
+    const menu = menuFor(input);
+    useLayoutEffect(() => {
+      commits.push(input);
+      menus.push(menu);
+    });
     useEffect(() => {
       explorerReads.push("mount");
       void deps.list("");
@@ -115,6 +133,8 @@ const skill = { name: "SKILL.md", kind: "file", path: ".agents/SKILL.md", protec
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(document.createElement("div"));
+  commits.length = 0;
+  menus.length = 0;
   feedback.mockClear();
   withheld = undefined;
   desktop = undefined;
@@ -779,4 +799,256 @@ test("B07 规则写能力独立撤权时，旧菜单的隐藏动作不能继续�
   await act(async () => old("普通.md", "file"));
   expect(engine.call).not.toHaveBeenCalled();
   expect(tree.loaded.get(".agents")?.entries).toHaveLength(1);
+});
+
+test.each(["vault.list", "notes.hidden.get", "vault.location"])(
+  "技能打开复核期间单独撤回 %s，只有位置权限与本次操作无关",
+  async (name) => {
+    const pending = Promise.withResolvers<unknown>();
+    engine.call.mockClear().mockReturnValueOnce(pending.promise);
+    tree.explorer.onOpen({ kind: "file", path: skill.path, restricted: true });
+    expect(engine.call).toHaveBeenCalledOnce();
+    withheld = name;
+    await act(() => root.render(<Harness />));
+    withheld = undefined;
+    await act(() => root.render(<Harness />));
+    await act(async () => pending.resolve({ entries: [skill] }));
+    if (name === "vault.location") expect(openSkill).toHaveBeenCalledExactlyOnceWith(skill.path);
+    else expect(openSkill).not.toHaveBeenCalled();
+  },
+);
+
+test("文档、菜单只换动作时不再提交文件树，选中、收藏、定位和显示范围仍实时更新", async () => {
+  const current = () => commits.at(-1)!;
+  const open = vi.fn();
+  const remove = vi.fn();
+  const action = vi.fn();
+  const next = { ...props, onOpenFile: open, onDelete: remove, onMenuAction: action };
+  await act(() => root.render(<ResourceTree {...props} />));
+  const before = commits.length;
+  expect(before).toBeGreaterThan(0);
+  const original = current();
+  await act(() => root.render(<ResourceTree {...next} />));
+  expect(commits).toHaveLength(before);
+  original.onOpen({ kind: "file", path: "a.md" });
+  original.onDelete(["a.md"]);
+  menuFor(original)[0]!.onSelect();
+  expect(open).toHaveBeenCalledExactlyOnceWith("a.md", undefined);
+  expect(remove).toHaveBeenCalledExactlyOnceWith(["a.md"]);
+  expect(action).toHaveBeenCalledExactlyOnceWith("move", "a.md", "file");
+
+  const selected = { ...next, selected: "a.md" };
+  await act(() => root.render(<ResourceTree {...selected} />));
+  expect(current().activePath).toBe("a.md");
+  const previousLabel = menuFor(current())[1]!.label;
+  const favorite = { ...selected, isFavorite: () => true };
+  const chosen = current();
+  await act(() => root.render(<ResourceTree {...favorite} />));
+  expect(current()).not.toBe(chosen);
+  expect(menuFor(current())[1]!.label).not.toBe(previousLabel);
+  const command = { kind: "locate" as const, path: "a.md" };
+  await act(() => root.render(<ResourceTree {...favorite} treeCommand={command} />));
+  expect(current().treeCommand).toBe(command);
+  const visible = new Set(["a.md"]);
+  await act(() => root.render(<ResourceTree {...favorite} treeCommand={command} visibleFilePaths={visible} />));
+  expect(current().visibleFilePaths).toBe(visible);
+  await act(() => root.render(<ResourceTree {...favorite} selectedFolder="目录" />));
+  expect(current().activeFolderPath).toBe("目录");
+});
+
+function suspendedTree() {
+  const pending = Promise.withResolvers<void>();
+  let waiting = false;
+  let suspended = false;
+  function Block() {
+    if (waiting) {
+      suspended = true;
+      throw pending.promise;
+    }
+    return null;
+  }
+  const render = (input: Partial<ResourceTreeProps>) =>
+    root.render(
+      <Suspense fallback={null}>
+        <ResourceTree {...props} {...input} />
+        <Block />
+      </Suspense>,
+    );
+  return {
+    render: (input: Partial<ResourceTreeProps>) => act(() => render(input)),
+    async hold(input: Partial<ResourceTreeProps>) {
+      waiting = true;
+      await act(() => startTransition(() => render(input)));
+      expect(suspended).toBe(true);
+    },
+    async commit() {
+      waiting = false;
+      await act(async () => pending.resolve());
+    },
+  };
+}
+
+test("挂起的菜单动作只在提交后交付，换引擎、切库、撤权再授予后旧树不能触发新动作", async () => {
+  const view = suspendedTree();
+  const previous = vi.fn();
+  const latest = vi.fn();
+  const actions = (fn: () => void) => ({ onOpenFile: fn, onDelete: fn, onMenuAction: fn });
+  const invoke = (input: ExplorerInput) => {
+    input.onOpen({ kind: "file", path: "a.md" });
+    input.onDelete(["a.md"]);
+    menuFor(input)[0]!.onSelect();
+  };
+  await view.render(actions(previous));
+  const original = commits.at(-1)!;
+  await view.hold(actions(latest));
+  invoke(original);
+  expect(previous).toHaveBeenCalledTimes(3);
+  expect(latest).not.toHaveBeenCalled();
+  await view.commit();
+  invoke(original);
+  expect(latest).toHaveBeenCalledTimes(3);
+  for (const vaultId of ["notes-test", "other"]) {
+    const old = commits.at(-1)!;
+    engine = { ...engine, vaultId };
+    await view.render(actions(latest));
+    latest.mockClear();
+    invoke(old);
+    expect(latest).not.toHaveBeenCalled();
+    invoke(commits.at(-1)!);
+    expect(latest).toHaveBeenCalledTimes(3);
+  }
+  const revoked = commits.at(-1)!;
+  withheld = "vault.list";
+  await view.render(actions(latest));
+  latest.mockClear();
+  invoke(revoked);
+  invoke(commits.at(-1)!);
+  expect(latest).not.toHaveBeenCalled();
+  withheld = undefined;
+  await view.render(actions(latest));
+  latest.mockClear();
+  invoke(revoked);
+  expect(latest).not.toHaveBeenCalled();
+  const old = commits.at(-1)!;
+  await send("plugin.stateChanged", { id: "notes", state: "disabled" });
+  await send("plugin.stateChanged", { id: "notes", state: "active" });
+  latest.mockClear();
+  invoke(old);
+  expect(latest).not.toHaveBeenCalled();
+  invoke(commits.at(-1)!);
+  expect(latest).toHaveBeenCalledTimes(3);
+});
+
+test.each([false, true])("挂起的收藏与过滤变更不会污染当前菜单，改变过滤集 %s", async (filter) => {
+  const view = suspendedTree();
+  const previous = vi.fn();
+  const latest = vi.fn();
+  const visible = new Set(["a.md"]);
+  await view.render({ onMenuAction: previous });
+  const original = commits.at(-1)!;
+  const item = menus.at(-1)![1]!;
+  await view.hold({ isFavorite: () => true, visibleFilePaths: filter ? visible : null, onMenuAction: latest });
+  expect(menuFor(original)[1]!.label).toBe(item.label);
+  item.onSelect();
+  expect(previous).toHaveBeenCalledExactlyOnceWith("favorite", "a.md", "file");
+  expect(latest).not.toHaveBeenCalled();
+
+  await view.commit();
+  const updated = menus.at(-1)![1]!;
+  expect(updated.label).not.toBe(item.label);
+  if (filter) {
+    item.onSelect();
+    expect(latest).not.toHaveBeenCalled();
+  }
+  updated.onSelect();
+  expect(latest).toHaveBeenCalledExactlyOnceWith("favorite", "a.md", "file");
+  await send("vault.dirChanged", { path: "" });
+  updated.onSelect();
+  expect(latest).toHaveBeenCalledOnce();
+});
+
+test("过滤集只在提交时废止在途路径复核，挂起期间仍可完成原选区复制", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const view = suspendedTree();
+  await view.render({});
+  const first = Promise.withResolvers<unknown>();
+  const second = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const { copy } = commits.at(-1)!.hostPathActions;
+  const before = copy(["a.md"], "relative");
+  const after = copy(["a.md"], "relative");
+  expect(engine.call).toHaveBeenCalledTimes(2);
+  await view.hold({ visibleFilePaths: new Set(["a.md"]) });
+  const entries = [{ path: "a.md", name: "a.md", kind: "file" }];
+  first.resolve({ entries });
+  await before;
+  expect(writeText).toHaveBeenCalledExactlyOnceWith("a.md");
+  await view.commit();
+  second.resolve({ entries });
+  await after;
+  expect(writeText).toHaveBeenCalledOnce();
+});
+
+test("未展开兄弟目录事件不重绘文件树，仍显示的旧菜单不能投递", async () => {
+  const onMenuAction = vi.fn();
+  await act(() => root.render(<ResourceTree {...props} onMenuAction={onMenuAction} />));
+  const before = commits.length;
+  const item = menus.at(-1)![0]!;
+  await send("vault.fileChanged", { path: "else/new.md", change: "created" });
+  expect(commits).toHaveLength(before);
+  item.onSelect();
+  expect(onMenuAction).not.toHaveBeenCalled();
+  menuFor(commits.at(-1)!)[0]!.onSelect();
+  expect(onMenuAction).toHaveBeenCalledExactlyOnceWith("move", "a.md", "file");
+});
+
+test.each(["未展开目录", "同名重建"])("%s 变更后原菜单点击给出重开提示，只有重新打开才可提交", async (change) => {
+  const row = { path: "left/a.md", name: "a.md", kind: "file", mtimeMs: 1, size: 5 };
+  engine.call.mockResolvedValueOnce({ entries: [row] });
+  await act(async () => {
+    await tree.deps.list("left");
+  });
+  const host = tree.explorer.menuItems;
+  const opening = host.capture();
+  const [move] = host.items("left/a.md", "file", opening);
+  const action = vi.mocked(props.onMenuAction);
+  action.mockClear();
+  engine.call.mockClear();
+  if (change === "未展开目录") {
+    await send("vault.fileChanged", { path: "else/new.md", change: "created" });
+    expect(engine.call).not.toHaveBeenCalled();
+  } else {
+    await send("vault.fileChanged", { path: "left/a.md", change: "deleted" });
+    await send("vault.fileChanged", { path: "left/a.md", change: "created" });
+    engine.call.mockResolvedValueOnce({ entries: [{ ...row, mtimeMs: 2 }] });
+    await act(async () => {
+      await tree.deps.list("left");
+    });
+  }
+  const latest = tree.explorer.menuItems;
+  expect(feedback).not.toHaveBeenCalled();
+  const target = change === "未展开目录" ? move! : latest.items("left/a.md", "file", opening)[0]!;
+  target.onSelect();
+  expect(action).not.toHaveBeenCalled();
+  expect(feedback).toHaveBeenCalledExactlyOnceWith("文件列表已变化，请重新打开菜单。", "warning");
+  latest.items("left/a.md", "file", latest.capture())[0]!.onSelect();
+  expect(action).toHaveBeenCalledExactlyOnceWith("move", "left/a.md", "file");
+});
+
+test("权限撤销再授予后旧菜单不得向当前会话投递或发出提示", async () => {
+  const host = tree.explorer.menuItems;
+  const favorite = host.items("left/a.md", "file", host.capture())[1]!;
+  const action = vi.mocked(props.onMenuAction);
+  action.mockClear();
+  withheld = "vault.list";
+  await act(() => root.render(<Harness />));
+  favorite.onSelect();
+  withheld = undefined;
+  await act(() => root.render(<Harness />));
+  favorite.onSelect();
+  await send("knowledge.policyChanged", {});
+  favorite.onSelect();
+  expect(action).not.toHaveBeenCalled();
+  expect(feedback).not.toHaveBeenCalled();
 });

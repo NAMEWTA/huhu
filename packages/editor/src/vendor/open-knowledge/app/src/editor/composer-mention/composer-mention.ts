@@ -32,7 +32,7 @@ import { lucideIconToSvgString } from '../registry/lucide-svg';
 import { ComposerMentionMenu } from './ComposerMentionMenu';
 import {
   ComposerCommand,
-  ComposerSlashCommand,
+  createComposerSlashCommand,
   type SlashCommandItem,
 } from './composer-slash-command';
 
@@ -239,6 +239,17 @@ export function composerMentionExtensions(options?: {
   placeholder?: string;
   slashCommands?: SlashCommandItem[] | null;
 }) {
+  return mentionExtensions(
+    options?.placeholder,
+    options?.slashCommands === undefined ? undefined : createComposerSlashCommand(options.slashCommands),
+  );
+}
+
+export function commentMentionExtensions(placeholder?: string) {
+  return mentionExtensions(placeholder);
+}
+
+function mentionExtensions(placeholder?: string, slash?: ReturnType<typeof createComposerSlashCommand>) {
   return [
     ComposerDoc,
     ComposerParagraph,
@@ -248,13 +259,11 @@ export function composerMentionExtensions(options?: {
     ComposerMention,
     ComposerCommand,
     SuggestionCompositionEnd,
-    ...(options?.slashCommands !== undefined
-      ? [ComposerSlashCommand.configure({ commands: options.slashCommands })]
-      : []),
-    ...(options?.placeholder
+    ...(slash ? [slash] : []),
+    ...(placeholder
       ? [
           Placeholder.configure({
-            placeholder: options.placeholder,
+            placeholder,
             showOnlyWhenEditable: false,
           }),
         ]

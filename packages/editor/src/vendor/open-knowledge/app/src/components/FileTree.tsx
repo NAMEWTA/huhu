@@ -206,7 +206,7 @@ import {
 import { cn } from '@/lib/utils';
 import { getValidationSnapshot, subscribeToValidationStore } from '@/lib/validation-store';
 import { joinWorkspacePath } from '@/lib/workspace-paths';
-import { getHostHiddenPaths, getHostMenuExtras } from '@/lib/host-hidden';
+import { getHostHiddenPaths } from '@/lib/host-hidden';
 import { cancelHoverPrewarm, scheduleHoverPrewarm } from './sidebar-hover-prewarm';
 import { useSidebar } from './ui/sidebar';
 import { useFileTreeListing } from './use-file-tree-listing';
@@ -458,6 +458,12 @@ function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, re
   return ordered.length === requested.length ? ordered : [];
 }
 
+/** P-S5-04: Bind extra actions to the rendering tree, including an already open menu. */
+export interface HostTreeMenuItems {
+  capture(): () => boolean;
+  items(path: string, kind: 'file' | 'folder', current: () => boolean): readonly { id: string; label: string; onSelect: () => void }[];
+}
+
 interface FileTreeMenuProps {
   item: ContextMenuItem;
   context: ContextMenuOpenContext;
@@ -477,6 +483,7 @@ interface FileTreeMenuProps {
   documents: readonly FileEntry[];
   restriction: (path: string) => string | null;
   hostPathActions?: HostTreePathActions | undefined;
+  menuItems?: HostTreeMenuItems | undefined;
 }
 
 function FileTreeMenu({
@@ -498,6 +505,7 @@ function FileTreeMenu({
   documents,
   restriction,
   hostPathActions,
+  menuItems,
 }: FileTreeMenuProps) {
   const { t } = useLingui();
   const target = treeItemToTarget(item, documents);
@@ -521,6 +529,7 @@ function FileTreeMenu({
   const deleteLabel = plural(deleteTargets.length, { one: 'Delete', other: 'Delete # items' });
   const relativePath = relativePathForTreeItem(item);
   // A menu belongs to one opening, not the latest subsequent React selection.
+  const [menuCurrent] = useState(() => menuItems?.capture());
   const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction, hostPathActions) : []);
   const checkedSnapshot = () => hostPathActions && pathSnapshot.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, hostPathActions))
     ? pathSnapshot.map(path => path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path) : [];
@@ -755,8 +764,8 @@ function FileTreeMenu({
               : undefined
           }
           hostItems={
-            !isOkRow
-              ? getHostMenuExtras()?.items(item.path.replace(/\/+$/, ''), isFolder ? 'folder' : 'file')
+            !isOkRow && menuCurrent
+              ? menuItems?.items(item.path.replace(/\/+$/, ''), isFolder ? 'folder' : 'file', menuCurrent)
               : undefined
           }
           hide={
@@ -788,10 +797,11 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths, hostPathActions }: {
+export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths, hostPathActions, menuItems }: {
   newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: 'collapse' | 'locate' } | undefined;
   hostPathActions?: HostTreePathActions | undefined;
+  menuItems?: HostTreeMenuItems | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
   folderCount?: FolderCount;
@@ -2983,6 +2993,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
               documents={documents}
               restriction={restrictionForPath}
               hostPathActions={hostPathActions}
+              menuItems={menuItems}
             />
           )}
         />
