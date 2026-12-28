@@ -6,7 +6,7 @@ import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { Save } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
 import {
   useWikiPageAccess,
@@ -17,6 +17,7 @@ import {
 import { useFlushedMode } from "./documents/useFlushedMode.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import { n, t } from "./i18n.js";
+import { NoteStatistics } from "./NoteStatistics.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { EncodingConversion } from "./viewers/EncodingConversion.js";
 import { useSourceMemories } from "./SourceMemories.js";
@@ -94,7 +95,6 @@ export function NoteDocument(props: NoteDocumentProps) {
   const encodingNotice = encodingUnsupported ? (
     <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} />
   ) : null;
-  const deferredText = useDeferredValue(text);
   const memories = useSourceMemories(path);
   const passages = useMemo(
     () =>
@@ -116,20 +116,6 @@ export function NoteDocument(props: NoteDocumentProps) {
         : [],
     [passages, snap.state, snap.hasUnsaved, snap.writeUnconfirmed, text],
   );
-  // 字数 / 行数：对延后的文本单遍统计（5,000 行文档每次按键都做正则 + split 会占掉输入延迟预算）
-  const stats = useMemo(() => {
-    const t = deferredText ?? "";
-    let chars = 0;
-    let lines = 1;
-    for (let i = 0; i < t.length; i++) {
-      const c = t.charCodeAt(i);
-      if (c === 10) lines++;
-      // ASCII 空白快速判断；非 ASCII 才用正则（全角空格 U+3000、NBSP 等也不算字数）
-      if (c > 127 ? !/\s/.test(t[i] as string) : c !== 32 && c !== 10 && c !== 13 && c !== 9) chars++;
-    }
-    return { chars, lines };
-  }, [deferredText]);
-
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
   const {
     mode: selectedMode,
@@ -143,13 +129,14 @@ export function NoteDocument(props: NoteDocumentProps) {
     prepare: prepareModeChange,
   });
   // 热预载可在正文到达的同一帧挂载编辑器。首次大快照不能先建富文本池。
-  const [initialized, setInitialized] = useState<DocumentSession | null>(null);
-  const firstSnapshot = !!session && snap.loaded && initialized !== session;
+  // 只记录已提交的首份快照。普通文档不必为记录会话再同步渲染，编辑中变长也不重选模式。
+  const initialized = useRef<DocumentSession | null>(null);
+  const firstSnapshot = !!session && snap.loaded && initialized.current !== session;
   const sourceFirst = firstSnapshot && selectedMode === "live" && snap.text.length > LARGE_DOC_CHARS;
   const mode = sourceFirst ? "source" : selectedMode;
   useLayoutEffect(() => {
     if (!firstSnapshot) return;
-    setInitialized(session);
+    initialized.current = session;
     if (sourceFirst) setMode("source");
   }, [firstSnapshot, session, sourceFirst, setMode]);
 
@@ -588,8 +575,7 @@ export function NoteDocument(props: NoteDocumentProps) {
             {snap.preeditOnly ? n.status.preeditPending : ""}
           </span>
         </span>
-        <span>{n.words(stats.chars)}</span>
-        <span>{n.lines(stats.lines)}</span>
+        <NoteStatistics text={text} />
         <span className="hu-flex-fill" />
         {ed?.autosave === false && !readOnly ? (
           <Button

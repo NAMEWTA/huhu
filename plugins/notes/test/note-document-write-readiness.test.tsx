@@ -2,7 +2,8 @@
 import "./editor-range-geometry.js";
 import { browserDraftEntries, switchBrowserDraftScope, useEngine } from "@huhu/workbench";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Profiler, StrictMode, useEffect, useRef, type ReactNode } from "react";
+import { NoteStatistics } from "../src/ui/NoteStatistics.js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NoteDocument, preloadEditorSurface, type NoteDocumentProps } from "../src/ui/NoteDocument.js";
 import { TextFileView } from "../src/ui/viewers/TextFileView.js";
@@ -48,7 +49,7 @@ vi.mock("../src/ui/notes-feature-intent.js", async (original) => {
 let bridge: { pending: string | null } | undefined;
 vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
   preloadSourceMode: async () => {},
-  default: function Surface({ readOnly, value, onChange, mode, onPort }: NoteEditorSurfaceProps) {
+  default: function Surface({ readOnly, value, onChange, mode, onPort, path }: NoteEditorSurfaceProps) {
     fault.paint(mode);
     // RichMarkdownEditor renders the new callback before swapping the port in a passive effect.
     const latest = useRef(onChange);
@@ -87,6 +88,7 @@ vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
       <textarea
         aria-label="正文"
         data-mode={mode}
+        data-path={path}
         value={value}
         readOnly={readOnly}
         onChange={(e) => onChange(e.currentTarget.value, () => false)}
@@ -247,6 +249,105 @@ test("预载和正文共用的首个编辑器请求失败，原页重试保留�
   fireEvent.change(editor(), { target: { value: "原文重试" } });
   await save();
   expect(writes()).toEqual([expect.objectContaining({ text: "原文重试" })]);
+});
+
+test("延后统计时首次提交不能把非空的正文显示为空文档，真实空文档仍有一行", async () => {
+  const commits: string[] = [];
+  const node = (text: string) => (
+    <StrictMode>
+      <Profiler id="stats" onRender={() => commits.push(document.body.textContent ?? "")}>
+        <NoteStatistics text={text} />
+      </Profiler>
+    </StrictMode>
+  );
+  const result = render(node("正文\n第二行"));
+  await screen.findByText("5 字");
+  expect(screen.getByText("2 行")).toBeTruthy();
+  expect(commits.some((text) => text.includes("0 字") || text.includes("1 行"))).toBe(false);
+  result.rerender(node(""));
+  await screen.findByText("0 字");
+  expect(screen.getByText("1 行")).toBeTruthy();
+});
+
+test("热预载后普通正文首次仅渲染一次编辑面，延后统计不重复渲染，保存仍用最新正文", async () => {
+  preloadEditorSurface();
+  await vi.dynamicImportSettled();
+  await renderDocument();
+  const field = editor();
+  await screen.findByText("2 字");
+  expect(screen.getByText("1 行")).toBeTruthy();
+  expect(fault.paint.mock.calls).toEqual([["rich"]]);
+  expect(field.readOnly).toBe(false);
+
+  fault.paint.mockClear();
+  const text = "甲 \u3000乙\n\t丙\u00a0\n";
+  fireEvent.change(field, { target: { value: text } });
+  expect(session().currentText()).toBe(text);
+  await screen.findByText("3 字");
+  expect(screen.getByText("3 行")).toBeTruthy();
+  expect(editor()).toBe(field);
+  expect(fault.paint.mock.calls).toEqual([["rich"]]);
+  expect(writes()).toEqual([]);
+  await save();
+  expect(writes()).toEqual([expect.objectContaining({ path: props.path, text, expectedVersion: "v1" })]);
+  expect(session().getPersistedText()).toBe(text);
+});
+
+test("严格模式下从大文档切换至普通文档再重开，首次提交就显示各自的模式和正文", async () => {
+  preloadEditorSurface();
+  await vi.dynamicImportSettled();
+  const large = props.path;
+  const small = "短文-" + crypto.randomUUID() + ".md";
+  const body = (path: string) => (path === large ? "长".repeat(256 * 1024 + 1) : "短文");
+  const original = call.getMockImplementation()!;
+  call.mockImplementation(async (name: string, input: { path: string }) =>
+    name === "notes.read" ? { path: input.path, text: body(input.path), version: "v1" } : original(name, input),
+  );
+  const modes: { owner: string; path: string | undefined; mode: string | undefined; length: number }[] = [];
+  const record = (owner: string) => {
+    const field = document.querySelector<HTMLTextAreaElement>("textarea[data-mode]");
+    if (field) modes.push({ owner, path: field.dataset.path, mode: field.dataset.mode, length: field.value.length });
+  };
+  const pane = (path: string) => (
+    <StrictMode>
+      <Profiler id={path} onRender={record}>
+        <NoteDocument key={path} {...props} path={path} />
+      </Profiler>
+    </StrictMode>
+  );
+  const view = render(<></>);
+  for (const path of [large, small, large]) {
+    modes.length = 0;
+    view.rerender(pane(path));
+    await screen.findByRole("textbox", { name: "正文" });
+    expect(editor().value).toBe(body(path));
+    // React can finish a prior deferred update before committing the next keyed pane.
+    // Every commit must belong to its own document, including that final old render.
+    for (const commit of modes) expect(commit.path).toBe(commit.owner);
+    expect(modes.find((commit) => commit.owner === path)).toEqual({
+      owner: path,
+      path,
+      mode: path === large ? "source" : "rich",
+      length: body(path).length,
+    });
+  }
+  expect(writes()).toEqual([]);
+});
+
+test("小文档编辑中跨过大文档阈值不自动切源码，也不替换会话或编辑面", async () => {
+  await renderDocument();
+  const field = editor();
+  const original = session();
+  const text = "文".repeat(256 * 1024 + 1);
+  fireEvent.change(field, { target: { value: text } });
+  await screen.findByText("262145 字");
+  expect(session()).toBe(original);
+  expect(editor()).toBe(field);
+  expect(field.dataset.mode).toBe("rich");
+  expect(field.value).toBe(text);
+  expect(writes()).toEqual([]);
+  await save();
+  expect(original.getPersistedText()).toBe(text);
 });
 
 test.each([256 * 1024, 256 * 1024 + 1])("热预载后 %i 字符文档首挂即选对模式，保留显式切换", async (length) => {
