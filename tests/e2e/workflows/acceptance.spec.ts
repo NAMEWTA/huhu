@@ -1,5 +1,6 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { calendarTrigger, chooseLaterOccurrence, dateSegment, fillDate } from "../helpers/date-fields.js";
+import { waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 /* oxlint-disable typescript/no-explicit-any */
 import {
   _electron as electron,
@@ -1952,8 +1953,7 @@ test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换资�
     await expect(explorer.getByRole("button", { name: "切换资料库" })).toHaveCount(0);
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
-    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(other);
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await waitForVaultSwitch(page, other);
     await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await expect(explorer.getByText("文件资源管理器")).toBeVisible();
