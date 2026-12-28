@@ -657,10 +657,10 @@ test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.
 
 test("打包后：看板两张卡片移除取消与整板保存回读", async () => {
   test.setTimeout(180_000);
-  const { cardSettingsJourney, dashboardResizer } = await import("../helpers/dashboard-card-settings.js");
+  const { cardSettingsJourney } = await import("../helpers/dashboard-card-settings.js");
   const { app, page, stop } = await start(undefined, { plugins: { tasks: true, notes: true } });
   try {
-    await cardSettingsJourney(page, dashboardResizer(app, page), "打包版");
+    await cardSettingsJourney(page, "打包版", app);
   } finally {
     await stop();
   }

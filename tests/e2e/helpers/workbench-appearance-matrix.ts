@@ -1,7 +1,36 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type ElectronApplication, type Page } from "@playwright/test";
 import { hex } from "../../../packages/ui/src/themes/color.js";
 import { THEMES, type ThemeId } from "../../../packages/ui/src/themes/index.js";
 import { call } from "../knowledge/session-slow-bridge.js";
+
+// Keep CSS viewport size and Electron zoom independently observable, including on high-DPI displays.
+export async function resizeDesktopWorkbench(
+  app: ElectronApplication,
+  page: Page,
+  width: number,
+  height: number,
+  zoom: 1 | 2 = 1,
+) {
+  const window = await app.browserWindow(page);
+  try {
+    const ratio = await page.evaluate(() => devicePixelRatio);
+    const previous = await window.evaluate(
+      (win, size) => {
+        const before = win.webContents.getZoomFactor();
+        win.setMinimumSize(320, 500);
+        win.setContentSize(size.width * size.zoom, size.height * size.zoom);
+        win.webContents.setZoomFactor(size.zoom);
+        return before;
+      },
+      { width, height, zoom },
+    );
+    await expect.poll(() => window.evaluate((win) => win.webContents.getZoomFactor())).toBeCloseTo(zoom, 2);
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height]);
+    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBeCloseTo((ratio * zoom) / previous, 2);
+  } finally {
+    await window.dispose();
+  }
+}
 
 const densityNames = { compact: "紧凑", default: "默认", touch: "触摸" };
 const modeNames = { light: "浅色", dark: "深色" };

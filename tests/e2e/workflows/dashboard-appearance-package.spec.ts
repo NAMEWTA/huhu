@@ -398,14 +398,14 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
 test("B15 卡片设置分区与整板撤销：候选安装包", async () => {
   test.skip(process.env["HUHU_DASHBOARD_APPEARANCE_ACCEPTANCE"] !== "1", "需要固定候选包与隔离环境");
   test.setTimeout(180_000);
-  const { cardSettingsJourney, dashboardResizer } = await import("../helpers/dashboard-card-settings.js");
+  const { cardSettingsJourney } = await import("../helpers/dashboard-card-settings.js");
   const { withPluginChoices } = await import("../helpers/launch.js");
   const { app, page, close } = await openCandidateDesktop({
     identityAttachment: "B15-dashboard-package-identity",
     prepareVault: withPluginChoices({ tasks: true, notes: true }),
   });
   try {
-    await cardSettingsJourney(page, dashboardResizer(app, page), "候选包");
+    await cardSettingsJourney(page, "候选包", app);
   } finally {
     await close();
   }

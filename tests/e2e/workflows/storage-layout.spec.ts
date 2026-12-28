@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
+import { resizeDesktopWorkbench } from "../helpers/workbench-appearance-matrix.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 const parts = [
@@ -31,6 +32,8 @@ async function measure(root: Locator) {
     return {
       part: pane.dataset.pane,
       viewport: innerWidth,
+      height: innerHeight,
+      ratio: devicePixelRatio,
       allocation: allocationBox.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
       scroll: box(region),
       workspace: box(module),
@@ -49,21 +52,22 @@ async function measure(root: Locator) {
 test("四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件", async () => {
   const info = test.info();
   test.setTimeout(120_000);
-  const { close, page, vault } = await openApp({}, (vault) => writeFileSync(path.join(vault, file), document));
+  const { app, close, page, vault } = await openApp({}, (vault) => writeFileSync(path.join(vault, file), document));
   const samples: NonNullable<Awaited<ReturnType<typeof measure>>>[] = [];
   try {
     await engineReady(page);
-    await page.setViewportSize({ width: 1600, height: 950 });
+    await resizeDesktopWorkbench(app, page, 1600, 950);
     await page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true }).click();
     await page.getByTestId("settings-nav-data").click();
     const root = page.getByTestId("settings-storage");
     await expect(root).toBeVisible();
-    for (const [width, height, wide] of [
-      [1600, 950, true],
-      [390, 740, false],
-      [1600, 950, true],
+    for (const [width, height, wide, zoom] of [
+      [1600, 950, true, 1],
+      [390, 740, false, 1],
+      [320, 568, false, 2],
+      [1600, 950, true, 1],
     ] as const) {
-      await page.setViewportSize({ width, height });
+      await resizeDesktopWorkbench(app, page, width, height, zoom);
       for (const [key, name] of parts) {
         const tab = root.getByRole("tab", { name, exact: true });
         await tab.click();

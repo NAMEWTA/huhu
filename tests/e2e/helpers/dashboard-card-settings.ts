@@ -2,25 +2,11 @@ import type { DashboardUpdate, DashboardView } from "@huhu/contracts";
 import { expect, type ElectronApplication, type Locator, type Page, type Request } from "@playwright/test";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-export function dashboardResizer(app: ElectronApplication, page: Page) {
-  return async (width: number, height: number) => {
-    await app.evaluate(
-      ({ BrowserWindow }, [width, height]) => {
-        const win = BrowserWindow.getAllWindows()[0]!;
-        win.setMinimumSize(320, 500);
-        win.setContentSize(width, height);
-      },
-      [width, height] as const,
-    );
-    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height]);
-  };
-}
+import { resizeDesktopWorkbench } from "./workbench-appearance-matrix.js";
 
-export async function cardSettingsJourney(
-  page: Page,
-  resize: (width: number, height: number) => Promise<void>,
-  label: string,
-) {
+export async function cardSettingsJourney(page: Page, label: string, app?: ElectronApplication) {
+  const resize = (width: number, height: number) =>
+    app ? resizeDesktopWorkbench(app, page, width, height) : page.setViewportSize({ width, height });
   await engineReady(page);
   const board = page.getByTestId("home-dashboard");
   const customize = page.getByTestId("home-customize");
@@ -199,6 +185,7 @@ export async function cardSettingsJourney(
   await editOverview();
   dialog = await open(id);
   await expect(title()).toHaveValue(byId(initial, id).title ?? "");
+  await geometry();
   await expect(size()).toHaveText(initialWidth + " × " + initialHeight);
   await expect(dialog.getByLabel("显示任务")).toHaveValue(String(byId(initial, id).config["filter"] ?? "all"));
   await title().fill(changedName);
@@ -238,6 +225,22 @@ export async function cardSettingsJourney(
   await finish(dialog);
   await board.getByRole("button", { name: "取消编辑", exact: true }).click();
   expect(await fetchBoard()).toEqual(saved);
+  if (app) {
+    await resizeDesktopWorkbench(app, page, 320, 568, 2);
+    await begin();
+    dialog = await open(id);
+    await geometry();
+    await expect(title()).toHaveValue(changedName);
+    await expect(size()).toHaveText(nextWidth + " × " + initialHeight);
+    await expect(dialog.getByLabel("显示任务")).toHaveValue("today");
+    await title().fill(changedName + " 放弃");
+    await finish(dialog);
+    await expect(trigger(id)).toBeFocused();
+    await board.getByRole("button", { name: "取消编辑", exact: true }).click();
+    await resize(1280, 900);
+    await expect.poll(ids).toEqual(visibleIds(saved));
+    expect(await fetchBoard()).toEqual(saved);
+  }
   page.off("request", observe);
   expect(submissions).toHaveLength(1);
 }

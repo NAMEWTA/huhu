@@ -1,15 +1,14 @@
 import { chromium, test } from "@playwright/test";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { cardSettingsJourney, dashboardResizer } from "../helpers/dashboard-card-settings.js";
+import { cardSettingsJourney } from "../helpers/dashboard-card-settings.js";
 
 test("B15 卡片设置分区与整板撤销：真实桌面和独立 Web", async () => {
   test.setTimeout(180_000);
   const desktop = await test.step("B15-01-desktop-open", () =>
     openOwnedApp({}, withPluginChoices({ tasks: true, notes: true })));
   try {
-    const resize = dashboardResizer(desktop.app, desktop.page);
-    await test.step("B15-02-desktop-journey", () => cardSettingsJourney(desktop.page, resize, "桌面"));
+    await test.step("B15-02-desktop-journey", () => cardSettingsJourney(desktop.page, "桌面", desktop.app));
     const link = await test.step("B15-03-web-host-access", async () =>
       createWebAccess(desktop.page, await startLocalHost(desktop.page), "B15 资料库卡片夹具"));
     const browser = await test.step("B15-04-web-browser-open", () => chromium.launch());
@@ -19,8 +18,7 @@ test("B15 卡片设置分区与整板撤销：真实桌面和独立 Web", async 
         await connectWebWorkbench(page, link.link);
         return page;
       });
-      await test.step("B15-06-web-journey", () =>
-        cardSettingsJourney(web, (width, height) => web.setViewportSize({ width, height }), "网页"));
+      await test.step("B15-06-web-journey", () => cardSettingsJourney(web, "网页"));
     } finally {
       await test.step("B15-07-web-browser-close", () => browser.close());
     }
