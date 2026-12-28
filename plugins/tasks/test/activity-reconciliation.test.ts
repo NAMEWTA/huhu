@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { TaskExecutionSchema, type ExecutionBinding, type ExecutionReceipt } from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
 import { machineId, VaultFiles, versionOf } from "@huhu/vault";
@@ -155,12 +156,12 @@ test.runIf(process.env["HUHU_F11_BENCH"] === "1")(
       const check = vi.spyOn(TaskDispatch.prototype, "check").mockImplementation(function (this: TaskDispatch) {
         return (startup = realCheck.call(this));
       });
-      // Recovery schedules the public check on the original event loop. boot
-      // can resolve before it runs; awaiting an unset promise is not readiness.
+      // boot releases schedulingReady before returning. The runtime queues its check with
+      // setImmediate, so wait for that queue once and fail if no real recovery was scheduled.
       const observeRecovery = async () => {
-        await vi.waitFor(() => assert(startup), { timeout: 5_000, interval: 10 });
+        await setImmediate();
         const observed = startup;
-        assert(observed);
+        assert(observed, "Task recovery did not start on the first scheduled turn");
         await observed;
       };
       try {
