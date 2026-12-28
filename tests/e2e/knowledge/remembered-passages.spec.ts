@@ -26,7 +26,22 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     const form = page.getByRole("dialog", { name: "记住" });
     await expect(form.getByLabel("记忆内容")).toHaveValue(quote);
     await form.getByLabel("记忆内容").fill("发布准备检查");
-    await form.getByRole("button", { name: "写入记忆" }).click();
+    const [written] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        return (
+          request.method() === "POST" &&
+          new URL(request.url()).pathname === "/api/v1/call" &&
+          request.postDataJSON()?.capability === "memory.remember"
+        );
+      }),
+      form.getByRole("button", { name: "写入记忆" }).click(),
+    ]);
+    expect(await written.json()).toMatchObject({
+      ok: true,
+      data: { ref: expect.stringContaining("huhu://knowledge/memory/") },
+    });
+    await expect(form).toBeHidden();
     const detail = page.getByRole("region", { name: "记忆详情", exact: true });
     await expect(detail.getByRole("heading", { name: "发布准备检查" })).toBeVisible();
     await detail.getByRole("tab", { name: /^证据/ }).click();
