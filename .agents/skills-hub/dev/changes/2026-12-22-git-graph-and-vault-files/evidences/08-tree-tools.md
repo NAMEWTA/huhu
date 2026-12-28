@@ -1,5 +1,9 @@
 # B08 · B08 标签按需上浮并精简工具栏 · 验证进展（未签收）
 
+## 2026-12-28 · 文件树真实操作
+
+`a61ed78b0`。Windows 独立桌面和无头 Web。w464-tree 12/12，w464-journey 3/3，0 重试。覆盖标签浮层、长列表、键盘触控和逐级列举。命令和两份运行结果摘要见 [A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。授权矩阵和同候选组合按原票继续核对。
+
 ## 2026-12-28 · 标签键盘与触控
 
 Windows 独立桌面 `75c7f1b82`，命令、筛选、计数和原件摘要见[组合旅程复核](../../2026-12-22-workbench-delivery-program/evidence.md#组合旅程复核)。w385-scope 的独立 Web 标签叠加通过。w385-paths 核对树首屏、纵向标签列表、按层列举、键盘和触控。w385-looks 另验四主题明暗八组。

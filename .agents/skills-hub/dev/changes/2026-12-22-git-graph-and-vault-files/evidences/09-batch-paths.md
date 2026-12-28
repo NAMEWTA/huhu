@@ -1,5 +1,9 @@
 # B09 · B09 复制整个选区并定位原件 · 验证进展（未签收）
 
+## 2026-12-28 · 文件树真实操作
+
+`a61ed78b0`。Windows 独立桌面和无头 Web。w464-tree 12/12，w464-journey 3/3，0 重试。覆盖跨可视区多选、锚点、五项复制、撤权与系统定位边界。命令和两份运行结果摘要见 [A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。授权矩阵和同候选组合按原票继续核对。
+
 ## 2026-12-28 · 五页之间的选择
 
 `75c7f1b82` 的 w385-rules 核对万文件下的跨页父子五选。完整输入、命令和重试后回读见 [B07](07-display-ignore.md)。

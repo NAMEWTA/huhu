@@ -1,5 +1,34 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-28 · 已提交视图与首次可编辑
+
+`a61ed78b0`。文件树重绘回归和最近一次挂起读取用例通过。下表是 Windows 本机 E3，组件提交次数减少没有使整轮 p95 达标。
+
+独立桌面 Electron 和无头 Web，`node run.mjs --root <检出> --suite interactions --host <宿主> --case round --mode formal --runs 6 --power unknown --load busy --hz unknown`。L1，每端 6 轮、每轮 16 项全部成功。每轮 23 次可信输入，未丢样。无页面错误、清理错误或非回环请求。
+
+整轮 INP，单位 ms。桌面 112, 96, 96, 96, 112, 80，p95 为 112。Web 64, 72, 56, 64, 64, 64，p95 为 72。均未达到 35 ms。桌面六轮最长事件都出现在打开笔记。单项首次反馈 p95 如下，最近秩，单位 ms。打开笔记统计至正文编辑器可编辑且显示正文，和整轮 INP 分列。
+
+| 动作 | 桌面 | Web |
+| --- | ---: | ---: |
+| rail-expand | 21.2 | 15.8 |
+| rail-collapse | 14.6 | 15.5 |
+| switch-tasks | 21.3 | 23.1 |
+| switch-settings | 20.0 | 26.4 |
+| switch-home | 32.9 | 38.5 |
+| palette-open | 51.6 | 42.7 |
+| palette-search | 19.0 | 14.3 |
+| palette-close | 16.6 | 17.1 |
+| island-open | 37.3 | 68.5 |
+| island-close | 10.5 | 17.6 |
+| switch-notes | 14.8 | 18.4 |
+| open-editor | 283.1 | 980.3 |
+| menu-open | 31.4 | 36.9 |
+| menu-dispatch-open-dialog | 39.4 | 50.5 |
+| dialog-close | 12.2 | 14.4 |
+| return-home | 19.8 | 29.4 |
+
+本机 e13-464 的 interactions-round-l1 原始结果 SHA-256。桌面 `e24412c87eb9194e6dff6994e490968c3f6ae96d2f878bd420396e1b8528a8e8`，Web `a4c771394e52ceeba81d73f922fdaf01bd7dca4498c1b5a0cf8ebcce78f9ac11`。
+
 ## 2026-12-28 · 文件树菜单与已提交视图一致
 
 `4f109b945`。动作回调变化不再让整个树重新提交。改为向当前树显式传菜单，去掉全局动作注册。只有视图提交才替换视图中的回调与路径判断。打开菜单时固定其有效性判断，收藏文字可变，结构变化后拒绝把旧动作交给同名新文件。仍授权的过期点击会提示重新打开菜单，旧会话失权后不向新会话投递。

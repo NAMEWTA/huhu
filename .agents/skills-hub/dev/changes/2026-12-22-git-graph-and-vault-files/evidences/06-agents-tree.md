@@ -1,5 +1,9 @@
 # B06 · B06 在文件树访问根 .agents · 验证进展（未签收）
 
+## 2026-12-28 · 文件树真实操作
+
+`a61ed78b0`。Windows 独立桌面和无头 Web。w464-tree 12/12，w464-journey 3/3，0 重试。覆盖根技能目录、普通文件的授权父子选区和目标移走后的整批拒绝。命令和两份运行结果摘要见 [A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。授权矩阵和同候选组合按原票继续核对。
+
 ## 2026-12-28 · 根技能目录与授权
 
 Windows 独立桌面 `75c7f1b82`，命令、筛选、计数和原件摘要见[组合旅程复核](../../2026-12-22-workbench-delivery-program/evidence.md#组合旅程复核)。w385-scope 的自建文本保存、外改重开、受管来源只读、显式刷新和非文本访问通过。隐藏、暂显和清空规则后保留工作稿，核对工具和受限检索可见集合。w385-paths 复制授权父子选区，移走一项后整批拒绝。w385-looks 另验受邀 Web 八组外观。

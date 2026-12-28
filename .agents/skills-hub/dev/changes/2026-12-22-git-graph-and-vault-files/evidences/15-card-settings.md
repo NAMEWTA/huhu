@@ -1,5 +1,9 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-28 · 看板首次打开与安装包边界
+
+`b261ed80c`，Windows 独立桌面和无头 Web。w466-b15 卡片设置和整板撤销 1/1，w466-home 通过 10/10。w466-cards 选择 `web-terminal-widgets.spec.ts` 的 W05–W06，2 跳过，0 实跑。需通过安装包包装器验证撤回读写能力后的降级与不发写请求。未手动绕过包装器。
+
 ## 2026-12-28 · 延迟加载调整控件后的整板复验
 
 Windows 独立桌面，`9f94be6e9`，使用 `pnpm e2e <spec> --workers=1 --forbid-only` 逐项核对。b15-dashboard-card-settings 1/1，workbench-baseline 筛选 UX18 与 UX19 为 2/2，以上三项均在 Electron 和独立 Web 操作。acceptance 筛选首页看板 10/10。a14-deferred-skin 中第一轮样式失败、重试中取消、再次进入及窄屏键盘用例 1/1。包含同名卡片、移除取消、保存版本、拖缩、恢复、触摸中断和其他会话先保存。没有重试或跳过。[A14](../../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 记录同批原始 JSON 摘要。仍须最终安装包及跨 Change 验收。
