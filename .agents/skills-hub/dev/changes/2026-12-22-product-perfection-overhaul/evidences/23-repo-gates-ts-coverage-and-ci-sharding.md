@@ -1,5 +1,11 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 工程配置测试的执行入口
+
+`5aa8f86bc` 的全量单测在编辑器工程配置检查报 `No test suite found`。该文件使用 `node:test`，在编辑器 `typecheck` 里已经由 Node 运行。`u479-red-node` 对根测试脚本增加的断言先失败。`1a5d3b158` 将这一个文件列入根 `node --test --test-concurrency=1`，并在编辑器 Vitest 配置里精确排除该文件。保留原类型检查与根 Vitest 阶段。
+
+Windows 独立桌面，提交前 `4ac8c37ce` 加对应差异。`u479-node` 直跑 `scripts/typecheck-supplemental.test.mjs` 与 `packages/editor/build/typecheck-projects.test.mjs` 共 8/8，包括原 3 个编辑器检查。`u479-list` 列出编辑器 59 个 Vitest 文件，工程检查无重复。最终套件见 [A24](24-docs-skills-sync-and-final-acceptance.md)。
+
 ## 2026-12-28 · 全仓类型与同版构建复验
 
 Windows x64，`5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`，干净的同一分离检出。按上一节同名命令重跑 final474 全部 12 项及 web-474、size474。14 项均在独立桌面串行完成，退出码 0。按批次名升序依次拼接「批次名、LF、原始 .gate.jsonl」后 SHA-256 为 `46df252202ae8d41eab4f7b6a582e3471e947010fc8c14fdb0e91c6af7ef964e`。

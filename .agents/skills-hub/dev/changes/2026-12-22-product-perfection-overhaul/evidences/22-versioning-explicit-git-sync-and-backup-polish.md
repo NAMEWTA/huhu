@@ -1,5 +1,13 @@
 # A22 · 22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 深目录同步与冲突回读
+
+Windows x64，独立桌面。`5aa8f86bc` 的 `final474-test` 中普通双库同步和双端冲突选择失败。分别以 `pnpm exec vitest run plugins/versioning/test/credential-sync.test.ts --maxWorkers=1` 及同目录 `credential-conflict.test.ts` 在干净检出复现，各 0/1。`cred476-previous-sync` 与 `cred476-previous-conflict` 两次 Git 跟踪都在写入模块凭据的版本文件时报告 `Filename too long`，随后 `read-tree failed`。两条完整路径分别长 262、267 个字符。界面的“未提交且会被覆盖”来自外层合并失败，不足以诊断文件冲突。未提交原始跟踪、路径或凭据。
+
+`4ac8c37ce` 工作区在 Windows 目标库显式设置 `core.longpaths=false`，并断言所选值文件全路径超过 259 个字符。`u478-red-path` 复现原失败。`858794000` 在 HUHU 启动 Git 的命令行显式开启长路径，只作用于 Windows 上该次调用。未更改用户、资料库或其他进程的 Git 设置。未改变凭据范围、归属、文件内容、冲突选择和同步协议。
+
+`u478-sync`、`u478-conflict` 各 1/1，无跳过。新库拉取后仍保留原配置，普通 Git 同步后可用凭据，损坏时拒绝，双端换密时 SSH 按模块整组选择，保留其他自动合并结果和正文选择。测试专用第三库由独立 Git 克隆，只为该克隆开启长路径。全量结果另见 [A24](24-docs-skills-sync-and-final-acceptance.md)。
+
 ## 2026-12-28 · 重建后再验原生双库
 
 `639cf5c36` 重建两端，Windows 独立桌面。w391-scopegit 的 versioning-explicit-scope.spec.ts 2/2，24821 和 33307 ms。w391-refs 5/5，含断线及撤权。图谱端到端在 D、C 两卷均走到取消冲突后的 Git 回读。[组合及哈希](../../2026-12-22-workbench-delivery-program/evidence.md#两卷图谱与双资料库复验)。

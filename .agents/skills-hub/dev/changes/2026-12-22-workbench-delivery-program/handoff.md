@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-28 22:52 · 全量单测首败与新候选
+
+整合线 `1a5d3b15809688267bd76427ba4b1091834a954d`。`5aa8f86bc` 的完整单测、13 个失败文件和 2 个额外错误详见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。按顺序修正深目录 Git 同步、桌面和编辑器测试、账本切页与启动脚本。主检出的编排 README 和会计项目保留。
+
+验收检出 `wt-owner-ssh-26` 已更新为上述新候选。先在 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 核对 final481、web-481、size481 各回执，knip、格式、lint 已过。类型检查起的命令须回读首尾提交、清洁状态、退出码及实际输出。各项通过后串行解包、检查 ASAR、实包、全量单测、上游与完整 E2E，核对 `onTaskUpdate` 和实际运行数。同版性能与跨 Change 矩阵另验。A14、A18、A19、平台和 B15 仍有缺口。未合主线、推送、发版或归档。
+
 ## 2026-12-28 21:25 · 类型修正和 Windows 实包
 
 独立验收检出 `5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`。同提交 final474、web-474、size474 的 14 个命令通过，含按 origin/main 比较的行数检查。A23 全仓类型项已勾选。未签名 Windows 解包及 ASAR 核对通过，版本 0.0.23，`pnpm e2e:packaged` 9/9，详见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。已回收本次实包遗留的已结束 HC 终端。

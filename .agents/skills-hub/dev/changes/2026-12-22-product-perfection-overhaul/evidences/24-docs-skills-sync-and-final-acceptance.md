@@ -1,5 +1,20 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-28 · 首次全量单测失败与修订
+
+`5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`，Windows x64 干净分离检出，独立桌面，21:24 至 22:40。`final474-test` 执行 `pnpm test --maxWorkers=1 --minWorkers=1`，退出 1。Node 207/207。Vitest 747 文件中 711 过、13 败、23 跳过，7558 项中 7408 过、16 败、134 跳过。另有两个未捕获错误。日志与错误输出的 SHA-256 分别为 `5e444c507580e2e70ad2f8ab15c10e970d90d287c05bcb0bd239396317a11a96`、`11aaa40875c0ab5ce168cb3808f16479cc51a4cf18868d3a67e49a00b2ad5d71`。原始文件在 `temp/skills-hub/dev/2026-12-26-delivery-0948/`。此提交未再启动上游与 E2E。
+
+| 范围 | 原因和处理 | 定向复验 |
+| --- | --- | --- |
+| 同步 | [A22](22-versioning-explicit-git-sync-and-backup-polish.md)，`858794000` 解决 Windows 长路径 | u478-sync、conflict 共 2/2 |
+| 桌面剪贴板和动效 | `a47a4edf6` 补齐 Electron 的 `app.once` 并断言真实处理器已注册。滚轮轨迹需在同一回调里先记录图片位置再反馈，负例保留 | u476-clip、wheel 共 13/13 |
+| 入口与资源 | 对照三次源码模式打开、首页样式实际导入、双端 Vite 配置，按同一 Windows 路径口径判断三个编辑器依赖 | u477-host、widget、vite、preview-edit、node-property-panel、raw-mdx-view 共 11/11 |
+| 工作台、SSH | 测试保持引擎身份，提供授权并检查按钮可用。源码读取使用 Node 文件 URL | u477-motion、u478-dir 共 25/25 |
+| 账本 | 原断言在模块崩溃后仍通过。增加目标总览存在的断言后，u479-red-ledger、u479-ledger 先后暴露期次与账户资料缺失。`15d6fad54` 按真实结构返回数据并等待菜单交互 | u480-ledger、u481-ledger 各 8/8，末次无边界报错与 act 警告，只计末次 |
+| 编辑器工程测试 | [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)，单一执行器负责对应文件 | u479-node 共 8/8 |
+
+定向运行基于 `4ac8c37ce` 加对应提交前差异。Windows 独立桌面按文件串行 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1` 共 59/59，另有 Node 8/8。按命令和两个日志摘要核验。第一个未捕获错误已在剪贴板测试复验。第二个为 `onTaskUpdate` 超时，日志未定位到具体文件，未调整超时、跳过用例或把定向通过算成全量通过。以新候选 `1a5d3b15809688267bd76427ba4b1091834a954d` 单独复验。
+
 ## 2026-12-28 · Windows 未发布实包
 
 `5aa8f86bc7176844bf2e6f22fab50ea9b785da9f`，同一干净分离检出，Windows x64 独立桌面。全仓类型、lint、格式、knip、构建和额外检查见 [A23](23-repo-gates-ts-coverage-and-ci-sharding.md)。沿用 0.0.23。未安装、签名或发布。
