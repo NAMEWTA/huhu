@@ -14,6 +14,8 @@ import {
   EngineProvider,
   type EngineEndpoint,
 } from "@huhu/workbench";
+import { OverviewActivity } from "../src/shared/overview.js";
+import { defaultCards } from "../src/shared/reports.js";
 import { createLedgerContributions } from "../src/ui/contributions.js";
 import { LedgerModule } from "../src/ui/index.js";
 import { LedgerDeletionConnection } from "../src/ui/runtime-entry.js";
@@ -76,7 +78,17 @@ const record = {
 };
 const accounts = {
   book,
-  accounts: [{ id: "a1", name: "现金", status: "active", currency: "CNY" }],
+  accounts: [
+    {
+      id: "a1",
+      name: "现金",
+      status: "active",
+      type: "cash",
+      currency: "CNY",
+      balanceMinor: "-100",
+      labels: { accountTypeId: null, bankId: null },
+    },
+  ],
   dictionary: [],
   zone: "UTC",
   businessDate: "2026-12-02",
@@ -119,6 +131,10 @@ const fetchFixture: typeof fetch = async (input, init) => {
     return response(
       [
         "ledger.books.list",
+        "ledger.accounts.list",
+        "ledger.reports.preferences",
+        "ledger.reports.query",
+        "ledger.overview.activity",
         "ledger.records.list",
         "ledger.records.get",
         "ledger.references.list",
@@ -150,6 +166,21 @@ const fetchFixture: typeof fetch = async (input, init) => {
     case "ledger.accounts.list":
       expect(request.input).toMatchObject({ bookId: book.id });
       return response(accounts);
+    case "ledger.reports.preferences":
+      return response({ revision: "preferences-r1", cards: defaultCards });
+    case "ledger.reports.query":
+      return response({ from: request.input.from, to: request.input.to, currencies: [], series: [] });
+    case "ledger.overview.activity":
+      expect(request.input).toEqual({ bookId: book.id });
+      return response(
+        OverviewActivity.parse({
+          revision: "activity-r1",
+          businessDate: accounts.businessDate,
+          budgetTotals: [],
+          recurring: { rules: 0, enabled: 0, failedPeriods: 0, nextAt: null },
+          loans: { count: 0, installments: 0, generated: 0 },
+        }),
+      );
     case "ledger.records.list":
       expect(request.input).toMatchObject({ bookId: book.id });
       return response(records);
@@ -279,11 +310,11 @@ async function openRecordFinancialNotes() {
   await tick();
   await act(() => Socket.current.hello());
   await settle(() => expect(menuButton()).toBeTruthy());
-  await act(() => menuButton()!.click());
+  await act(async () => menuButton()!.click());
   const menuItem = () =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((n) => n.textContent?.trim() === "财务笔记");
   await settle(() => expect(menuItem()).toBeTruthy());
-  await act(() => menuItem()!.click());
+  await act(async () => menuItem()!.click());
   await settle(() => {
     expect(financial()).toBeTruthy();
     expect(financial()?.textContent).toContain("合成关联.md");
@@ -376,6 +407,9 @@ test.each(["switch page", "browser logout", "new user input"] as const)(
     });
     await act(() => releaseOwnerRead?.());
     for (let i = 0; i < 4; i++) await tick();
+    if (mode === "switch page") {
+      expect(panel()?.querySelector('nav[aria-label="预算与期次指引"]')).toBeTruthy();
+    }
     expect(financial()).toBeUndefined();
     expect(writes).toEqual([]);
   },
