@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 构建行数回归
+
+干净检出 `fdfb38cae`，桌面、引擎与资料库逐包 typecheck 通过。pnpm check:source-size 首败为 vault-index.ts 506 行，冻结上限 500。`0bd051b9b` 把本地同步片段交给已有 IndexBuildRows，在让出后取消不会再开空事务。初建和重建测试 14/14，资料库 typecheck 通过，按原命令复验 S 口径 2008 个文件、362477 LF，vault-index.ts 500 行。未变更门槛。
+
 ## 2026-12-28 · 类型分组和原 28 个文件
 
 Windows 干净分离检出 `989f9aac9`。依次运行 pnpm --filter 对 vault、engine、workbench、plugin-notes 做 typecheck，并执行根测试的 pnpm exec tsc --noEmit -p tsconfig.json，均通过。editor 首轮出现 111 条诊断，其中 TS2307 有 63 条，TS5097 有 26 条。rich-file-session.test.tsx 导入真实组件，却进入缺少宿主别名的普通项目。分组测试原行为 2 过 1 败，命中 vendor source without aliases。修正 `d06e73112` 同步调整普通项目排除与严格宿主项目包含，严格选项不变。分组测试 3/3。`b5b0397ed` 重跑 pnpm --filter @huhu/editor run typecheck 通过，包含两份 tsc 项目和宿主检查。

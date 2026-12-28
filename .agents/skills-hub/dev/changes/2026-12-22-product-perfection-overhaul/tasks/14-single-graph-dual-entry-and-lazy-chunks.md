@@ -17,7 +17,7 @@
 - [ ] `pnpm build` 与 `pnpm check:ok-css` 全绿（覆及所有桌面 CSS 分块）；实测 Desktop 与 Web 入口 JS ≤ 600 KB gzip、入口 CSS ≤ 120 KB 原始字节，并按四条路径分列字节、字体与禁用插件独占块。
 - [ ] `desktop.html` 与 `web.html` 拥有各自独立 CSP（零内联 `<script>` 报错），`apps/desktop/src/main/index.ts` 与 `packages/kernel/src/server/web-assets.ts` 路径映射通过单测与真实启动验证；独立 Web 服务禁止访问桌面专有文件且 Linux server 包零桌面依赖。
 - [x] 运行 `node scripts/check-asar-contents.mjs` 核验 `app.asar` 与 `extraResources` 无重复无用构建冗余且通过合规校验（含负向违例夹具测试）。
-- [ ] 在 L1/L2/L3 上重跑 E1 冷启动探针并与 [01](01-perf-baselines-e1-e3.md) 基线双侧对照，记录六起止点毫秒变化与总 RSS。
+- [x] 在 L1/L2/L3 上重跑 E1 冷启动探针并与 [01](01-perf-baselines-e1-e3.md) 基线双侧对照，记录六起止点毫秒变化与总 RSS。
 
 ## 验证入口
 - 实施者运行 `packages/kernel` `web-assets` 单测与 `scripts/check-asar-contents.mjs` 夹具测试。

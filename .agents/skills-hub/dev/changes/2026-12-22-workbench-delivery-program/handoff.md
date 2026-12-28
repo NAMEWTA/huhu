@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-28 09:50 · 按需导入、索引与引擎计时
+
+整合线和验收检出 `a81263c060887cfedef3b13bac8c912b24f9d395`。两个验收检出使用 Windows 的 core.symlinks=false，旧端为 81ed9dc1d。09:40 远端 main 与整合线各在 e39ebed98、546575934，未推送新内容。主检出另有独立的 2026-12-28-accounting-firm-books 在途工作，保持原样。
+
+- [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) 暂扣改名和首建事务已复验。正式监听无丢失或重复，心跳间隔超限。保留受限检索的真实物理路径复核。
+- [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 按需加载导入，关窗和真实坏包重试已核对。E1 六次成功，三档恢复均超时限。引擎首次安装技能耗时另列。首页 CSS 与直达笔记的资源仍超标。
+- [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 恢复原行数上限，资料库与根测试项目类型复验通过。按 pl358 各插件日志续核 A19、A21。待 A12、A14、A18 性能和真实宿主、B 各票和组合矩阵、A23、A24 同提交整批验收。未进行主线合并、知识交付、版本和发布。
+
 ## 2026-12-28 09:04 · 严格类型与真实跨窗口
 
 验收检出 `aadc16aa4f01d59bce7e759c5895b05a74c0ee19`。工作台、编辑器类型检查首败分别在测试的编译目标和项目归属，已修复并通过原命令。S 口径原始超限文件 28/28 见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md)。桌面、独立 Web 构建通过，样式冲突为零。Windows 独立桌面实测 [B07](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) 与组合 2 共 2/2，编辑器六项 6/6。A12 原生突发诊断 d328-watch 的通知、检索均 2000/2000，最长心跳间隔 840.046 ms 超标。
