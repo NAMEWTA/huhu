@@ -103,7 +103,10 @@ async function inspectStorage(page: Page, sample: AppearanceSample, results: Mea
       await expect(dialog).toBeHidden();
       await expect(clear).toBeFocused();
     } else if (part === "export") {
-      await expect(pane).toContainText("网页导出的数据包不含模块凭据");
+      await expect(pane).toContainText("SSH 主机配置和加密的凭据");
+      await expect(pane).toContainText("包内没有 SSH 解锁密钥");
+      await expect(pane).toContainText("持有原加密口令的人仍可解锁");
+      await expect(pane).not.toContainText("本机备份会带走模块凭据");
       const filename = pane.getByTestId("package-filename");
       await reachable(filename, "下载文件名", results);
       await filename.fill("外观矩阵回读.zip");

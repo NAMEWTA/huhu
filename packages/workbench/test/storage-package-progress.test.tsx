@@ -153,6 +153,8 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
     await act(async () => button("导出与迁移").click());
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(request).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("本机备份会带走模块凭据");
+    expect(host.textContent).not.toContain("包内没有 SSH 解锁密钥");
     const exportButton = host.querySelector<HTMLButtonElement>("[data-testid=storage-export]")!;
     await act(async () => exportButton.click());
     expect(pickSavePath).toHaveBeenCalledTimes(1);
@@ -205,6 +207,14 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
       );
     }
     expect(button("对外分享").disabled).toBe(false);
+    await act(async () => button("对外分享").click());
+    expect(host.textContent).not.toContain("本机备份会带走模块凭据");
+    expect(host.textContent).toContain("SSH 主机配置和加密的凭据");
+    expect(host.textContent).toContain("包内没有 SSH 解锁密钥");
+    expect(host.textContent).toContain("持有原加密口令的人仍可解锁");
+    await act(async () => button("本机备份").click());
+    expect(host.textContent).toContain("本机备份会带走模块凭据");
+    expect(host.textContent).not.toContain("包内没有 SSH 解锁密钥");
     await act(async () => button("对外分享").click());
     expect(host.querySelector("[data-testid=storage-export-result]")).toBeNull();
     expect(host.textContent).not.toContain("/synthetic/fixture.zip");

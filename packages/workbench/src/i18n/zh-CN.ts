@@ -72,6 +72,8 @@ export const t = {
         ["界面状态", "打开的标签、面板宽度、选中项", ".huhu/ui/state.json", "是"],
       ] as const,
       packageBoundary: "导出不包含自动化计划数据库（PlanDatabase）。导入不会覆盖同名文件或已有内容的目录。",
+      shareCredentials:
+        "数据包可能含有 SSH 主机配置和加密的凭据。包内没有 SSH 解锁密钥，但持有原加密口令的人仍可解锁。请只交给可信的接收方。",
       exportNote: "将所选资料打包为 ZIP，并附每个文件的 SHA-256 校验清单。保险箱仍需原主密码才能解锁。",
       attachments: "包含附件",
       exportPath: "保存到",
