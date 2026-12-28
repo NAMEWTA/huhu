@@ -5,6 +5,7 @@ import type { RendererGraphNode } from "../../../scripts/renderer-projection.mjs
 import { openOwnedApp, root, withPluginChoices } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost, stopLocalHost } from "../helpers/public-workbench.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { observeRendererNetwork } from "../helpers/renderer-network-ledger.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -89,35 +90,28 @@ test("A14 双端实物图和本地资源请求按播放器分离", async ({ brow
   let web: Page | undefined;
   let serving = false;
   await withFixtureCleanup(async () => {
+    const localNetwork = observeRendererNetwork(desktop.page.context(), "desktop", "huhu-app://workbench");
+    await localNetwork.seed(desktop.page);
     await engineReady(desktop.page);
     const listener = await startLocalHost(desktop.page);
     serving = true;
     const access = await createWebAccess(desktop.page, listener, "播放器分包测试");
     web = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    for (const page of [desktop.page, web]) {
-      const requested: string[] = [];
-      const loaded: string[] = [];
-      const asset = (value: string) => {
-        const url = new URL(value);
-        if (page === web ? url.origin !== access.origin : url.protocol !== "huhu-app:" || url.host !== "workbench")
-          return;
-        return files.get(url.pathname.slice(1));
-      };
-      page.on("request", (request) => {
-        const kind = asset(request.url());
-        if (kind) requested.push(kind);
-      });
-      page.on("response", (response) => {
-        const kind = asset(response.url());
-        if (kind && response.ok()) {
-          void response.finished().then(
-            (error) => {
-              if (!error) loaded.push(kind);
-            },
-            () => {},
-          );
+    const remote = observeRendererNetwork(web.context(), "web", access.origin);
+    await remote.seed(web);
+    for (const [page, network] of [
+      [desktop.page, localNetwork],
+      [web, remote],
+    ] as const) {
+      async function players() {
+        const { responses } = await network.snapshot();
+        const requests: string[] = [];
+        for (const [file, count] of responses) {
+          const kind = files.get(file);
+          if (kind) for (let i = 0; i < count; i++) requests.push(kind);
         }
-      });
+        return requests.sort();
+      }
       // Exercise local modules only. No remote media, frames or telemetry.
       await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/]|localhost[:/])/, (route) => route.abort());
       if (page === web) {
@@ -133,17 +127,15 @@ test("A14 双端实物图和本地资源请求按播放器分离", async ({ brow
       await expect(editor).toContainText("普通正文示例");
       await treeItem(page, local).click();
       await expect(editor.locator("video.ok-video")).toHaveJSProperty("controls", true);
-      expect(requested).toEqual([]);
+      expect(await players()).toEqual([]);
       await treeItem(page, yt).click();
       await expect(editor.locator(".ok-video-youtube .yt-lite")).toBeVisible();
-      await expect.poll(() => loaded.slice().sort()).toEqual(["youtube", "youtubeCss"]);
-      expect(requested.slice().sort()).toEqual(["youtube", "youtubeCss"]);
+      expect(await players()).toEqual(["youtube", "youtubeCss"]);
       await treeItem(page, vm).click();
       const vimeo = editor.locator(".ok-video-vimeo");
       await expect(vimeo.locator(":scope > div:not([aria-busy]):not([role=status])")).toHaveCount(1);
       await expect(vimeo.locator("[aria-busy], [role=status]")).toHaveCount(0);
-      await expect.poll(() => loaded.slice().sort()).toEqual(["vimeo", "youtube", "youtubeCss"]);
-      expect(requested.slice().sort()).toEqual(["vimeo", "youtube", "youtubeCss"]);
+      expect(await players()).toEqual(["vimeo", "youtube", "youtubeCss"]);
     }
   }, [
     ["关闭本次浏览页", () => web?.close()],
