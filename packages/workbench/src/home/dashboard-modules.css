@@ -160,10 +160,6 @@
     background: var(--chrome);
     border-radius: var(--radius-card);
   }
-  .hu-dashboard-card-controls {
-    min-height: 32px;
-    flex-wrap: wrap;
-  }
   .hu-dashboard-catalog-filters {
     grid-template-columns: minmax(0, 1fr) max(140px, 30%);
   }

@@ -43,6 +43,10 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
       ".hu-month-calendar th",
       ".hu-calendar-scroll",
       ".hu-dashboard",
+      ".hu-dashboard-grid",
+      ".hu-dashboard-card-controls",
+      ".hu-dashboard-drop-preview",
+      ".react-grid-layout",
       ...systemStyles.flatMap(({ marker, extra }) => [marker, ...extra]),
       ...homeMarkers,
       ...dashboardPluginStyles.flatMap(({ widgetMarker, pageMarker }) => [widgetMarker, pageMarker]),
@@ -279,6 +283,13 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
     const homeEdges = systemEdges.filter((candidate) => staticClosure(candidate).has(home));
     expect(boot.has(home), kind + " the real dashboard is not a static boot dependency").toBe(false);
     expect(homeEdges.length, kind + " the host has a real route to Home").toBeGreaterThan(0);
+    const editing = owner("packages/workbench/src/home/DashboardGridHelp.tsx");
+    const editEdges = homeEdges.flatMap((entry) =>
+      [...staticClosure(entry)].flatMap((name) =>
+        (graph[name]?.dynamicImports ?? []).filter((target) => staticClosure(target).has(editing)),
+      ),
+    );
+    expect(editEdges.length, kind + " grid controls are reachable from Home").toBeGreaterThan(0);
     const normalNotes = staticClosure(explorer);
     expect(normalNotes.has(calendar), kind + " ordinary Notes must not prepay the daily calendar").toBe(false);
     const deferredEdges = [...new Set([...normalNotes].flatMap((name) => graph[name]?.dynamicImports ?? []))];
@@ -323,6 +334,17 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
         expect(staticClosure(edge, true).has(dashboardCss), host + " Home immediately requires its geometry").toBe(
           true,
         );
+      for (const edge of homeEdges) {
+        expect(staticClosure(edge, true).has(cssFile(".hu-dashboard-grid")), host + " first grid layout").toBe(true);
+        expect(staticClosure(edge).has(editing), host + " editing code in read-only grid").toBe(false);
+      }
+      for (const marker of [".hu-dashboard-card-controls", ".hu-dashboard-drop-preview", ".react-grid-layout"]) {
+        const style = cssFile(marker);
+        for (const edge of homeEdges)
+          expect(staticClosure(edge, true).has(style), host + " early " + marker).toBe(false);
+        for (const edge of editEdges)
+          expect(staticClosure(edge, true).has(style), host + " editing requires " + marker).toBe(true);
+      }
       for (const marker of homeMarkers) {
         const style = cssFile(marker);
         expect(normalAssets.has(style), host + " ordinary Notes acquired " + marker).toBe(false);

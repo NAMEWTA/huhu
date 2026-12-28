@@ -21,10 +21,11 @@ const noteName = "中文现场.md";
 const diskText = "# 现场\n\n初始正文\n";
 
 test.use({ trace: "off" });
-test.skip(
-  process.platform !== "linux" || !process.env["HUHU_U0_DESKTOP_APP"],
-  "U0 使用已构建的 Linux 桌面目录和独立 Web",
-);
+test.skip(!process.env["HUHU_U0_DESKTOP_APP"], "U0 需要指定已构建的桌面目录和独立 Web");
+test.beforeEach(() => {
+  const windowsDashboard = process.platform === "win32" && test.info().tags.includes("@dashboard");
+  test.skip(process.platform !== "linux" && !windowsDashboard, "此项需要 Linux 真实桌面");
+});
 
 async function runOnHosts(
   info: TestInfo,
@@ -91,7 +92,7 @@ async function runOnHosts(
     await info.attach("environment", {
       body: JSON.stringify(
         {
-          linux: release(),
+          [process.platform]: release(),
           desktop: JSON.parse(readFileSync(path.join(artifacts, "out/build-info.json"), "utf8")),
           electron,
           webChromium: browser.version(),
@@ -748,8 +749,8 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
   });
 });
 
-test("UX18 看板相邻卡片拖缩与键盘调整，保存重开和取消保留布局", async ({ browserName: _browserName }, info) => {
-  await runOnHosts(info, async (page, name) => {
+test("UX18 看板相邻卡片拖缩与键盘调整，保存重开和取消保留布局", { tag: "@dashboard" }, async () => {
+  await runOnHosts(test.info(), async (page, name) => {
     page.setDefaultTimeout(10_000);
     await page.setViewportSize({ width: 1440, height: 930 });
     if (name === "web") await page.reload();
@@ -864,10 +865,8 @@ test("UX18 看板相邻卡片拖缩与键盘调整，保存重开和取消保留
   });
 });
 
-test("UX19 看板目录可按用途与来源搜索，区分单例、恢复、多实例和不可用来源", async ({
-  browserName: _browserName,
-}, info) => {
-  await runOnHosts(info, async (page, name) => {
+test("UX19 看板目录可按用途与来源搜索，区分单例、恢复、多实例和不可用来源", { tag: "@dashboard" }, async () => {
+  await runOnHosts(test.info(), async (page, name) => {
     page.setDefaultTimeout(10_000);
     await page.setViewportSize({ width: 940, height: 850 });
     if (name === "web") await page.reload();

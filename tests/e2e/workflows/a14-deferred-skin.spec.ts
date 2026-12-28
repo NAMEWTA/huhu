@@ -161,3 +161,103 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
     await desktop.close();
   }
 });
+
+test("A14 首页网格首帧可读，自定义样式失败可重试，取消后不挂载迟到的手柄", async () => {
+  const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true }));
+  try {
+    await engineReady(desktop.page);
+    const { link } = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "看板操作样式");
+    const browser = await chromium.launch();
+    const retry = hold();
+    try {
+      const web = await browser.newPage({
+        viewport: { width: 1440, height: 930 },
+        hasTouch: true,
+        reducedMotion: "reduce",
+      });
+      await connectWebWorkbench(web, link);
+      const board = web.getByTestId("home-dashboard");
+      const grid = board.locator(".hu-dashboard-grid");
+      const card = board.locator('[data-instance-id="default-focus"]');
+      const controls = card.locator(".hu-dashboard-card-controls");
+      const resize = card.locator(".react-resizable-handle-se");
+      const edit = web.getByTestId("home-customize");
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      const imageBehavior = () =>
+        card.locator(".hu-dashboard-widget").evaluate((widget) => {
+          const image = document.createElement("img");
+          widget.append(image);
+          try {
+            const style = getComputedStyle(image);
+            return [style.pointerEvents, style.userSelect];
+          } finally {
+            image.remove();
+          }
+        });
+      expect(await imageBehavior()).toEqual(["auto", "auto"]);
+      await expect(grid).toHaveCSS("position", "relative");
+      await expect(grid).toHaveCSS("transition-duration", "0s");
+      await web.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(grid).toHaveCSS("transition-property", "height");
+      await expect(grid).toHaveCSS("transition-duration", "0.2s");
+      await web.emulateMedia({ reducedMotion: "reduce" });
+      await expect(grid).toHaveCSS("transition-duration", "0s");
+      await expect(resize).toBeHidden();
+      await expect(controls).toHaveCount(0);
+      const original = await grid.elementHandle();
+      let attempts = 0;
+      let href = "";
+      await web.route(/\.css(?:\?.*)?$/, async (route) => {
+        const response = await route.fetch();
+        if ((await response.text()).includes(".hu-dashboard-card-controls")) {
+          href = route.request().url();
+          if (++attempts === 1) {
+            await route.abort("failed");
+            return;
+          }
+          await retry.ready;
+        }
+        await route.fulfill({ response });
+      });
+      await edit.press("Enter");
+      const failure = board.getByRole("status").filter({ hasText: "看板调整控件加载失败" });
+      await expect(failure).toBeVisible();
+      expect(attempts).toBe(1);
+      await expect(controls).toHaveCount(0);
+      await expect(resize).toBeHidden();
+      await failure.getByRole("button", { name: "重试" }).tap();
+      await expect.poll(() => attempts).toBe(2);
+      await expect(controls).toHaveCount(0);
+      await expect(resize).toBeHidden();
+      await board.getByTestId("home-dashboard-cancel").press("Enter");
+      await expect(edit).toBeFocused();
+      retry.release();
+      await expect
+        .poll(() => web.evaluate((url) => [...document.styleSheets].some((s) => s.href === url && !s.disabled), href))
+        .toBe(true);
+      await expect(controls).toHaveCount(0);
+      await expect(resize).toBeHidden();
+      await edit.press("Enter");
+      await expect(controls).toHaveCSS("display", "flex");
+      await expect(resize).toBeVisible();
+      await expect(resize).toHaveCSS("touch-action", "none");
+      await expect(resize).toHaveCSS("width", "24px");
+      await expect(grid).toHaveCSS("transition-duration", "0s");
+      await expect(card.locator("[data-dashboard-drag]")).toHaveAccessibleDescription(/聚焦手柄后可按方向键移动/);
+      await web.setViewportSize({ width: 550, height: 930 });
+      await expect(card.locator("[data-dashboard-drag]")).toHaveAccessibleDescription(/触屏长按手柄/);
+      await expect(resize).toBeHidden();
+      await expect(card.getByRole("button", { name: "下移 专注" })).toBeVisible();
+      await board.getByTestId("home-dashboard-cancel").press("Enter");
+      await expect(edit).toBeFocused();
+      expect(await imageBehavior()).toEqual(["auto", "auto"]);
+      expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+      expect(attempts).toBe(2);
+    } finally {
+      retry.release();
+      await browser.close();
+    }
+  } finally {
+    await desktop.close();
+  }
+});

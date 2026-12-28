@@ -545,7 +545,14 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
   };
   try {
     await draw();
+    const grid = container.querySelector(".hu-dashboard-canvas");
+    expect(grid).not.toBeNull();
+    expect(opener(task.instanceId)).toBeNull();
     await act(async () => api.start());
+    await act(async () => vi.dynamicImportSettled());
+    expect(container.querySelector(".hu-dashboard-canvas")).toBe(grid);
+    const handle = container.querySelector("[data-dashboard-drag]")!;
+    expect(handle.getAttribute("aria-describedby")).toBe(container.querySelector(".hu-dashboard-layout-help")?.id);
     await open(task.instanceId);
     const groups = [...dialog().querySelectorAll("fieldset")].map((el) => el.querySelector("legend")?.textContent);
     expect(groups).toEqual(["标题", "插件配置", "卡片尺寸", "常用操作", "移除实例"]);

@@ -39,6 +39,10 @@
   transition: transform var(--motion-spatial-move) var(--ease-spring-smooth);
 }
 
+.hu-motion-grid-height {
+  transition: height calc(var(--motion-peer) * var(--motion-distance)) ease;
+}
+
 .hu-motion-opacity {
   transition: opacity var(--motion-opacity-fast) var(--ease-out);
 }

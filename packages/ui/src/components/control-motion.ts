@@ -6,6 +6,7 @@ export const controlMotion = {
   popIn: "hu-motion-pop-in",
   count: "hu-motion-count",
   transform: "hu-motion-transform",
+  gridHeight: "hu-motion-grid-height",
   opacity: "hu-motion-opacity",
   highlightIn: "hu-motion-highlight-in",
   highlight: "hu-motion-highlight",

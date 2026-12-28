@@ -1,5 +1,3 @@
-@import "react-grid-layout/css/styles.css" layer(vendor);
-
 @layer shell {
   /* Keep the fixed heading and scrolling board on the same edges in edit mode too. */
   .shell-home-layout .hu-page-head,
@@ -11,8 +9,15 @@
     container-type: inline-size;
   }
 
+  /* The read-only grid still lays out absolutely positioned tiles. RGL
+     renders a disabled resize handle even before customization is opened. */
   .hu-dashboard-grid {
+    position: relative;
     min-inline-size: 0;
+  }
+
+  .hu-dashboard-grid .react-resizable-hide > .react-resizable-handle {
+    display: none;
   }
 
   .hu-dashboard-feedback:not(:empty),
@@ -29,36 +34,6 @@
 
   .hu-dashboard-toolbar {
     flex-wrap: wrap;
-  }
-
-  .hu-dashboard-card-settings-groups {
-    display: grid;
-    min-inline-size: 0;
-    gap: var(--space-4);
-    container: dashboard-card-settings / inline-size;
-  }
-
-  .hu-dashboard-card-settings-group {
-    min-inline-size: 0;
-    margin: 0;
-    border: 0;
-    padding: 0;
-  }
-
-  .hu-dashboard-card-settings-group > legend {
-    margin-block-end: var(--space-2);
-    padding: 0;
-    color: var(--text);
-    font: 600 var(--fs-label) / 1.5 var(--font-ui);
-  }
-
-  .hu-dashboard-card-settings-group p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .hu-dashboard-card-settings-groups :is(button, input, select) {
-    scroll-margin-block: var(--space-3);
   }
 
   .hu-dashboard-tile {
@@ -166,64 +141,11 @@
     min-block-size: max(78px, 2 * var(--control-min) + 2px);
   }
 
-  .hu-dashboard-card-controls {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
-    background: var(--panel);
-    border-radius: var(--radius-control);
-  }
-
-  .hu-dashboard-card-controls > label {
-    margin-inline-start: auto;
-  }
-
-  .hu-dashboard-hidden-name {
-    flex: 1;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hu-dashboard-layout-help {
-    margin-block: 0 12px;
-  }
-
-  .hu-dashboard-grid .react-grid-item > .react-resizable-handle {
-    touch-action: none;
-    opacity: 1;
-    inline-size: 24px;
-    block-size: 24px;
-  }
-
-  .hu-dashboard-grid .react-grid-item > .react-resizable-handle::after {
-    border-color: var(--muted);
-  }
-
   .hu-dashboard-canvas {
     position: relative;
   }
 
-  .hu-dashboard-grid .react-grid-placeholder,
-  .hu-dashboard-drop-preview {
-    background: var(--panel);
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-    opacity: 1;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .hu-dashboard-drop-preview {
-    inset: 0 auto auto 0;
-  }
-
-  .hu-dashboard-canvas[data-dashboard-drop-preview] .react-grid-placeholder {
-    display: none;
-  }
-
+  /* Widget images remain interactive after the layout editor loads RGL styles. */
   .hu-dashboard-tile img {
     pointer-events: auto;
     user-select: auto;
@@ -249,14 +171,5 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-
-  .hu-dashboard-tile[data-sortable-lifted] {
-    border-radius: var(--radius-card);
-    background: var(--panel);
-  }
-
-  .hu-dashboard-canvas[data-dashboard-narrow] .react-grid-placeholder {
-    display: none;
   }
 }

@@ -21,7 +21,7 @@ import { useLayoutEffect, useEffect, useId, useRef, useState, type KeyboardEvent
 import { createRequestId } from "../engine-client/client.js";
 import { WidgetBoundary, WidgetContent, useDashboardWidgetConfig } from "./DashboardWidget.js";
 import { DashboardCatalog } from "./DashboardCatalog.js";
-import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
+import { DashboardGrid, DASHBOARD_NARROW_WIDTH, GridHelp } from "./DashboardGrid.js";
 import {
   appendPlacement,
   movePlacement,
@@ -83,6 +83,7 @@ export function Dashboard({
   const removedSettingsFocus = useRef<string | null | undefined>(undefined);
   const backupPicker = useId();
   const layoutHelp = useId();
+  const [gridReady, setGridReady] = useState(false);
   const [feedback, setFeedback] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -127,8 +128,9 @@ export function Dashboard({
   const byId = new Map(board?.instances.map((item) => [item.instanceId, item]));
   const layout = orderPlacements(board?.layout ?? []);
   useEdgeLight(containerRef, Boolean(board) && !editing && !backupOpen);
-  const items = layout.filter((p) => editing || byId.get(p.instanceId)?.hidden === false);
-  const settingsOpen = editing && Boolean(cardSettings && byId.has(cardSettings));
+  const showControls = editing && gridReady;
+  const items = layout.filter((p) => showControls || byId.get(p.instanceId)?.hidden === false);
+  const settingsOpen = showControls && Boolean(cardSettings && byId.has(cardSettings));
   const settingsCard = useRetainedValue(settingsOpen && cardSettings ? byId.get(cardSettings) : null);
   const settingsPlacement = useRetainedValue(
     settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null,
@@ -361,12 +363,7 @@ export function Dashboard({
               保存布局
             </Button>
           </div>
-          <p id={layoutHelp} className="hu-hint-text hu-dashboard-layout-help">
-            {narrow
-              ? "触屏长按手柄、鼠标拖动手柄，或用上移、下移按钮和手柄上的上下方向键调整顺序。"
-              : "拖动手柄移动，拖动右下角缩放。聚焦手柄后可按方向键移动。"}
-            按 Shift 加方向键调整尺寸。
-          </p>
+          <GridHelp id={layoutHelp} narrow={narrow} onReady={setGridReady} />
         </>
       ) : null}
       {width > 0 && board && (
@@ -374,7 +371,7 @@ export function Dashboard({
           width={width}
           narrow={narrow}
           items={items}
-          editable={editing && !locked}
+          editable={showControls && !locked}
           definitionFor={(id) => {
             const instance = byId.get(id);
             return instance ? definitions.get(instance.widgetType) : undefined;
@@ -386,7 +383,7 @@ export function Dashboard({
             const instance = byId.get(p.instanceId)!;
             const definition = definitions.get(instance.widgetType);
             const name = label(instance);
-            const controls = editing ? (
+            const controls = showControls ? (
               <div className="hu-dashboard-card-controls">
                 <IconButton
                   icon={Grip}

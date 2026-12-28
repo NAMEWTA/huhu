@@ -1,5 +1,13 @@
 import { DASHBOARD_COLUMNS, type HomeWidgetDefinition } from "@huhu/contracts";
-import { useCrossfadePaneActive, useSortable, type SortableItemControls, type UseSortableOptions } from "@huhu/ui";
+import {
+  controlMotion,
+  useCrossfadePaneActive,
+  useSortable,
+  type SortableItemControls,
+  type UseSortableOptions,
+} from "@huhu/ui";
+import { deferredUi } from "@huhu/ui/deferred";
+import { withViewStyles } from "@huhu/ui/view-styles";
 import {
   calcGridItemPosition,
   cloneLayout,
@@ -28,6 +36,14 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import { movePlacement, orderPlacements, samePlacement, type Placement } from "./dashboard-layout.js";
+
+export const GridHelp = deferredUi(
+  "看板调整控件",
+  withViewStyles(
+    () => import("./DashboardGridHelp.js").then(({ DashboardGridHelp }) => DashboardGridHelp),
+    "看板调整样式加载失败",
+  ).load,
+).component;
 
 export const DASHBOARD_NARROW_WIDTH = 620;
 const gridConfig = {
@@ -256,7 +272,7 @@ const DashboardGridContent = memo(function DashboardGridContent({
       {...sortable.containerProps}
     >
       <GridLayout
-        className="hu-dashboard-grid"
+        className={`hu-dashboard-grid ${controlMotion.gridHeight}`}
         width={width}
         gridConfig={gridConfig}
         layout={encoded}
