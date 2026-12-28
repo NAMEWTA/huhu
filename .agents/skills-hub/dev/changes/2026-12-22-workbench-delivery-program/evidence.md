@@ -10,6 +10,26 @@
 
 2026-12-28 以实际父链逐行核对 836 个登记头，778 个直接作为第二亲，57 个经后继提交进入第二亲，基点 `92e02850a` 在第一亲链。整合线 `75c7f1b82` 与 11:53 回读的远端整合线 `546575934` 各含 836/836。本地及远端 main 均在 `e39ebed98`，各含 396/836，余下 440 个须在整合线验收、双亲合入及主线推送后再核对。最终刷新远端，逐条执行 `git merge-base --is-ancestor <tip> main` 和 `git merge-base --is-ancestor <tip> origin/main`。
 
+## 组合旅程复核
+
+Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检出，桌面与 Web 构建点 `28c4c815c`，两者之间仅六个 E2E 文件有差异。Windows 独立桌面单作业。每行以 `pnpm e2e` 调用，路径省去公共的 tests/e2e/ 和 .spec.ts。筛选表达式整体作为一个参数。各组附加 `--forbid-only --workers=1 --reporter=list,json`。本地原件在 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 同名前缀下。只用合成资料与本地 Git 远端。w384-g1 的临时目录在 D 卷，其余在 C 卷。
+
+| 批次 | 路径和筛选 | 过 / 败 | Playwright JSON 的 SHA-256 |
+| --- | --- | ---: | --- |
+| w384-g1 | workflows/versioning-graph-integration workflows/versioning-ux11 -g B01–03 从窄屏图谱&#124;B04 只推送&#124;B04 纯推送&#124;B03 部分暂存和提交基线漂移 | 3 / 3 | `495b466bd67f928b6cdbc86af2cf323b4d876af5ead44106d182df1d9aa407d4` |
+| w385-refs | workflows/versioning-graph-content workflows/versioning-graph-edges workflows/versioning-write-receipt workflows/git-discard-worktree | 5 / 0 | `30aedc5eedc51c0cddc9dc7f78d781cdbc371027a93553bfd1762429fa81753f` |
+| w385-scope | knowledge/agents-display-scope knowledge/agents-files knowledge/attachment-authority workflows/notes-web-display-tags | 8 / 0 | `68deab86496c339164c1b5e567d1fd48178e9c511c1e5b4edf32b6cac52b3396` |
+| w385-paths | knowledge/explorer-keyboard knowledge/attachment-viewer knowledge/attachment-retry -g B08 标签浮层&#124;B09 五项路径&#124;B09 Web&#124;B06 根技能&#124;B10 | 7 / 0 | `f9e4d13bfc63c3cffd0998d1d5a2d4263c373ee51b6acdc3911d7ba833ae2092` |
+| w385-doc | knowledge/note-timeline knowledge/timeline-authority | 8 / 0 | `8060492ead2245a74f10c0ded099cbb988876a34bbfe17e99b8a907419219a16` |
+| w385-links | workflows/task-journey workflows/task-reference-create workflows/task-reference-revoke workflows/task-web-links-and-reminders -g B11 | 5 / 0 | `7eadd51cdcfbe2cb7e5ecb2648af043bdf9aab8e399be1f3ab1acc2596ca10a1` |
+| w385-time | workflows/tasks-layout workflows/tasks-motion-combo workflows/automation-tasks-chain -g B12&#124;B13&#124;组合 3 | 6 / 0 | `4a944a302ac370d09216c2a1d8f0e07c9d1b1344ef74d746b7a8dbcdadfa694b` |
+| w385-scopegit | workflows/versioning-explicit-scope | 1 / 1 | `9df11a7611b5a46de40fbf7db29c5f84cf66dd7259a95f9c1617c7c37b94e6ac` |
+| w385-looks | workflows/versioning-graph-appearance knowledge/vault-files-appearance | 2 / 0 | `ead21ac568da97f0d497e28977555de7a980b28e80171d7a42c8c34127271d5b` |
+| w385-rules | knowledge/display-rule-scale | 1 / 0 | `a10a44f7908cbdcd18a418f3478c9eff7f04c20083f7b1c0a32c0a95c58dc1f0` |
+| w385-graph | workflows/versioning-graph-viewport，HUHU_GRAPH_PERF=1 | 2 / 0 | `72d37cb23e4bc7b85f03f984a63d9d2408b5810681c148c6268fcf9bfcc79487` |
+
+以上 52 项中 48 过、4 败，无跳过、重试或整例超时。四处首次断言均在 5000 ms 时仍未得到目标结果。图谱、推送及部分暂存见 [B04](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md)。账本显式范围见 [A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md)。另有 [B14](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) 和 [B15](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md) 的同版 8 项全部通过。独立分项记录与 A24 全量终验分开。
+
 ## 39 票开发核对
 
 勾选数按原票更新。A14 的冷启动对照已采集，性能指标仍未达标。以下为各提交的分项结果，统一候选尚未终验。首次失败及补验以成员报告和最新交接为准。
@@ -37,16 +57,16 @@
 | [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 部分。73cfca816 树和标签、关联栏、任务千条轨道、自动化暂停和审批等 6 项实际旅程及定向单测通过。db68a3d85 慢桥、点击属性及逆序保存 3/3，组合输入与空档案语言各 1/1。42bb45d44 普通打开与技能复核 41/41。a81263c06 原 11 个入口均低于 950 LF，自动化 205/205。任务 697 过、1 断言失败、2 超时、2 跳过。笔记 853 过、5 失败、2 跳过。606ccf68c 至 9e83176b3 已逐项定向复验，F11 已另启用，47780cfab 的任务 701 过、2 跳过，自动化 205 过。笔记 857 过、1 败、2 跳过。943b9a174 拆开 CLI 启动依赖，真实客户端定向复验两次通过。28c4c815c 的 CLI 启动依赖守卫 1/1，显式 F11 三档热读均最多 8 次。 |
 | [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 部分。692473640 补放核对保留状态。68b364e8d 超时冲突不重复启动及 SSH 真实窄窗通过。87247535e HomeCLI 和历史 5/5，SSH 5/6。99df00d27 监控菜单复验 1/1。双机测试另有超时后通过记录。3e50732e0 随库凭据 4/4，d06579da7 独立桌面恢复跳板和逐跳确认 1/1。 |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 3/3 | d6dcebef4 卸载绑定安装实例。68b364e8d 开关、到期交付等 6/6，粗指针及邮件 2/2。首次邮件进程超时，二次 216/218，77e05923d 修复回调端口及取消。47780cfab 八个入口均低于 950 LF，三插件 549/549，中心 23/23。 |
-| [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 分项核对齐备。真实遗忘、二进制冲突、日志保护、计划库排除、同名拒绝和导入字节进度有记录。03bdba6eb 空分支首次提交定向 4/4，待真实旅程及终验。 |
+| [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 分项核对齐备。真实遗忘、二进制冲突、日志保护、计划库排除、同名拒绝和导入字节进度有记录。03bdba6eb 空分支首次提交定向 4/4。75c7f1b82 显式范围真实双库复测 1 过、1 败，待复核预览回读。 |
 | [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 1/3 | 部分。大清单与类型项目检查 16/16、分片 21/21，68b364e8d 八包类型及源码规模通过。截至 82be8685b，Windows 历史用例按最近定向结果 126/126，M09a 已核对真实保存、生成区和回读。c5a898458 根类型首败 TS7006，d8fa61d70 复验通过。d06e73112 修正真实富文本测试项目，aadc16aa4 工作台类型复验通过，原 28 个文件逐个核对达标。0bd051b9b 修复行数超限，a81263c06 根测试项目和主线原失败的三条路径定向通过。77e05923d 邮件会话文件超限 8 行、召回测试类型失败，47780cfab 原上限与两包类型复验通过。全仓门禁待验。28c4c815c 规模、三包及根测试类型、桌面和 Web 与 CLI 构建通过。 |
 | [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 分项。02d0e5692 替换旧版标签和日期截图，更新手册。db71d2e6e 更新文件树、图谱及随包指南。目录包与离线手册 3/3，CLI 另 17 项未选。待同版全套、平台和发行。 |
-| [B01 进入项目提交图并浏览拓扑](../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 分项。aa1cab194 桌面千条双档和受邀 Web 八组可达，含 320 窄窗首行。d06579da7 实际 10000 提交 32/32 轮，1001 提交第 16 轮复位超时。d8fa61d70 两档复测各 32/32，复位共 128/128。待同版 G、U、P。 |
+| [B01 进入项目提交图并浏览拓扑](../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | 分项。aa1cab194 桌面千条双档和受邀 Web 八组可达，含 320 窄窗首行。d06579da7 实际 10000 提交 32/32 轮，1001 提交第 16 轮复位超时。d8fa61d70 两档复测各 32/32，复位共 128/128。75c7f1b82 两档拓扑、265 次视口与 32 个缩放控件均通过，组合旅程的后段推送待复核。 |
 | [B02 从提交选文件和比较父版本](../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | 分项。受限改名、换行、空文件有双端证据。aa1cab194 补八组切父、选文件、回焦及不写校验。d06579da7 差异首行两档 16/16 及 32/32，另有对照文件复位超时。868220fc5 合并元数据读取，d8fa61d70 差异 64/64。待同版合验。 |
 | [B03 在图和右栏暂存并提交](../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 分项。42f069a1e 确认后请求前撤权、真实提交响应及自动回查丢失后的显式查回 2/2。仅新增一项提交，暂存和后续编辑读回通过。待同版矩阵。 |
 | [B04 分清纯推送和受控同步](../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 分项。42f069a1e 临时裸仓拒收和成功后丢回执、401 认证失败 3/3，实际引擎发送次数与审核边界 3/3。ea742a711 组合 1 首次 4/6，改用另一临时卷 6/6。d06579da7 发送授权及批读修复后 30/30，重建后组合 1 复验 6/6。待同版矩阵。 |
 | [B05 在原编辑器比较当前文件](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | 分项。82be8685b 时间线权限四例 4/4，含桌面在途遗忘、禁止旧检查点恢复与受邀 Web 在途撤权换主体。9416cb6ac 组合 3 的同页比较、相关资源保稿与隐藏清除 1/1。待同版矩阵。 |
 | [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | 分项。89b593d64 八组触控通过，含受邀 Web 的同名前缀点目录 API、树可见性与 .agents 限制。待同版组合。 |
-| [B07 在插件设置维护逐行忽略规则](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | 分项。89b593d64 八组触控通过，含规则取消、暂显和持久值核对。d06579da7 万文件 28 对完成，第 29 轮保存超时。d8fa61d70 保存及清空 64/64，5200 和 10000 项分别核对。aadc16aa4 自建技能与跨窗更新 2/2。待同版组合。 |
+| [B07 在插件设置维护逐行忽略规则](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | 分项。89b593d64 八组触控通过，含规则取消、暂显和持久值核对。d06579da7 万文件 28 对完成，第 29 轮保存超时。d8fa61d70 保存及清空 64/64，5200 和 10000 项分别核对。75c7f1b82 万项与 200 规则、跨窗和八组触控通过。 |
 | [B08 标签按需上浮并精简工具栏](../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 分项。89b593d64 八组触控通过，含长标签滚动、精确筛选与回焦。待同版组合。 |
 | [B09 复制整个选区并定位原件](../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | 分项。89b593d64 八组触控通过，含抽屉内主菜单和子菜单、父子选区复制。待同版组合。 |
 | [B10 直接弹图并居中无预览操作](../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 2/3 | 分项。89b593d64 八组触控通过，含原图与适应、信息栏、返回目录与无预览。82be8685b 关联跳转和受邀 Web 在途、离线撤权 3/3。待同版组合。 |

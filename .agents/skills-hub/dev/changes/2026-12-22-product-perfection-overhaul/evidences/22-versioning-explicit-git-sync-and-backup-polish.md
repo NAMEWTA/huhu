@@ -1,5 +1,9 @@
 # A22 · 22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 显式范围预览
+
+Windows 独立桌面 `75c7f1b82`。w385-scopegit 使用 `pnpm e2e tests/e2e/workflows/versioning-explicit-scope.spec.ts --workers=1`。独立附件不自动关联、再明确同意后在新设备恢复原件和关联通过。双 Vault 首次选择账本正文及附件，预览按钮仍禁用，5000 ms 未见预期 state.json 路径，未进入后续收发和取消。1 过、1 败，无跳过。w385-refs 另验普通工作区只放弃未暂存内容通过。原勾选记录不能作为这次重跑通过的依据。
+
 原票：[同名任务](../tasks/22-versioning-explicit-git-sync-and-backup-polish.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）

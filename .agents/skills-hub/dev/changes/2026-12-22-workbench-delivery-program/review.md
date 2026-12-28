@@ -1,5 +1,9 @@
 # 工作台独立审查
 
+## 2026-12-28 · Git 预览、提交与纯推送
+
+独立审查指出只等待响应可能命中先前已发出的请求。现捕获新 Request 再读取它的响应，普通同步预览另核对 push 模式。预期拒绝的 prepare 和断线用例保留原判定。复审确认每次提交复核仍从所有来源读取配置名。纯推送预览和提交后发送各自重新核对每个待发提交，另补两代提交用例。见 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) 和 [B04](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md)。
+
 ## 2026-12-28 · 工作台缩放
 
 独立审查检查桌面缩放分支是否实际改动渲染比例，保存回读是否仍覆盖 100%，以及两处安装包调用是否沿用同一辅助函数。修正后在 `75c7f1b82` 的 Electron 与独立 Web 验证通过。见 [B14](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) 与 [B15](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md)。安装包入口当前仅核对源码及类型。
