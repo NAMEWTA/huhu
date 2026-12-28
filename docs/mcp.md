@@ -5,9 +5,9 @@
 3. 在 **服务与策略** 启动 MCP 服务。根据客户端位置选择已生效的本机地址或公开地址。需要接入上游时，先[配置外部来源](#管理外部来源)并发布指定条目。
 4. 用客户端的外部工具访问密钥建立连接。新增上游、停用插件或改变授权后，重新读取 `tools/list`、资源和提示词目录。
 
-下图在 **工具目录** 中搜索 `tasks.list`。即使服务已关闭，也能查到工具并核对开放设置。需要让外部客户端调用时，还要在 **服务与策略** 启动服务，并检查该客户端的授权。
+下图取自 Windows 桌面开发版 `f02392ae8` 的示例资料库「山海笔记」。在 **工具目录** 搜索 `tasks.list`，行尾的 **已关闭** 表示这项工具未开放。即使服务关闭，也能查阅目录。要让外部客户端调用工具，还需在 **服务与策略** 启动服务，并核对客户端授权。
 
-![桌面工作台的 MCP 工具目录，服务已关闭，搜索结果仅有 tasks.list](screenshots/gateway.png)
+![MCP 工具目录仅匹配 tasks.list，行尾的开放开关已关闭](screenshots/gateway.png)
 
 ## 配置客户端
 
@@ -121,7 +121,7 @@ try {
 2. 对 stdio 来源先核对命令、参数和本机执行许可。远端来源可配置无认证、环境变量或受保护 header。Streamable HTTP 还可配置 OAuth。用「检查连接」读取来源诊断。
 3. 在 **工具目录** 选择 **工具**、**资源**、**资源模板** 或 **提示词**，按来源筛选，预览并确认要发布的条目。确认来源已启用、MCP 服务已启动后，在客户端重新列举条目。撤销条目后，旧工具名称或资源 URI 也会被拒绝。
 
-来源管理能力包括 `mcp.sources.*`、`mcp.executionApproval.*`、`mcp.credentials.*`、`mcp.oauth.*`、`mcp.catalog.list`、`mcp.policy.*` 和 `mcp.diagnostics.get`。Gateway 显示来源目录和内置能力。普通 `huhu call` 与 `/api/v1/capabilities` 继续使用内置静态能力面，聚合来源的动态条目从 `/mcp` 调用。 [描述符](../plugins/mcp/src/engine/index.ts) · [Gateway 来源面板](../plugins/mcp/src/ui/McpSourcesPanel.tsx)
+来源管理能力包括 `mcp.sources.*`、`mcp.executionApproval.*`、`mcp.credentials.*`、`mcp.oauth.*`、`mcp.catalog.list`、`mcp.policy.*` 和 `mcp.diagnostics.get`。可在 **MCP 管理 → 工具目录** 核对外部来源的条目和内置能力。普通 `huhu call` 与 `/api/v1/capabilities` 使用内置静态能力，聚合来源的动态条目从 `/mcp` 调用。[描述符](../plugins/mcp/src/engine/index.ts) · [外部来源面板](../plugins/mcp/src/ui/McpSourcesPanel.tsx)
 
 ## 协议兼容范围
 

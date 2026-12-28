@@ -13,7 +13,8 @@
 - `huhu --skill` 直接读取随包的操作指南、[CLI 手册](huhu-guide/references/cli.md)和 [MCP 手册](huhu-guide/references/mcp.md)，无需启动 Engine。插件开发文档和示例另见 [huhu-dev](huhu-dev/SKILL.md)。
 - 尚未安装终端命令时，也可给桌面安装包内的启动脚本传入 `--skill`。Windows 和 Linux 在应用可执行文件旁的 `resources/bin/` 下分别运行 `huhu.cmd` 和 `huhu`。macOS 使用 `HUHU.app/Contents/Resources/bin/huhu`。
 - 需要在其他项目使用时，整包复制相应技能目录到目标项目的 `.agents/skills/`。把改编版放到独立目录并改名。重新同步会补齐清单中的文件并覆盖同路径修改，清单外的文件和其他技能保留。同步失败时检查 **健康中心**。
-- 工作台的文件树可预览根 `.agents` 下受支持的普通文本；随包维护的安装副本和来源未核对的现存文件只读。桌面本机明确创建的个人文本（预留 `.agents/skills` 子树之外）以及在 `.agents/skills` 中明确新建个人技能目录（如「自建」）同时创建的 `SKILL.md` 可原样保存；新个人目录不得属于随包命名空间、不可覆盖或认领已有目录，后来正常新增的其他文件不自动取得来源，记录的文件实体丢失或迁移到未知宿主时回到只读；创建不改变 Agent、索引或同步策略。 已授权的 PNG、JPEG 走有界只读图片预览，其他非文本只显示元信息；不经普通附件或脚本路由。
+- 在工作台的文件树展开根目录 `.agents`，可预览获准读取的普通文本。随包安装的技能和来源未核对的文件只读。PNG、JPEG 在允许的大小和编码范围内可只读预览，其他非文本文件仅显示元信息。
+- 要保存个人文本，可在桌面端的 `.agents` 下点 **新建个人技能文本**，避开预留的 `.agents/skills` 子树。要新建个人技能，在 `.agents/skills` 下点 **新建个人技能**，创建全新的目录和 `SKILL.md`。不能使用随包技能名，也不能覆盖已有目录。只可编辑本机明确创建且来源仍可核对的文件，后来放入同一目录的其他文件不会自动取得写入权限。迁移到新设备后，无法核对来源的文件只读。预览和创建不会改变 Agent 权限、索引或同步规则。
 - 技能提供操作方法。实际能调用什么，请在目标资料库运行 `huhu capabilities list --json`，或在当前 MCP 会话请求 `tools/list`。
 
 ## 验证「会后跟进」示例
@@ -21,6 +22,8 @@
 复制 [meeting-notes](huhu-dev/assets/meeting-notes/) 目录，在桌面版测试库按[安装步骤](huhu-dev/SKILL.md#跑通第一个命令)操作。扩展需要知识库插件和 `notes.write` 权限。通过 **插件中心 → 已安装 → 外部 → 会后跟进** 查看运行状态，再到 **权限与运行 → 扩展命令** 找到 **收集会后行动项**。
 
 ![会后跟进运行中，列出所需的知识库插件、本机信任、notes.write 权限和运行按钮](../docs/screenshots/meeting-notes.png)
+
+上图是「会后跟进」示例的 **权限与运行** 区域。工具开放范围和 CLI、MCP 调用者的授权需分别核对。
 
 检查写入的笔记和同一意图键的回执，参见[安装、调用与分发](huhu-dev/references/install-and-test.md)。需要侧栏模块、设置页或首页卡片时，读[内置插件接入](huhu-dev/references/builtin-plugins.md)。
 
