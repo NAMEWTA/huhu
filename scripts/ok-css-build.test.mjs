@@ -142,6 +142,8 @@ test("the OK utility scan retains every local module reached by the renderer, la
     ["editor/ComposerMentionInput.tsx", "composer-prosemirror"],
     ["editor/TiptapEditor.tsx", "data-agent-flash-state"],
     ["editor/TiptapEditor.tsx", "collaboration-cursor__caret"],
+    ["editor/components/Embed.tsx", "ok-embed--placeholder"],
+    ["editor/components/Embed.tsx", "ExternalEmbedBlockedNotice"],
     ["editor/plugins/agent-insert-flash.ts", "ok-agent-insert-flash"],
   ])
     assert.ok(sources.get(source + "/" + vendor + name)?.text.includes(marker), name + " " + marker);
@@ -156,6 +158,8 @@ test("the OK utility scan retains every local module reached by the renderer, la
     assert.doesNotMatch(text, /data-presence-|presenceBadge|agent-breathing|undo-ready/, file);
     assert.doesNotMatch(text, /data-undo-|dataset\.undoState|undoJustEnabled/, file);
     assert.doesNotMatch(text, /agents-panel-mount|agentsPanelMount|agent-thread-root|agentThreadRoot/, file);
+    assert.doesNotMatch(text, /color-theme-picker|settings-sidebar-group-title|settings-(?:nav-)?flash/, file);
+    assert.doesNotMatch(text, /data-editor-tab-dragging|editorTabDragging|ok-embed-frame|float-tooltip-kap/, file);
     assert.doesNotMatch(
       text,
       /ok-pointer-marker|bug-report-(?:launcher|capturing)|bugReport(?:Launcher|Capturing)/,
@@ -214,6 +218,12 @@ test("new rules inside excluded upstream surfaces require review before regenera
     "@keyframes undo-ready-dark",
     "[data-agents-panel-mount] {",
     ".ok-pointer-marker {",
+    "@keyframes settings-nav-flash",
+    ".animate-settings-nav-flash {",
+    "body[data-editor-tab-dragging] * {",
+    "Match the wrapper background while the cross-origin page loads",
+    ".settings-sidebar-group-title {",
+    "color: var(--popover-foreground);\n  background: var(--popover);\n  box-shadow: var(--shadow-md,",
     ".cm-ySelectionInfo {",
     ".cm-line {",
     ".cm-list-item {",
@@ -337,6 +347,9 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
     ".composer-mention-chip",
     ".ok-file-attachment",
     ".raw-mdx-fallback-wrapper",
+    ".ok-embed--placeholder",
+    ".ok-drag-grip",
+    ".file-tree-empty-text",
     "[data-editor-pane-projected]",
     "[data-push-pulse]",
     ".scrollbar-none",
@@ -379,6 +392,13 @@ test("locked Tailwind emits scoped host, deferred, plugin and dynamic variants b
     "reduced-motion press feedback",
   );
   for (const absent of [
+    ".color-theme-picker",
+    ".settings-sidebar-group-title",
+    ".animate-settings-flash",
+    ".animate-settings-nav-flash",
+    "[data-editor-tab-dragging]",
+    ".ok-embed-frame",
+    ".float-tooltip-kap",
     ".ok-diff-ins",
     ".ok-diff-del",
     ".ok-rendered-diff",

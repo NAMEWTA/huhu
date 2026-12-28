@@ -916,3 +916,5 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/raw-mdx-view-runtime.ts` 与宿主源码入口共同等待编辑器样式。保留原始 MDX 可编辑过渡内容及原有失败重试。
 - `app/src/editor/components/NodePropertyPanel.tsx` 及 `app/src/editor/components/DeferredCodePreviewEditModal.tsx` 在请求实际面板或源码对话框时加载共用的 CodeMirror 样式。沿用原有独立的输入框覆盖规则、焦点、取消及重试。
 - `app/src/editor/components/CodeMirrorPropInput.tsx` 和 `app/src/editor/components/CodePreviewEditModal.tsx` 的输入框样式由两处入口共同加载。两者同时打开或首次失败后换入口，均等待同一份样式就绪后再显示编辑器。
+- P-WP6-01 继续从同一份固定上游样式生成文件。核对各段摘要后，排除未装配的设置页、上游页签拖动光标、外嵌框与图谱提示专用样式。保留外链阻止提示、空白占位、侧栏提示、块拖动手柄和键盘提示。
+- 工作台在生成物完成选择器隔离后，按同步引入的 `rich/token-map.css` 与层顺序，仅去掉 `vendor.ok-rules` 中已被宿主同一根选择器无条件覆盖的普通变量。暗色后代、条件声明与文件树独有值仍保留。独立验证页使用原生成物。

@@ -190,48 +190,6 @@
   }
 
   --animate-sidebar-push-pulse: sidebar-push-pulse 700ms ease-out;
-
-  /* Settings field flash — red briefly to signal a non-pane writer
-     (CLI/MCP/hand-edit) caused L3 validation rejection.
-     Outline-only so the field input itself is untouched. */
-  @keyframes settings-flash {
-    0% {
-      outline: 2px solid color-mix(in oklab, var(--destructive) 0%, transparent);
-      outline-offset: 2px;
-    }
-    20% {
-      outline: 2px solid color-mix(in oklab, var(--destructive) 70%, transparent);
-      outline-offset: 2px;
-    }
-    100% {
-      outline: 2px solid color-mix(in oklab, var(--destructive) 0%, transparent);
-      outline-offset: 2px;
-    }
-  }
-
-  --animate-settings-flash: settings-flash 600ms ease-out;
-
-  /* Navigation highlight — played once when the settings search jumps to a
-     field. Neutral primary outline (not the destructive red of settings-flash,
-     which signals a validation error). A dedicated one-shot class so the
-     imperative classList toggle can't collide with a field's own React
-     className. */
-  @keyframes settings-nav-flash {
-    0% {
-      outline: 2px solid color-mix(in oklab, var(--primary) 0%, transparent);
-      outline-offset: 2px;
-    }
-    25% {
-      outline: 2px solid color-mix(in oklab, var(--primary) 70%, transparent);
-      outline-offset: 2px;
-    }
-    100% {
-      outline: 2px solid color-mix(in oklab, var(--primary) 0%, transparent);
-      outline-offset: 2px;
-    }
-  }
-
-  --animate-settings-nav-flash: settings-nav-flash 700ms ease-out;
 }
 
 /* Push-mode pulse hint — plays once when an in-sidebar action (file pick,
@@ -243,12 +201,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   [data-slot="sidebar-inset"][data-push-pulse] {
-    animation: none;
-  }
-  .animate-settings-flash {
-    animation: none;
-  }
-  .animate-settings-nav-flash {
     animation: none;
   }
 }
@@ -2003,11 +1955,6 @@ section[data-editor-pane-id] {
   cursor: grabbing;
 }
 
-body[data-editor-tab-dragging],
-body[data-editor-tab-dragging] * {
-  cursor: grabbing;
-}
-
 /* Keyboard focus indicator — mirrors the editor-wide pattern used by
    .tag, [data-link], a.ok-file-attachment, and task-list checkboxes.
    The grip carries tabindex="-1" today, so the indicator only fires on
@@ -3034,17 +2981,6 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: 0.5rem;
-}
-
-.ProseMirror .ok-embed-frame {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  /* Match the wrapper background while the cross-origin page loads —
-     hardcoded `white` flashes a light rectangle in dark mode. The
-     embedded page renders its own background on load and covers this. */
-  background: var(--background);
 }
 
 /* Placeholder shown for a fresh `<Embed />` with no src yet. Kept in a
@@ -5097,22 +5033,6 @@ html:not([data-color-theme]) .file-tree-empty-text {
   color: var(--muted-foreground);
 }
 
-html:not([data-color-theme]) .color-theme-picker [data-state="off"]:not(:hover) {
-  color: var(--muted-foreground);
-}
-
-html:not([data-color-theme]):not(.dark) .settings-sidebar-group-title {
-  color: #5a5a5a;
-}
-
-html:not([data-color-theme]):not(.dark) .settings-sidebar-group-title[data-disabled] {
-  color: var(--muted-foreground);
-}
-
-html:not([data-color-theme]).dark .settings-sidebar-group-title[data-disabled] {
-  color: color-mix(in oklab, var(--muted-foreground) 80%, transparent);
-}
-
 html:not([data-color-theme]):not(.dark) [data-slot="kbd"] {
   --muted-foreground: #686868;
 }
@@ -5132,13 +5052,4 @@ html:not([data-color-theme]):not(.dark) [data-slot="kbd"] {
 [data-editor-pane-projected] [data-editor-pane-panel][data-editor-pane-selected],
 [data-editor-pane-projected] [data-editor-pane-tab-group][data-editor-pane-selected] {
   min-width: 0;
-}
-
-[data-graph-view] .float-tooltip-kap {
-  padding: 0.375rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 0.25rem);
-  color: var(--popover-foreground);
-  background: var(--popover);
-  box-shadow: var(--shadow-md, 0 2px 8px oklch(0% 0 0 / 0.15));
 }

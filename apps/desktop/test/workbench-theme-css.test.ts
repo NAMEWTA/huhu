@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import postcss, { type AtRule, type Root } from "postcss";
 import { expect, test } from "vitest";
+import okScopePlugin from "../../../packages/editor/build/ok-scope-plugin.mjs";
 import workbenchThemeCss from "../../../scripts/workbench-theme-css.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -58,4 +59,63 @@ test.each([
   const positive = '[data-theme="first"] { ' + shared + ' } [data-theme="second"] { ' + shared + " }";
   const css = "@layer theme { " + positive + rules + " }";
   expect(await run(css)).toBe(css);
+});
+
+const editor = path.join(root, "packages/editor/src");
+const globals = path.join(editor, "ok/ok-globals.css");
+const tokenMap = path.join(editor, "rich/token-map.css");
+
+test("editor root defaults are removed only under the synchronous higher-priority host mapping", async () => {
+  const layer = "vendor.ok-rules";
+  const fixture = `@layer vendor.ok-rules {
+    .ok-root { --background: red; --syntax-type: blue; --unknown: gray; color-scheme: light; }
+    .ok-root { --background: green !important; }
+    .ok-root, .companion { --background: purple; }
+    .dark:where(.ok-root, .ok-root *) { --background: orange; }
+    .ok-root [data-slot="kbd"] { --muted-foreground: pink; }
+    @supports (display: grid) { .ok-root { --foreground: white; } }
+  }
+  @layer vendor.ok-utilities { .ok-root { --background: silver; } }`;
+  const result = await postcss([workbenchThemeCss(root)]).process(fixture, { from: globals });
+  expect(result.messages).toContainEqual(expect.objectContaining({ type: "dependency", file: tokenMap }));
+  expect(result.css).not.toContain("red;");
+  expect(result.css).not.toContain("blue;");
+  expect(result.css).toContain("@layer " + layer);
+  expect(result.css).toContain("color-scheme: light");
+  expect(result.css).toContain("--unknown: gray");
+  for (const value of ["green !important", "purple", "orange", "pink", "white", "silver"]) {
+    expect(result.css).toContain(value);
+  }
+  expect(await run(fixture, path.join(editor, "other/ok-globals.css"))).toBe(fixture);
+});
+
+test("all hosted editor entries load the mapping and keep the actual scoped root values", async () => {
+  for (const entry of ["rich/index.ts", "rich/CommentsPanelHost.tsx", "host/explorer.tsx"]) {
+    const source = readFileSync(path.join(editor, entry), "utf8");
+    expect(source, entry).toMatch(/^import "(?:\.\/|\.\.\/rich\/)token-map\.css";$/mu);
+  }
+
+  const globalsCss = readFileSync(globals, "utf8");
+  const hostCss = readFileSync(tokenMap, "utf8");
+  const scoped = await postcss([okScopePlugin()]).process(globalsCss, { from: globals });
+  const hosted = await postcss([okScopePlugin(), workbenchThemeCss(root)]).process(globalsCss, { from: globals });
+  const rows = (text: string, layer: string) => {
+    const props = new Map<string, string>();
+    for (const node of postcss.parse(text).nodes) {
+      if (node.type !== "atrule" || node.name !== "layer" || node.params !== layer) continue;
+      for (const rule of node.nodes ?? []) {
+        if (rule.type !== "rule" || rule.selector !== ".ok-root") continue;
+        for (const decl of rule.nodes) if (decl.type === "decl" && !decl.important) props.set(decl.prop, decl.value);
+      }
+    }
+    return props;
+  };
+  const original = rows(scoped.css, "vendor.ok-rules");
+  const trimmed = rows(hosted.css, "vendor.ok-rules");
+  const higher = rows(hostCss, "vendor.ok-host");
+  expect(original.has("--background")).toBe(true);
+  expect(trimmed.has("--background")).toBe(false);
+  expect(trimmed.has("--ok-tree-problem-warning")).toBe(true);
+  expect(new Map([...trimmed, ...higher])).toEqual(new Map([...original, ...higher]));
+  expect(Buffer.byteLength(hosted.css)).toBeLessThan(Buffer.byteLength(scoped.css));
 });

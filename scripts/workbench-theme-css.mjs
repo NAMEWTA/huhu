@@ -1,5 +1,6 @@
 // All built-in palettes still ship synchronously. Coalesce identical generated
 // custom-property declarations under their original, unmodified selectors.
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const fallback = ":root:not([data-theme])";
@@ -79,11 +80,52 @@ function compact(layer) {
   for (const { rule } of rows) if (!rule.nodes?.length) rule.remove();
 }
 
+// The workbench ships the editor, file tree and comment panel with the
+// synchronous token map. The standalone harness uses only okScopePlugin and
+// needs all the original fallback values. Never prune a descendant .dark root.
+function compactEditorRoot(root, tokens, { result, postcss }) {
+  result.messages.push({ type: "dependency", plugin: "huhu-compact-generated-theme", file: tokens });
+  const source = readFileSync(tokens, "utf8");
+  if (/\brevert(?:-layer)?\b/u.test(source)) return;
+  const map = postcss.parse(source, { from: tokens });
+  const reserved = map.nodes.find(
+    (node) => node.type === "atrule" && node.name === "layer" && node.params === "vendor",
+  );
+  const order = reserved?.nodes?.find((node) => node.type === "atrule" && node.name === "layer" && !node.nodes);
+  const layers = order?.params.split(",").map((name) => name.trim());
+  if (!layers?.includes("ok-rules") || layers.indexOf("ok-host") <= layers.indexOf("ok-rules")) return;
+
+  const mapped = new Set();
+  for (const layer of map.nodes) {
+    if (layer.type !== "atrule" || layer.name !== "layer" || layer.params !== "vendor.ok-host") continue;
+    for (const rule of layer.nodes ?? []) {
+      if (rule.type !== "rule" || rule.selector !== ".ok-root") continue;
+      for (const decl of rule.nodes) {
+        if (decl.type !== "decl" || !decl.prop.startsWith("--")) continue;
+        if (!decl.important && /^(?:inherit|var\(--[\w-]+\))$/u.test(decl.value)) mapped.add(decl.prop);
+      }
+    }
+  }
+  for (const layer of root.nodes) {
+    if (layer.type !== "atrule" || layer.name !== "layer" || layer.params !== "vendor.ok-rules") continue;
+    for (const rule of layer.nodes ?? []) {
+      if (rule.type !== "rule" || rule.selector !== ".ok-root") continue;
+      rule.each((decl) => {
+        if (decl.type === "decl" && !decl.important && mapped.has(decl.prop)) decl.remove();
+      });
+    }
+  }
+}
+
 export default function workbenchThemeCss(workspaceRoot) {
+  const globals = path.resolve(workspaceRoot, "packages/editor/src/ok/ok-globals.css");
+  const tokens = path.resolve(workspaceRoot, "packages/editor/src/rich/token-map.css");
   const source = path.resolve(workspaceRoot, "packages/ui/src/styles/themes.generated.css");
   return {
     postcssPlugin: "huhu-compact-generated-theme",
-    OnceExit(root) {
+    OnceExit(root, helpers) {
+      if (root.source?.input.file && path.resolve(root.source.input.file) === globals)
+        compactEditorRoot(root, tokens, helpers);
       root.walkAtRules("layer", (layer) => {
         if (layer.params === "theme" && layer.source?.input.file && path.resolve(layer.source.input.file) === source)
           compact(layer);

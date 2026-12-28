@@ -23,7 +23,7 @@ css = css.slice(head.length);
 function omitSurface(start, end, digest) {
   const from = css.indexOf(start);
   if (from < 0) return "";
-  const to = css.indexOf(end, from);
+  const to = end === null ? css.length : css.indexOf(end, from);
   if (to < 0 || createHash("sha256").update(css.slice(from, to)).digest("hex") !== digest)
     throw new Error("上游样式变化，请重新核对 " + start);
   const omitted = css.slice(from, to);
@@ -202,6 +202,40 @@ const codeMirror = [
   ),
 ];
 if (css.includes("@source") && codeMirror.includes("")) throw new Error("上游样式变化，请重新核对 CodeMirror 规则段");
+// The upstream settings and tab strip, remote Embed iframe and graph
+// tooltip are not mounted. Preserve sidebar pulse, the block drag grip,
+// the blocked-embed notice and the adjacent CodeMirror and keyboard rules.
+// The color-theme picker was a boundary for the code rules above.
+omitSurface(
+  "  /* Settings field flash",
+  "}\n\n/* Push-mode pulse hint",
+  "dc818578a2e3e36bddf0e3631cd4ff615b18eea0b8edef4108091e1714f4cdf0",
+);
+omitSurface(
+  "  .animate-settings-flash {",
+  "}\n\n/* Dialog/Sheet overlays",
+  "ce7be15af9798446f0b7a84eb78c4153ecaa3f591f2d8d3ee1a1c4041f7bee11",
+);
+omitSurface(
+  "body[data-editor-tab-dragging],",
+  "/* Keyboard focus indicator — mirrors the editor-wide pattern used by",
+  "5267a0af5a08cc548edef1e5ed66e8079506dda0f305baaa92d4b5bf04187333",
+);
+omitSurface(
+  ".ProseMirror .ok-embed-frame {",
+  "/* Placeholder shown for a fresh `<Embed />`",
+  "68b4c170e9d027293442489c2074a012aa11bf0beb3b181a6cd3f306cb0de08f",
+);
+omitSurface(
+  "html:not([data-color-theme]) .color-theme-picker",
+  'html:not([data-color-theme]):not(.dark) [data-slot="kbd"]',
+  "c3733410e592b7efd039cfaf1b2047592406b1c4ccc9835d48327175844b713b",
+);
+omitSurface(
+  "[data-graph-view] .float-tooltip-kap {",
+  null,
+  "b4d2ff59e312b96f896f759354d0c5853e5f1c0b3fe69eaaad4615990fcbc0aa",
+);
 const header = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
 @layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;`;
 const prefix = `${header}
