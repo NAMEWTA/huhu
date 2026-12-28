@@ -106,12 +106,16 @@ test("the locked compiler must really reject a bad implementation, not accept in
   }
 });
 
-test("the original root test command runs both type gate contract suites and keeps Vitest", () => {
+test("the root test command runs all type gate contract suites once with Node and keeps Vitest", () => {
   const [node, vitest] = pkg.scripts.test.split(" && ");
   assert.equal(vitest, "vitest run");
   const args = node.split(" ");
   assert.deepEqual(args.slice(0, 3), ["node", "--test", "--test-concurrency=1"]);
-  for (const file of ["scripts/check-type-project-coverage.test.mjs", "scripts/typecheck-supplemental.test.mjs"]) {
+  for (const file of [
+    "scripts/check-type-project-coverage.test.mjs",
+    "scripts/typecheck-supplemental.test.mjs",
+    "packages/editor/build/typecheck-projects.test.mjs",
+  ]) {
     assert.equal(args.filter((arg) => arg === file).length, 1);
   }
 });

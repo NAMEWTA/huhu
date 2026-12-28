@@ -5,5 +5,14 @@ import { okAliases } from "./build/aliases.mjs";
 export default defineConfig({
   esbuild: { jsx: "automatic" },
   resolve: { alias: okAliases(import.meta.dirname) },
-  test: { exclude: [...configDefaults.exclude, "src/vendor/**", "test/e2e/**", "harness-dist/**"] },
+  test: {
+    // 根 test 和编辑器 typecheck 都用 node --test 执行这份工程配置检查。
+    exclude: [
+      ...configDefaults.exclude,
+      "src/vendor/**",
+      "test/e2e/**",
+      "harness-dist/**",
+      "build/typecheck-projects.test.mjs",
+    ],
+  },
 });
