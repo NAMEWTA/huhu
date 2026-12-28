@@ -1,5 +1,15 @@
 # 工作台开发交接
 
+## 2026-12-29 01:41 · 完整 E2E 前 150 项与待复验清单
+
+`final488-e2e` 继续在独立检出 `c9c7952d4` 上串行运行。前 150 项 138 过、6 跳过、6 败。第 99 至 101 项显示规则的实库副作用、等待和规模数据见 [B07](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md)。01:36 抓取 origin，两分支与 23 个远端标签无变化。整合线两端包含 836/836 条登记，主线两端包含 396/836 条。
+
+- 第 18 项 `homecli-machines` 的登录标题匹配终端区和近期按钮。`065218d65` 改查指定登录区域的标题、终端及原挂接回执。
+- 第 111、118、121、138 项分别为模板、拖入图片、Callout 与气泡切标题。磁盘轮询刚通过就点击关闭，5 秒后仍未关闭。`065218d65` 同时等待可见的保存状态，保留原有关闭、重开、内容断言。回执是否在点击时已到仍需实测。
+- 第 113 项 `editor-parity-closeout-remaining` 中嵌入来源存在但未聚焦。trace 显示插入后仅查询一次可见性，未走 Escape 就点击了占位符。`54361fa5a` 分开核对插入自动开、Escape 回焦、键盘和指针重开与原生输入，待实测。若键盘激活后编辑器在下一帧抢回焦点，核对 `JsxComponentView.openPanel` 中 Tiptap 的延后 focus。
+
+上列两个提交仅修改主检出的测试。不要在当前验收检出中途切换。全量退出后核对末尾、JSON、跳过和失败附件，继续串行自有测试与定向复验。未推送、打标、发行或归档。
+
 ## 2026-12-29 00:58 · c9c7952d4 的串行验收
 
 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2` 的 14 项检查、Windows 解包和 ASAR、9 项实包及上游套件均已回读。上游 9204 过，6 跳过。详见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 与 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。
