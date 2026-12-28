@@ -93,7 +93,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [B03 在图和右栏暂存并提交](../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 3bc938296 过期确认拒绝、只提交索引版本。c9c7952d4 放弃、取消和迟到保存保护邻项通过。待最终同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) |
 | [B04 分清纯推送和受控同步](../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 3bc938296 临时目标区分纯推送和同步，拒收、写后丢回复与认证失败均走各自的核对路径。待最终同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md) |
 | [B05 在原编辑器比较当前文件](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | 分项。82be8685b 时间线权限四例 4/4，含桌面在途遗忘、禁止旧检查点恢复与受邀 Web 在途撤权换主体。9416cb6ac 组合 3 的同页比较、相关资源保稿与隐藏清除 1/1。待同版矩阵。 |
-| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | 分项。89b593d64 八组触控通过，含受邀 Web 的同名前缀点目录 API、树可见性与 .agents 限制。待同版组合。 |
+| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | c9c7952d4 八组触控通过。组合 2 隐藏后草稿和原件正确，编辑面板丢失。69548e226 待验。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
 | [B07 在插件设置维护逐行忽略规则](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | c9c7952d4 实库暂存、搜索及导出和回执等待均过。万项保存与清空 64/64 成功，热轮 p95 为 678.1、710.8 ms。待同版授权与组合核对。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) |
 | [B08 标签按需上浮并精简工具栏](../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 分项。89b593d64 八组触控通过，含长标签滚动、精确筛选与回焦。待同版组合。 |
 | [B09 复制整个选区并定位原件](../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | c9c7952d4 跨视口父子五项、Web 相对路径和中途撤权、真实中段点击诊断均过。完整 F/P/U 和同版验收另核。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) |
