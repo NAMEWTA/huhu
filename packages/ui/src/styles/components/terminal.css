@@ -19,6 +19,8 @@
     min-height: 0; /* 分屏的格子由网格决定高度，不要被 240px 的下限撑出格子 */
   }
   .hu-terminal {
+    /* xterm 的滚动条、输入法和选择层只在终端内容内部叠放。 */
+    isolation: isolate;
     flex: 1 1 0;
     min-block-size: 0;
     font-size: calc(var(--font-size, 14px) - 1px);
@@ -51,10 +53,12 @@
   .hu-terminal-search {
     position: absolute;
     inset-block-start: var(--space-2);
-    inset-inline-end: var(--space-2);
+    /* 在终端内边距之外给 xterm 的 14px 滚动条留一个 16px 间距。 */
+    --search-end: calc(var(--space-2) + var(--space-4));
+    inset-inline-end: var(--search-end);
     z-index: 2;
     min-inline-size: 0;
-    max-inline-size: calc(100% - 2 * var(--space-2));
+    max-inline-size: calc(100% - var(--space-2) - var(--search-end));
     color: var(--text);
   }
   .hu-terminal-search > .hu-icon-btn {
