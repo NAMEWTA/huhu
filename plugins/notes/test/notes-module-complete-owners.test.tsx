@@ -238,7 +238,7 @@ test("actual explorer hooks preserve local search, explicit full-text submit, ta
     ({ context }: { context: "files" | "archives" }) => {
       const filters = useNotesExplorerFilters();
       const lists = useNotesExplorerLists(filters, null, new Date("2026-12-25T00:00:00Z"), "UTC");
-      return { filters, lists, search: useNotesExplorerSearch(filters, lists, context) };
+      return { filters, lists, search: useNotesExplorerSearch(filters, lists, context, true) };
     },
     { initialProps: { context: "files" } },
   );

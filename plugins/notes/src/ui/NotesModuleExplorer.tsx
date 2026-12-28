@@ -69,8 +69,9 @@ type ExplorerLists = ReturnType<typeof useNotesExplorerLists>;
 
 export function useNotesExplorerSearch(
   { section, tag, query, textQuery, canSearch }: ExplorerFilters,
-  { list }: ExplorerLists,
+  { list, every, folders }: ExplorerLists,
   context: ShellState["sidebar"]["context"],
+  indexEnabled: boolean,
 ) {
   const q = query.trim().toLowerCase();
   const searching = !!q && canSearch && textQuery === query && context === "files";
@@ -80,7 +81,7 @@ export function useNotesExplorerSearch(
     { enabled: searching },
   );
   // 文件树按需列举目录，未展开子树的文件数与附件元信息来自同一索引快照。
-  const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
+  const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot", {}, { enabled: indexEnabled });
   const fileRefs: NoteRef[] = useMemo(
     () =>
       (indexEntries.data?.entries ?? [])
@@ -121,7 +122,21 @@ export function useNotesExplorerSearch(
         )
       : items;
   }, [list.data, fileRefs, section, tag, searching, fullText.data, fullText.error, q]);
-  return { searching, fullText, indexEntries, fileRefs, notes };
+  const folderOptions = useMemo(() => {
+    const dirs = [
+      ...(folders.data ?? []),
+      ...(every.data ?? []).flatMap((x) => (x.path.includes("/") ? [x.path.slice(0, x.path.lastIndexOf("/"))] : [])),
+    ];
+    return ["", ...new Set(dirs.filter((dir) => !dir.split("/").some((part) => part.startsWith("."))))].sort();
+  }, [folders.data, every.data]);
+  // 仅当两份列表都已加载后才裁剪回收、删除和改名的文件，保留正在恢复的标签。
+  const listsReady = every.data !== undefined && indexEntries.data !== undefined;
+  const aliveKey = useMemo(
+    () =>
+      listsReady ? [...(every.data ?? []).map((x) => x.path), ...fileRefs.map((f) => f.path)].sort().join("\n") : null,
+    [listsReady, every.data, fileRefs],
+  );
+  return { searching, fullText, indexEntries, fileRefs, notes, folderOptions, listsReady, aliveKey };
 }
 
 type ExplorerSearch = ReturnType<typeof useNotesExplorerSearch>;

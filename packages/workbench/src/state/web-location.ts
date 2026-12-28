@@ -203,6 +203,11 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
         win.removeEventListener("popstate", pop);
       };
     },
+    // Only the admitted location can inform initial read order. A pending
+    // popstate has not passed the module's leave guard yet.
+    currentTarget(module: WebModule) {
+      return current.module === module ? current.target : undefined;
+    },
     listen(module: WebModule, restore: (target: string | null) => void) {
       listeners.set(module, restore);
       if (current.module === module) restore(current.target ?? null);

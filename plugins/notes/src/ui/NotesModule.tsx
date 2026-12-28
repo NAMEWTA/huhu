@@ -33,7 +33,6 @@ import {
   useEffectEvent,
   useId,
   useLayoutEffect,
-  useMemo,
   useReducer,
   useRef,
   useState,
@@ -72,6 +71,7 @@ import {
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { dailyNotePath } from "../shared/daily.js";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
+import { useDirectNoteEntry } from "./useDirectNoteEntry.js";
 import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
 import { NotesArchiveGate } from "./NotesArchiveGate.js";
 
@@ -234,7 +234,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     flushRef.current = flush;
   }, []);
   const explorerLists = useNotesExplorerLists(explorerFilters, selected, calendarClock, dateTime?.zone);
-  const { every, dailyDates, folders } = explorerLists;
+  const { every, dailyDates } = explorerLists;
   const refresh = () => refreshNoteReads(qc, vaultId, "files");
 
   async function run<T>(capability: string, input: unknown): Promise<T | null> {
@@ -266,8 +266,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const updateSourceSelection = () => setHasSourceSelection(!!editorPort?.getSourceSelection()?.quote.trim());
   const rememberFromEditor = () =>
     secondaryViews.rememberFromEditor({ editorPort, flushForComments, activeTabRef, vaultRef });
-  const explorerSearch = useNotesExplorerSearch(explorerFilters, explorerLists, shell.sidebar.context);
-  const { indexEntries, fileRefs } = explorerSearch;
+  const direct = useDirectNoteEntry(engine, active && knowledgeView === "files", selected, every);
+  const explorerSearch = useNotesExplorerSearch(
+    explorerFilters,
+    explorerLists,
+    shell.sidebar.context,
+    direct.indexEnabled,
+  );
+  const { indexEntries, fileRefs, folderOptions, listsReady, aliveKey } = explorerSearch;
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
   const restrictedFile =
     tab?.kind === "file" &&
@@ -303,22 +309,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       notesRoot,
       fileRefs,
     });
-  const folderOptions = useMemo(() => {
-    const dirs = [
-      ...(folders.data ?? []),
-      ...(every.data ?? []).flatMap((x) => (x.path.includes("/") ? [x.path.slice(0, x.path.lastIndexOf("/"))] : [])),
-    ];
-    return ["", ...new Set(dirs.filter((dir) => !dir.split("/").some((part) => part.startsWith("."))))].sort();
-  }, [folders.data, every.data]);
   useLayoutEffect(() => (markdown ? preloadEditorSurface() : undefined), [markdown]);
 
-  // 仅当两份列表都已加载后才裁剪回收、删除和改名的文件，保留正在恢复的标签。
-  const listsReady = every.data !== undefined && indexEntries.data !== undefined;
-  const aliveKey = useMemo(
-    () =>
-      listsReady ? [...(every.data ?? []).map((x) => x.path), ...fileRefs.map((f) => f.path)].sort().join("\n") : null,
-    [listsReady, every.data, fileRefs],
-  );
   const pathsBeingMoved = useRef(new Set<string[]>());
   const notesMain = useRef<HTMLDivElement>(null);
   const [moveRevision, setMoveRevision] = useState(0);
@@ -495,8 +487,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   useWebSelection(
     "notes",
     browse ? null : selected,
-    (path) => restoreWebSelection(path, fileRefs, viewerOpenIntent),
-    active && listsReady,
+    (path) => {
+      if (direct.accept(path, listsReady)) restoreWebSelection(path, fileRefs, viewerOpenIntent);
+    },
+    active && direct.ready(listsReady),
   );
   const openKnowledgePath = (path: string, quote?: string) => {
     if (quote && /\.md$/i.test(path)) {
