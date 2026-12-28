@@ -91,6 +91,26 @@ test("B07 B08 独立 Web 标签与逐行显示规则叠加，暂显不写，恢�
       await page.getByRole("button", { name: "清除标签", exact: true }).click();
       await count(3);
       await expect(treeItem(page, "近似.md")).toBeVisible();
+
+      // Leave the Web tree open. The desktop write must reach this window via
+      // the event stream, without navigating away or issuing a Web refresh.
+      const removed = await read();
+      expect(removed.displayIgnore).toBe(prefix + suffix);
+      const writeFromDesktop = (expectedVersion: string, text: string) =>
+        call<DisplayRulePreferences>(desktop.page, "notes.hidden.set", {
+          kind: "displayRules",
+          expectedVersion,
+          displayIgnore: text,
+        });
+      const applied = await writeFromDesktop(removed.version, displayIgnore);
+      await count(2);
+      await expect(treeItem(page, "隐藏.md")).toHaveCount(0);
+      await expect(treeItem(page, "保留.md")).toBeVisible();
+      await expect(treeItem(page, "近似.md")).toBeVisible();
+      const cleared = await writeFromDesktop(applied.version, removed.displayIgnore);
+      await count(3);
+      await expect(treeItem(page, "隐藏.md")).toBeVisible();
+      expect(await read()).toEqual(cleared);
       for (const [name, body] of files) expect(readFileSync(path.join(desktop.vault, folder, name), "utf8")).toBe(body);
     } finally {
       await browser.close();
