@@ -393,6 +393,7 @@ test("T3 Notes 阅读表对齐并保留编辑行为", async () => {
     await expect(editor.getByRole("cell", { name: "东港北堤复测" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFileSync(file, "utf8")).toContain("东港北堤复测");
+    await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 10_000 });
     const tab = page.getByTestId("document-tabs").getByRole("tab", { name: "阅读表验收", exact: true });
     await tab.press("Delete");
     await expect(tab).toHaveCount(0);

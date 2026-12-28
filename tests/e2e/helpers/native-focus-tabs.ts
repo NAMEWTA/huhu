@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, type Browser, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -11,7 +11,22 @@ async function debugEndpoint(owner: Browser) {
     const prefix = "--user-data-dir=";
     const profile = command.arguments.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
     if (!profile || !path.isAbsolute(profile)) throw new Error("本次无头 Chromium 临时目录未就绪");
-    const address = await readFile(path.join(profile, "DevToolsActivePort"), "utf8");
+    // 浏览器命令行就绪时，Windows 上的端口文件可能尚未创建或仍由 Chromium 独占。
+    const file = path.join(profile, "DevToolsActivePort");
+    let address = "";
+    await expect
+      .poll(async () => {
+        try {
+          address = await readFile(file, "utf8");
+          return address.trim() ? "ready" : "empty";
+        } catch (error) {
+          if (error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "EBUSY")) {
+            return error.code;
+          }
+          throw error;
+        }
+      })
+      .toBe("ready");
     const [port, endpoint] = address.trim().split(/\r?\n/u);
     if (
       !port ||
