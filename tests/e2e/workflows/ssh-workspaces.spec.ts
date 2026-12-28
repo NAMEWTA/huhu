@@ -455,8 +455,10 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
     await expect(terminal.locator(".xterm-rows")).toContainText("OSC eight target");
     const pane = run.getByTestId("ssh-workspace-run-pane");
     const session = await pane.getAttribute("data-session-id");
+    const trigger = terminal.getByRole("button", { name: "查找终端回滚" });
+    const scrollbar = terminal.locator(".xterm-scrollable-element > .scrollbar.vertical");
     const find = async (value: string) => {
-      await terminal.getByRole("button", { name: "查找终端回滚" }).click();
+      await trigger.click();
       const input = terminal.getByRole("searchbox", { name: "查找终端回滚" });
       await expect(input).toBeFocused();
       await input.fill(value);
@@ -465,7 +467,7 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
       await expect(terminal.locator(".xterm-rows")).toContainText(value);
       await input.press("Escape");
     };
-    await terminal.getByRole("button", { name: "查找终端回滚" }).click();
+    await trigger.click();
     const search = terminal.getByRole("searchbox", { name: "查找终端回滚" });
     await search.fill("fixture row ");
     await search.press("Enter");
@@ -473,7 +475,13 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
     await search.press("Shift+Enter");
     await expect(terminal.getByRole("status")).toHaveText("90/90");
     await expect(terminal.locator(".xterm-rows")).toContainText("fixture row 89");
+    const track = (await scrollbar.boundingBox())!;
+    expect(track.width).toBeGreaterThan(0);
+    const form = (await terminal.getByRole("search", { name: "终端回滚搜索" }).boundingBox())!;
+    expect(form.x + form.width).toBeLessThanOrEqual(track.x);
     await search.press("Escape");
+    const collapsed = (await trigger.boundingBox())!;
+    expect(collapsed.x + collapsed.width).toBeLessThanOrEqual(track.x);
     await find("原终端回滚目标");
     await find(plain);
     for (const [label, href] of [
