@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Page, type Request } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -67,6 +67,40 @@ async function invite(desktop: Page) {
   });
   await grant(false);
   return { ...access, grant };
+}
+
+// Collect relative timings only. Never persist the invitation, request bodies or response data.
+async function openGuestIndex(page: Page, link: string) {
+  const started = performance.now();
+  const offsets = new Map<Request, { stage: string; start: number; end?: number }>();
+  const elapsed = () => Math.round(performance.now() - started);
+  const request = (req: Request) => {
+    const kind = req.resourceType();
+    const call = req.method() === "POST" && new URL(req.url()).pathname === "/api/v1/call";
+    if (!call && !["script", "stylesheet"].includes(kind)) return;
+    const stage = call ? String(req.postDataJSON().capability) : kind;
+    offsets.set(req, { stage, start: elapsed() });
+  };
+  const finished = (req: Request) => {
+    const row = offsets.get(req);
+    if (row) row.end = elapsed();
+  };
+  page.on("request", request);
+  page.on("requestfinished", finished);
+  try {
+    await connectWebWorkbench(page, link);
+    const storage = await storagePage(page);
+    await storage.getByRole("tab", { name: "索引与恢复" }).click();
+    await expect(storage.getByTestId("storage-counts")).toContainText("篇笔记已建立索引");
+    return storage;
+  } finally {
+    page.off("request", request);
+    page.off("requestfinished", finished);
+    await test.info().attach("b14-storage-load.json", {
+      body: JSON.stringify({ elapsedMs: elapsed(), requests: [...offsets.values()] }),
+      contentType: "application/json",
+    });
+  }
 }
 
 async function storagePage(page: Page) {
@@ -200,12 +234,9 @@ test("B14 受邀 Web 不能中断正在进行的索引重建，桌面所有者�
     await expect(rebuild).toBeEnabled();
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, reducedMotion: "reduce" });
-    await connectWebWorkbench(web, access.link);
+    const guest = await openGuestIndex(web, access.link);
     const index = () =>
       call<{ indexing: boolean; indexGeneration: string }>(page, "vault.info", { includeVersions: true });
-    const guest = await storagePage(web);
-    await guest.getByRole("tab", { name: "索引与恢复" }).click();
-    await expect(guest.getByTestId("storage-counts")).toContainText("篇笔记已建立索引");
     await expect(guest.getByText("当前无法管理整库索引。", { exact: false })).toBeVisible();
     await expect(guest.getByTestId("storage-reindex")).toBeDisabled();
     await expect(guest.getByTestId("storage-index-clear")).toBeDisabled();

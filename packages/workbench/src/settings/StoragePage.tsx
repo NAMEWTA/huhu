@@ -1,12 +1,11 @@
 import "./date-format-samples.css";
-import { StorageFileBrowser } from "./StorageFileBrowser.js";
-import { formatStorageSize, type ManagedFile } from "./storage-file-projection.js";
+import { StorageFileBrowser, StorageFileSummary } from "./StorageFileBrowser.js";
+import { formatStorageSize, type ManagedFileListing } from "./storage-file-projection.js";
 import { StoragePendingOperations } from "./StoragePendingOperations.js";
 import {
   useCrossfadePaneActive,
   SettingsGroup,
   SettingsRow,
-  Badge,
   Button,
   ChoiceSegmented,
   ChoiceSwitch,
@@ -28,7 +27,7 @@ import { StorageRules } from "./StorageRules.js";
 import "./storage.css";
 
 interface Info {
-  name?: string;
+  name: string;
   counts: Record<string, number>;
   indexScopeAllowed: boolean;
   indexing: boolean;
@@ -43,9 +42,9 @@ export function StoragePage() {
   const mounted = useRef(true);
   const viewEngine = useRef(engine);
   viewEngine.current = engine;
-  const info = useCapability<Info & { name: string }>("vault.info", {});
+  const info = useCapability<Info>("vault.info", {});
   const { s: settings, update } = useSettingsData();
-  const files = useCapability<{ files: ManagedFile[]; truncated: boolean }>("vault.managedFiles", {});
+  const files = useCapability<ManagedFileListing>("vault.managedFiles", {});
   const c = t.settings.storage;
   const [tab, setTab] = useState<StorageTab>("files");
   const active = useCrossfadePaneActive();
@@ -182,33 +181,7 @@ export function StoragePage() {
   const listed = !vaultInfo || files.isError ? undefined : files.data;
   return (
     <div data-testid="settings-storage" className="shell-storage-view">
-      <section className="shell-storage-ownership hu-card">
-        <div className="shell-storage-symbol">
-          <Folder size={29} strokeWidth={1.5} aria-hidden />
-        </div>
-        <div className="hu-flex-fill">
-          <div className="row">
-            <h2>{vaultInfo?.name ?? "当前资料库"}</h2>
-            <Badge tone="success">Markdown + JSON</Badge>
-          </div>
-          <p>笔记、任务、设置和模块凭据保存在资料库内。搜索索引可从原文件重建。</p>
-        </div>
-        <div className="shell-storage-metrics">
-          <div>
-            <strong data-testid="storage-metric-files">{listed?.files.length ?? "—"}</strong>
-            <span>已列出的受管文件</span>
-          </div>
-          <div>
-            <strong>{listed ? formatStorageSize(listed.files.reduce((n, f) => n + f.size, 0)) : "—"}</strong>
-            <span>已列出文件大小</span>
-          </div>
-        </div>
-      </section>
-      {listed?.truncated && (
-        <p role="status" className="hu-hint-text">
-          文件列表已达显示上限；上方数量和大小仅统计已返回的受管文件。
-        </p>
-      )}
+      <StorageFileSummary name={vaultInfo?.name ?? "当前资料库"} listed={listed} />
       <div className="hu-storage-local-tabs">
         <Segmented<StorageTab>
           label="数据与存储分区"

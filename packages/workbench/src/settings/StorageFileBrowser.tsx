@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { Badge, Button, CopyFeedbackButton, EmptyState, IconButton, SearchBox, Select } from "@huhu/ui";
-import { Braces, ChevronRight, FileText, FolderOpen, Search } from "lucide-react";
+import { Braces, ChevronRight, FileText, Folder, FolderOpen, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCapability } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
@@ -10,6 +10,7 @@ import {
   matchingManagedFiles,
   selectedManagedFile,
   type ManagedFile,
+  type ManagedFileListing,
 } from "./storage-file-projection.js";
 
 const DOMAIN_NAMES: Record<string, string> = {
@@ -21,6 +22,40 @@ const DOMAIN_NAMES: Record<string, string> = {
   comments: "批注",
   config: "配置",
 };
+
+export function StorageFileSummary({ name, listed }: { name: string; listed: ManagedFileListing | undefined }) {
+  return (
+    <>
+      <section className="shell-storage-ownership hu-card">
+        <div className="shell-storage-symbol">
+          <Folder size={29} strokeWidth={1.5} aria-hidden />
+        </div>
+        <div className="hu-flex-fill">
+          <div className="row">
+            <h2>{name}</h2>
+            <Badge tone="success">Markdown + JSON</Badge>
+          </div>
+          <p>笔记、任务、设置和模块凭据保存在资料库内。搜索索引可从原文件重建。</p>
+        </div>
+        <div className="shell-storage-metrics">
+          <div>
+            <strong data-testid="storage-metric-files">{listed?.files.length ?? "—"}</strong>
+            <span>已列出的受管文件</span>
+          </div>
+          <div>
+            <strong>{listed ? formatStorageSize(listed.files.reduce((n, f) => n + f.size, 0)) : "—"}</strong>
+            <span>已列出文件大小</span>
+          </div>
+        </div>
+      </section>
+      {listed?.truncated && (
+        <p role="status" className="hu-hint-text">
+          文件列表已达显示上限；上方数量和大小仅统计已返回的受管文件。
+        </p>
+      )}
+    </>
+  );
+}
 
 export function StorageFileBrowser({
   files,
