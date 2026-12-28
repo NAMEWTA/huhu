@@ -4,19 +4,15 @@ import { isCanonicalLocalRoot, normalizeRelPath, type SearchAccess } from "@huhu
 import type { ProjectedFile } from "./knowledge-binding.js";
 import { knowledgePathKey as KEY } from "./search-path-syntax.js";
 
-/** Only prove equality of the logical and physical keys. Every projection
- * observes the root, file and link count anew. Any other spelling or error
- * takes the original resolver, including missing and non-file paths. */
-function ordinaryProjectedFile(root: string, absolute: string, kind: ProjectedFile): boolean {
-  const eligible =
-    kind === "search" ? path.sep === "/" && path.isAbsolute(root) : path.sep === "\\" && isCanonicalLocalRoot(root);
+/** Only compare spellings here. A failed stat or an observed hard link is a
+ * decision for this visit, never a reason to try the same file a second time. */
+function exactProjection(root: string, absolute: string, kind: ProjectedFile): boolean {
+  const eligible = path.sep === "\\" ? isCanonicalLocalRoot(root) : kind === "search" && path.isAbsolute(root);
   if (!eligible) return false;
   try {
     const currentFile = realpathSync.native(absolute);
     const currentRoot = realpathSync.native(root);
-    if (currentFile !== absolute || currentRoot !== root) return false;
-    const info = lstatSync(currentFile, { bigint: true });
-    return info.isFile() && info.nlink === 1n;
+    return currentFile === absolute && currentRoot === root;
   } catch {
     return false;
   }
@@ -56,25 +52,27 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
       }
       absolute = requestedPrefix + normalized.slice(leaf);
     }
-    if (projection && !identity && relative === normalized && ordinaryProjectedFile(vaultRoot, absolute, projection))
-      return [initial];
+    const exact =
+      projection && !identity && relative === normalized && exactProjection(vaultRoot, absolute, projection);
     try {
       // SearchIdentity visits every visible document before ranking and
       // again at both delivery checks. Use the same native canonicalization
       // as the index byte reader, independently for the file and root on
       // each visit. Never reuse either real path or a prior authorization.
       const canonical = identity ? realpathSync.native : realpathSync;
-      const actual = canonical(absolute);
-      const root = canonical(vaultRoot);
+      const actual = exact ? absolute : canonical(absolute);
+      const root = exact ? vaultRoot : canonical(vaultRoot);
       // The normalized suffix is already the relative path only if both
       // native spellings match exactly. Retain platform volume/case rules
       // for every other Windows spelling, including UNC and device paths.
       const rel =
-        identity && (path.sep === "/" || localSpelling) && root === vaultRoot && actual === absolute
+        exact || (identity && (path.sep === "/" || localSpelling) && root === vaultRoot && actual === absolute)
           ? normalized
           : path.relative(root, actual).split(path.sep).join("/");
       if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
       const info = lstatSync(actual, { bigint: true });
+      // A link may replace the leaf after canonicalization but before this observation.
+      if (projection && info.isSymbolicLink()) return [];
       if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
       identity?.({ realRelative: rel, stat: info, dynamic: false });
       // Both real paths and nlink have already been checked on this visit.

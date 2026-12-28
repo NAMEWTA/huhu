@@ -31,9 +31,20 @@ const native = vi.mocked(realpathSync.native);
 const js = vi.mocked(realpathSync);
 const stat = vi.mocked(lstatSync);
 function clearPhysical() {
-  native.mockClear();
-  js.mockClear();
-  stat.mockClear();
+  native.mockReset();
+  js.mockReset();
+  stat.mockReset();
+}
+
+function nativeFailures(absolute: string, root: string) {
+  return [
+    () =>
+      native.mockImplementationOnce(() => {
+        throw new Error("unavailable");
+      }),
+    () => native.mockReturnValueOnce(absolute.toLowerCase()),
+    () => native.mockReturnValueOnce(absolute).mockReturnValueOnce(root + path.sep),
+  ];
 }
 
 function listing(root: string) {
@@ -67,8 +78,9 @@ test("列表的每次交付都重新解析普通文件与库根，重新检查�
     expect(tree()).toEqual({ entries: permitted ? files : [] });
     expect(allowed).toHaveBeenCalledTimes(2);
     const visits = [[absolute], [root], [absolute], [root]];
-    expect(native.mock.calls).toEqual(process.platform === "win32" ? visits : []);
-    expect(js.mock.calls).toEqual(process.platform === "win32" ? [] : visits);
+    const local = process.platform === "win32" && localRoot(root);
+    expect(native.mock.calls).toEqual(local ? visits : []);
+    expect(js.mock.calls).toEqual(local ? [] : visits);
     expect(stat.mock.calls.filter(([, option]) => option?.bigint)).toEqual([
       [absolute, { bigint: true }],
       [absolute, { bigint: true }],
@@ -109,15 +121,8 @@ test("目录、原始路径和其他能力保留原解析，列表观察不完�
   expect(gate.project(cli, "notes.list", undefined, [relative])).toEqual([relative]);
   expect(notes("Scoped/./g1/note.md")).toHaveLength(1);
   expect(native.mock.calls).toEqual([]);
-  if (process.platform !== "win32") return;
-  for (const simulate of [
-    () =>
-      native.mockImplementationOnce(() => {
-        throw new Error("unavailable");
-      }),
-    () => native.mockReturnValueOnce(absolute.toLowerCase()),
-    () => native.mockReturnValueOnce(absolute).mockReturnValueOnce(root + path.sep),
-  ]) {
+  if (process.platform !== "win32" || !localRoot(root)) return;
+  for (const simulate of nativeFailures(absolute, root)) {
     clearPhysical();
     simulate();
     expect(notes()).toEqual([row]);
@@ -170,7 +175,115 @@ function projectionTrace(gate: KnowledgeAccessGate, ordinaryEvents?: string[]) {
   };
 }
 
-test("真实受限搜索两次返回投影仅对普通POSIX命中采用独立native文件与根观察", async () => {
+// Test roots below are already resolved. Windows UNC and device paths
+// deliberately retain the general resolver even when their spelling is exact.
+const localRoot = (root: string) => path.sep === "/" || /^[a-z]:\\/i.test(root);
+
+test("命中投影按次重查动态授权、硬链接和越权父目录，不交付部分排名", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-search-projection-change-"));
+  const root = realpathSync.native(dir.path);
+  const { gate, relative, absolute, allowed } = listing(root);
+  const sibling = "public.md";
+  writeFileSync(path.join(root, sibling), "visible");
+  const page = {
+    indexing: false,
+    hits: [sibling, relative].map((path) => ({ path, kind: "note", title: path, score: 1, archive: false })),
+  };
+  const project = () => gate.project(cli, "vault.search", undefined, page, true);
+  expect(project()).toEqual(page);
+  allowed.mockReturnValueOnce(true).mockReturnValueOnce(false);
+  expect(project).toThrow("资料不存在或不可访问");
+  expect(project()).toEqual(page);
+
+  const duplicate = path.join(root, "duplicate.md");
+  linkSync(absolute, duplicate);
+  expect(project).toThrow("资料不存在或不可访问");
+  unlinkSync(duplicate);
+  expect(project()).toEqual(page);
+
+  const hidden = path.join(root, "Scoped", "g100");
+  mkdirSync(hidden);
+  writeFileSync(path.join(hidden, "note.md"), "restricted");
+  const parent = path.dirname(absolute);
+  renameSync(parent, parent + "-old");
+  symlinkSync(hidden, parent, process.platform === "win32" ? "junction" : "dir");
+  clearPhysical();
+  expect(project).toThrow("资料不存在或不可访问");
+  expect(js.mock.calls).toContainEqual([absolute]);
+  expect(js.mock.calls).toContainEqual([root]);
+});
+
+test.each(["EIO", "EACCES", "hardlink", "symlink"])(
+  "首次命中状态为 %s 时拒绝整页，不借第二次正常状态交付",
+  (failure) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-search-projection-stat-"));
+    const root = realpathSync.native(dir.path);
+    const { gate, relative, absolute } = listing(root);
+    const page = { indexing: false, hits: [{ path: relative }] };
+    const record = lstatSync(absolute, { bigint: true });
+    clearPhysical();
+    stat.mockImplementationOnce(() => {
+      if (failure === "hardlink") return Object.assign(record, { nlink: 2n });
+      if (failure === "symlink") return Object.assign(record, { isFile: () => false, isSymbolicLink: () => true });
+      throw Object.assign(new Error(failure), { code: failure });
+    });
+    const project = () => gate.project(cli, "vault.search", undefined, page, true);
+    expect(project).toThrow("资料不存在或不可访问");
+    expect(stat.mock.calls).toEqual([[absolute, { bigint: true }]]);
+    expect(project()).toEqual(page);
+  },
+);
+
+test("设备根与网络根的检索投影沿用原解析，不向外部路径发出请求", () => {
+  if (process.platform !== "win32") return;
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-search-root-kind-"));
+  const root = realpathSync.native(dir.path);
+  const { relative, absolute } = listing(root);
+  const page = { indexing: false, hits: [{ path: relative }] };
+  for (const spelling of [path.toNamespacedPath(root), String.raw`\\example.invalid\fixture`]) {
+    const gate = new KnowledgeAccessGate(
+      spelling,
+      () => policy(1),
+      () => ["scope-examplea"],
+    );
+    clearPhysical();
+    js.mockReturnValueOnce(absolute).mockReturnValueOnce(root);
+    native.mockImplementation(() => {
+      throw new Error("unexpected native lookup");
+    });
+    try {
+      expect(gate.project(cli, "vault.search", undefined, page, true)).toEqual(page);
+      expect(native).not.toHaveBeenCalled();
+      expect(js.mock.calls).toEqual([[path.join(spelling, relative)], [spelling]]);
+      expect(stat.mock.calls).toEqual([[absolute, { bigint: true }]]);
+    } finally {
+      clearPhysical();
+    }
+  }
+});
+
+test("普通检索命中的原生解析异常或拼写不一致时重新核对文件和根", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-search-projection-fallback-"));
+  const root = realpathSync.native(dir.path);
+  const { gate, relative, absolute } = listing(root);
+  const page = { indexing: false, hits: [{ path: relative }] };
+  if (!localRoot(root)) {
+    clearPhysical();
+    expect(gate.project(cli, "vault.search", undefined, page, true)).toEqual(page);
+    expect(native).not.toHaveBeenCalled();
+    expect(js.mock.calls).toEqual([[absolute], [root]]);
+    return;
+  }
+  for (const simulate of nativeFailures(absolute, root)) {
+    clearPhysical();
+    simulate();
+    expect(gate.project(cli, "vault.search", undefined, page, true)).toEqual(page);
+    expect(native).toHaveBeenCalledWith(absolute);
+    expect(js.mock.calls).toEqual([[absolute], [root]]);
+  }
+});
+
+test("真实受限搜索两次返回投影对普通命中独立核对原生文件与根路径", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-projected-hit-native-"));
   const root = realpathSync.native(dir.path);
   await using f = await fixture(root);
@@ -218,8 +331,8 @@ test("真实受限搜索两次返回投影仅对普通POSIX命中采用独立nat
         for (const phase of trace.phases) {
           expect(phase.result).toEqual(reference.data);
           expect(phase.stats).toEqual(expectedStat);
-          expect(phase.native).toEqual(path.sep === "/" ? pairs : []);
-          expect(phase.js).toEqual(path.sep === "/" ? [] : pairs);
+          expect(phase.native).toEqual(localRoot(root) ? pairs : []);
+          expect(phase.js).toEqual(localRoot(root) ? [] : pairs);
         }
       }
     } finally {
