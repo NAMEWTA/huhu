@@ -24,7 +24,8 @@ import { conversationsDescriptors, registerConversations } from "./conversations
 import { draftDescriptors, registerDrafts } from "./drafts.js";
 import { accountMailboxSummaries, messageCacheDescriptors, registerMessageCache } from "./message-cache.js";
 import type { MailOAuthRuntime } from "./oauth-provider.js";
-import { mailOAuthCapabilityDescriptors, registerMailOAuth, type MailWebOAuthOptions } from "./oauth-sessions.js";
+import { mailOAuthCapabilityDescriptors } from "./oauth-descriptors.js";
+import { registerMailOAuth, type MailWebOAuthOptions } from "./oauth-sessions.js";
 import type { MailSmtpTransport } from "./smtp.js";
 import { syncSettingsDescriptor, registerMailSyncSchedule, type MailSyncOptions } from "./sync-schedule.js";
 import { makeMailSearchText } from "./search-text.js";

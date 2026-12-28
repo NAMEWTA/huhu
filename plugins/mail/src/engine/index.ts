@@ -25,9 +25,5 @@ export {
   type MailOAuthClients,
   type MailOAuthRuntime,
 } from "./oauth-provider.js";
-export {
-  MAIL_WEB_OAUTH_SERVICE,
-  mailOAuthCapabilityDescriptors,
-  type MailWebOAuthCallback,
-  type MailWebOAuthOptions,
-} from "./oauth-sessions.js";
+export { mailOAuthCapabilityDescriptors } from "./oauth-descriptors.js";
+export { MAIL_WEB_OAUTH_SERVICE, type MailWebOAuthCallback, type MailWebOAuthOptions } from "./oauth-sessions.js";
