@@ -1,5 +1,13 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-28 · 同一提交恢复大库回读
+
+Windows x64 独立桌面，`5922b09816e91229fc3bebdaf9923e9b6f666830`，供电未知、共享负载。E2 editor 的 e2-404-editor 首次在构造夹具时超过操作上限，350907.46 ms，0 过、0 败、1 超时、36 跳过，没有输入或保存结果。文件 SHA-256 为 `a9f5ccc523b71add3f5ad481bb7e67c3813e4b16a454fd9959a377fa0a225cfd`。
+
+将 e2-pair-192 的 12 个模块逐字节复制到本机同卷独立临时目录，e2-409-editor 启动前后核对驱动散列、检出提交与工作区。保留 L3 的 10000 笔记、2000 任务、50000 字节长文、20 次按键和原时限。`node run.mjs --root <验收检出> --phase editor --label e2-409-editor --power unknown --idle shared`。`e2-pair-192-isolated-408` 下 report.json 的 SHA-256 为 `c081fefb17ccf97831d28cf1695ecbbfab1a58489fd013172e10e45ad6f137b5`。
+
+37 过、0 败、0 超时、0 跳过。建库 8661.23 ms，启动 14585.28 ms，打开 35676.13 ms，保存回读 25008.10 ms，最终复核 8.72 ms。API 与磁盘均匹配且版本改变。按键到 DOM 命中 20/20，按升序取第 19 个的 p95 为 9.1 ms，中位 3.9，最大 15.6。工作进程峰值 RSS 587333632 字节，不含子进程。达到本轮输入目标。两次外部负载不同，未单独归因，打开和保存仍耗时数十秒。
+
 ## 2026-12-28 · 笔记整目录与大库输入的反例
 
 Windows x64，独立桌面，干净检出 `cffaf924d`。plnotes-395 执行 `pnpm exec vitest run plugins/notes/ --maxWorkers=1 --no-file-parallelism`，84 文件共 860 项，857 过、1 败、2 跳过，822.65 秒。先前 CLI 与 MCP 的跨进程用例已过。`knowledge-jobs.engine.test.ts` 的单个原文超预算用例，首次轮询得到预期的 `MATERIAL_BUDGET`。上调 maxTokens 到 24000 后，第二次期望 no-op，实际为 dead-letter。属于断言失败。
@@ -8,7 +16,7 @@ Windows x64，独立桌面，干净检出 `cffaf924d`。plnotes-395 执行 `pnpm
 
 fs397-editor 在 `cffaf924d` 的 E2 校准驱动上给引擎附加文件调用计时。同一调用栈只计最外层，不留文件名。37/37，打开 43072.24 ms，持久化 33493.54 ms。80 个秒桶内，通用 realpath 589774 次共 50935.03 ms，单次最长 177.03 ms，readFileSync 98189 次共 5983.69 ms，lstatSync 696885 次共 4971.86 ms。此轮用于定位，未计入正式对比。报告 SHA-256 为 `6f11fb0476993b08cbe85f2949546440bc01329a2ae3eb8d625e5e325f9b2578`。
 
-e2-400-editor 用下节相同 Windows、L3、校准驱动与超时，`85716cffd` 不加文件计时。打开 51112.31 ms，20 次按键全部收到，保存回读到 65761.91 ms 仍未成功。按原规则 15 过、20 败、1 超时、1 跳过。报告 SHA-256 为 `a076312a5b2b953bd0c74a19b7865008ec0fa31c15afdc62da8dddee297128ad`。缺失最终文本，不报告该轮输入达标。
+e2-400-editor 用下节相同 Windows、L3、校准驱动与超时，`85716cffd` 不加文件计时。打开 51112.31 ms，20 次按键全部收到，保存回读到 65761.91 ms 仍未成功。按原规则 15 过、20 败、1 超时、1 跳过。报告 SHA-256 为 `a076312a5b2b953bd0c74a19b7865008ec0fa31c15afdc62da8dddee297128ad`。最后补查 editor.unconfirmedTerminal 时 API 与磁盘均已匹配且版本已变。原时间窗内缺少最终文本，保留超时与 20 次失败，不据此报告输入达标。
 
 ## 2026-12-28 · L3 笔记打开、输入与回读
 

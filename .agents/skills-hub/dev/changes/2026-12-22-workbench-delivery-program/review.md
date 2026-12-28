@@ -1,5 +1,9 @@
 # 工作台独立审查
 
+## 2026-12-28 · 折叠行的间接使用者
+
+独立审查发现通过 SwipeActionRow 退出的行也依赖 CollapsibleRow。只按直接引用拆分会令任务、档案、保险箱、SSH 和设置的首次删除仍占布局位置。授权面板通过 MCP 实际挂载。新独立首开反例在设置页复现，`5b159ba37` 补齐对应加载并通过复审。详见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。
+
 ## 2026-12-28 · 单次读取内的目录替换
 
 首版原生解析把文件路径检查提前到状态观察之前。独立审查指出窗口内父目录若被换成指向库外的联接，原顺序能拒绝，首版却可能读出其他文件。u403b-during 复现，`a0deda983` 按原序检查，独立复审已确认该项修复。版本读取与写目标边界和测试结果见 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。

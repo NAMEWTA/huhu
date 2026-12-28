@@ -1,5 +1,13 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-28 · 样式归属与工作台类型
+
+`b8359cfe2`，Windows x64 独立桌面。desk-412、web-412、size412、okcss-412、type412-tests 和 type-workbench-app-412 均退出 0，前后工作区一致。未覆盖全仓及后续 SSH 测试改动。
+
+## 2026-12-28 · 普通读取与滑尺的类型覆盖
+
+`5922b0981`，Windows x64 独立桌面。desk-404、web-404、okcss-404、size404 及 type404-tests、type-ui-404、type-kernel-404、type-vault-404、type-plugin-notes-404 全部退出 0。v-ordinary-404 复验普通路径 5/5。未据此签整仓验收。
+
 ## 2026-12-28 · 原规模门槛复验
 
 Windows 独立桌面 `85716cffd`。`025bfa988` 去除重复声明后，size400 执行 `pnpm check:source-size` 通过，未放宽原限额。type400-tests 测试项目、type-kernel-400 与 type-workbench-app-400 类型通过。desk-400 的 `pnpm build`、web-400 的 Web 构建与 okcss-400 的 `pnpm check:ok-css` 通过。w400-route 对两端入口样式与字体取证 1/1。此处记录命令成功，预算仍须分路径核对。整仓终验另计。

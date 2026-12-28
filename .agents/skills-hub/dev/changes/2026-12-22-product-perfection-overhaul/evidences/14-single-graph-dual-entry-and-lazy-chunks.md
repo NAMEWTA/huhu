@@ -1,5 +1,72 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-28 · E1 入口实取与首次操作
+
+`b8359cfe2`，Windows x64 独立桌面，Web 无头，正式 L1，空白库 0 条，其余 200 条，新建独立配置，未清操作系统缓存。每条适用路径各 1 次，共 5 过、0 败、0 超时、0 跳过，3 项不适用为桌面登录和直达笔记、Web 无库。无页面异常、非回环请求或清理错误。按目标线程标记和请求开始时点计量，JS 逐文件 gzip 9，CSS 和字体取原字节。首次操作后另观察 3 秒和字体就绪。
+
+| 宿主 · 入口 | 可操作 ms | 首次生效 ms | JS gzip | CSS | 字体 | 尾段 JS gzip |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| desktop blank | 1954.6 | 2005.0 | 301420 | 63725 | 542320 | 0 |
+| desktop home | 3061.9 | 3223.2 | 409337 | 144033 | 492080 | 0 |
+| web login | 337.9 | 815.7 | 301854 | 63593 | 428668 | 14901 |
+| web home | 892.7 | 1005.2 | 404078 | 143901 | 492080 | 0 |
+| web notes | 2693.9 | 2747.0 | 1305021 | 414258 | 612220 | 0 |
+
+报告 SHA-256
+
+- e13-412-desktop-assets-all-l1 `10497a2132dbbb4d85bde7054e75b864fda9bc154ceaf3d0a85c5d402e92739a`
+- e13-412-web-assets-all-l1 `ed9753561aac87711a78bdd039e5c404f3de4dc2f4d070aa4ea3f8c931d3f16c`
+
+首页 CSS 与直达笔记 JS、CSS 仍超额。可操作时点与下节卡片加载完毕的累计值分列。各一次的入口采集不作冷启分位数。
+
+## 2026-12-28 · 三份清单与删除动作复核
+
+干净检出 `b8359cfe240e3b187da552f3faedbae6ab313356`，Windows x64 独立桌面。桌面和 Web 构建、样式冲突和规模检查通过。`pnpm e2e` 单 worker 运行 workflows 下 feature-widgets-css、home-route-style-first-use，以及 tasks-motion-combo 和 safe-tags 中的“Tasks 窄屏转场”和“保险箱条目行”。无重试或跳过。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w412-built-css | 2 | 0 | 0 | `08566fa957e5e3c91e309f0695e29d8f2b27785d250e8cce406e6b59667fc363` |
+| w412-route | 1 | 0 | 0 | `ff81694e0252dc3cfc86f80a8b46b90a996ca377d57dd3c3f2b2ea08e76f3f8e` |
+| w412-collapse | 2 | 0 | 0 | `5df91da7b409f8429cfc8b3882896c914a7c0f2cc4b948cde9d235925eeb5414` |
+
+对照桌面、双入口 Web、独立 Web 的清单、构建图和实际 CSS。健康中心与通知面板共用的折叠样式保留在功能入口。首次进入笔记时有表格和折叠行，首页直开未请求两者，从笔记返回保留已装入的链接。保险箱取消删除保留条目，确认后正确收行和锁定清空。任务跨夹删除和即时入列通过。
+
+与 `5922b0981` 同一入口脚本逐行比字节。含卡片和转场，以本页累计实取计算，过渡行不能相加。两轮均无内联脚本和 CSP 违规。
+
+| 宿主 · 页面 | JS gzip | 变化 | CSS | 变化 | 字体 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| desktop no-vault | 301420 | 0 | 63725 | 0 | 542320 |
+| desktop vault-to-home | 424238 | 87 | 145555 | -965 | 667488 |
+| desktop restored-home | 424238 | 87 | 145555 | -965 | 549820 |
+| web login | 301854 | 1 | 63593 | 0 | 428668 |
+| web login-to-home | 418979 | 88 | 145423 | -965 | 612264 |
+| web direct-notes | 1305021 | 103 | 414258 | 219 | 612220 |
+| web notes-to-home | 1358167 | 105 | 432756 | 219 | 612220 |
+
+两个首页各少 965 字节 CSS，增加 87 或 88 字节 JS gzip。直达笔记增加 219 字节 CSS、103 字节 JS gzip。由于拆分后需要独立的层声明和请求，按所有实际响应计入。首页 CSS 及笔记 JS、CSS 仍超标。
+
+## 2026-12-28 · 首开页面与间接依赖
+
+`5b159ba37` 保持公开样式入口、先后次序和层。共享对话框、表格、工作区标签、折叠行、通知抽屉分别位于 58–62。各入口等待需要的资源才显示，独立窗口也在内。Windows 主检出 `aba2212e4` 加对应差异，单 worker 逐文件。u406-initial 首次按标题运行，健康页缺少两个样式，1 败、10 未选。首轮实现 u407 的五个文件 35/35，但独立审查发现 SwipeActionRow 间接使用 CollapsibleRow。补独立首开用例后 u410-indirect 在设置页失败，仅有表格，缺折叠行，1 败、10 未选。
+
+为任务、保险箱、笔记、SSH、设置和 MCP 授权页补充该依赖后，独立复审通过。u411 的 feature-skin 11/11、access-style-topology 8/8、renderer-style-slots 5/5、feature-widgets-ownership 3/3、style-sheet-architecture 8/8，合计 35/35。当前验证覆盖声明、顺序、首开等待与失败重试，实际渲染和字节需另外核对。
+
+## 2026-12-28 · 首页表格与折叠行拆分前
+
+Windows x64，`5922b0981` 的桌面、Web 构建和源码规模通过。w404-route 在独立桌面执行 `pnpm e2e tests/e2e/workflows/home-route-style-first-use.spec.ts --forbid-only --workers=1`。1/1，无重试。各路径一次，按页面加载过程累计，包含卡片渲染。过渡行含前页资源，不能相加或直接替代 E1 起点。可见耗时包含测试等待。本机负载波动，未据此比较速度。字节如下。
+
+| 宿主和路径 | 可见耗时 ms | 累计 JS gzip | 累计 CSS | 字体 | 注入样式 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| desktop no-vault | 2364.9 | 301420 | 63725 | 542320 | 14916 |
+| desktop vault-to-home | 48098.6 | 424151 | 146520 | 667488 | 14916 |
+| desktop restored-home | 4318.8 | 424151 | 146520 | 549820 | 14916 |
+| web login | 989.6 | 301853 | 63593 | 428668 | 14916 |
+| web login-to-home | 2899.0 | 418891 | 146388 | 612264 | 14916 |
+| web direct-notes | 2798.5 | 1304918 | 414039 | 612220 | 16245 |
+| web notes-to-home | 3631.9 | 1358062 | 432537 | 612220 | 16245 |
+
+七条路径内联脚本和 CSP 违规均为 0。SSH 启动模块只在启用后请求一次。无库和登录在预算内，Home 样式及直达笔记样式与脚本仍超预算。首页请求的 workbench-workspace-tabs 同时包含表格、折叠行和共用标签栏。保留使用者，按首次使用入口拆分并重测。原始 JSON SHA-256 为 `02c7b4e433a597bd358e49455cbdea5176140cca9d8d69175bce8edbf75084b6`。
+
 ## 2026-12-28 · 桌面切库入口的实取边界
 
 Windows x64，干净提交 `cffaf924dcb671a46917a68161ee70a5cf932bda`，仍为 0.0.23。原 `639cf5c36` 两端均包含 LaunchPage、VaultMenu、VaultSwitchDialog 和 save-demo。新桌面入口提供组件，双宿主只共享上下文与导览。desk-395 的 `pnpm build` 含 CSS 冲突校验，web-395 的 Web 包 build 通过。对照 renderer-graph、各宿主 renderer-assets.json 和实际文件 SHA-256，桌面 886 个文件，LaunchPage 位于 desktop-DLwhZ9cy.js，其余三项和 desktop-vault-switch 位于 desktop-workbench-BZaEWe0P.js。Web 883 个文件，五个模块均不在其可达文件中。主检出 u393-projection 运行 `node --test scripts/renderer-projection.test.mjs`，22/22。
