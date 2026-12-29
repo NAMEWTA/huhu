@@ -25,6 +25,7 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import type { PlanScheduler } from "../../automations/src/engine/plan-scheduler.js";
 import type { TaskDispatchExecutor } from "../src/engine/dispatch.js";
 import { TaskAutomationReceiptView } from "../src/engine/automation-runs.js";
+import { bulkWrites, durableIO, removeTestVaults } from "../../../tests/fixtures/durable-vault.js";
 
 const time = Date.parse("2030-02-01T01:00:00.000Z");
 const minute = 60_000;
@@ -89,8 +90,8 @@ beforeEach(() => {
 afterEach(async () => {
   for (const engine of engines) await engine.shutdown();
   engines.clear();
-  for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
   vi.restoreAllMocks();
+  await removeTestVaults(roots.splice(0));
 });
 
 async function open(root?: string) {
@@ -168,7 +169,7 @@ const history = async (engine: RunningEngine, plan: PlanRef) =>
 const receipt = async (engine: RunningEngine, operationRef: string) =>
   TaskAutomationReceiptView.parse(await call(engine, "tasks.automation.receipt", { operationRef }));
 
-test("默认扫描反复启动只登记一条，限制覆盖并能保持暂停恢复默认", async () => {
+test("默认扫描反复启动只登记一条，限制覆盖并能保持暂停恢复默认", durableIO, async () => {
   const engine = await open();
   const list = async (current: RunningEngine) =>
     PlanListPageSchema.parse(await planCall(current, "list", { sourcePlugin: "tasks", limit: 100 })).plans;
@@ -216,7 +217,7 @@ test("默认扫描反复启动只登记一条，限制覆盖并能保持暂停�
   expect(reopened.registry.get("automations.plans.createTaskReminder")).toBeUndefined();
 });
 
-test("任务提醒接受每日与每周，按资料库时区推进，完成后跳过且重开不补发", async () => {
+test("任务提醒接受每日与每周，按资料库时区推进，完成后跳过且重开不补发", durableIO, async () => {
   fixture.zone = "Asia/Taipei";
   const engine = await open();
   const task = await call<TaskDto>(engine, "tasks.create", { title: "日程" });
@@ -258,7 +259,7 @@ test("任务提醒接受每日与每周，按资料库时区推进，完成后�
   await tick();
   expect(await call(engine, "notifications.list", {})).toHaveLength(2);
 });
-test("完成与删除记不同跳过原因，丢失通知确认只保留同一个原通知", async () => {
+test("完成与删除记不同跳过原因，丢失通知确认只保留同一个原通知", durableIO, async () => {
   const engine = await open();
   const complete = await call<TaskDto>(engine, "tasks.create", { title: "已完成", type: "human" });
   const deleted = await call<TaskDto>(engine, "tasks.create", { title: "已删除", type: "human" });
@@ -295,7 +296,7 @@ test("完成与删除记不同跳过原因，丢失通知确认只保留同一�
   ]);
 });
 
-test("跟进过期记错过，重复领取和重开读取原 Task、派遣及运行", async () => {
+test("跟进过期记错过，重复领取和重开读取原 Task、派遣及运行", durableIO, async () => {
   const engine = await open();
   const task = await agent(engine, "原跟进任务");
   const expired = await create(engine, draft(actions.followUp, taskTarget(task), once(time + minute)));
@@ -320,7 +321,7 @@ test("跟进过期记错过，重复领取和重开读取原 Task、派遣及运
   expect(fixture.dispatch).toHaveBeenCalledTimes(1);
 });
 
-test("模板每个时隙只创建一份，保留模板版本并按原身份重读两份派遣", async () => {
+test("模板每个时隙只创建一份，保留模板版本并按原身份重读两份派遣", durableIO, async () => {
   const engine = await open();
   let delivery: ExecutionBinding | undefined;
   fixture.dispatch.mockImplementation(async ({ snapshot, dispatchId, runId, attempt }) => {
@@ -391,7 +392,7 @@ test("模板每个时隙只创建一份，保留模板版本并按原身份重�
   expect(bypass).toMatchObject({ ok: false });
 });
 
-test("工作台预览复用候选与跳过原因，外部读取和运行历史仅返回安全摘要", async () => {
+test("工作台预览复用候选与跳过原因，外部读取和运行历史仅返回安全摘要", durableIO, async () => {
   const engine = await open();
   const chosen = await agent(engine, "预览候选甲", "match");
   const excluded = await agent(engine, "预览跳过乙", "other");
@@ -460,7 +461,7 @@ test("工作台预览复用候选与跳过原因，外部读取和运行历史�
   expect(JSON.stringify(detail)).not.toContain(excluded.title);
 });
 
-test("工作台详情遵循知识可见范围并限制两类列表的长度", async () => {
+test("工作台详情遵循知识可见范围并限制两类列表的长度", bulkWrites, async () => {
   const engine = await open();
   const hidden = await agent(engine, "不可见候选");
   for (let i = 0; i <= PLAN_PREVIEW_ROW_LIMIT; i++) {
@@ -500,7 +501,8 @@ test("工作台详情遵循知识可见范围并限制两类列表的长度", as
   expect(preview.details?.skipped.every((row) => row.reason === "not-agent" && row.detail === undefined)).toBe(true);
 });
 
-test.each(["关闭工具", "撤销 Key"] as const)("带标签扫描保留原派遣，发送前%s阻止最后一次领取", async (revoke) => {
+const revocations = ["关闭工具", "撤销 Key"] as const;
+test.each(revocations)("带标签扫描保留原派遣，发送前%s阻止最后一次领取", durableIO, async (revoke) => {
   const engine = await open();
   const included = await agent(engine, "匹配扫描的任务", "match");
   const excluded = await agent(engine, "其他任务", "outside");
@@ -543,7 +545,7 @@ test.each(["关闭工具", "撤销 Key"] as const)("带标签扫描保留原派�
   expect(fixture.dispatch).not.toHaveBeenCalled();
 });
 
-test("同一 Web Key 换会话可重传，另一主体的相同意图独立", async () => {
+test("同一 Web Key 换会话可重传，另一主体的相同意图独立", durableIO, async () => {
   const engine = await open();
   const intentId = randomUUID();
   const capability = "automations.plans.createUser";
@@ -557,7 +559,7 @@ test("同一 Web Key 换会话可重传，另一主体的相同意图独立", as
   expect(another).not.toEqual(first);
 });
 
-test("已运行的任务跟进等待原轮结束，重开后沿同一原生会话继续", async () => {
+test("已运行的任务跟进等待原轮结束，重开后沿同一原生会话继续", durableIO, async () => {
   const engine = await open();
   const task = await agent(engine, "沿用原会话的跟进");
   let binding: ExecutionBinding | undefined;
@@ -612,7 +614,7 @@ test("已运行的任务跟进等待原轮结束，重开后沿同一原生会�
   expect(fixture.dispatch).toHaveBeenCalledTimes(2);
 });
 
-test("新启用的一次性提醒需要未来时刻，原创建意图到期后仍返回原计划", async () => {
+test("新启用的一次性提醒需要未来时刻，原创建意图到期后仍返回原计划", durableIO, async () => {
   const engine = await open();
   const task = await call<TaskDto>(engine, "tasks.create", { title: "临界时刻", type: "human" });
   const request = { ...draft(actions.reminder, taskTarget(task), once(time + 1_000)), intentId: randomUUID() };

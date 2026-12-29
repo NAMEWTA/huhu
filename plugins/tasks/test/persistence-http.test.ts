@@ -55,6 +55,7 @@ import { TaskNativeReplies } from "../src/engine/native-replies.js";
 import { DispatchStore, dispatchSnapshotText } from "../src/engine/dispatch-store.js";
 import { githubAuthor, githubCommentEvent, githubIssue, githubIssueEvent, githubRepository } from "./github-fixture.js";
 import { seedAttentionQuestion } from "./attention-fixture.js";
+import { bulkWrites, durableIO, removeTestVaults } from "../../../tests/fixtures/durable-vault.js";
 
 const dirs: string[] = [];
 const engines: RunningEngine[] = [];
@@ -130,7 +131,6 @@ vi.mock("node:child_process", async (original) => ({
 afterEach(async () => {
   vi.unstubAllEnvs();
   for (const engine of engines.splice(0)) await engine.shutdown();
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   delete fixture.now;
   delete fixture.executor;
   delete fixture.rule;
@@ -140,6 +140,7 @@ afterEach(async () => {
   mailOutboxFixture = undefined;
   fixture.errors.length = 0;
   targetProviders = undefined;
+  await removeTestVaults(dirs.splice(0));
 });
 
 async function start(vaultPath: string, create = false, readOnly = false) {
@@ -180,7 +181,7 @@ async function call<T = unknown>(
   };
 }
 
-test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校验走正常能力入口", async () => {
+test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校验走正常能力入口", durableIO, async () => {
   const root = tempVault();
   let engine = await start(root, true);
   const intentKey = randomUUID();
@@ -296,7 +297,7 @@ test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校
   ).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
-test("无效的日期、时区和已移除的时间参数在写入前被拒绝", async () => {
+test("无效的日期、时区和已移除的时间参数在写入前被拒绝", durableIO, async () => {
   const engine = await start(tempVault(), true);
   const { data: original } = await call<TaskDto>(engine, "tasks.create", { title: "检查日历", due: "2024-02-29" });
   const file = path.join(engine.vault.root, original.path);
@@ -323,7 +324,7 @@ test("无效的日期、时区和已移除的时间参数在写入前被拒绝",
   });
 });
 
-test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来源、回执及执行目标", async () => {
+test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来源、回执及执行目标", durableIO, async () => {
   const root = tempVault({ homecli: true, mcp: true });
   let engine = await start(root, true);
   fixture.executor = executor();
@@ -445,7 +446,7 @@ test("S5 单项能力只接受原始原因数组，保留可选输入和持久�
   expect(descriptor.input.parse(early)).toEqual(early);
 });
 
-test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", async () => {
+test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", durableIO, async () => {
   const root = tempVault();
   let engine = await start(root, true);
   const a = (await call<TaskDto>(engine, "tasks.create", { title: "A" })).data;
@@ -548,7 +549,7 @@ test("旧 inputHash 不能覆盖读取后从 Markdown 修改的可写字段", { 
   }
 });
 
-test("批量能力严格校验逐项版本，复制意图跨重启重放且只读禁止写入", async () => {
+test("批量能力严格校验逐项版本，复制意图跨重启重放且只读禁止写入", durableIO, async () => {
   const root = tempVault();
   let engine = await start(root, true);
   const { folder, treeVersion } = (
@@ -605,7 +606,7 @@ test("批量能力严格校验逐项版本，复制意图跨重启重放且只�
   ).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
-test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及已退役的批量布尔确认", async () => {
+test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及已退役的批量布尔确认", durableIO, async () => {
   const engine = await start(tempVault(), true);
   const { folder } = (
     await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "顺序" })
@@ -649,7 +650,7 @@ test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及
   });
 });
 
-test("Web 工作台复制子树时不能继承桌面选定的 workspace-write", async () => {
+test("Web 工作台复制子树时不能继承桌面选定的 workspace-write", durableIO, async () => {
   const engine = await start(tempVault({ homecli: true }), true);
   const {
     data: { folder },
@@ -1184,7 +1185,7 @@ test("最早派遣按显式时区保存，只有工作台可以提前派遣当�
   });
 });
 
-test("提前派遣只覆盖 availableAt，前置完成立即可派，领取后仍复核前置", async () => {
+test("提前派遣只覆盖 availableAt，前置完成立即可派，领取后仍复核前置", durableIO, async () => {
   fixture.now = new Date("2026-11-20T02:00:00Z");
   const fake = executor();
   const ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("busy");
@@ -1234,7 +1235,7 @@ test("提前派遣只覆盖 availableAt，前置完成立即可派，领取后�
   });
 });
 
-test.each([false, true])("记录发送态后仍在执行器手边复核外部修改（重试 %s）", async (retrying) => {
+test.each([false, true])("记录发送态后仍在执行器手边复核外部修改（重试 %s）", durableIO, async (retrying) => {
   const fake = executor();
   fixture.executor = fake;
   const engine = await start(tempVault({ homecli: true }), true);
@@ -1307,6 +1308,7 @@ test.each([false, true])("记录发送态后仍在执行器手边复核外部修
 
 test.each([false, true])(
   "已进入执行器准备时，最后一道资格回调可以拒绝新增的未完成前置（重试 %s）",
+  durableIO,
   async (retrying) => {
     const fake = executor();
     let reached = false;
@@ -1420,7 +1422,7 @@ async function holdOrderWrite(engine: RunningEngine) {
   };
 }
 
-test("排序首步落盘但未提交时，最终准入仍按当前前置状态拦截发送", async () => {
+test("排序首步落盘但未提交时，最终准入仍按当前前置状态拦截发送", durableIO, async () => {
   let check!: () => string | undefined;
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -1471,7 +1473,7 @@ test("排序首步落盘但未提交时，最终准入仍按当前前置状态�
   }
 });
 
-test("排序未提交时，撤销另一任务的 MCP 授权立即关闭原凭据", async () => {
+test("排序未提交时，撤销另一任务的 MCP 授权立即关闭原凭据", durableIO, async () => {
   const credentials = new TaskMcpCredentials();
   let token: string | undefined;
   let release!: () => void;
@@ -1567,13 +1569,25 @@ function submitReceipt(engine: RunningEngine, receipt: ExecutionReceipt) {
   });
 }
 
+async function waitForResultDelivery(engine: RunningEngine, receipt: ExecutionReceipt) {
+  const { taskId, runId } = receipt.execution;
+  // The ACK confirms inbox persistence. Replay publishes the comment before marking it delivered.
+  const poll = process.platform === "win32" ? { timeout: 4_000 } : undefined;
+  await expect
+    .poll(() => call(engine, "tasks.runs", { id: taskId }), poll)
+    .toMatchObject({
+      ok: true,
+      data: [{ id: runId, result: { receiptId: receipt.receiptId, delivery: "delivered" } }],
+    });
+}
+
 function summaries(engine: RunningEngine, ...tasks: TaskDto[]) {
   return call<TaskDispatchSummary[]>(engine, "tasks.dispatch.summaries", {
     inputs: tasks.map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash })),
   });
 }
 
-test("排队、发送未知与迟到回执沿用原运行，完成和重开只改待办状态", async () => {
+test("排队、发送未知与迟到回执沿用原运行，完成和重开只改待办状态", durableIO, async () => {
   const root = tempVault({ homecli: true });
   let engine = await start(root, true);
   const task = await createDispatchable(engine);
@@ -1668,7 +1682,7 @@ test("排队、发送未知与迟到回执沿用原运行，完成和重开只�
   expect(fake.dispatch).toHaveBeenCalledTimes(1);
 });
 
-test("Agent 的失败回执只结束原执行，活跃重开保留绑定，空闲重开才产生新的输入修订", async () => {
+test("Agent 的失败回执只结束原执行，活跃重开保留绑定，空闲重开才产生新的输入修订", durableIO, async () => {
   const { engine, task, run, execution } = await startBoundRun();
   const read = async () => (await call<TaskDto>(engine, "tasks.read", { id: task.id })).data;
   const setStatus = (task: TaskDto, status: TaskDto["status"]) =>
@@ -1716,7 +1730,7 @@ test("Agent 的失败回执只结束原执行，活跃重开保留绑定，空�
   });
 });
 
-test("TW6 明确的新轮次从选中的消息和产物版本继续，保持任务输入修订", async () => {
+test("TW6 明确的新轮次从选中的消息和产物版本继续，保持任务输入修订", durableIO, async () => {
   const { root, engine, task, fake, run, execution } = await startBoundRun();
   await vi.waitFor(async () =>
     expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({
@@ -1841,7 +1855,7 @@ function isolateDeviceLimits(configured: boolean) {
   writeFileSync(path.join(config, "huhu", "dispatch-limits.json"), JSON.stringify({ active: 1, retained: 2 }));
 }
 
-test("TW6 无本机名额时，两库各自保留未知派遣，工作台不报告虚假的设备占用", async () => {
+test("TW6 无本机名额时，两库各自保留未知派遣，工作台不报告虚假的设备占用", durableIO, async () => {
   // Windows cannot acquire a per-user Unix socket, even with limits on disk.
   // On POSIX an isolated empty config exercises the same public result.
   isolateDeviceLimits(process.platform === "win32");
@@ -1965,7 +1979,7 @@ test.skipIf(!process.getuid)("TW6 本机名额在两个 Vault 的规则之间共
   }
 });
 
-test("确认失败后用原快照追加 attempt，旧派遣重传保持原身份", async () => {
+test("确认失败后用原快照追加 attempt，旧派遣重传保持原身份", durableIO, async () => {
   const { engine, task, fake, run, execution } = await startBoundRun();
   const retry = { taskId: task.id, dispatchId: run.dispatchId, retryId: randomUUID() };
   const redo = (input = retry) => call<DispatchReceipt>(engine, "tasks.dispatch.retry", input);
@@ -2078,7 +2092,7 @@ test("确认失败后用原快照追加 attempt，旧派遣重传保持原身份
   expect(recordOf(engine, fresh).snapshot.body).toBe("编辑后的正文");
 });
 
-test("关闭任务或损坏已失败的派遣时拒绝新重试，保留原记录", async () => {
+test("关闭任务或损坏已失败的派遣时拒绝新重试，保留原记录", durableIO, async () => {
   const { engine, task, run, execution } = await startBoundRun();
   const retry = { taskId: task.id, dispatchId: run.dispatchId, retryId: randomUUID() };
   expect(
@@ -2120,7 +2134,7 @@ test("关闭任务或损坏已失败的派遣时拒绝新重试，保留原记�
   });
 });
 
-test("目标预检明确未发送时可用原快照重试，领取前关联当前任务版本", async () => {
+test("目标预检明确未发送时可用原快照重试，领取前关联当前任务版本", durableIO, async () => {
   const fake = executor();
   vi.mocked(fake.ready).mockResolvedValue("unavailable");
   fixture.executor = fake;
@@ -2157,7 +2171,7 @@ test("目标预检明确未发送时可用原快照重试，领取前关联当�
   });
 });
 
-test("明确未发送的重试受理与领取均复核前置", async () => {
+test("明确未发送的重试受理与领取均复核前置", durableIO, async () => {
   fixture.now = new Date("2030-02-01T00:00:00Z");
   const fake = executor();
   vi.mocked(fake.ready).mockResolvedValue("unavailable");
@@ -2319,7 +2333,7 @@ test("命令行分别授权 Agent 任务创建与派遣，不能替换工作区�
   expect(await call(engine, "homecli.runs.dispatch", {}, token)).toMatchObject(denied);
 });
 
-test("持久收件后无需扫描定时器即可投递结果，重复收件仅保留原评论", async () => {
+test("持久收件后无需扫描定时器即可投递结果，重复收件仅保留原评论", durableIO, async () => {
   fixture.checkMs = 60_000;
   const { engine, task, run, execution } = await startBoundRun();
   const receipt = {
@@ -2366,7 +2380,7 @@ test("持久收件后无需扫描定时器即可投递结果，重复收件仅�
   expect(data.comments.filter(({ event }) => event === "result")).toMatchObject(delivered);
 });
 
-test("扫描经过回执检查后到件，先返回 ACK 并合并一次后续投递", async () => {
+test("扫描经过回执检查后到件，先返回 ACK 并合并一次后续投递", durableIO, async () => {
   fixture.checkMs = 60_000;
   const { engine, task, run, execution, fake } = await startBoundRun();
   let release: ((state: "ready") => void) | undefined;
@@ -2551,7 +2565,7 @@ test("持久验收原回执后才 ACK，重开补送原评论一次且不重新�
   }
 });
 
-test("工作台直接创建分类任务，待回答问题通过原运行投影", async () => {
+test("工作台直接创建分类任务，待回答问题通过原运行投影", durableIO, async () => {
   const engine = await start(tempVault({ homecli: true }), true);
   const title = "待处理源任务";
   const {
@@ -2679,6 +2693,7 @@ test("普通回答重开后只派发一轮到原会话，保留父运行和明�
 
 test.each(["normal", "native_deferred"] as const)(
   "%s 回答只消费授权主体和当前问题版本，并持久保存认证主体",
+  durableIO,
   async (mode) => {
     const { engine, fake } = await startBoundRun();
     const answer = vi.fn<NonNullable<TaskDispatchExecutor["answer"]>>().mockResolvedValue({ status: "accepted" });
@@ -3195,7 +3210,7 @@ test("原生回答先落盘，竞争只保存一个回答，确认丢失后只�
   });
 });
 
-test.each([false, true])("原生回答回包丢失后只核实并通知两个读取方（运行已结束：%s）", async (finished) => {
+test.each([false, true])("原生回答回包丢失后只核实并通知两个读取方（运行已结束：%s）", durableIO, async (finished) => {
   const { fake, engine, task, run, execution } = await startBoundRun();
   const question = {
     mode: "native_deferred" as const,
@@ -4377,13 +4392,11 @@ test("包验收先阻止接收，停用后恢复只丢一次 ACK，重交沿用�
   expect(await submitReceipt(engine, input)).toEqual({ ok: true, data: held });
   expect(await submitReceipt(engine, input)).toEqual({ ok: true, data: held });
   expect(records()).toHaveLength(1);
-  await vi.waitFor(async () =>
-    expect(
-      (await call<TaskDto>(engine, "tasks.read", { id: task.id })).data.comments.filter(
-        ({ event }) => event === "result",
-      ),
-    ).toHaveLength(1),
-  );
+  await waitForResultDelivery(engine, input);
+  const { data } = await call<TaskDto>(engine, "tasks.read", { id: task.id });
+  const results = data.comments.filter(({ event }) => event === "result");
+  expect(results).toHaveLength(1);
+  expect(results[0]).toMatchObject({ run: run.runId, body: input.payload.message });
 });
 
 async function bindGitHubFixture(engine: RunningEngine, replyActorIds: number[] = []) {
@@ -4405,7 +4418,7 @@ async function bindGitHubFixture(engine: RunningEngine, replyActorIds: number[] 
   return { ...token.data, ...config.data };
 }
 
-test("TW4 GitHub 事件重投、冲突、乱序和来源归并经过实际 HTTP 认证与持久化", async () => {
+test("TW4 GitHub 事件重投、冲突、乱序和来源归并经过实际 HTTP 认证与持久化", durableIO, async () => {
   const root = tempVault();
   let engine = await start(root, true);
   const first = await bindGitHubFixture(engine);
@@ -4471,7 +4484,7 @@ test("TW4 GitHub 事件重投、冲突、乱序和来源归并经过实际 HTTP 
   expect(await accept(githubIssueEvent())).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
 });
 
-test("TW4 GitHub 已认证事件仍按真实作者、原对象及当前版本消费原生问题一次", async () => {
+test("TW4 GitHub 已认证事件仍按真实作者、原对象及当前版本消费原生问题一次", durableIO, async () => {
   const { fake, engine } = await startBoundRun();
   const connector = await bindGitHubFixture(engine, [githubAuthor.id]);
   const submit = (raw: unknown) =>
@@ -4564,6 +4577,7 @@ test("TW4 GitHub 已认证事件仍按真实作者、原对象及当前版本消
 
 test.each(["echo", "list", "none"] as const)(
   "TW5 GitHub 丢失 POST 回包（%s）只核实原结果，不再发送或派发",
+  bulkWrites,
   async (evidence) => {
     const { root, fake, engine: first } = await startBoundRun();
     let engine = first;
@@ -4596,12 +4610,7 @@ test.each(["echo", "list", "none"] as const)(
       payload: { message: "待投递的稳定结果" },
     } as const satisfies ExecutionReceipt;
     expect(await submitReceipt(engine, result)).toEqual(await submitReceipt(engine, result));
-    await expect
-      .poll(() => call(engine, "tasks.runs", { id: taskId }))
-      .toMatchObject({
-        ok: true,
-        data: [{ result: { receiptId: result.receiptId, delivery: "delivered" } }],
-      });
+    await waitForResultDelivery(engine, result);
     const outputActor = { id: 81, login: "github-delivery-bot" };
     const scope = { sourceId: connector.sourceId, issueId: githubIssue.id };
     expect(await call(engine, "tasks.github.deliveries.allow", { ...scope, actorId: outputActor.id })).toMatchObject({
@@ -4758,7 +4767,7 @@ test.each(["echo", "list", "none"] as const)(
   },
 );
 
-test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", async () => {
+test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", durableIO, async () => {
   const operation = { operationId: "smtp-fixture-operation", messageId: "<smtp-fixture@example.invalid>" };
   const outboxSubmit = vi
     .fn<NonNullable<typeof mailOutboxFixture>["submit"]>()
@@ -4774,9 +4783,7 @@ test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", 
     payload: { message: "需要邮件投递的结果" },
   } as const satisfies ExecutionReceipt;
   expect(await submitReceipt(engine, receipt)).toMatchObject({ ok: true });
-  await expect
-    .poll(() => call(engine, "tasks.runs", { id: task.id }))
-    .toMatchObject({ ok: true, data: [{ result: { delivery: "delivered" } }] });
+  await waitForResultDelivery(engine, receipt);
   const draft = { draftId: randomUUID(), expectedRevision: randomUUID() };
   const intent = { ...draft, taskId: task.id, receiptId: receipt.receiptId };
   const submit = (running: RunningEngine, input = intent) => call(running, "tasks.mail.deliveries.submit", input);
@@ -4806,7 +4813,7 @@ test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", 
   expect(fake.dispatch).toHaveBeenCalledTimes(1);
 });
 
-test("依赖能力写前授权后邻项反向修改，HTTP 不提交环", async () => {
+test("依赖能力写前授权后邻项反向修改，HTTP 不提交环", durableIO, async () => {
   const engine = await start(tempVault(), true);
   const a = (await call<TaskDto>(engine, "tasks.create", { title: "A" })).data;
   const b = (await call<TaskDto>(engine, "tasks.create", { title: "B" })).data;

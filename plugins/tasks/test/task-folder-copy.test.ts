@@ -6,8 +6,9 @@ import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "@h
 import { expect, test, vi } from "vitest";
 import { TASK_FOLDERS_PATH } from "../src/engine/folders.js";
 import { TasksService } from "../src/engine/service.js";
+import { durableIO } from "../../../tests/fixtures/durable-vault.js";
 
-test("复制分类时，每次发布任务文件后，其前置副本已经存在", async () => {
+test("复制分类时，每次发布任务文件后，其前置副本已经存在", durableIO, async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-folder-copy-"));
   try {
     mkdirSync(path.join(root, ".huhu"));

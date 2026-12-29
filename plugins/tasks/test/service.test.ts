@@ -19,6 +19,7 @@ import { systemDeletionOptions } from "@huhu/kernel";
 import { TASK_FOLDERS_PATH, TaskFolders } from "../src/engine/folders.js";
 import { agentDispatchBlocker, TasksService, type TasksDeps } from "../src/engine/service.js";
 import { taskSyncValidation } from "../src/engine/task-sync-validation.js";
+import { durableIO } from "../../../tests/fixtures/durable-vault.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -825,7 +826,7 @@ describe("TasksService（schema 3）", () => {
     expect(svc.list({ category: "next" }).map(({ id }) => id)).not.toContain(c.id);
   });
 
-  test("复制分类子树仅复制普通模板与内部边，编号重名，隔离授权、评论和运行", async () => {
+  test("复制分类子树仅复制普通模板与内部边，编号重名，隔离授权、评论和运行", durableIO, async () => {
     const { svc, repo, root } = setup();
     const { folder } = await svc.folders.create({ parentId: null, name: "流程", icon: "code" });
     const { folder: nextFolder } = await svc.folders.create({ parentId: null, name: "后面的同级分类" });
