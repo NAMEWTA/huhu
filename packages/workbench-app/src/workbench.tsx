@@ -74,7 +74,7 @@ const taskAutomationViews = {
     import("@huhu/plugin-automations/ui-schedule").then(({ PlanScheduleControls }) => PlanScheduleControls),
   ).component,
   TaskRunDetails: deferredUi("任务运行详情", () =>
-    import("@huhu/plugin-tasks/ui-dispatch").then(({ TaskRunDetails }) => TaskRunDetails),
+    withFeatureSkin("palette", import("@huhu/plugin-tasks/ui-dispatch")).then(({ TaskRunDetails }) => TaskRunDetails),
   ).component,
   taskRunLabel,
   describePlanTrigger,

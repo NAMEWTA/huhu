@@ -1,4 +1,4 @@
-// All built-in palettes still ship synchronously. Coalesce identical generated
+// Keep the active theme and its fallback synchronous. Coalesce identical generated
 // custom-property declarations under their original, unmodified selectors.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -117,18 +117,40 @@ function compactEditorRoot(root, tokens, { result, postcss }) {
   }
 }
 
+// Only the two workbench entries split the generated palette. The public UI
+// stylesheet still owns every declaration. The split is by property across all
+// selectors and media queries so insertion order cannot change theme values.
+const moduleColor = /^--(?:term-|syntax-|diff-|tag-[1235678](?:-|$))/u;
+
+function projectPalette(layer, modules) {
+  layer.walkDecls((decl) => {
+    if (moduleColor.test(decl.prop) !== modules) decl.remove();
+  });
+  layer.walkRules((rule) => {
+    if (!rule.nodes.length) rule.remove();
+  });
+}
+
 export default function workbenchThemeCss(workspaceRoot) {
   const globals = path.resolve(workspaceRoot, "packages/editor/src/ok/ok-globals.css");
   const tokens = path.resolve(workspaceRoot, "packages/editor/src/rich/token-map.css");
-  const source = path.resolve(workspaceRoot, "packages/ui/src/styles/themes.generated.css");
+  const styles = path.resolve(workspaceRoot, "packages/ui/src/styles");
+  const source = path.join(styles, "themes.generated.css");
+  const access = path.join(styles, "style-parts/workbench-appearance.css");
+  const palette = path.join(styles, "style-parts/workbench-module-palette.css");
   return {
     postcssPlugin: "huhu-compact-generated-theme",
     OnceExit(root, helpers) {
       if (root.source?.input.file && path.resolve(root.source.input.file) === globals)
         compactEditorRoot(root, tokens, helpers);
+      // Vite can replace ?url with ?transform-only before running PostCSS.
+      const file = root.source?.input.file?.split(/[?#]/u, 1)[0];
+      const entry = file && path.resolve(file);
       root.walkAtRules("layer", (layer) => {
-        if (layer.params === "theme" && layer.source?.input.file && path.resolve(layer.source.input.file) === source)
-          compact(layer);
+        if (layer.params !== "theme" || !layer.source?.input.file || path.resolve(layer.source.input.file) !== source)
+          return;
+        compact(layer);
+        if (entry === access || entry === palette) projectPalette(layer, entry === palette);
       });
     },
   };

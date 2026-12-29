@@ -82,6 +82,14 @@ test("Vite puts the real compiled appearance before named style slots in both pr
         String(a.source).includes("hu-skeleton"),
     );
     expect(appearance).toHaveLength(1);
+    const palettes = built.output.filter(
+      (asset) =>
+        asset.type === "asset" && asset.fileName.endsWith(".css") && String(asset.source).includes("--term-ansi-13:"),
+    );
+    expect(palettes).toHaveLength(1);
+    expect(palettes[0]).not.toBe(appearance[0]);
+    expect(palettes[0]?.fileName).toContain("workbench-module-palette-");
+    expect(palettes[0]?.type === "asset" && String(palettes[0].source)).not.toContain("--tag-4-text:");
     // Read real emitted CSS bodies, not chunk names or a second fixture stylesheet.
     const sheets = built.output.flatMap((asset) =>
       asset.type === "asset" && asset.fileName.endsWith(".css")
@@ -169,6 +177,7 @@ test("Vite puts the real compiled appearance before named style slots in both pr
       ] as const)
         expect(preloads, selector + " is used only in a real workspace").not.toContain(owner(selector, prop, value));
       expect(preloads).not.toContain(handle);
+      expect(html).not.toContain(palettes[0]!.fileName);
       expect(preloads).toContain(owner(".hu-tooltip", "pointer-events", "none"));
       expect(preloads).toContain(
         owner("button.hu-control-completion:focus-visible", "outline", "var(--focus-width) solid var(--focus)"),

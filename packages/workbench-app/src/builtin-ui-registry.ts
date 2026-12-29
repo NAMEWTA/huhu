@@ -446,7 +446,9 @@ export function builtinUiModules(
         {
           HomecliModule: main.homecli.component,
           HomecliSettingsPage: deferredUi("智能体设置", () =>
-            import("@huhu/plugin-homecli/ui-settings").then(({ HomecliSettingsPage }) => HomecliSettingsPage),
+            withFeatureSkin("palette", import("@huhu/plugin-homecli/ui-settings")).then(
+              ({ HomecliSettingsPage }) => HomecliSettingsPage,
+            ),
           ).component,
           HomecliEntryHomeWidget: deferredUi("智能体卡片", () =>
             import("@huhu/plugin-homecli/ui-widget").then(({ HomecliEntryHomeWidget }) => HomecliEntryHomeWidget),

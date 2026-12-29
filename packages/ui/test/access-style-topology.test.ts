@@ -73,7 +73,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([19, 26, 31, 35, 40, 55, 58, 60, 77, 80, 100]);
   expect(features.map((x) => x.slot)).toEqual([
-    20, 22, 24, 27, 33, 34, 36, 38, 41, 56, 59, 61, 62, 74, 75, 76, 78, 79, 81, 82, 101,
+    20, 22, 24, 27, 33, 34, 36, 38, 41, 56, 59, 61, 62, 74, 75, 76, 78, 79, 81, 82, 101, 102,
   ]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
@@ -82,7 +82,12 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     const globallyInstalled = parts.filter((p) => p.owner === owner).flatMap((p) => importList(p.file));
     const canonical = importList(original);
     if (owner === "ui") {
-      expect(globallyInstalled).toEqual(canonical);
+      // Slot 102 imports the same generated source. The host compiler splits its
+      // declarations across 0 and 102, tested on both built HTML projections.
+      const palette = owners.ui + "themes.generated.css";
+      expect(importList(features.find((item) => item.slot === 102)!.file)).toEqual([palette]);
+      expect(canonical.filter((file) => file === palette)).toHaveLength(1);
+      expect(globallyInstalled).toEqual([...canonical, palette]);
     } else {
       // Public shell.css still exposes every stylesheet. The two notification row styles form one
       // actual feature, in the same order, and no other file may disappear from the real host.

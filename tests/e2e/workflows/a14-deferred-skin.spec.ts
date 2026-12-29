@@ -37,8 +37,18 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await expect(slot(77)).toHaveCount(1);
       await expect(web.locator(".hu-drop-actions")).toHaveCSS("flex-shrink", "0");
       await expect(slot(78)).toHaveCount(1);
-      for (const rank of [20, 22, 24, 27, 33, 34, 38, 41, 56, 59, 61, 62, 79, 81, 82, 101])
+      for (const rank of [20, 22, 24, 27, 33, 34, 38, 41, 56, 59, 61, 62, 79, 81, 82, 101, 102])
         await expect(slot(rank)).toHaveCount(0);
+      const palette = () =>
+        web.evaluate(() => {
+          const theme = getComputedStyle(document.documentElement);
+          return ["--tag-4-text", "--tag-3-bg", "--term-ansi-13", "--syntax-type", "--diff-add-bg"].map((name) =>
+            theme.getPropertyValue(name).trim(),
+          );
+        });
+      const [badge, ...pendingColors] = await palette();
+      expect(badge).toBeTruthy();
+      expect(pendingColors).toEqual(["", "", "", ""]);
       let panels = 0,
         collapsibleRows = 0,
         selections = 0,
@@ -107,7 +117,10 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       tasks.release();
       await expect(web.getByTestId("tasks-module")).toBeVisible();
       await expect(web.locator(".hu-quick-entry > .hu-entry-form")).toHaveCSS("border-radius", "11px");
-      for (const rank of [22, 27, 34, 41, 59, 61, 81, 82]) {
+      const activeColors = await palette();
+      expect(activeColors[0]).toBe(badge);
+      expect(activeColors.every(Boolean)).toBe(true);
+      for (const rank of [22, 27, 34, 41, 59, 61, 81, 82, 102]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
@@ -126,7 +139,8 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       const tabs = tablist.getByRole("tab");
       await tabs.first().press("ArrowRight");
       await expect(tabs.nth(1)).toBeFocused();
-      for (const rank of [22, 24, 27, 76, 77, 78, 79]) {
+      expect(await palette()).toEqual(activeColors);
+      for (const rank of [22, 24, 27, 76, 77, 78, 79, 102]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,

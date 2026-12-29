@@ -28,6 +28,7 @@
     "./status-tree": "./src/components/StatusTree.tsx",
     "./deferred": "./src/components/deferred-ui.tsx",
     "./style-parts/workbench-appearance.css": "./src/styles/style-parts/workbench-appearance.css",
+    "./style-parts/workbench-module-palette.css": "./src/styles/style-parts/workbench-module-palette.css",
     "./style-parts/workbench-access-layout.css": "./src/styles/style-parts/workbench-access-layout.css",
     "./style-parts/workbench-workspace-frames.css": "./src/styles/style-parts/workbench-workspace-frames.css",
     "./style-parts/workbench-page-body.css": "./src/styles/style-parts/workbench-page-body.css",

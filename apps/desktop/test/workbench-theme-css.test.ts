@@ -46,6 +46,33 @@ test("all shipped theme selectors, declaration values, priority and fallback med
   expect(await run(original, path.join(root, "plugins/example/src/themes.generated.css"))).toBe(original);
 });
 
+test("workbench access and module palettes together preserve the public theme in every mode", async () => {
+  const original = readFileSync(file, "utf8");
+  const part = async (name: string) => {
+    // Recreate the inlined @import with its original owner, as in Vite.
+    const from = path.join(root, "packages/ui/src/styles/style-parts", name);
+    const sheet = postcss.parse("@layer theme, tokens, base, vendor, components, shell, modules;", { from });
+    sheet.append(postcss.parse(original, { from: file }));
+    return (await postcss([workbenchThemeCss(root)]).process(sheet, { from })).css;
+  };
+  const base = await part("workbench-appearance.css");
+  const modules = await part("workbench-module-palette.css");
+  expect(declarations(await part("workbench-module-palette.css?url"))).toEqual(declarations(modules));
+  expect(declarations(await part("workbench-module-palette.css?transform-only"))).toEqual(declarations(modules));
+  expect(base).toContain("--tag-4-text:");
+  expect(base).toContain("--terminal-surface:");
+  for (const key of ["--term-ansi-13", "--syntax-type", "--tag-3-bg", "--diff-add-bg"]) {
+    expect(base).not.toContain(key + ":");
+    expect(modules).toContain(key + ":");
+  }
+  const initialKeys = new Set(declarations(base).flatMap((row) => row.props.map(([prop]) => prop)));
+  const additionalKeys = declarations(modules).flatMap((row) => row.props.map(([prop]) => prop));
+  expect(additionalKeys.filter((key) => initialKeys.has(key))).toEqual([]);
+  expect(declarations(base + modules)).toEqual(declarations(original));
+  expect(declarations(modules + base)).toEqual(declarations(original));
+  expect(declarations(await part("workbench-external.css"))).toEqual(declarations(original));
+});
+
 test.each([
   '[data-theme="alpha"] { --field: red; } [data-theme="alpha"][data-mode="dark"] { --field: blue; }',
   '[data-theme="alpha"] { --field: red; --field: blue; } [data-theme="beta"] { --field: blue; }',
