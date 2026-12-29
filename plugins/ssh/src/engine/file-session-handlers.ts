@@ -133,8 +133,7 @@ export function registerFileSessions({
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsSearch, (context, { fileSessionId, path, query, searchId }) => {
-      if (isWorkbenchCaller(context.caller)) return files.search(fileSessionId, path, query, context.signal);
-      if (!searchId) throw errors.invalidInput("外部 SSH 搜索需要本主体的搜索 ID");
+      if (isWorkbenchCaller(context.caller)) return files.search(fileSessionId, path, query, context.signal, searchId);
       return publicFiles.withSftp(
         context,
         fileSessionId,
@@ -145,8 +144,8 @@ export function registerFileSessions({
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.fileSessionsCancelSearch, (context, input) => {
-      if (isWorkbenchCaller(context.caller)) return { cancelled: files.cancelSearch(input.fileSessionId) };
-      if (!input.searchId) throw errors.invalidInput("取消外部 SSH 搜索需要原搜索 ID");
+      if (isWorkbenchCaller(context.caller))
+        return { cancelled: files.cancelSearch(input.fileSessionId, input.searchId) };
       return publicFiles.cancelRequest(context, "ssh.fileSessions.cancelSearch", input, "search", input.searchId);
     }),
   );

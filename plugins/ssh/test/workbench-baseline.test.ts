@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
@@ -88,6 +89,19 @@ test("the baseline schemas accept the create and challenge fixtures and enforce 
   ).toBe(false);
   expect(ssh.sftpDownload.input.safeParse({ ...file, limit: workbenchLimits.fileChunkBytes }).success).toBe(true);
   expect(ssh.sftpDownload.input.safeParse({ ...file, limit: workbenchLimits.fileChunkBytes + 1 }).success).toBe(false);
+});
+
+test("SSH recursive search and cancellation both require a search UUID", () => {
+  const fileSessionId = uploadRequests.start.fileSessionId;
+  const searchId = randomUUID();
+  for (const [schema, fields] of [
+    [ssh.fileSessionsSearch.input, { fileSessionId, path: "/home/test", query: "notes" }],
+    [ssh.fileSessionsCancelSearch.input, { fileSessionId }],
+  ] as const) {
+    expect(schema.safeParse(fields).success).toBe(false);
+    expect(schema.safeParse({ ...fields, searchId: "invalid" }).success).toBe(false);
+    expect(schema.parse({ ...fields, searchId })).toEqual({ ...fields, searchId });
+  }
 });
 
 test("SSH distinguishes workbench gates, tool opening and runtime owners", () => {

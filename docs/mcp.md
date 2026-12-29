@@ -103,6 +103,8 @@ try {
 
 用当前 MCP 会话打开 `ssh_fileSessions_open` 返回的文件会话。客户端文件由具备本机许可的客户端读取。配置 SSH 主机或隧道时，先在「MCP 管理」给同一主体授予所需工具和配置管理权，并按原尝试和跳点核对指纹。
 
+每次调用 `ssh_fileSessions_search` 递归搜索文件名时，生成新的 UUID 作为 `searchId`。取消时由同一 MCP 会话调用 `ssh_fileSessions_cancelSearch`，传入原 `fileSessionId`、原 `searchId` 和本次取消的稳定意图键 `intentKey`。
+
 未保存的目标可通过 `ssh_quickConnections_start` 建立临时密码连接。留空密码时，从 `ssh_quickConnections_status` 读取指纹和认证提示，使用原连接 ID、跳点及提示 ID 分别调用 `ssh_quickConnections_trust` 和 `ssh_quickConnections_answer`。临时终端由同一会话读取、输入和关闭，最长保留五分钟。
 
 1. 用 `ssh_transfers_upload_start` 提交文件会话、远端目的地、大小及稳定意图键。已知本地整文件摘要时传 `sourceSha256`，续传将使用原摘要。

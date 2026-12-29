@@ -77,6 +77,20 @@ export function TerminalSearchStrip({
           <form
             role="search"
             aria-label="终端回滚搜索"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.stopPropagation();
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+              event.preventDefault();
+              if (!text) return close();
+              setText("");
+              setResult("");
+              if (active) {
+                // An empty lookup clears xterm's selection without focusing the terminal.
+                actions.current?.find("", "next");
+                input.current?.focus();
+              }
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               find("next");
@@ -93,11 +107,7 @@ export function TerminalSearchStrip({
                 setResult("");
               }}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  close();
-                }
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                 if (event.key === "Enter" && event.shiftKey) {
                   event.preventDefault();
                   find("previous");

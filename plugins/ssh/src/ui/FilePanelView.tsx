@@ -1,6 +1,6 @@
 import { ActionMenuButton, Button, EmptyState, IconButton, type ActionMenuEntry, type MenuCommandItem } from "@huhu/ui";
 import { Archive, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { useRef, type ReactNode } from "react";
 import type { DirectoryFollowState, FileEntry, FileSearch, FileSession } from "../shared/files.js";
 import { FileAddressBar } from "./FileAddressBar.js";
 import { FileDirectoryTree } from "./FileDirectoryTree.js";
@@ -16,6 +16,7 @@ import type { DirectoryHistory, DirectoryMove } from "./file-history.js";
 import { followStatus, join } from "./file-panel-contract.js";
 import { t } from "./i18n.js";
 import { BrowserDownloadList } from "./BrowserDownloadList.js";
+import type { useFileSearch } from "./use-file-search.js";
 
 type Downloads = ReturnType<typeof browserDownloads>;
 
@@ -36,23 +37,12 @@ interface FilePanelViewProps {
   setError(value: string | null): void;
   showUploadDialog(value: boolean): void;
   showFolderDialog(value: boolean): void;
-  searchButton: RefObject<HTMLButtonElement | null>;
-  searchOpen: boolean;
-  cancelSearch(): Promise<void>;
-  setSearchOpen(value: boolean): void;
+  search: ReturnType<typeof useFileSearch>;
   directoryKey: string;
   canPreview: boolean;
   setBookmarkNotice(message: string | null): void;
   moreEntries: readonly ActionMenuEntry[];
   sftpUnavailable: boolean;
-  recursive: boolean;
-  find(): Promise<void>;
-  query: string;
-  setQuery(value: string): void;
-  setFilter(value: string): void;
-  setRecursive(value: boolean): void;
-  setMatches(value: FileSearch | undefined): void;
-  searching: boolean;
   pickedNames: string[];
   queuedTransfers: boolean;
   busy: boolean;
@@ -77,7 +67,6 @@ interface FilePanelViewProps {
   note: string | null;
   preferences: Pick<ReturnType<typeof useDevicePreferences>, "showFileTree" | "showDotFiles">;
   fileSessionId: string;
-  matches: FileSearch | undefined;
   hits: FileSearch["hits"];
   entries: FileEntry[] | null;
   shown: FileEntry[];
@@ -106,23 +95,12 @@ export function FilePanelView({
   setError,
   showUploadDialog,
   showFolderDialog,
-  searchButton,
-  searchOpen,
-  cancelSearch,
-  setSearchOpen,
+  search,
   directoryKey,
   canPreview,
   setBookmarkNotice,
   moreEntries,
   sftpUnavailable,
-  recursive,
-  find,
-  query,
-  setQuery,
-  setFilter,
-  setRecursive,
-  setMatches,
-  searching,
   pickedNames,
   queuedTransfers,
   busy,
@@ -147,7 +125,6 @@ export function FilePanelView({
   note,
   preferences,
   fileSessionId,
-  matches,
   hits,
   entries,
   shown,
@@ -157,6 +134,22 @@ export function FilePanelView({
   rowMenu,
   children,
 }: FilePanelViewProps) {
+  const searchInput = useRef<HTMLInputElement>(null);
+  const {
+    searchButton,
+    searchOpen,
+    setSearchOpen,
+    clearSearch,
+    cancelSearch,
+    recursive,
+    find,
+    query,
+    changeQuery,
+    changeRecursive,
+    matches,
+    setMatches,
+    searching,
+  } = search;
   return (
     <section
       data-testid="files-panel"
@@ -206,9 +199,9 @@ export function FilePanelView({
           icon={Search}
           label="搜索"
           aria-pressed={searchOpen}
-          disabled={!ready}
+          disabled={!ready || !cwd}
           onClick={() => {
-            if (searchOpen) void cancelSearch();
+            if (searchOpen) cancelSearch();
             else setSearchOpen(true);
           }}
         />
@@ -230,6 +223,15 @@ export function FilePanelView({
         <form
           className="ssh-file-search"
           role="search"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            event.preventDefault();
+            if (!query) return cancelSearch();
+            clearSearch();
+            searchInput.current?.focus();
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             if (recursive) void find();
@@ -237,34 +239,21 @@ export function FilePanelView({
         >
           <Search size={14} aria-hidden />
           <input
+            ref={searchInput}
             type="search"
             autoFocus
             maxLength={100}
             aria-label={recursive ? "递归搜索文件名" : "筛选当前目录"}
             placeholder={recursive ? "递归搜索文件名，Enter 开始" : "筛选当前目录"}
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              if (!recursive) setFilter(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                void cancelSearch();
-              }
-            }}
+            onChange={(event) => changeQuery(event.currentTarget.value)}
           />
           <label className="ssh-file-recursive">
             <input
               type="checkbox"
               role="switch"
               checked={recursive}
-              onChange={(event) => {
-                setRecursive(event.target.checked);
-                setMatches(undefined);
-                setFilter(event.target.checked ? "" : query);
-              }}
+              onChange={(event) => changeRecursive(event.currentTarget.checked)}
             />
             递归
           </label>
@@ -274,16 +263,10 @@ export function FilePanelView({
               controlSize="compact"
               icon={Search}
               label="开始搜索"
-              disabled={!ready || !query.trim() || searching}
+              disabled={!ready || !cwd || !query.trim() || searching}
             />
           )}
-          <IconButton
-            type="button"
-            controlSize="compact"
-            icon={X}
-            label="取消搜索"
-            onClick={() => void cancelSearch()}
-          />
+          <IconButton type="button" controlSize="compact" icon={X} label="取消搜索" onClick={cancelSearch} />
         </form>
       )}
       {pickedNames.length > 0 && (

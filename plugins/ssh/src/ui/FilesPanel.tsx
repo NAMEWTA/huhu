@@ -6,7 +6,6 @@ import type {
   FileDirectory,
   FileDocument,
   FileEntry,
-  FileSearch,
   FileSession,
   PreparedFileDirectory,
 } from "../shared/files.js";
@@ -23,6 +22,7 @@ import { FilePanelView } from "./FilePanelView.js";
 import { FilePanelDialogs } from "./FilePanelDialogs.js";
 import { bridge, followStatus, join, type HostBridge, type Pending } from "./file-panel-contract.js";
 import { fileRowMenu } from "./file-row-menu.js";
+import { useFileSearch } from "./use-file-search.js";
 
 /** SSH → 文件（SFTP）：浏览、文本预览、上传、下载、新建文件夹、重命名、删除；覆盖与删除都要先确认。 */
 export function FilesPanel({
@@ -111,18 +111,11 @@ export function FilesPanel({
   const [field, setField] = useState("");
   const [ordinaryBusy, setBusy] = useState(false);
   const [history, setHistory] = useState<DirectoryHistory<string>>({ back: [], forward: [] });
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [recursive, setRecursive] = useState(true);
   const [archiveOpen, setArchiveOpen] = useState<{ name?: string }>();
   const [backendOpen, setBackendOpen] = useState(false);
   const listId = useId();
   const downloadForm = useId();
   const renameForm = useId();
-  const searchButton = useRef<HTMLButtonElement>(null);
-  const [filter, setFilter] = useState("");
-  const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [matches, setMatches] = useState<FileSearch>();
   const [located, setLocated] = useState<string>();
   const [sftpUnavailable, setSftpUnavailable] = useState(false);
   const [followNotice, setFollowNotice] = useState("");
@@ -132,6 +125,8 @@ export function FilesPanel({
   const initialDirectory = useRef(preferences.initialRemoteDirectory);
   const connected = session.state === "ready";
   const ready = connected && !sftpUnavailable;
+  const search = useFileSearch(directoryOwner, session.fileSessionId, cwd, ready, setError);
+  const { filter, clearFilter, matches, searching } = search;
   // A return to the same path may restore that session's selection, but a
   // departed directory visit must never restore an unsubmitted confirmation.
   const selectionScope = useMemo<RemovalScope>(
@@ -333,11 +328,11 @@ export function FilesPanel({
     const index = focus.path.lastIndexOf("/");
     void load(focus.path.slice(0, index) || "/").then((dir) => {
       if (dir !== undefined) {
-        setFilter("");
+        clearFilter();
         setLocated(focus.path.slice(index + 1));
       }
     });
-  }, [load, focus]);
+  }, [load, focus, clearFilter]);
 
   useEffect(() => {
     if (followedShell.current !== shellId) {
@@ -394,39 +389,9 @@ export function FilesPanel({
     if (next === undefined) return false;
     if (cwd && (next !== cwd || direction !== "open"))
       setHistory((current) => recordDirectoryMove(current, cwd, direction));
-    setFilter("");
+    clearFilter();
     setLocated(name);
     return true;
-  }
-
-  async function find() {
-    if (!ready || searching || !query.trim()) return;
-    setSearching(true);
-    setMatches(undefined);
-    setError(null);
-    try {
-      setMatches(
-        await engine.call<FileSearch>(
-          "ssh.fileSessions.search",
-          { fileSessionId, path: cwd, query: query.trim() },
-          { write: true },
-        ),
-      );
-    } catch (error) {
-      if (error instanceof Error && !error.message.includes("已取消")) setError(error.message);
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  async function cancelSearch() {
-    if (searching)
-      await engine.call("ssh.fileSessions.cancelSearch", { fileSessionId }, { write: true }).catch(() => undefined);
-    setSearchOpen(false);
-    setQuery("");
-    setFilter("");
-    setMatches(undefined);
-    queueMicrotask(() => searchButton.current?.focus());
   }
 
   /** 执行一个可能因“已存在”而需要确认覆盖的操作。 */
@@ -678,23 +643,12 @@ export function FilesPanel({
       setError={setError}
       showUploadDialog={showUploadDialog}
       showFolderDialog={showFolderDialog}
-      searchButton={searchButton}
-      searchOpen={searchOpen}
-      cancelSearch={cancelSearch}
-      setSearchOpen={setSearchOpen}
+      search={search}
       directoryKey={directoryKey}
       canPreview={canPreview}
       setBookmarkNotice={setBookmarkNotice}
       moreEntries={moreEntries}
       sftpUnavailable={sftpUnavailable}
-      recursive={recursive}
-      find={find}
-      query={query}
-      setQuery={setQuery}
-      setFilter={setFilter}
-      setRecursive={setRecursive}
-      setMatches={setMatches}
-      searching={searching}
       pickedNames={pickedNames}
       queuedTransfers={queuedTransfers}
       busy={busy}
@@ -719,7 +673,6 @@ export function FilesPanel({
       note={note}
       preferences={preferences}
       fileSessionId={fileSessionId}
-      matches={matches}
       hits={hits}
       entries={entries}
       shown={shown}

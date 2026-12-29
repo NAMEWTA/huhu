@@ -5,7 +5,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
-import type { DirectoryFollowState, FileDirectory, FileSession } from "../src/shared/files.js";
+import type { DirectoryFollowState, FileDirectory, FileSearch, FileSession } from "../src/shared/files.js";
 import { FilesPanel } from "../src/ui/FilesPanel.js";
 
 // Reuse the desktop renderer for the component test.
@@ -18,6 +18,8 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 type FixtureReply =
   | DirectoryFollowState
   | FileDirectory
+  | FileSearch
+  | { cancelled: boolean }
   | { text: string }
   | { paths: string[] }
   | Record<string, never>;
@@ -46,7 +48,8 @@ const call = vi.fn(
   },
 );
 const engine = { call };
-vi.mock("@huhu/workbench", () => ({
+vi.mock("@huhu/workbench", async () => ({
+  randomUuidV4: (await import("../../../packages/workbench/src/engine-client/client.js")).randomUuidV4,
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
   useEngine: () => engine,
   useCapability: () => ({ data: undefined, isPending: true, refetch: async () => ({}) }),
@@ -209,6 +212,238 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   expect(labels(folderMenu.querySelectorAll('[role="menuitem"]'))).toEqual(["属性", "重命名", "删除"]);
   expect(folderMenu.querySelectorAll(":scope > [role='group']")).toHaveLength(2);
   expect(folderMenu.querySelectorAll(":scope > hr")).toHaveLength(1);
+});
+
+async function editSearch(input: HTMLInputElement, value: string) {
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function searchEscape(input: HTMLElement, options: KeyboardEventInit = {}) {
+  const parent = vi.fn();
+  document.body.addEventListener("keydown", parent);
+  const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...options });
+  try {
+    await act(() => {
+      input.dispatchEvent(event);
+    });
+    expect(parent).not.toHaveBeenCalled();
+    return event.defaultPrevented;
+  } finally {
+    document.body.removeEventListener("keydown", parent);
+  }
+}
+
+test("文件搜索 Escape 在选词时保留默认行为，先清当前目录筛选，再收起回焦", async () => {
+  const panel = await render();
+  const trigger = panel.querySelector<HTMLButtonElement>("button[aria-label='搜索']")!;
+  await act(() => trigger.click());
+  await act(() => panel.querySelector<HTMLInputElement>("[role='search'] input[role='switch']")!.click());
+  const input = panel.querySelector<HTMLInputElement>("input[aria-label='筛选当前目录']")!;
+  input.focus();
+  await editSearch(input, "笔记");
+  expect(panel.querySelectorAll("[data-testid='files-open']")).toHaveLength(0);
+  for (const options of [{ isComposing: true }, { keyCode: 229 }]) {
+    expect(await searchEscape(input, options)).toBe(false);
+    expect(input.value).toBe("笔记");
+    expect(document.activeElement).toBe(input);
+  }
+  expect(await searchEscape(input)).toBe(true);
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  expect(panel.querySelectorAll("[data-testid='files-open']")).toHaveLength(3);
+  expect(await searchEscape(input, { isComposing: true })).toBe(false);
+  expect(document.activeElement).toBe(input);
+  expect(await searchEscape(input)).toBe(true);
+  expect(panel.querySelector("[role='search']")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(call.mock.calls.some(([name]) => name === "ssh.fileSessions.cancelSearch")).toBe(false);
+});
+
+test("文件搜索内的开关和按钮先处理 Escape，清词回焦后才能收起", async () => {
+  const panel = await render();
+  const trigger = panel.querySelector<HTMLButtonElement>("button[aria-label='搜索']")!;
+  await act(() => trigger.click());
+  const form = panel.querySelector("[role='search']")!;
+  const input = form.querySelector<HTMLInputElement>("input[type='search']")!;
+  const controls = form.querySelectorAll<HTMLElement>("[role='switch'], button");
+  expect(controls).toHaveLength(3);
+  for (const control of controls) {
+    await editSearch(input, "docs");
+    control.focus();
+    expect(await searchEscape(control, { keyCode: 229 })).toBe(false);
+    expect(input.value).toBe("docs");
+    expect(document.activeElement).toBe(control);
+    expect(await searchEscape(control)).toBe(true);
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+  }
+  const cancel = form.querySelector<HTMLButtonElement>("button[aria-label='取消搜索']")!;
+  cancel.focus();
+  expect(await searchEscape(cancel)).toBe(true);
+  expect(panel.querySelector("[role='search']")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("切换目录同步清除筛选词并显示新目录下未匹配的文件", async () => {
+  const panel = await render();
+  await act(() => panel.querySelector<HTMLButtonElement>("button[aria-label='搜索']")!.click());
+  await act(() => panel.querySelector<HTMLInputElement>("[role='search'] input[role='switch']")!.click());
+  const input = panel.querySelector<HTMLInputElement>("input[aria-label='筛选当前目录']")!;
+  await editSearch(input, "docs");
+  call.mockResolvedValueOnce({
+    path: "/home/test/docs",
+    entries: [{ name: "other.txt", type: "file", size: 1, mtime: 1, mode: "644" }],
+  });
+  await act(async () => filesButton(panel, "docs").click());
+  expect(panel.querySelector("[data-testid='files-path']")?.textContent).toBe("/home/test/docs");
+  expect(input.value).toBe("");
+  expect(filesButton(panel, "other.txt")).toBeDefined();
+});
+
+function searchHit(name: string): FileSearch {
+  return {
+    hits: [{ folder: "/home/test", entry: { name, type: "file", size: 1, mtime: 1, mode: "644" } }],
+    limited: false,
+    skipped: 0,
+  };
+}
+
+test("文件搜索仅在首份目录发布后可用，已开的表单也不能用空路径搜索新会话", async () => {
+  const original = call.getMockImplementation()!;
+  let publish!: (directory: FileDirectory) => void;
+  call.mockImplementation(async (capability, input, options) => {
+    if (capability === "ssh.sftp.list")
+      return new Promise<FileDirectory>((resolve) => {
+        publish = resolve;
+      });
+    if (capability === "ssh.fileSessions.search") return searchHit("found.txt");
+    return original(capability, input, options);
+  });
+  onTestFinished(() => {
+    call.mockImplementation(original);
+  });
+  const searches = () => call.mock.calls.filter(([name]) => name === "ssh.fileSessions.search");
+  const panel = await render();
+  const trigger = panel.querySelector<HTMLButtonElement>("button[aria-label='搜索']")!;
+  expect(trigger.disabled).toBe(true);
+  await act(() => trigger.click());
+  expect(panel.querySelector("[role='search']")).toBeNull();
+  expect(searches()).toEqual([]);
+  await act(() => publish({ path: "/first", entries: [] }));
+  expect(trigger.disabled).toBe(false);
+  await act(() => trigger.click());
+  const next = await render({ session: otherFileSession });
+  const form = next.querySelector<HTMLFormElement>("[role='search']")!;
+  const input = form.querySelector<HTMLInputElement>("input[type='search']")!;
+  const start = form.querySelector<HTMLButtonElement>("button[aria-label='开始搜索']")!;
+  await editSearch(input, "found");
+  expect(start.disabled).toBe(true);
+  await act(() => {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(searches()).toEqual([]);
+  await act(() => publish({ path: "/second", entries: [] }));
+  expect(start.disabled).toBe(false);
+  await act(() => start.click());
+  expect(searches()).toHaveLength(1);
+  expect(searches()[0]![1]).toMatchObject({
+    fileSessionId: otherFileSession.fileSessionId,
+    path: "/second",
+    query: "found",
+  });
+  expect(next.querySelector("[aria-label='文件名搜索结果']")?.textContent).toContain("found.txt");
+});
+
+const searchOrders = ["清词后结果先到", "显式关闭后取消先到", "改词", "原生清除", "旧取消失败"];
+test.each(searchOrders)("递归搜索 Escape 不让旧请求影响新搜索，%s", async (order) => {
+  const panel = await render();
+  const trigger = panel.querySelector<HTMLButtonElement>("button[aria-label='搜索']")!;
+  const input = () => panel.querySelector<HTMLInputElement>("input[aria-label='递归搜索文件名']")!;
+  const start = () => act(() => panel.querySelector<HTMLButtonElement>("button[aria-label='开始搜索']")!.click());
+  const calls = (cap: string) => call.mock.calls.filter(([name]) => name === cap).map(([, request]) => request);
+  const searches = () => calls("ssh.fileSessions.search");
+  const cancellations = () => calls("ssh.fileSessions.cancelSearch");
+  let finish!: (result: FileSearch) => void;
+  let fail!: (error: Error) => void;
+  let cancelled!: (result: { cancelled: boolean }) => void;
+  let cancelFailed!: (error: Error) => void;
+  const pending = new Promise<FileSearch>((resolve, reject) => {
+    finish = resolve;
+    fail = reject;
+  });
+  const cancelling = new Promise<{ cancelled: boolean }>((resolve, reject) => {
+    cancelled = resolve;
+    cancelFailed = reject;
+  });
+  await act(() => trigger.click());
+  await editSearch(input(), "旧文件");
+  call.mockImplementationOnce(() => pending);
+  await start();
+  const uuid = expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
+  expect(searches()).toEqual([
+    { fileSessionId: session.fileSessionId, path: "/home/test", query: "旧文件", searchId: uuid },
+  ]);
+  const firstId = searches()[0]!.searchId;
+  for (const options of [{ isComposing: true }, { keyCode: 229 }]) {
+    expect(await searchEscape(input(), options)).toBe(false);
+    expect(input().value).toBe("旧文件");
+    expect(cancellations()).toEqual([]);
+  }
+  call.mockImplementationOnce(() => cancelling);
+  if (order === "清词后结果先到" || order === "旧取消失败") {
+    expect(await searchEscape(input())).toBe(true);
+  } else if (order === "显式关闭后取消先到") {
+    await act(() => panel.querySelector<HTMLButtonElement>("button[aria-label='取消搜索']")!.click());
+    expect(panel.querySelector("[role='search']")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await act(() => trigger.click());
+  } else {
+    await editSearch(input(), order === "改词" ? "新" : "");
+  }
+  expect(input().value).toBe(order === "改词" ? "新" : "");
+  expect(document.activeElement).toBe(input());
+  expect(cancellations()).toEqual([{ fileSessionId: session.fileSessionId, searchId: firstId }]);
+  if (order === "显式关闭后取消先到") {
+    await editSearch(input(), "尚未发出的搜索");
+    await start();
+    expect(await searchEscape(input())).toBe(true);
+    expect(cancellations()).toHaveLength(1);
+    expect(searches()).toHaveLength(1);
+  }
+  await editSearch(input(), "新文件");
+  await start();
+  const lateCancel = order === "清词后结果先到" || order === "旧取消失败";
+  if (!lateCancel) await act(() => cancelled({ cancelled: true }));
+  expect(searches()).toHaveLength(1);
+  expect(panel.querySelector("[aria-label='文件名搜索结果']")).toBeNull();
+  expect(input().value).toBe("新文件");
+  call.mockResolvedValueOnce(searchHit("new.txt"));
+  if (lateCancel) {
+    await act(() => finish(searchHit("old.txt")));
+    try {
+      expect(searches()).toHaveLength(2);
+      expect(panel.querySelector("[aria-label='文件名搜索结果']")?.textContent).toContain("new.txt");
+    } finally {
+      if (order === "旧取消失败") await act(() => cancelFailed(new Error("未收到取消回执")));
+      else await act(() => cancelled({ cancelled: false }));
+    }
+  } else await act(() => fail(new Error("旧请求迟到")));
+  expect(searches().map((request) => request?.query)).toEqual(["旧文件", "新文件"]);
+  expect(searches()[1]!.searchId).toEqual(uuid);
+  expect(searches()[1]!.searchId).not.toBe(firstId);
+  expect(cancellations()).toHaveLength(1);
+  expect(panel.querySelector("[data-testid='files-error']")).toBeNull();
+  expect(panel.querySelector("[aria-label='文件名搜索结果']")?.textContent).toContain("new.txt");
+  expect(document.activeElement).toBe(input());
+  expect(await searchEscape(input())).toBe(true);
+  expect(panel.querySelector("[aria-label='文件名搜索结果']")).toBeNull();
+  expect(document.activeElement).toBe(input());
+  expect(await searchEscape(input())).toBe(true);
+  expect(document.activeElement).toBe(trigger);
+  expect(cancellations()).toHaveLength(1);
 });
 
 test("搜索在工具栏下方展开一行：递归关闭时即时筛选当前目录，取消后恢复列表", async () => {

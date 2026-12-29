@@ -42,7 +42,7 @@ type Binding = {
   controller: AbortController;
   detached: boolean;
   localRoot?: string;
-  search?: AbortController;
+  search?: { id: string; controller: AbortController };
   navigation?: Navigation;
   owned?: OwnedOrigin;
 };
@@ -213,11 +213,11 @@ export class FileSessions {
     for (const id of this.bindings.keys()) this.close(id);
   }
 
-  async search(id: string, dir: string, query: string, signal: AbortSignal) {
+  async search(id: string, dir: string, query: string, signal: AbortSignal, searchId: string) {
     const binding = this.lookup(id);
     if (binding.search) throw errors.invalidInput("此文件会话已有搜索在运行");
     const search = new AbortController();
-    binding.search = search;
+    binding.search = { id: searchId, controller: search };
     try {
       return await this.manager.withSftp(
         this.source({ fileSessionId: id }),
@@ -233,10 +233,10 @@ export class FileSessions {
     }
   }
 
-  cancelSearch(id: string): boolean {
+  cancelSearch(id: string, searchId: string): boolean {
     const search = this.lookup(id).search;
-    if (!search) return false;
-    search.abort();
+    if (!search || search.id !== searchId) return false;
+    search.controller.abort();
     return true;
   }
 

@@ -77,10 +77,7 @@ const panelTabs: { value: PanelTab; label: string }[] = [
   { value: "transfers", label: "传输" },
 ];
 
-/**
- * Esc 逐层退出：浮层与正在编辑的输入框先响应，工作区只在它们之外还原最大化。
- * 终端自己的隐藏输入框不拦截还原最大化。
- */
+/** 浮层和编辑中的输入框先响应 Esc，终端自己的隐藏输入框仍允许还原最大化。 */
 function innerLayerOpen(doc: Document) {
   if (doc.querySelector("dialog[open], .hu-anchored-popover[data-open]")) return true;
   const focused = doc.activeElement;
@@ -478,10 +475,12 @@ export function ConnectionWorkspace({
       data-view={mode}
       data-connection={connected ? generation : undefined}
       onKeyDownCapture={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (
           innerLayerOpen(event.currentTarget.ownerDocument) ||
-          (event.target instanceof Element && event.target.closest('[role="separator"][data-resizing]'))
+          (event.target instanceof Element &&
+            event.target.closest('[role="search"], [role="separator"][data-resizing]'))
         )
           return;
         if (max) {
