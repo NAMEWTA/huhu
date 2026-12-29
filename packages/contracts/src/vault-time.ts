@@ -91,18 +91,46 @@ export function createVaultInstantFormatter(
     });
 }
 
-/** 检测给定绝对时刻是否落入资料库时区夏令时回拨重叠时段的「较晚一次」。 */
+export function createWallClock(zone: string) {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    calendar: "iso8601",
+    numberingSystem: "latn",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    fractionalSecondDigits: 3,
+    hourCycle: "h23",
+  });
+  return (milliseconds: number) => {
+    const parts = Object.fromEntries(formatter.formatToParts(milliseconds).map(({ type, value }) => [type, value]));
+    return `${parts["year"]?.padStart(4, "0")}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}:${parts["second"]}.${parts["fractionalSecond"]}`;
+  };
+}
+
+/** Interpret an ISO wall time encoded on the UTC calendar, in earliest-first order. */
+export function matchingClockTimes(reading: number, clock: (point: number) => string) {
+  const day = 86_400_000;
+  const target = new Date(reading).toISOString().slice(0, -1);
+  const offsets = new Set(
+    [reading - day, reading, reading + day].map((point) => Date.parse(`${clock(point)}Z`) - point),
+  );
+  return [...offsets]
+    .map((offset) => reading - offset)
+    .filter((point) => clock(point) === target)
+    .sort((a, b) => a - b);
+}
+
+/** 重复提醒按第一次出现排期。用同一日历时刻的全部候选判定是否会丢失选择。 */
 export function isLaterDstOverlap(value: string | null | undefined, zone: string | null | undefined): boolean {
-  if (!value || !isAbsoluteInstant(value)) return false;
-  const formatter = vaultFormatter(zone);
-  if (!formatter) return false;
+  if (!value || !isAbsoluteInstant(value) || !isValidVaultTimeZone(zone)) return false;
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return false;
-  const wallClock = (timestamp: number) => {
-    const parts = formatter.formatToParts(timestamp);
-    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)!.value;
-    return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
-  };
-  const target = wallClock(ms);
-  return wallClock(ms - 3_600_000) === target || wallClock(ms - 1_800_000) === target;
+  const clock = createWallClock(zone);
+  const reading = Date.parse(`${clock(ms)}Z`);
+  if (!Number.isFinite(reading)) return false;
+  return matchingClockTimes(reading, clock).indexOf(ms) > 0;
 }

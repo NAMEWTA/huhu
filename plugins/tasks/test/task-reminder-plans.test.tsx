@@ -1122,6 +1122,35 @@ test.each(["创建", "改期"])("B13 周期提醒%s未决，跨实例重开后�
   }
 });
 
+test("B13 两小时回拨的较晚一次不能改为周期，切回一次性仍提交原 UTC", async () => {
+  fixture.zone = "Antarctica/Troll";
+  const later = "2099-10-25T01:30:00.000Z";
+  const original = planFor("overlap", later);
+  fixture.plans.set(original.planId, original);
+  fixture.call.mockResolvedValueOnce({ outcome: "completed", plan: original });
+  await render();
+  await click(row(original.planId).querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]')!);
+  const rule = panel().querySelector<HTMLSelectElement>('[aria-label="重复规则"]')!;
+  const change = (value: string) =>
+    act(() => {
+      rule.value = value;
+      rule.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  for (const value of ["daily", "weekly"]) {
+    await change(value);
+    expect(rule.value).toBe(value);
+    expect(panel().textContent).toContain("较晚一次请选择");
+    expect(button("应用更改").disabled).toBe(true);
+    await click(button("应用更改"));
+    expect(fixture.call).not.toHaveBeenCalled();
+  }
+  await change("once");
+  expect(button("应用更改").disabled).toBe(false);
+  await click(button("应用更改"));
+  expect(fixture.call).toHaveBeenCalledOnce();
+  expect(fixture.call.mock.calls[0]![1].patch).toEqual({ "trigger.kind": "once", "trigger.at": later });
+});
+
 test("B13 一次性 UTC 改期未决，切换时区仍按原绝对时刻核对", async () => {
   const original = planFor("absolute", "2026-12-17T01:30:00.000Z");
   fixture.plans.set(original.planId, original);

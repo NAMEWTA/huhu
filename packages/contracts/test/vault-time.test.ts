@@ -18,6 +18,15 @@ test("夏令时回拨只标记同一壁钟时刻的较晚一次，包括半小�
   expect(isLaterDstOverlap("2026-11-01T06:30:00Z", null)).toBe(false);
 });
 
+test("两小时回拨按库区当天的实际偏移识别，并保留秒和毫秒", () => {
+  const zone = "Antarctica/Troll";
+  expect(isLaterDstOverlap("2099-10-24T23:30:17.123Z", zone)).toBe(false);
+  expect(isLaterDstOverlap("2099-10-25T01:30:17.123Z", zone)).toBe(true);
+  expect(isLaterDstOverlap("2099-10-25T09:30:17.123+08:00", zone)).toBe(true);
+  expect(isLaterDstOverlap("2099-10-25T03:00:00Z", zone)).toBe(false);
+  expect(isLaterDstOverlap("2099-10-25T01:30:00Z", "UTC")).toBe(false);
+});
+
 test("同一时刻按库区日界与年界显示，编辑态带年份，午夜使用 00", () => {
   const now = Date.parse("2025-12-31T16:00:00Z");
   const instant = "2026-12-16T11:09:07Z";

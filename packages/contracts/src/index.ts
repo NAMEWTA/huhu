@@ -24,6 +24,7 @@ export * from "./note-reference-create.js";
 export * from "./resources.js";
 export * from "./automation-plan.js";
 export * from "./ledger.js";
+export { matchingClockTimes } from "./vault-time.js";
 export * from "./mcp-routing.js";
 export * from "./system-deletion.js";
 export * from "./knowledge-properties.js";

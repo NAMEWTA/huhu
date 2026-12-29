@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CapabilityIntentKeySchema } from "./capability.js";
 import { errors } from "./errors.js";
+import { createWallClock, matchingClockTimes } from "./vault-time.js";
 
 // The ledger format owns its scales. An ICU upgrade must not change stored amounts.
 const currencyScales = Object.freeze({
@@ -200,40 +201,11 @@ export const LedgerConfirmImport = commitBase.extend({
 const day = 86_400_000;
 
 export function localClock(zone: string) {
-  LedgerTimeZone.parse(zone);
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    calendar: "iso8601",
-    numberingSystem: "latn",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    fractionalSecondDigits: 3,
-    hourCycle: "h23",
-  });
-  return (milliseconds: number) => {
-    const parts = Object.fromEntries(formatter.formatToParts(milliseconds).map(({ type, value }) => [type, value]));
-    return `${parts["year"]?.padStart(4, "0")}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}:${parts["second"]}.${parts["fractionalSecond"]}`;
-  };
+  return createWallClock(LedgerTimeZone.parse(zone));
 }
 
 export function ledgerBusinessDate(occurredAt: string, bookZone: string): string {
   return LedgerBusinessDate.parse(localClock(bookZone)(Date.parse(instant.parse(occurredAt))).slice(0, 10));
-}
-
-/** Interpret an ISO wall time encoded on the UTC calendar, in earliest-first order. */
-export function matchingClockTimes(reading: number, clock: (point: number) => string) {
-  const target = new Date(reading).toISOString().slice(0, -1);
-  const offsets = new Set(
-    [reading - day, reading, reading + day].map((point) => Date.parse(`${clock(point)}Z`) - point),
-  );
-  return [...offsets]
-    .map((offset) => reading - offset)
-    .filter((point) => clock(point) === target)
-    .sort((a, b) => a - b);
 }
 
 export function anchoredMonthDate(origin: string, months: number, dayOfMonth?: number): string {
