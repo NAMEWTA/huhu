@@ -1,5 +1,11 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · Windows 自有测试与同步复查
+
+`c9c7952d4` 的 [自有测试](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md) Node 210/210，Vitest 7422 过、4 败含 2 超时、134 跳，另 1 项工作进程通信异常。`72697337e` 首批 8 个文件 77/77，追加 5 个文件 31/31，合计 108/108。独立复核见[审查结果](review.md)。
+
+同步入口 `w530-sync-c` 通过，预加载诊断未生效。首次追加检查在执行前因行号校验中止，未写入产物。`w536-sync-c2` 至 `c4` 为同一原版生成文件加分类计数的诊断，3 次独立合成库均完整结束，首次和后续共 6 次提交的候选树、旧 HEAD、推送清单和排除清单一致。生成文件每次恢复至 `0bdc69483f203c9e4179b85861036df67ee473dfd9843784e9dc18f52d088ad4`。原首次确认失败仍待解释。未绕过权限或改键重发。
+
 ## 2026-12-29 · 完整 Windows E2E 首轮结束
 
 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2`，独立且干净的验收检出。`final488-e2e`，独立桌面，`pnpm e2e --forbid-only --workers=1 --reporter=list,json`，单 worker、无重试。00:55 至 06:19，1,633 项，1,195 过、49 执行失败、2 用例超时、387 跳，退出 1。超时为手机浏览器 Notes 切换与启动页导览。另有 1 次 60 秒 worker 回收超时，最后一例是导览。最低可用物理内存 34.217 GiB，C 和 D 卷最低可用 42.205、219.657 GiB。NTFS 无 inode 计数。JSON SHA-256 `fb43371418a4d286285de1887b9f70baa69eb9f59463d474c56350da6ed0c66b`。
@@ -93,7 +99,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 3/3 | d6dcebef4 卸载绑定安装实例。68b364e8d 开关、到期交付等 6/6，粗指针及邮件 2/2。首次邮件进程超时，二次 216/218，77e05923d 修复回调端口及取消。47780cfab 八个入口均低于 950 LF，三插件 549/549，中心 23/23。 |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 显式范围双库 2/2，撤权与图谱 5/5。5aa8f86bc Windows 深目录两项失败，858794000 命令级长路径修正后定向 2/2。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md) |
 | [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 2/3 | c9c7952d4 全仓类型 4032/4032，双构建和主线行数复核通过，行数与分片 28/28。Windows ASAR 已核，Linux 服务端待验。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) |
-| [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 1/4 | c9c7952d4 14 项、解包 9/9 通过，上游 9204 过 6 跳。E2E 前 300 项 277 过、14 败、9 跳。主检出修订待复验。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md) |
+| [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 1/4 | c9c7952d4 上游 9204 过 6 跳，自有 Node 210/210，Vitest 7422 过 4 败 134 跳另 1 错，E2E 1195 过 51 败 387 跳另 1 回收超时。修复与定向复验中。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md) |
 | [B01 进入项目提交图并浏览拓扑](../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | c9c7952d4 图谱成本 192/192，逐页命中 265/265。受邀 Web 跳父、刷新、重载与重连通过。待平台组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/01-graph-navigation.md) |
 | [B02 从提交选文件和比较父版本](../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | c9c7952d4 真实图选文件 64/64，操作前后 Git 快照一致。5fd82a7be 断线撤权换主体与浅克隆 2/2。待完整矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md) |
 | [B03 在图和右栏暂存并提交](../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 3bc938296 过期确认拒绝、只提交索引版本。c9c7952d4 放弃、取消和迟到保存保护邻项通过。待最终同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) |
