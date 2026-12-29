@@ -23,8 +23,9 @@ const diskText = "# 现场\n\n初始正文\n";
 test.use({ trace: "off" });
 test.skip(!process.env["HUHU_U0_DESKTOP_APP"], "U0 需要指定已构建的桌面目录和独立 Web");
 test.beforeEach(() => {
-  const windowsDashboard = process.platform === "win32" && test.info().tags.includes("@dashboard");
-  test.skip(process.platform !== "linux" && !windowsDashboard, "此项需要 Linux 真实桌面");
+  const windowsReady =
+    process.platform === "win32" && test.info().tags.some((tag) => tag === "@dashboard" || tag === "@palette");
+  test.skip(process.platform !== "linux" && !windowsReady, "此项需要 Linux 真实桌面");
 });
 
 async function runOnHosts(
@@ -943,28 +944,29 @@ test("UX19 看板目录可按用途与来源搜索，区分单例、恢复、多
   });
 });
 
-test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢复", async ({ browserName }, info) => {
+test("F22 顶栏搜索支持模态键盘导航、输入法保护与焦点恢复", { tag: "@palette" }, async ({ browserName }, info) => {
   void browserName;
   await runOnHosts(
     info,
     async (page) => {
-      const opener = page.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true });
-      const palette = page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" });
-      const search = palette.getByRole("combobox");
+      const opener = page.getByTestId("search-toggle");
+      const dialog = page.getByTestId("palette-dialog");
+      const palette = dialog.getByRole("search", { name: "搜索与命令" });
+      const search = palette.getByRole("combobox", { name: "搜索模块、命令和内容" });
+      await expect(opener).toHaveAccessibleName("搜索与命令");
       await opener.click();
       await expect(search).toBeFocused();
       await expect(opener).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("listbox", { name: "搜索结果", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("listbox", { name: "搜索结果", exact: true })).toBeVisible();
+      await expect(dialog).toHaveAccessibleName("搜索与命令");
+      expect(await dialog.evaluate((node) => node.matches(":modal"))).toBe(true);
       await page.keyboard.press("Shift+Tab");
-      await expect(opener).toBeFocused();
-      await page.keyboard.press("Shift+Tab");
-      await expect(palette).toBeHidden();
-      await expect(opener).not.toBeFocused();
-
-      await opener.click();
+      await expect(dialog.getByRole("button", { name: "关闭", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(search).toBeFocused();
       await page.keyboard.press("Escape");
-      await expect(palette).toBeHidden();
+      await expect(dialog).toBeHidden();
+      await expect(opener).toHaveAttribute("aria-expanded", "false");
       await expect(opener).toBeFocused();
 
       await page.keyboard.press("ControlOrMeta+Shift+n");
@@ -972,7 +974,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
       const title = outer.getByLabel("笔记名称");
       await expect(title).toBeFocused();
       await page.keyboard.press("ControlOrMeta+k");
-      await expect(palette).toBeHidden();
+      await expect(dialog).toBeHidden();
       await expect(outer).toBeVisible();
       await expect(title).toBeFocused();
       await page.keyboard.press("Escape");
@@ -985,7 +987,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
         await expect(search).toBeFocused();
       }
       await page.keyboard.press("Enter");
-      await expect(palette).toBeHidden();
+      await expect(dialog).toBeHidden();
       const destination = page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true });
       await expect(destination).toHaveAttribute("aria-selected", "true");
       await expect(destination).toBeFocused();
