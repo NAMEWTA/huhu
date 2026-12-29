@@ -481,7 +481,10 @@ async function stubRendererCopy(page: Page) {
   });
 }
 
-test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝", async () => {
+test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝", () => exerciseTreePaths(false));
+test("B09 五项路径复制和锚点定位：820 × 568 笔记抽屉内用键盘定位长中文名", () => exerciseTreePaths(true));
+
+async function exerciseTreePaths(short: boolean) {
   test.setTimeout(120_000);
   const { app, page, vault, close } = await openOwnedApp();
   try {
@@ -491,7 +494,8 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     // A viewport-size-dependent overscan can render all 45 old fixture rows.
     // Keep the five logical selections, but force genuinely disjoint windows.
     const syntheticCount = 165;
-    const nameAt = (index: number) => `B09-选-${String(index).padStart(3, "0")}.md`;
+    const nameAt = (index: number) =>
+      `B09-选-${String(index).padStart(3, "0")}${index === 0 ? "-项目资料与版本记录".repeat(6) : ""}.md`;
     for (let i = 0; i < syntheticCount; i++) writeFileSync(path.join(vault, nameAt(i)), "合成正文");
     await app.evaluate(({ BrowserWindow, clipboard, shell }) => {
       BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 720);
@@ -516,6 +520,16 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
       return { writes: [...native.writes, ...web], reveals: native.reveals };
     };
     await openTree(page);
+    if (short) {
+      await app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0]!;
+        win.setMinimumSize(320, 500);
+        win.setContentSize(820, 568);
+      });
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([820, 568]);
+      await page.getByRole("button", { name: "笔记列表", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "笔记列表" })).toBeVisible();
+    }
     await treeSettled(page);
     const tree = page.getByTestId("notes-resource-tree");
     const scroll = tree.locator("[data-file-tree-virtualized-scroll]");
@@ -621,7 +635,9 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
             scrollTop: viewport ? bounded(viewport.scrollTop) : null,
             scrollHeight: viewport ? bounded(viewport.scrollHeight) : null,
             selectedFixtureRows: known.filter((row) => row.dataset.itemSelected === "true").length,
-            flowSyntheticRows: flow.filter((row) => /^B09-选-\d{3}\.md$/.test(row.dataset.itemPath ?? "")).length,
+            flowSyntheticRows: flow.filter(
+              (row) => classify(row) === "first" || /^B09-选-\d{3}\.md$/.test(row.dataset.itemPath ?? ""),
+            ).length,
             rows: Object.fromEntries(labels.map((label) => [label, state(label)])),
           };
         };
@@ -719,6 +735,7 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
         const fileRow = (node: EventTarget | null | undefined) =>
           node instanceof HTMLElement ? (node.closest<HTMLElement>("[data-item-path]") ?? undefined) : undefined;
         const syntheticOrdinal = (row: HTMLElement) => {
+          if (classify(row) === "first") return 0;
           const match = /^B09-选-(\d{3})\.md$/.exec(row.dataset.itemPath ?? "");
           const number = match ? Number(match[1]) : -1;
           return number >= 0 && number < 165 ? number : null;
@@ -972,8 +989,42 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await first.click({ button: "right" });
     const only = `在系统文件管理器中显示（仅「${nameAt(0)}」）`;
     const reveal = page.getByRole("menuitem", { name: only, exact: true });
-    await expect(reveal.getByTitle(only, { exact: true })).toHaveText(only);
-    await reveal.click();
+    const label = reveal.getByTitle(only, { exact: true });
+    await expect(label).toHaveText(only);
+    if (short) {
+      await page.keyboard.press("Escape");
+      await expect(reveal).toBeHidden();
+      await expect(first).toHaveAttribute("data-item-selected", "true");
+      await first.press("Shift+F10");
+      await expect(reveal).toBeVisible();
+      await expect(label).toHaveText(only);
+      await expect(label).toHaveCSS("text-overflow", "ellipsis");
+      expect(await label.evaluate((span) => span.clientWidth > 0 && span.scrollWidth > span.clientWidth)).toBe(true);
+      const menu = page.getByRole("menu").filter({ has: reveal });
+      const steps = await menu.getByRole("menuitem").count();
+      for (let i = 0; i < steps && !(await reveal.evaluate((row) => row.matches(":focus"))); i++)
+        await page.keyboard.press("ArrowDown");
+      await expect(reveal).toBeFocused();
+      await expect
+        .poll(() =>
+          reveal.evaluate((row) => {
+            const menu = row.closest<HTMLElement>('[role="menu"]')!;
+            const bounds = menu.getBoundingClientRect();
+            const item = row.getBoundingClientRect();
+            return (
+              bounds.left >= 0 &&
+              bounds.top >= 0 &&
+              bounds.right <= innerWidth + 1 &&
+              bounds.bottom <= innerHeight + 1 &&
+              menu.scrollWidth <= menu.clientWidth + 1 &&
+              item.top >= bounds.top - 1 &&
+              item.bottom <= bounds.bottom + 1
+            );
+          }),
+        )
+        .toBe(true);
+      await page.keyboard.press("Enter");
+    } else await reveal.click();
     await expect
       .poll(read)
       .toEqual({ writes: [relative, absolute], reveals: [realpathSync(path.join(vault, nameAt(0)))] });
@@ -1003,7 +1054,7 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
   } finally {
     await close();
   }
-});
+}
 
 async function inviteTreeReader(desktop: Page, restricted: string) {
   const scope = { scopeId: "scope-bninecopy" };
