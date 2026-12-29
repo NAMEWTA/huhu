@@ -1,5 +1,13 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 版本与知识库互相刷新
+
+`c3ccbadd1` 调整保存命名版本后的查询范围。首败和回归验证见 [A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md)、[B05](../2026-12-22-git-graph-and-vault-files/evidences/05-note-timeline.md)。`6cb4f6684` 的文件日志诊断见 [A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md)。
+
+## 2026-12-29 · 初建技能目录与版本保存首败
+
+`ba45e6479` 工作区的空文件授权、失锁和回滚见 [A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md)。`3387d8fc8` 的 108 组输入和 41 项业务走查见 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 与 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。手机宿主仍需复验，独立审查与同版终验未完成。
+
 ## 2026-12-29 · 手机导航几何与开库测量
 
 `3387d8fc8`，手机标题和四个导航控件复验通过，首败与三次结果见 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。`2c9244430` 实际进程内 SQLite 配置、两档刷盘与就绪耗时见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。
