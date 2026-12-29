@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 九个模块的输入及场景退出
+
+`673bc5915` 入口 108/108，UX12 首次 32/41。`928b027fa` 复查 15/16，新增失败原样单跑 1/1。详见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)、[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md)、[A05](../2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md)。另有 [A14 冷启分段](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)，运行时和端到端时长仍不达标。
+
 ## 2026-12-29 · 全新技能目录与 Windows 目录包
 
 `673bc5915` 独立桌面解包版 9+2 成功，提交号末位不符 1 例按预期拒绝。目录别名先败后过，日志刷盘从 33 次降至 28 次，未证明整程提速。2000 篇冷启动 C/D 盘 4748/12379 ms，D 盘账本停用和启用分别 365/334 ms，仍失败。详见 [A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md)、[A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 和 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。

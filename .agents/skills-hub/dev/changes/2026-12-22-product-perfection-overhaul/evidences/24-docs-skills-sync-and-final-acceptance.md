@@ -1,5 +1,19 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-29 · UX12 首轮与场景间状态
+
+Windows 独立桌面，合成库，`HUHU_UX_WALK=1`，`HUHU_TEST_BASH` 指向本机 Git Bash，临时终端和合成提供程序。执行 `pnpm e2e tests/e2e/workflows/ux-module-inputs.spec.ts --workers=1`。首次为 `673bc5915` 的 D 卷全文件。后两次在 C 卷 `928b027fa`，分别只选四种环境中的 ledger、safe、automations、versioning，及 Web 820 的 versioning。复测时应用来自 `673bc5915`，两提交间除开发文档外仅走查 helper 变化。随后 `928b027fa` 的根构建、`check:ok-css`、独立 Web 构建通过。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w573-ux12 | 32 | 9 | 0 | `d7078395b79482d02477546dd4a838d30d7c7e8db05f7bdc4ad17e286b6343f8` |
+| w576-ux12 | 15 | 1 | 0 | `6ce24ad09906c21ea8b9bf9e23cde7eff7584d11e1e231925e9b3b6501b848bc` |
+| w577-ux12 | 1 | 0 | 0 | `63fa2f54e22f06dc415c2921a7713be3a1abc36e0e19f69a03123bc8602877a2` |
+
+- 入口共 108 个不同记录。九模块 × 键盘、鼠标、触控 × Electron 1280、Web 820、H5 320、H5 390，每项均核对实际可见表面与滚动宽度。四个首页习惯撤销用例通过。H5 为 Chromium 仿真。
+- 四个 safe 失败见 [A05](05-safe-master-pw-gc-and-legacy-removal.md)。另有 H5 390 新建账本五秒内未关闭对话框，`ledger.books.create` 未取得 HTTP 完成回执。四种版本历史均因上一步计划详情未关闭，导航点击被拦截。`928b027fa` 确认新计划读回并截图后，使用“关闭详情”退出且等抽屉隐藏。复测以上原失败点均通过。换卷后的通过不能证明时延问题已消除。
+- `w576-ux12` Web 820 进入版本历史后新增一次中断失败，`w577-ux12` 单跑 1/1。详见 [A18](18-command-palette-q2a-dynamic-island-and-motion.md)。不把不同批次累加为全文件通过。
+
 ## 2026-12-29 · 候选包内提交与运行时标识
 
 `673bc5915b603bb08a7202a5c4242d597deba27b`，Windows x64 的 `win-unpacked`，版本 0.0.23。沿用下节根构建、编辑器 CSS、Web、`electron-builder --win --x64 --dir --publish never` 与 ASAR 双投影核对。1047 项，共享 895。无签名，未发行。

@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 10:23 · 逐模块输入与性能定位
+
+`928b027fa` 的根构建、样式冲突检查和独立 Web 构建通过。UX12 初次 32/41，九个失败点单独走通。Web 820 连续按键另有一次超出动画窗口，原样单跑通过。`3d0d5ee79` 保持真实动效，重做连续采样，继续连跑。Windows 冷启分段和四种读取诊断见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。未推送或发布。
+
 ## 2026-12-29 10:02 · 三档 E1 和远端复核
 
 `673bc5915` 复验记录见 [A01](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)。空白与恢复共 6 次操作成功，恢复耗时均超标。继续查冷启，并补选 Windows 逐模块输入。GitHub API 间歇 EOF，系统 TLS 后端 fetch 成功，`ls-remote` 回读两分支与 23 个标签。两端整合线 836/836，直接第二亲 778、第二亲历史 57、基点 1。两端 main 仍 `e39ebed98`，396/836。最新普通 [CI](https://github.com/NAMEWTA/huhu/actions/runs/51878149489) 仍失败，未推送或发版。
