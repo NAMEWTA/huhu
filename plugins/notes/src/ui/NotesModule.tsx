@@ -117,7 +117,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const { section, setSection, tag, setTag, setQuery, setArchiveQuery, setTextQuery } = explorerFilters;
   const vaultId = engine.vaultId;
   /** 标签 + 侧栏上下文的组合状态（同一个纯 reducer，没有互相触发的 effect，E02）。 */
-  const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) => restoreShellState(v, loadTabs(v)));
+  const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) => restoreShellState(v, loadTabs(engine)));
   const vaultRef = useRef(vaultId);
   vaultRef.current = vaultId;
   const tab = activeTab(shell.tabs);
@@ -361,12 +361,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setWikiPage(null);
     setWikiProject("");
     setSourceLocation(undefined);
-    const saved = loadTabs(vaultId);
+    const saved = loadTabs(engine);
     dispatch({ type: "restore", vaultId, tabs: saved?.tabs ?? [], activeKey: saved?.activeKey ?? null });
-  }, [vaultId]);
-  useEffect(() => {
-    if (shell.tabs.vaultId === vaultId) saveTabs(vaultId, shell.tabs);
-  }, [shell.tabs, vaultId]);
+  }, [engine, vaultId]);
+  useEffect(() => saveTabs(engine, shell.tabs), [engine, shell.tabs]);
   // 从已提交的标签集合判断文件生命周期。切到后台仍保留标签，同一文件的档案视图也占一个标签。
   const openDocuments = useRef<{ vaultId: string; names: Set<string> } | null>(null);
   useEffect(() => {

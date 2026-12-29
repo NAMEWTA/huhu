@@ -158,6 +158,38 @@ afterEach(() => {
   localStorage.removeItem("huhu.notes.tabs.v1:" + fixture.engine.vaultId);
 });
 
+test("同一库的受邀主体分别恢复自己的标签，不把上一人的文件名带入首次渲染", async () => {
+  const host = fixture.engine.endpoint.host;
+  const browser = (draftScopeId: string, sessionId: string) => ({
+    kind: "browser",
+    draftScopeId,
+    sessionId,
+    generation: "g",
+  });
+  try {
+    fixture.engine.endpoint.host = browser("alpha", "one");
+    const first = mount();
+    await act(async () => fixture.navigation!.openNote("仅甲可读.md", true));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "仅甲可读.md" });
+    first.unmount();
+    fixture.engine.endpoint.host = browser("beta", "two");
+    const next = mount();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    await act(async () => fixture.navigation!.openNote("乙的图片.png", true));
+    next.unmount();
+    fixture.engine.endpoint.host = browser("alpha", "three");
+    const resumed = mount();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "仅甲可读.md" });
+    resumed.unmount();
+    fixture.engine.endpoint.host = browser("beta", "four");
+    mount();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "乙的图片.png" });
+  } finally {
+    fixture.engine.endpoint.host = host;
+    for (const key of Object.keys(localStorage)) if (key.includes(fixture.engine.vaultId)) localStorage.removeItem(key);
+  }
+});
+
 test("恢复档案首页和浏览类型不预取词典，打开档案正文后跟随已确认的语言", async () => {
   const home = archivesHomeTab(fixture.engine.vaultId);
   localStorage.setItem(

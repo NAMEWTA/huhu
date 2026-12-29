@@ -104,6 +104,150 @@ async function resumeFromTask(page: Page, task: TaskDto, vault: string) {
   expect(readFileSync(path.join(vault, other), "utf8")).toBe(tagged);
 }
 
+test("B05 B11 组合 3 从任务比较未保存稿时发生外改，返回保留选区并显式处理冲突", async () => {
+  test.setTimeout(120_000);
+  const initial = "第1段实际正文。";
+  const mine = initial + marker;
+  const external = "另一位作者在比较期间写入的正文。";
+  const { app, page, vault, close } = await openOwnedApp(
+    {},
+    withPluginChoices({ notes: true, versioning: true, tasks: true }, (root) => {
+      writeFileSync(path.join(root, now), "早先的文稿正文。");
+    }),
+  );
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { editor: { autosave: false } } });
+    const file = path.join(vault, now);
+    const read = () => call<{ text: string; version: string }>(page, "notes.read", { path: now });
+    const head = await read();
+    const checkpoint = await call<{ id: string }>(page, "history.checkpoint", {
+      path: now,
+      title: "外改前检查点",
+      expectedVersion: head.version,
+    });
+    expect(checkpoint).toMatchObject({ path: now, id: expect.any(String) });
+    await call(page, "notes.save", { path: now, expectedVersion: head.version, text: initial });
+    await page.reload();
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1360, 900));
+    const task = await call<TaskDto>(page, "tasks.create", {
+      title: "核对比较期间的外改",
+      body: "参阅 [[" + target + "]]",
+    });
+    const writes: string[] = [];
+    const comparisons: unknown[] = [];
+    const saves: unknown[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+      const { capability, input } = request.postDataJSON();
+      if (capability === "history.read") comparisons.push(input);
+      if (capability === "notes.save") saves.push(input);
+      if (["notes.save", "history.restore", "history.checkpoint", "tasks.update"].includes(capability))
+        writes.push(capability);
+    });
+    await openModuleFromDrawer(page, "任务");
+    await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+    const detail = page.getByTestId("task-detail");
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    await expect(detail.getByTestId("detail-references")).toContainText(now);
+    const body = detail.getByTestId("task-detail-editor").getByTestId("task-body");
+    const link = body
+      .locator('.ProseMirror[contenteditable="true"]')
+      .getByRole("button", { name: "Wiki link: " + target, exact: true });
+    await expect(link).toHaveAttribute("data-resolution-state", "resolved");
+    await link.press("Enter");
+    const tab = page.getByTestId("document-tab").and(page.getByTitle(now, { exact: true }));
+    await expect(tab).toHaveCount(1);
+    await expect(tab).toBeVisible();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    const doc = page.getByTestId("note-document");
+    await expect(doc).toBeVisible();
+    const toolbar = doc.getByTestId("note-toolbar");
+    await expect(toolbar.locator(".notes-filename")).toHaveAttribute("title", now);
+    await expect(doc.getByTestId("markdown-editor")).toContainText(initial);
+    await toolbar.getByRole("tab", { name: "源码", exact: true }).click();
+    const details = toolbar.getByRole("button", { name: "文档详情", exact: true });
+    await expect(details).toHaveAttribute("aria-expanded", /^(true|false)$/);
+    if ((await details.getAttribute("aria-expanded")) === "false") await details.click();
+    const inspector = page.getByTestId("note-inspector");
+    await inspector.getByRole("button", { name: "版本历史", exact: true }).click();
+    const saved = inspector.getByRole("button", { name: /^原位比较保存版本 外改前检查点 / });
+    await expect(saved).toBeVisible();
+    const field = doc.getByTestId("markdown-editor").locator(".cm-content:visible");
+    const state = doc.getByTestId("save-state");
+    const selection = () =>
+      field.evaluate((el) => {
+        const range = el.ownerDocument.getSelection();
+        if (!range?.anchorNode || !range.focusNode || !el.contains(range.anchorNode) || !el.contains(range.focusNode))
+          return null;
+        const offset = (node: Node, end: number) => {
+          const prefix = el.ownerDocument.createRange();
+          prefix.selectNodeContents(el);
+          prefix.setEnd(node, end);
+          return prefix.toString().length;
+        };
+        return {
+          text: range.toString(),
+          anchor: offset(range.anchorNode, range.anchorOffset),
+          focus: offset(range.focusNode, range.focusOffset),
+        };
+      });
+    await field.click();
+    const original = await field.elementHandle();
+    await field.press("ControlOrMeta+End");
+    await page.keyboard.insertText(marker);
+    await field.press("Shift+ArrowLeft");
+    const backward = { text: "字", anchor: mine.length, focus: mine.length - 1 };
+    await expect.poll(selection).toEqual(backward);
+    await expect(state).toHaveText("未保存修改");
+    await saved.click();
+    const compare = page.getByTestId("note-timeline-comparison");
+    await expect(compare).toContainText("早先的文稿正文。");
+    await expect(compare).toContainText("当前文稿（未保存）");
+    await expect(compare).toContainText(marker);
+    expect(comparisons).toEqual([{ path: now, entryId: checkpoint.id, currentDocument: true }]);
+    expect(readFileSync(file, "utf8")).toBe(initial);
+    const baseline = await read();
+    writeFileSync(file, external);
+    // Wait for the live document to notice the independent write while the comparison is still open.
+    await expect(state).toHaveText("文件已被外部修改", { timeout: 15_000 });
+    await expect(compare).toBeVisible();
+    await expect(compare).toContainText(marker);
+    await expect(compare).not.toContainText(external);
+    const changed = await read();
+    expect(changed.text).toBe(external);
+    expect(changed.version).not.toBe(baseline.version);
+    await compare.getByRole("button", { name: "返回文稿", exact: true }).click();
+    await expect(compare).toHaveCount(0);
+    await expect(toolbar.getByRole("tab", { name: "源码", exact: true })).toHaveAttribute("aria-selected", "true");
+    expect(await field.evaluate((current, previous) => current === previous, original)).toBe(true);
+    await expect(field).toBeFocused();
+    await expect.poll(selection).toEqual(backward);
+    await expect(field).toHaveText(mine);
+    await expect(doc.getByTestId("note-save-conflict")).toBeVisible();
+    expect(readFileSync(file, "utf8")).toBe(external);
+    await doc.getByTestId("note-keep-mine").click();
+    await expect(state).toHaveText("未保存修改");
+    expect(readFileSync(file, "utf8")).toBe(external);
+    expect(writes).toEqual([]);
+    await doc.getByTestId("note-save").click();
+    await expect(state).toHaveText("已保存");
+    expect(await read()).toMatchObject({ text: mine });
+    expect(readFileSync(file, "utf8")).toBe(mine);
+    expect(await call(page, "tasks.read", { id: task.id })).toMatchObject({
+      id: task.id,
+      body: task.body,
+      version: task.version,
+    });
+    expect(writes).toEqual(["notes.save"]);
+    expect(saves).toMatchObject([{ path: now, text: mine, expectedVersion: changed.version }]);
+  } finally {
+    await close();
+  }
+});
+
 for (const entry of ["实时预览", "源码", "阅读", "任务"] as const) {
   const viaTask = entry === "任务";
   const mode = viaTask ? "源码" : entry;
