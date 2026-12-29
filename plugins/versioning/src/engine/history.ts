@@ -70,7 +70,8 @@ export class FileHistory {
     this.ready ??= (async () => {
       if (!existsSync(path.join(this.dir(), "HEAD"))) {
         mkdirSync(this.dir(), { recursive: true });
-        await this.git.run(["init", "--quiet"]);
+        // Only the user's project should inherit project templates, hooks and ignores.
+        await this.git.run(["init", "--quiet", "--template="]);
         await this.git.run(["config", "core.autocrlf", "false"]);
         await this.git.run(["config", "commit.gpgsign", "false"]);
       }

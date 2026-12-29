@@ -3,13 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { VaultFiles } from "@huhu/vault";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { GitRunner } from "../src/engine/git.js";
 import { FileHistory } from "../src/engine/history.js";
 import { MANAGED_VERSIONS } from "../src/engine/managed-history.js";
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 function setup() {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-h-"));
@@ -25,6 +26,35 @@ const put = (root: string, rel: string, text: string) => {
 };
 
 describe("文件历史", () => {
+  test("首次命名版本不复制用户项目模板，也不改写项目 Git 与换行", async () => {
+    const { root, files, h } = setup();
+    const template = mkdtempSync(path.join(tmpdir(), "huhu-template-"));
+    dirs.push(template);
+    const marker = "项目专属模板";
+    put(template, "description", marker);
+    put(template, "info/exclude", "仅限项目.md\n");
+    vi.stubEnv("GIT_TEMPLATE_DIR", template);
+    try {
+      await new GitRunner({ workTree: root }).run(["init", "--quiet"]);
+      const project = path.join(root, ".git");
+      expect(readFileSync(path.join(project, "description"), "utf8")).toBe(marker);
+      const config = readFileSync(path.join(project, "config"));
+      const text = "同一份正文\r\n第二行\n";
+      put(root, "议程.md", text);
+      const entry = await h.record("议程.md", "checkpoint", "初稿", files.currentVersion("议程.md")!);
+      expect(entry).toMatchObject({ title: "初稿", source: "checkpoint" });
+      const privateGit = path.join(root, ".huhu/history/git");
+      expect(existsSync(path.join(privateGit, "description"))).toBe(false);
+      expect(existsSync(path.join(privateGit, "info/exclude"))).toBe(false);
+      expect(await new FileHistory(files).read(entry!)).toBe(text);
+      expect(readFileSync(path.join(project, "description"), "utf8")).toBe(marker);
+      expect(readFileSync(path.join(project, "config"))).toEqual(config);
+      expect(existsSync(path.join(project, "index"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("受管历史同一时间按标识选择最新版本，且仍核验其余历史对象", async () => {
     const { root, files } = setup();
     const rel = "Memories/记录.md";
