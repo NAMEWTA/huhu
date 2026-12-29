@@ -323,7 +323,11 @@ test("M11 组合 3 回收站还原后墓碑继续约束查询、Wiki 与导出",
     const beforeZip = path.join(data, "before.zip");
     await call(page, "vault.exportPackage", { dest: beforeZip, purpose: "share" });
     const beforeEntries = readBoundedZip(readFileSync(beforeZip), zipLimits);
-    expect([...beforeEntries.values()].some((content) => Buffer.from(content).includes(marker))).toBe(true);
+    const memoryBytes = readFileSync(path.join(vault, memory.path!));
+    expect(memoryBytes.toString("utf8")).toContain(marker);
+    expect(beforeEntries.get(memory.path!)).toEqual(new Uint8Array(memoryBytes));
+    const independent = new Uint8Array(readFileSync(path.join(vault, "普通记录.md")));
+    expect(beforeEntries.get("普通记录.md")).toEqual(independent);
 
     const directory = path.join(data, "Trash", "files");
     if (process.platform !== "linux") await stubSystemTrash(desktop.app, directory);
@@ -354,6 +358,7 @@ test("M11 组合 3 回收站还原后墓碑继续约束查询、Wiki 与导出",
     await call(page, "vault.exportPackage", { dest: zip, purpose: "share" });
     const entries = readBoundedZip(readFileSync(zip), zipLimits);
     expect([...entries.keys()].some((name) => name.endsWith(memory.path!))).toBe(false);
+    expect(entries.get("普通记录.md")).toEqual(independent);
     expect([...entries.values()].some((content) => Buffer.from(content).includes(marker))).toBe(false);
     expect(readFileSync(path.join(vault, original), "utf8")).toContain(marker);
   } finally {

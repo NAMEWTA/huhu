@@ -1535,8 +1535,8 @@ test.describe("#18 知识库", () => {
             const snapshot = await call<{ entries: { path: string }[] }>(page, "vault.indexSnapshot");
             return snapshot.entries.map((entry) => entry.path);
           };
-          // Managed Wiki pages are readable through their authorized path, outside the ordinary file tree.
-          expect(await indexedPaths()).not.toContain(item.path);
+          // The explorer hides internal directories. An authorized module read is independent of watcher timing.
+          await expect(treeItem(page, item.path)).toHaveCount(0);
           expect((await call<{ text: string }>(page, "notes.read", { path: item.path })).text).toContain(memoryText);
           const original = readFileSync(file);
           expect(original.toString("utf8")).toContain(memoryText);
