@@ -315,6 +315,7 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
   });
   const k = knowledge(engine);
   const call = invoke(engine);
+  let pending: Promise<CapabilityResult<unknown>> | undefined;
   try {
     const statement = "System restore canary 6a6672fa";
     const admitted = await k("memory.remember", { statement, scope: {}, type: "decision" });
@@ -332,8 +333,10 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
       ok: false,
       error: { code: "VERSION_CONFLICT" },
     });
-    const pending = call("notes.delete", { path: unrelated });
-    await enteredTrash.promise;
+    pending = call("notes.delete", { path: unrelated });
+    // A rejected delete can return before the host receives a trash request.
+    const early = await Promise.race([enteredTrash.promise, pending]);
+    expect(early, JSON.stringify(early)).toBeUndefined();
     const forgotten = await k("memory.forget", { mode: "apply", ref: before.ref, expectedRevision: before.revision });
     expect(forgotten.mode).toBe("apply");
     finishTrash.resolve();
@@ -360,7 +363,11 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
       .toMatchObject({ ok: true, data: { text: original } });
   } finally {
     finishTrash.resolve();
-    await engine.shutdown();
+    try {
+      await pending;
+    } finally {
+      await engine.shutdown();
+    }
   }
 }, 20_000);
 
