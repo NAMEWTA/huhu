@@ -11,7 +11,7 @@ test("all bundled manifests declare the approved defaults", () => {
         JSON.parse(readFileSync(new URL(`${entry.name}/huhu-plugin.json`, directory), "utf8")),
       ),
     );
-  expect(manifests).toHaveLength(10);
+  expect(new Set(manifests.map(({ id }) => id)).size).toBe(manifests.length);
   expect(Object.fromEntries(manifests.map((manifest) => [manifest.id, manifest.defaultEnabled]))).toEqual({
     automations: true,
     homecli: false,
@@ -22,6 +22,7 @@ test("all bundled manifests declare the approved defaults", () => {
     safe: false,
     ssh: false,
     tasks: true,
+    tools: false,
     versioning: false,
   });
 });

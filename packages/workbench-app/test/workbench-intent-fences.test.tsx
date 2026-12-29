@@ -8,7 +8,8 @@ import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { onMailSearchRequest } from "../../../plugins/mail/src/ui/mail-search-command.js";
 import { onWorkbenchCommand } from "../../../plugins/homecli/src/ui/workbench-command.js";
-import { builtinUiModule, builtinUiModules, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
+import { builtinUiModule } from "../src/builtin-ui-module.js";
+import { builtinUiModules, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
 
 const delayed = vi.hoisted(() => {
   function gate() {

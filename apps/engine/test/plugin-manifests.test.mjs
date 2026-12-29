@@ -89,13 +89,19 @@ function run(snapshot) {
   return { status, issues };
 }
 
-test("the real desktop, engine, UI and CSS registrations agree with all ten builtin manifests", () => {
+test("the real desktop, engine, UI and CSS registrations agree with all builtin manifests", () => {
   const require = createRequire(import.meta.url);
   const nativeDictionary = require.resolve("../../../packages/vault/src/index/knowledge-dictionary.cjs");
   // The runner must import the real checked-in CJS entry, not a fabricated
   // default. Registration has no reason to call it or parse dictionary data.
   expect(require.cache[nativeDictionary]?.exports).toBeTypeOf("function");
-  expect(declarations.engine).toHaveLength(10);
+  expect(declarations.engine.map(({ id }) => id).sort()).toEqual(Object.keys(declarations.manifests).sort());
+  expect(contributions(declarations, "tools").capabilities).toEqual([
+    "tools.ocr.stage",
+    "tools.ocr.discard",
+    "tools.ocr.recognize",
+    "tools.webSearch.query",
+  ]);
   expect(run(declarations)).toEqual({ status: 0, issues: [] });
   expect(contributions(declarations, "safe").commands).toEqual(["safe.lock"]);
   expect(contributions(declarations, "notes").commands).not.toContain("notes.openDaily");

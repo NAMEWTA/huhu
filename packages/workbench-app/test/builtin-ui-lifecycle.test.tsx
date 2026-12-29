@@ -7,7 +7,8 @@ import { HomecliSettingsPage } from "@huhu/plugin-homecli/ui-settings";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
-import { builtinUiModule, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
+import { builtinUiModule } from "../src/builtin-ui-module.js";
+import { BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
 
 const contributions = createHomecliContributions(
   undefined,

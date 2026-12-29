@@ -13,7 +13,9 @@ test("the actual builtin manifest exports preserve a complete registry and every
   expect(registry).toBeInstanceOf(ContributionRegistry);
   const entries = producer.builtinUiModules(registry, createUiStore(), null, () => false);
   expect(entries.map(({ id }) => id).sort()).toEqual(Object.keys(builtinPluginMeta).sort());
-  expect(entries).toHaveLength(10);
+  expect(entries.find((entry) => entry.id === "tools")?.contributions.modules).toMatchObject([
+    { id: "tools", plugin: "tools" },
+  ]);
   for (const entry of entries) {
     expect(entry.contributions.modules?.find(({ id }) => id === entry.id)?.plugin).toBe(entry.id);
     for (const row of [

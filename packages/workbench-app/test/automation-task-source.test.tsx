@@ -14,7 +14,8 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { PlanInspector } from "../../../plugins/automations/src/ui/PlanInspector.js";
 import { usePlanSource } from "../../../plugins/automations/src/ui/plan-source.js";
 import { bindTaskOpenReceiver } from "../../../plugins/tasks/src/ui/task-open-receiver.js";
-import { builtinUiModule, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
+import { builtinUiModule } from "../src/builtin-ui-module.js";
+import { BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
 
 vi.mock("@huhu/workbench", async (original) => ({
   ...(await original<typeof import("@huhu/workbench")>()),
