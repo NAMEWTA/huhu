@@ -1,5 +1,62 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 · 规模、分片和样式校验复核
+
+`c6b02a6fb` 干净检出，Windows x64，D 盘隔离桌面。`q720-build`、`q720-web` 依次运行 `pnpm build` 和 `pnpm --filter @huhu/web run build`，桌面、共图 Web 和独立 Web 产物通过，仍有大分块提示。`w720-noenv` 在未指定构建目录时两项基础控件 CSS 用例均跳过，已交 A14 续验。该结果不计入下表。
+
+`q722` 用 `node --test --test-concurrency=1` 串行运行下列 `scripts/*.test.mjs`，Windows 注册 100 项，100 通过，无失败或跳过。Linux 系统才注册的 `tar.gz` 正反例未在本机执行，仍需在最终推送和发行时核对。
+
+| 脚本组 | 通过 | 检查范围 |
+| --- | ---: | --- |
+| `check-source-size` | 7 | 固定基线与违规输入 |
+| `e2e-shards`、`check-ordinary-e2e-workflow` | 21 | 分片重复、缺漏、平台与尝试身份。仅脚本契约 |
+| `check-css-layers`、`check-ok-class-collisions`、`ok-css-build` | 48 | 类名前缀、直接导入、所有权、生成和冲突反例 |
+| `renderer-projection` | 24 | ASAR 真包夹具、资源清单、缺少读取器、越界与同长字节篡改 |
+
+真实命令 `node scripts/check-css-classes.mjs` 1748 类、13 例外。`check-css-layers.mjs` 273 文件、1 白名单，`check-css-ownership.mjs` 29 例外。`check-ok-class-collisions.mjs --desktop` 成功。真实插件清单正反例见下节。此处未把 ASAR 夹具当作待发行包。
+
+`q722-sizecli` 用 `node scripts/check-source-size.mjs` 核对 `66549c7b0` 及本地父提交。`q722-prior` 读取 Git 对象，用同一脚本的 `selectBase` 从 `origin/main` 的 `e39ebed98` 模拟本次合入比较，`audit` 返回 2058 文件、364903 LF、0 失败。另用 `snapshot` 逐项追踪原 28 文件，最大 947 LF。
+
+| 路径 | `81ed9dc1d` | `c6b02a6fb` |
+| --- | ---: | ---: |
+| `apps/engine/src/boot.ts` | 956 | 443 |
+| `packages/workbench/src/shell/shell.css` | 2785 | 23 |
+| `plugins/automations/src/engine/plan-service.ts` | 1033 | 943 |
+| `plugins/homecli/src/engine/index.ts` | 1176 | 758 |
+| `plugins/homecli/src/engine/sessions.ts` | 1583 | 916 |
+| `plugins/homecli/src/ui/HomecliModule.tsx` | 3019 | 530 |
+| `plugins/homecli/src/ui/workbench-tools.css` | 1373 | 8 |
+| `plugins/mail/src/engine/message-cache.ts` | 1345 | 889 |
+| `plugins/mail/src/ui/MailModule.tsx` | 1804 | 32 |
+| `plugins/mail/src/ui/mail.css` | 995 | 6 |
+| `plugins/notes/src/engine/knowledge/recall.ts` | 1115 | 814 |
+| `plugins/notes/src/ui/KnowledgeMemory.tsx` | 1389 | 796 |
+| `plugins/notes/src/ui/NotesModule.tsx` | 1317 | 828 |
+| `plugins/notes/src/ui/documents/DocumentSession.ts` | 1370 | 809 |
+| `plugins/notes/src/ui/notes.css` | 2083 | 222 |
+| `plugins/safe/src/ui/PersonalWorkspace.tsx` | 951 | 923 |
+| `plugins/ssh/src/engine/capabilities.ts` | 1317 | 947 |
+| `plugins/ssh/src/engine/index.ts` | 1254 | 524 |
+| `plugins/ssh/src/engine/manager.ts` | 1848 | 901 |
+| `plugins/ssh/src/ui/FilesPanel.tsx` | 1037 | 785 |
+| `plugins/ssh/src/ui/SshModule.tsx` | 1359 | 670 |
+| `plugins/ssh/src/ui/workbench.css` | 1112 | 6 |
+| `plugins/tasks/src/engine/dispatch.ts` | 1649 | 823 |
+| `plugins/tasks/src/engine/index.ts` | 1445 | 835 |
+| `plugins/tasks/src/ui/TaskEditor.tsx` | 1200 | 912 |
+| `plugins/tasks/src/ui/TasksModule.tsx` | 1268 | 912 |
+| `plugins/tasks/src/ui/tasks.css` | 1271 | 20 |
+| `plugins/versioning/src/engine/sync.ts` | 1025 | 888 |
+
+## 2026-12-29 · 注册表边界和清单进程退出码
+
+`c6b02a6fb`，Windows x64 独立桌面 D 盘。`q708-sizes` 在 `5a015cf68` 发现内置 UI 注册表 508 行、笔记资源树 504 行。显示规则统一写入路径见 [B07](../../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md)，树现为 491 行。注册表保留加载器字面量、连接、禁用和意图边界，共 446 行。`builtin-ui-module.ts` 的 61 行负责单个条目的元数据、组件加载和失败重试。`q719-sizes` 复核工作差异，`q720-sizes` 复核提交对象，均为 2058 文件、364903 个 LF，0 超限。独立复审分别核查生产拆分和测试调整，未发现新增阻断。
+
+- `43da770f5` 加入独立工具插件。`q716-unit2/3` 与 `q717-red0/1` 首败，四处测试固定为 10，实际 11。现在交叉检查目录、清单、引擎、UI 身份、唯一性与默认值，并显式验证工具默认关闭、四项能力、模块归属和保活。未移除任何插件或放宽清单检查。
+- `q717-unit3/0` 两个单例各连续加载 11 个真实渲染模块，均在 30 秒处超时。`q718-probe6/9` 临时逐项计时，诊断限时 90 秒，分别用时 28.84 秒、22.79 秒，工具 146 / 106 毫秒。诊断副本已退出验收，未计通过。正式用例共享各自文件的注册表，单插件 30 秒串行验证，整组无累计 30 秒断言。保留元数据阶段零导入、启用顺序、重复请求、命名导出、禁用重启和卸载断言。
+- `95004cada` 加 `c6b02a6fb` 相应工作差异，主检出之间仅补文档。`node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`。`q717` 的 8 文件共 113 项，含引擎清单 75、内核默认值 1、生命周期 15、清单契约 2、自动化入口 3、意图边界 3、SSH 启动 4 和设置页 10。后续仅另改两个超时文件，`q719` 分别 12/12、11/11，单次累计测试区间 20.69、19.25 秒。已核对各适用文件哈希，非同提交全量。格式、lint 与工作台和内核类型通过。根测试类型 `q716-type0` 仅覆盖拆分时的 5 文件差异。
+- `c6b02a6fb` 干净隔离树，单独在 `plugins/safe/huhu-plugin.json` 把 `commands` 从 `["safe.lock"]` 改为 `[]`。其余条目不动。`q720-manifest-negative` 运行 `node scripts/check-plugin-manifests.mjs`，退出 1，唯一诊断 `safe.commands: missing safe.lock`。反例 SHA-256 `52f57d0efe5375f42eb5244f609001ea192c88a878152c589639d506c36ffc29`。核对反例字节未变后还原原件 `80454f6f2107855064c97a4fdf3caa4326c5bea5d04247f6c01f6f278860bf3f`，确认工作树干净，`q720-real` 原命令退出 0，11 个插件 688 个能力无漂移。
+
 ## 2026-12-29 · 用本次主线推送的起点核对行数
 
 上次全仓检查只覆盖 `c9c7952d4`。`6fc0730d2` 干净检出中运行 `p606-sizes`，复用 `scripts/check-source-size.mjs` 的 `audit`，读取 Git 对象，A11 不可变基线加上 `e39ebed98` 和 `a975fcf89`。共 2030 份文件、363747 个 LF。下表两项失败，其他文件通过。`p606-ver` 运行 `node scripts/sync-version.mjs --check`，各处仍为 `0.0.23`。未改检查脚本或版本。
