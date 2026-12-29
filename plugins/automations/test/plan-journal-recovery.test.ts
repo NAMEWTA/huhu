@@ -9,6 +9,7 @@ import {
 } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
+import { durableIO } from "../../../tests/fixtures/durable-vault.js";
 import { journalEntry } from "../src/engine/plan-journal.js";
 import {
   baseTime,
@@ -323,6 +324,7 @@ test("read-only history uses the original database and never starts a scheduler 
 
 test.each(["skip", "coalesce"] as const)(
   "the %s overlap policy keeps one sender per plan while another plan advances",
+  durableIO,
   async (overlap) => {
     const env = await open(directory(), { action: { ...builtinAction, overlap } });
     const busy = await env.create();
@@ -346,17 +348,20 @@ test.each(["skip", "coalesce"] as const)(
     env.set(baseTime + minute);
     const running = env.runtime.tick();
     await start;
-    await vi.waitFor(async () => expect((await env.history(independent.planId))[0]?.state).toBe("completed"));
-    env.set(baseTime + 2 * minute);
-    await env.tick();
-    env.set(baseTime + 3 * minute);
-    await env.tick();
-    expect(env.callbacks.execute.mock.calls.filter(([{ target }]) => target.id === first.id)).toHaveLength(1);
-    expect(
-      (await env.history(independent.planId)).filter(({ state }) => state === "completed").length,
-    ).toBeGreaterThanOrEqual(2);
-    release();
-    await running;
+    try {
+      await vi.waitFor(async () => expect((await env.history(independent.planId))[0]?.state).toBe("completed"));
+      env.set(baseTime + 2 * minute);
+      await env.tick();
+      env.set(baseTime + 3 * minute);
+      await env.tick();
+      expect(env.callbacks.execute.mock.calls.filter(([{ target }]) => target.id === first.id)).toHaveLength(1);
+      expect(
+        (await env.history(independent.planId)).filter(({ state }) => state === "completed").length,
+      ).toBeGreaterThanOrEqual(2);
+    } finally {
+      release();
+      await running;
+    }
     await env.tick();
     const history = await env.history(busy.planId);
     expect(history.filter(({ state }) => state === "skipped")).toHaveLength(overlap === "coalesce" ? 1 : 2);
