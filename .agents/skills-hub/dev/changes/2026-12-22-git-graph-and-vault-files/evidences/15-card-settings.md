@@ -1,5 +1,9 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-29 · 读写撤回与应用身份
+
+`673bc5915`，Windows 非发布解包版。沿用下节 W05–W06，两种权限退化 2/2，常规打包 9/9，无跳过或重试。包内版本与完整 SHA 各比对两次。仅将预期提交末位从 b 改为 1，负例在进入卡片操作前按预期拒绝。见 [A24](../../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。
+
 ## 2026-12-29 · Windows 候选包的浏览器卡片读写权限
 
 `73989d0eb`，Windows x64 独立桌面启动同版解包应用与无头 Chromium。先验运行程序、资源目录、宿主、架构、版本和打包提交。`HUHU_PACKAGED_EXE` 指向本轮 `win-unpacked/HUHU.exe`，`HUHU_CANDIDATE_GIT_SHA` 为完整提交，`HUHU_WEB_TERMINAL_WIDGET_ACCEPTANCE=1 pnpm e2e:packaged -g W05-W06 --workers=1`。只在本地 Windows 解包任务注册两例，与原候选 Web 套件共用邀请、观察、清理和业务断言。首次列举 `u560-widget-list` 在 describe 内配置 trace 等被拒绝。改在文件作用域按该任务关闭录制。`u561` 根 TypeScript 项目、定向格式和 lint 通过。复核三份清单分别是候选 Web 3、常规打包 9、额外选择 2，来源文件保持不变。

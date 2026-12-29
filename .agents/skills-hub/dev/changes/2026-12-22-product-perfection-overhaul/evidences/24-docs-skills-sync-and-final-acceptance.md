@@ -1,5 +1,24 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-29 · 候选包内提交与运行时标识
+
+`673bc5915b603bb08a7202a5c4242d597deba27b`，Windows x64 的 `win-unpacked`，版本 0.0.23。沿用下节根构建、编辑器 CSS、Web、`electron-builder --win --x64 --dir --publish never` 与 ASAR 双投影核对。1047 项，共享 895。无签名，未发行。
+
+| 本地文件 | SHA-256 |
+| --- | --- |
+| HUHU.exe | `f42bdbfe02f20b175e466747811db1eb77f9314884e855c6cca58c9f64d44a5d` |
+| resources/app.asar | `3354dfe45774a94d431e36fe53b105b2fd801f9b29724a2bc835593b483fb448` |
+
+首轮 `u566-lint` 发现严格模式重新赋值，`u566-types` 发现环境提交可能为空。改用共享提交检查和可规范化的局部路径，`u566c` 的格式、lint、根 TypeScript 项目、三份清单复验通过。检出 `7841d85b0` 加 `898971f86` 中的夹具改动。
+
+故障注入只改预期 SHA 的末位，`w571-widgets-identity` 在 `checkPackagedBuild` 读回包内完整提交后按预期失败，临时资料库已回收。另两组传正确提交，均无跳过和重试。两份身份附件均来自包内 `out/build-info.json`，同时核对可执行程序、资源目录、版本与运行时显示的前 12 位。启动失败收尾和停服超时路径通过代码复核，尚未单独注入首窗失联与停服挂起。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w571-widgets-identity | 0 | 1 | 0 | `8e6102173fecce4dd6f806249bbd8d3ce291fa4cbddcb4a17de792db512d92ac` |
+| w571-widgets | 2 | 0 | 0 | `1bc9344b829f6998deee42f76bda69e790e66dc4f1979df120f139b51646c5c7` |
+| final571-packaged | 9 | 0 | 0 | `fec563dfae7af0e34784ce326d61b8930543b38266202b3a78948bc0eec0bb04` |
+
 ## 2026-12-29 · Windows 非发布目录包与 Web 权限
 
 `73989d0ebce4d11e6550042aecd947d10be68013`，版本 0.0.23。隔离验收检出串行 `pnpm build`、`pnpm check:ok-css`、Web 构建、`pnpm --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never`、`node scripts/check-asar-contents.mjs apps/desktop/release/win-unpacked/resources/app.asar --projections apps/desktop/out/renderer apps/web/dist`。构建和内容检查通过，1047 项，共享 893。未签名、未生成正式安装程序。
