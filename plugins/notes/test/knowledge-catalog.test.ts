@@ -8,7 +8,7 @@ import { collectionId, type DocumentChange } from "../src/engine/knowledge/docum
 import { KnowledgeMemory } from "../src/engine/knowledge/memory.js";
 import { knowledgePackageSelection } from "../src/engine/knowledge/package.js";
 import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
-import type { KnowledgeForget } from "../src/engine/knowledge/forget.js";
+import { KnowledgeForget } from "../src/engine/knowledge/forget.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { exportPackage } from "@huhu/vault";
 import { tryFileSymlink } from "./fixtures/file-symlink.js";
@@ -262,6 +262,7 @@ const owner = (allowed = true) =>
     signal: new AbortController().signal,
     currentKnowledge: () => ({
       allowReceiptId: () => allowed,
+      allowForget: () => allowed,
       allowPath: () => allowed,
       allowId: () => allowed,
       allowScope: () => allowed,
@@ -269,15 +270,41 @@ const owner = (allowed = true) =>
   }) as unknown as CapabilityContext;
 
 function pages(f: ReturnType<typeof fixture>) {
-  const api = { vault: { vaultId, files: f.files }, events: { publish() {} } } as unknown as HuhuApi;
+  const api = { vault: { vaultId, files: f.files, index: f.index }, events: { publish() {} } } as unknown as HuhuApi;
   return new KnowledgeMemory(
     api,
     f.catalog,
     () => new Date(),
     () => {},
-    {} as KnowledgeForget,
+    // Exercise the real tombstone and cleanup intent. This fixture has no background cleanup worker.
+    new KnowledgeForget(
+      api,
+      f.catalog,
+      () => {},
+      async () => {},
+      AbortSignal.abort(),
+    ),
   );
 }
+
+test("deletion reconciliation and one immediate forget publish in order without losing the approved revision", async () => {
+  const f = fixture();
+  const memory = pages(f);
+  const saved = await memory.remember(owner(), { ...decision, core: true }, false);
+  const { id, revision } = decodeKnowledgeRef(saved.ref);
+  const original = f.catalog.documents.read(owner(), id, revision);
+  const before = f.catalog.writer.snapshot().commitSeq;
+  rmSync(f.files.abs(original.path));
+  // Both calls start in the same turn. The deletion retires the page but does not revise its Markdown.
+  const [, receipt] = await Promise.all([
+    f.catalog.documents.reconcile([original.path]),
+    memory.forget(owner(), id, { mode: "apply", ref: saved.ref, expectedRevision: revision }),
+  ]);
+  expect(receipt).toMatchObject({ mode: "apply", state: "committed", commitSeq: before + 2, deletionEpoch: 1 });
+  f.put(original.path, original.text);
+  expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
+  expect(() => f.catalog.documents.read(owner(), id, revision)).toThrow();
+});
 
 test("one managed collection per vault and full scope, with isolated pending and historical Markdown", async () => {
   const f = fixture();
