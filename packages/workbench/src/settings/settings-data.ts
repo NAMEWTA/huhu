@@ -1,5 +1,7 @@
 import type { AppearanceDensity, Settings } from "@huhu/contracts";
 import { createContext, useContext } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+import { queryKey } from "../engine-client/query.js";
 
 export type RangeSetting = "fontSize" | "navWidth" | "editorFontSize";
 export interface RangeWriteReceipt {
@@ -39,4 +41,20 @@ export function useSettingsData(): SettingsData {
 export function requireRangeWrites(data: SettingsData): NonNullable<SettingsData["rangeWrites"]> {
   if (!data.rangeWrites) throw new Error("Range settings must use the real SettingsModule writer");
   return data.rangeWrites;
+}
+
+// A page can be hidden while its update waits for an earlier settings write.
+// Observe the original query through dispatch so a rapid regrant cannot revive the old choice.
+export function watchStorageAccess(qc: QueryClient, vaultId: string) {
+  const cache = qc.getQueryCache();
+  const info = cache.find<{ readOnly: boolean }>({ queryKey: queryKey(vaultId, "vault.info", {}), exact: true });
+  const writable = () => info?.state.status === "success" && info.state.data?.readOnly === false;
+  let revoked = !writable();
+  const stop = cache.subscribe(({ query, type }) => {
+    if (query === info && (type === "removed" || !writable())) revoked = true;
+  });
+  return () => {
+    stop();
+    return !revoked;
+  };
 }

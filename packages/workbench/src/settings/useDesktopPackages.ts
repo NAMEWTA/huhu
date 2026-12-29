@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useEngine, useDiscoveredCapabilities } from "../engine-client/react.js";
+import { watchStorageAccess } from "./settings-data.js";
+import { useEngine, useDiscoveredCapabilities, useQueryClient } from "../engine-client/react.js";
 import { host } from "./host.js";
 import { randomUuidV4 } from "../engine-client/client.js";
 import { usePackageReceipts, uncertainPackage, type Exported, type Imported } from "./package-receipts.js";
@@ -14,6 +15,7 @@ interface Options {
 }
 export function useDesktopPackages({ readOnly, busy, setBusy, setMsg, fail }: Options) {
   const engine = useEngine();
+  const qc = useQueryClient();
   const receipts = usePackageReceipts(engine);
   const discovered = useDiscoveredCapabilities();
   const progressSupported =
@@ -102,9 +104,10 @@ export function useDesktopPackages({ readOnly, busy, setBusy, setMsg, fail }: Op
     setMsg(null);
     setExported(null);
     let run: PackageRun | undefined;
+    const checkAccess = watchStorageAccess(qc, engine.vaultId);
     try {
       const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
-      if (!dest || !writable()) return;
+      if (!checkAccess() || !dest || !writable()) return;
       run = beginPackage("export");
       const result = await receipts.submit(
         {
@@ -117,7 +120,7 @@ export function useDesktopPackages({ readOnly, busy, setBusy, setMsg, fail }: Op
       if (currentPackage(run) && "path" in result) setExported(result);
     } catch (e) {
       if (run) packageFailure(e, run, "storage-export-msg");
-      else if (writable()) fail(e, "storage-export-msg");
+      else if (checkAccess() && writable()) fail(e, "storage-export-msg");
     } finally {
       if (mounted.current && view.current.engine === engine) {
         exporting.current = false;
@@ -185,11 +188,12 @@ export function useDesktopPackages({ readOnly, busy, setBusy, setMsg, fail }: Op
   const importLocked = readOnly || busy === "import" || !!receipts.pending.import;
   async function pickPath(field: "zip" | "directory") {
     if (!writable() || importLocked || !h?.pickOpenPath) return;
+    const checkAccess = watchStorageAccess(qc, engine.vaultId);
     try {
       const path = await h.pickOpenPath(field);
-      if (path) changePath(field, path);
+      if (checkAccess() && path) changePath(field, path);
     } catch (error) {
-      if (writable()) fail(error, "storage-import-msg");
+      if (checkAccess() && writable()) fail(error, "storage-import-msg");
     }
   }
   function changePurpose(next: "share" | "backup") {

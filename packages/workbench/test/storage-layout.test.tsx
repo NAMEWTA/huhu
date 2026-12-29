@@ -22,10 +22,16 @@ const fixture = vi.hoisted(() => ({
     endpoint: { baseUrl: "http://storage.test", vaultId: "a", host: { kind: "desktop" as const, token: "fixture" } },
     call: vi.fn<(capability: string, input: { patch?: unknown }) => Promise<unknown>>(),
   },
+  feedback: vi.fn(),
   persisted: new Map<string, Settings>(),
   write: vi.fn<(vaultId: string, patch: unknown) => Promise<Settings>>(),
   read: vi.fn<(vaultId: string, name: string) => Promise<unknown>>(),
   action: vi.fn<(name: string, input: unknown) => Promise<unknown>>(),
+}));
+
+vi.mock("@huhu/ui", async (original) => ({
+  ...(await original<typeof import("@huhu/ui")>()),
+  useWorkbenchFeedback: () => fixture.feedback,
 }));
 
 vi.mock("../src/engine-client/react.js", async (importOriginal) => {
@@ -122,6 +128,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 600));
   notifyManager.setScheduler(queueMicrotask);
+  fixture.feedback.mockClear();
   fixture.persisted.clear();
   fixture.persisted.set("a", defaults);
   fixture.persisted.set("b", defaults);
@@ -264,6 +271,36 @@ test.each(["只读", "离开分区后撤权", "清除缓存"])("B14 备份提示
   expect(checked()).toBe(true);
 });
 
+test("B14 后续日期设置成功仍提示备份选择的拒发原因", async () => {
+  const prior = deferred<Settings>();
+  fixture.write.mockReturnValueOnce(prior.promise);
+  async function selectZone(value: string) {
+    await mount("datetime");
+    await act(async () => {
+      const zone = container.querySelector<HTMLSelectElement>('[data-testid="settings-zone"]')!;
+      zone.value = value;
+      zone.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await selectZone("Asia/Shanghai");
+  await openPrompt();
+  await click(prompt());
+  await selectZone("Asia/Taipei");
+  const key = queryKey("a", "vault.info", {});
+  const info = queries.getQueryData<object>(key)!;
+  await act(async () => {
+    queries.setQueryData(key, { ...info, readOnly: true });
+    queries.setQueryData(key, info);
+  });
+  await act(async () => prior.resolve(persist("a", zonePatch)));
+  expect(fixture.write.mock.calls).toEqual([
+    ["a", zonePatch],
+    ["a", { dateTime: { zone: "Asia/Taipei" } }],
+  ]);
+  expect(fixture.feedback).toHaveBeenCalledWith(expect.stringContaining("资料库权限已变化"), "error");
+  expect(protection?.isProtected()).toBe(false);
+});
+
 test("B14 备份提示与日期设置走同一保护队列，回读成功后重开仍保留已保存值", async () => {
   const first = deferred<Settings>();
   const second = deferred<Settings>();
@@ -359,50 +396,62 @@ test("B14 前一 Vault 的迟到失败不改变新 Vault 的提示开关、保�
   expect(fixture.persisted.get("b")?.storage.promptBackupBeforeClose).toBe(true);
 });
 
-test("B14 只读库不打开导入导出选择器，权限恢复后也不接收撤权前的路径", async () => {
-  const save = deferred<string>();
-  const open = deferred<string>();
-  const pickSavePath = vi.fn(() => save.promise);
-  const pickOpenPath = vi.fn(() => open.promise);
-  vi.stubGlobal("huhuHost", { pickSavePath, pickOpenPath });
-  await openPrompt();
-  const key = queryKey("a", "vault.info", {});
-  const initial = queries.getQueryData<object>(key)!;
-  const access = (readOnly: boolean) =>
-    act(async () => {
-      queries.setQueryData(key, { ...initial, readOnly });
+test.each([false, true])(
+  "B14 只读库不打开导入导出选择器，权限恢复后也不接收撤权前的路径，同批撤权=%s",
+  async (batched) => {
+    const save = deferred<string>();
+    const open = deferred<string>();
+    const pickSavePath = vi.fn(() => save.promise);
+    const pickOpenPath = vi.fn(() => open.promise);
+    vi.stubGlobal("huhuHost", { pickSavePath, pickOpenPath });
+    await openPrompt();
+    const key = queryKey("a", "vault.info", {});
+    const initial = queries.getQueryData<object>(key)!;
+    const access = (readOnly: boolean) =>
+      act(async () => {
+        queries.setQueryData(key, { ...initial, readOnly });
+      });
+    const choose = () =>
+      [...container.querySelectorAll<HTMLButtonElement>("button")].filter(
+        (item) => item.textContent?.trim() === "选择…",
+      );
+    const zip = () => container.querySelector<HTMLInputElement>("[data-testid=storage-import-zip]")!;
+    await click(choose()[0]!);
+    await click(actionButton("storage-export"));
+    expect(pickOpenPath).toHaveBeenCalledExactlyOnceWith("zip");
+    expect(pickSavePath).toHaveBeenCalledOnce();
+    if (batched) {
+      await act(async () => {
+        queries.setQueryData(key, { ...initial, readOnly: true });
+        queries.setQueryData(key, initial);
+      });
+    } else {
+      await access(true);
+      expect(choose().map((button) => button.disabled)).toEqual([true, true]);
+      expect(prompt().disabled).toBe(true);
+      expect(zip().disabled).toBe(true);
+      expect(actionButton("storage-import-target").disabled).toBe(true);
+      await access(false);
+    }
+    await act(async () => {
+      open.resolve("/synthetic/stale.zip");
+      save.resolve("/synthetic/revoked.zip");
     });
-  const choose = () =>
-    [...container.querySelectorAll<HTMLButtonElement>("button")].filter((item) => item.textContent?.trim() === "选择…");
-  const zip = () => container.querySelector<HTMLInputElement>("[data-testid=storage-import-zip]")!;
-  await click(choose()[0]!);
-  await click(actionButton("storage-export"));
-  expect(pickOpenPath).toHaveBeenCalledExactlyOnceWith("zip");
-  expect(pickSavePath).toHaveBeenCalledOnce();
-  await access(true);
-  expect(choose().map((button) => button.disabled)).toEqual([true, true]);
-  expect(prompt().disabled).toBe(true);
-  expect(zip().disabled).toBe(true);
-  expect(actionButton("storage-import-target").disabled).toBe(true);
-  await access(false);
-  await act(async () => {
-    open.resolve("/synthetic/stale.zip");
-    save.resolve("/synthetic/revoked.zip");
-  });
-  expect(zip().value).toBe("");
-  expect(fixture.action).not.toHaveBeenCalled();
-  expect(actionButton("storage-export").disabled).toBe(false);
-  expect(prompt().disabled).toBe(false);
-  await access(true);
-  expect(actionButton("storage-export").disabled).toBe(true);
-  expect(actionButton("storage-import").disabled).toBe(true);
-  for (const button of [...choose(), actionButton("storage-export"), actionButton("storage-import"), prompt()])
-    await click(button);
-  expect(pickOpenPath).toHaveBeenCalledOnce();
-  expect(pickSavePath).toHaveBeenCalledOnce();
-  expect(fixture.action).not.toHaveBeenCalled();
-  expect(fixture.write).not.toHaveBeenCalled();
-});
+    expect(zip().value).toBe("");
+    expect(fixture.action).not.toHaveBeenCalled();
+    expect(actionButton("storage-export").disabled).toBe(false);
+    expect(prompt().disabled).toBe(false);
+    await access(true);
+    expect(actionButton("storage-export").disabled).toBe(true);
+    expect(actionButton("storage-import").disabled).toBe(true);
+    for (const button of [...choose(), actionButton("storage-export"), actionButton("storage-import"), prompt()])
+      await click(button);
+    expect(pickOpenPath).toHaveBeenCalledOnce();
+    expect(pickSavePath).toHaveBeenCalledOnce();
+    expect(fixture.action).not.toHaveBeenCalled();
+    expect(fixture.write).not.toHaveBeenCalled();
+  },
+);
 
 test("B14 资料库统计未返回时仍可选分区，但不能按未知权限导入、重建或清除", async () => {
   const pending = deferred<unknown>();

@@ -2,6 +2,8 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
+import { QueryClient } from "@tanstack/react-query";
+import { queryKey } from "../src/engine-client/query.js";
 import { SettingsSchema } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { EngineClient } from "../src/engine-client/client.js";
@@ -13,6 +15,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 ) as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
 
 let client: EngineClient;
+const queries = new QueryClient();
 const fixtureData = new Map<string, unknown>([
   ["vault.info", { name: "合成包资料库", counts: { files: 1 }, indexing: false, readOnly: false }],
   ["vault.managedFiles", { files: [], truncated: false }],
@@ -21,7 +24,7 @@ const fixtureData = new Map<string, unknown>([
 ]);
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => client,
-  useQueryClient: () => ({ invalidateQueries: async () => undefined }),
+  useQueryClient: () => queries,
   useCapability: (name: string) => ({ data: fixtureData.get(name), isSuccess: fixtureData.has(name) }),
   useDiscoveredCapabilities: () => ({ data: [{ name: "vault.packageProgress" }] }),
 }));
@@ -137,6 +140,7 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
     };
     const render = async (readOnly: boolean) => {
       fixtureData.set("vault.info", { ...originalInfo, readOnly });
+      queries.setQueryData(queryKey(client.vaultId, "vault.info", {}), { ...originalInfo, readOnly });
       await act(async () =>
         root.render(
           <SettingsDataContext.Provider
@@ -259,6 +263,7 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
       expect(host.querySelector("[data-testid=storage-import-result]")).toBeNull();
     }
   } finally {
+    queries.clear();
     fixtureData.set("vault.info", originalInfo);
     await act(async () => root.unmount());
     host.remove();
