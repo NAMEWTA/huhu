@@ -25,6 +25,8 @@
 - `snapshot-delta.ts`：对 `workspaces / tabs / panes / layouts / agents` 5 张实体表计算 `upsert / remove / order` 与递增 `seq`，失步时触发全量重载。
 
 ## 验收
+
+- [ ] 从工作台、任务、自动化和授权网关分别发起同类操作，核对[统一调用路径](../design.md#统一调用路径)。`dispatch / respond / stop / inspect`、远端文件与检出操作复用同一目标机和代际。无授权零调用，结果未知原键核对，无独立 SSH 或本地 shell 旁路。
 - [ ] `HomecliExecutionService` 集成测试覆盖本机与模拟远端机器的四维目标列举、新建/续接/恢复派发、同一 `dispatchId` 重试对账与统一 `respond`（覆盖 `answer`、`steer`、`continue` 三路径）。
 - [ ] 远端 10 MiB 模拟 Transcript 经 `remote-mesh.ts` 按 4 MiB 分片镜像至本地缓存并由 `LinesBack` 正确读出状态，断片续传不损坏偏移。
 - [ ] 多仓父目录（含 `api/` + `web/` 两个独立 Git 仓及根 `AGENTS.md`）创建 Worktree 后，两个子仓均切至同一新分支且根引导文件已复制，1 分钟内二次创建跳过 `git fetch`。
@@ -32,3 +34,15 @@
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run plugins/homecli/test/execution-service.test.ts`、`plugins/homecli/test/remote-mesh.test.ts`、`plugins/homecli/test/multi-worktree.test.ts`、`pnpm exec vitest run plugins/homecli/test/snapshot-delta.test.ts`。
+
+## 协作消费者边界
+
+沿用 `retainPlacedTerminal`、`verifiedTerminalRow`、`InputOwnership` 与已有停止回执。暴露会话定位、当前问题标识、进程代际及受权动作。给 07 提供受控新会话的能力探测与原键对账，给 08 提供已核实的节点、只读/控制租约及原问题入口。多仓可复制已获准的引导文件，绝不随检出复制共享主题、回执或模式目录。
+
+- [ ] `plugins/homecli/test/{target-workspaces,public-terminal-ownership,execution-receipts,remote-task-dispatch}.test.ts` 分别核对布局已写而 keep 结果未知、同址换代、观察者写入被拒、旧问题答复与同一次停止的回执复用。
+
+## 保留定时提示词的交互会话
+
+`plugins/automations/src/engine/workbench-plans.ts` 的现有动作按 Space、provider、模型与 `occurrence.operationRef` 启动会话，再读同一请求的 `homecli-session`。本票在 `homecli.herdr` 保留这种会话启动与查询，不能用 04 的隔离单轮文本替换。与 `plugins/homecli/src/engine/index.ts`、契约导出、调用方和测试同批删除 `homecli.promptSessions` 及 `AutomationPromptSessions`，不留临时别名。该调用仍限获权的内置自动化，校验目标、可写库和生效中的主体。
+
+- [ ] 扩展 `plugins/automations/test/workbench-plans.test.ts`。同一计划发生只开一次目标会话，重启后原 `operationRef` 仍能查回同一会话与执行结果。离线、停用、失联、模型失效和拒绝不额外派发。旧接口在产品与测试调用点归零，原手册同步。

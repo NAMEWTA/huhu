@@ -23,6 +23,8 @@
 - `crash-recovery.ts`：结合持久化布局识别异常批量退出（区别于 60s 内人为击键退出）自动恢复布局；macOS 唤醒旧终端检测到退役 SSH holder 时原地安全重建迁入 `Aqua`。
 
 ## 验收
+
+- [ ] 唤醒、回收、重新连接和服务恢复统一通过 [herdr-core 适配层和官方 hc](../design.md#统一调用路径)。关闭视图不等于休眠或回收，不能把无窗格当成终止指令。
 - [ ] 完整状态机单测验证 `Active → Sleeping → Resting (OSC 7577) → Archived(reason="room") → Reopen/Wake` 全程可逆，历史与标题在 `60s carry()` 内零闪空。
 - [ ] `keptFlags` 对 Claude/Codex/Pi/AGY 四种含旧 `--resume`/`--worktree`/初始 prompt 的命令行清洗后，重启参数无重复子命令或嵌套 worktree。
 - [ ] PM-510 回归：4 个连续报错“无会话”的窗格进入指数退避，不阻塞第 5 个可休眠窗格在下一轮进入休眠；含 `git fsmonitor--daemon` 子进程的闲置会话可正常休眠。
@@ -31,3 +33,7 @@
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run plugins/homecli/test/lifecycle-sleep.test.ts`、`plugins/homecli/test/kept-flags.test.ts`、`plugins/homecli/test/pty-room-guard.test.ts`。
+
+## 与协作的交界
+
+自动休眠、驻留和归档只覆盖已证明可回收的受管空闲会话。活跃子树、阻塞、尚未核清的派发、输入与报告、未知代际、外部用户终端都跳过。按已有会话占用信息和保守的保留标记判断，不能要求 03 解析 TSV 或等待 07。07 注册和解除主题占用，只有 Lead 核实不再使用后才可解除。用同一空闲时长比较普通可恢复会话与带在途标记的父会话，重启后标记未核清时仍不得回收。
