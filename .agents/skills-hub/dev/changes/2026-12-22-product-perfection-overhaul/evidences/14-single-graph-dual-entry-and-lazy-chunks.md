@@ -1,5 +1,23 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-29 · 首用分片实跑和中文词典回归
+
+Windows x64，D 盘独立桌面。`q720-build`、`q720-web` 构建 `c6b02a6fb` 的共图双宿主和独立 Web。未指定 `HUHU_U0_DESKTOP_APP` 时 `w720-noenv` 的两项控件样式检查均跳过。`6949b9dc6` 统一了五份 spec 的应用根、清单与启动路径。`w721-origin` 不设置变量，`pnpm e2e` 运行 workflows 下的 `feature-css-ownership`、`feature-widgets-css`、`noto-font-registration`、`notes-math-style-first-use`、`notes-knowledge-view-first-use`，单 worker 14/14。指定绝对目录的 `w721-ui` 5/5、`w721-explicit-math` 3/3，有场景重合。未放开 U0 的整套宿主基线。
+
+`w721-ui` 直达笔记 JS gzip9 1,368,976 B，其中中文词典 92,637 B。`q725-prune-red` 原有词典用例 3 失败、12 通过。`8df458ada` 以来五个语言宿主中只有文件树入口变化，隐藏回调改为按树传入。独立核对 Provider、宏、描述符表、加载与订阅后，`7a0fc76b7` 只更新审过的宿主摘要，未知导入与动态键仍保留全量。`pnpm exec vitest run` 按文件单 worker 跑 desktop 的 `workbench-catalog-pruning` 15/15、`workbench-catalog-keyspace` 2/2、`workbench-hosted-catalog` 3/3。格式与 lint 通过。`pnpm build` 和 `pnpm --filter @huhu/web run build` 均通过。
+
+`w725-ui` 重跑 `a14-deferred-skin`、`feature-widgets-css`、`home-route-style-first-use`，5/5，0 失败、0 跳过。中文词典一次请求，原文 51,526 B、gzip9 22,208 B。下表仅独立入口，均为合成资料首次可见，单次读数不证提速。0 内联脚本、0 CSP 违规，外观同源优先。完整报告 SHA-256 `dafafabae022982f57ee5446bd30e743d11cc896784f7e1d7a2f3e512e8d7e8b`。
+
+| 宿主入口 | JS gzip9 B | CSS B | 字体 B | 首次可见 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 桌面无资料库 | 303795 | 53458 | 542320 | 888.3 |
+| 桌面恢复首页 | 427700 | 118993 | 549820 | 2089.5 |
+| Web 登录 | 304239 | 53326 | 428668 | 599.5 |
+| Web 恢复首页 | 422364 | 118861 | 549820 | 1498.4 |
+| Web 直达笔记 | 1298567 | 394206 | 612220 | 2408.3 |
+
+直达笔记仍超 600,000 / 120,000 B 限制。只有其余四个入口字节达标，保留 A14 未签。
+
 ## 2026-12-29 · 独立 Web 恢复首页与逐槽失败
 
 `5a015cf68`。已构建产品 `3f1db00bc`，`668dd3393` 及本次 3 文件只改测试。Windows x64 D 盘独立桌面，`q707` 功能样式 Vitest 逐文件单 worker 22/22，包含 28、29、30、37、57、63、71、83 逐个故障，重试只替换失败节点。测试文件格式、lint 和根测试类型通过。

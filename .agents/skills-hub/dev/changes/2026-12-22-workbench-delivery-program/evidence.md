@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 首用样式、词典和 B09 矮窗
+
+[A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) `6949b9dc6` 常规构建根 14/14。`7a0fc76b7` 词典首败 3 项，复验 20/20，重建后 5/5。直达笔记仍超预算。[B09](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) `cc94288d2` 的菜单与长文件名实机 3/3。上述均为本地定向验收，未使用远端工作流。
+
 ## 2026-12-29 · 源码规模与分片校验
 
 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) `c6b02a6fb`。行数、分片、样式与 ASAR 四组脚本 7/7、21/21、48/48、24/24。固定旧 28 个文件均降至 950 行以内，最大 947。实际清单在临时缺 `safe.lock` 时退出 1，字节恢复后 11 插件、688 能力通过。定向 Vitest 136 项分两轮适用，保留四处数量断言与两处时间累计首败。
