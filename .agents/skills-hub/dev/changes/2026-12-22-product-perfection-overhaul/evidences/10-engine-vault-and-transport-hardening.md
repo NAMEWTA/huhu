@@ -1,5 +1,29 @@
 # 10 内核、Vault 与传输底座等价加固 — 交付证据
 
+## 2026-12-29 20:06 · Windows 新树的第一次授权
+
+`48e90bd787760d79758136641fb536743e5e28cf` 作为第二亲合入 `e502fb93cf1da230a355a751852358f05613da04`。仅 Windows 随包技能在全新、多文件、逐项授权的目录使用。首次空暂存的身份与目录一起登记，后续空暂存仍随上一项受理登记。新文件写入前仍按目标名核对父目录、授权、句柄、链接数和长度。正式发布前失锁不得按名删除未登记条目。已有目录、混合拼写和要求逐步回执的事务保持原边界。
+
+`f4df55536` 只加测试。`q774-red0` 筛首次安装，1 败 2 未选。`q774-red1` 筛首项预留、拒绝、关柄和失锁，5 过 8 败 25 未选。父目录替换的首轮测试预期修正见[审查](../../2026-12-22-workbench-delivery-program/review.md)。
+
+`q775b-size` 的事务日志 510 行超过 500。把空句柄身份检查移至 `write-stage.ts`，日志 498 行。`q775b-operations-exclusive-create` 超时 1，`q775b-operations` 为 95 过 3 超时。后者在第 2、3 步中断及第三方修改用例分别为 9453、9470、5763 ms。最终差异在相同 5000 ms 时限下两份整文件重跑，独占移动 1842 ms，三项分别 1844、2135、698 ms。不把波动归因于拆分。
+
+Windows x64 D 盘独立桌面，`q775c` 在 `f4df55536` 加最终四文件差异上逐文件运行 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`。169 过、0 败、0 跳过。四文件格式和 lint、vault 与 engine 类型、规模与 `pnpm build` 通过。
+
+| 文件 | 通过 / 总数 |
+| --- | ---: |
+| `packages/vault/test/creation-journal.test.ts` | 38/38 |
+| `apps/engine/test/bundled-skills.test.ts` | 3/3 |
+| `packages/vault/test/operations-exclusive-create.test.ts` | 1/1 |
+| `packages/vault/test/operations-existing-parent.test.ts` | 2/2 |
+| `packages/vault/test/operations-owned-skill-directory.test.ts` | 4/4 |
+| `packages/vault/test/operations.test.ts` | 98/98 |
+| `packages/vault/test/watch-staged-creation.test.ts` | 9/9 |
+| `packages/vault/test/watcher-creation-transaction.test.ts` | 3/3 |
+| `apps/engine/test/boot-rollback.test.ts` | 11/11 |
+
+`q776` 在第一亲 `bb2b54c435e56d908f61a73978b804f8a876a17f` 加同一差异上核对格式、lint、规模、创建日志 38/38 和随包技能 3/3。两轮之间整合线只改交付记录。创建日志两轮日志 SHA-256 分别为 `467cf7f2d0299ce2ce15b5d630167e75fe19328979be6c0b2b4a82e858726f46` 和 `e18ad0f189b65c002bd8833dd25ff155b35e99bdfd9c7e4d2406468d2d97cfe9`。冷启动另见 [A14](14-single-graph-dual-entry-and-lazy-chunks.md)。
+
 ## 2026-12-29 · 预留的空句柄关闭失败
 
 独立审查发现两条错误路径。Windows 只在全新目录预留下一项，第二项授权撤回时如关闭预留句柄也抛错，先前的实现会跳过回滚，或把已经发生的失锁错误覆盖。`bf578cf45` 加两条用例，`u623-close-red` 定向筛选“关闭预留句柄”，2 败、29 未选，两例均收到原生关闭错误。`9d63106c4` 仅在丢弃预留时单列关柄错误，持锁时继续回滚，失锁时保留 `WRITE_PARTIAL`、原因和操作标识。正常写入的关柄及刷盘仍须成功。
