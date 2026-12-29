@@ -439,7 +439,7 @@ export interface HostTreePathActions {
   canCopyRestrictedPath?: ((path: string) => boolean) | undefined;
   copy(paths: readonly string[], kind: 'full' | 'relative'): Promise<void>;
   reveal?: ((path: string) => Promise<void>) | undefined;
-  revealLabel: string;
+  revealLabel(name: string, onlyAnchor: boolean): string;
 }
 
 function copyableTreePath(path: string, restriction: (path: string) => string | null, host: HostTreePathActions): boolean {
@@ -531,6 +531,8 @@ function FileTreeMenu({
   // A menu belongs to one opening, not the latest subsequent React selection.
   const [menuCurrent] = useState(() => menuItems?.capture());
   const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction, hostPathActions) : []);
+  const [onlyAnchor] = useState(() => selectedTreePaths.length > 1 && selectedTreePaths.includes(item.path));
+  const hostRevealLabel = hostPathActions?.revealLabel(relativePath.slice(relativePath.lastIndexOf('/') + 1), onlyAnchor);
   const checkedSnapshot = () => hostPathActions && pathSnapshot.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, hostPathActions))
     ? pathSnapshot.map(path => path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path) : [];
   const copyHostPaths = (kind: 'full' | 'relative') => {
@@ -594,14 +596,8 @@ function FileTreeMenu({
     const hidden = getHostHiddenPaths();
     if (!hidden) return;
     close();
-    // P-S5-01：树路径就是 Vault 相对路径（目录带尾斜杠）；写 hiddenPaths 偏好，不写 .okignore。
-    const hidePath = item.path.replace(/\/+$/, '');
-    void hidden.hide(hidePath, isFolder ? 'folder' : 'file');
-    const basename = hidePath.split('/').pop() || hidePath;
-    toast.success(isFolder ? t`Hidden folder “${basename}”` : t`Hidden “${basename}”`, {
-      description: t`Use “Show hidden items” in the explorer to restore.`,
-      duration: 5000,
-    });
+    // The host confirms the rules write, including version conflicts, before notifying the user.
+    void hidden.hide(relativePath, isFolder ? 'folder' : 'file');
   }
 
   return (
@@ -623,7 +619,7 @@ function FileTreeMenu({
         sideOffset={0}
         align="start"
         data-file-tree-context-menu-root="true"
-        className="min-w-52"
+        className={hostPathActions?.reveal ? "min-w-52 w-80 max-w-(--radix-dropdown-menu-content-available-width)" : "min-w-52"}
         onKeyDownCapture={ignoreComposingKeys}
       >
         {restricted && (
@@ -669,7 +665,8 @@ function FileTreeMenu({
           reveal={
             hostPathActions
               ? (hostPathActions.reveal ? {
-                  label: hostPathActions.revealLabel,
+                  label: hostRevealLabel,
+                  ariaLabel: hostRevealLabel,
                   disabled: isOkRow,
                   onSelect: () => {
                     close();

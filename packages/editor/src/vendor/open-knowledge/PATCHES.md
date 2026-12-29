@@ -60,7 +60,8 @@
 
 ## S5（文件树 / 右键菜单 / 隐藏）补丁
 
-- P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。
+- P-S5-01 / B07 `app/src/components/FileTree.tsx`、`app/src/lib/host-hidden.ts` 将文件和目录的相对路径交给宿主。由宿主在显示规则写入后反馈结果，未注册时禁用入口。保留非 Markdown 文件的隐藏操作。
+- B09 `app/src/components/FileTree.tsx`、`app/src/components/FileTargetMenuItems.tsx` 在桌面定位菜单显示锚点名称。多选时明确仅定位本项，长名称保留完整提示。定位仍按锚点重新校验，复制仍按原选区快照。
 - P-S5-02 `app/src/components/FileTree.tsx`：Q2 不提供“Open with AI”子菜单。删除未消费的代理交接参数、派遣钩子和窗口聚焦时的安装探测，保留工作区路径、文件分享、复制和系统定位。批注仍由原发送入口独立构造代理指令。删除仅由文件树引入的 `app/src/components/handoff/useInstalledAgents.ts`、`app/src/lib/handoff/install-detect.ts`，并移除 `app/src/components/file-tree-refresh.dom.test.tsx` 内对应的模拟模块。
 - P-S5-03 `app/src/components/FileTree.tsx`：恢复“作为模板导入”，由 `/api/template/import` 在源文件同级的 `模板/` 中创建副本并保留源文件。“从模板新建”选中项目后复用新建对话框，确认名称后直接写入最终路径。
 - P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx` 通过当前文件树的 `menuItems` 属性接收宿主的“移动到…”“星标”“保存版本…”。已打开的菜单随当前树的收藏状态更新。菜单在打开时保存宿主的有效性判断，同路径重绘不为失效动作重新授权。受限行不追加项。`app/src/lib/host-hidden.ts` 只保留隐藏操作。

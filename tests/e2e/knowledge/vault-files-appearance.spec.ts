@@ -218,7 +218,7 @@ async function inspectTree(page: Page, evidence: Evidence) {
   if (await drawer.isVisible())
     await expect(drawer.getByRole("menuitem", { name: "复制路径", exact: true })).toBeVisible();
   await expect(page.getByRole("menu").first()).toBeInViewport({ ratio: 0.99 });
-  await expect(item("在系统文件管理器中显示")).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /系统文件管理器/ })).toHaveCount(0);
   await copy.press("ArrowRight");
   const relative = await target(item("相对路径"), "相对路径", evidence);
   await expect(item("完整路径")).toHaveCount(0);

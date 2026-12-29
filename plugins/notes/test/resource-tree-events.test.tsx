@@ -180,6 +180,15 @@ test.each(["vault.list", "notes.hidden.get"])("B09 复核目录时 %s 撤销再�
   expect(feedback).toHaveBeenLastCalledWith("已复制 1 项相对路径", "success");
 });
 
+test("B09 定位菜单在选区内标明只显示锚点，在选区外显示当前名称", async () => {
+  desktop = syntheticHost();
+  await act(() => root.render(<Harness />));
+  const { revealLabel } = tree.explorer.hostPathActions;
+  expect(revealLabel("子目录", true)).toBe("在系统文件管理器中显示（仅「子目录」）");
+  expect(revealLabel("当前文件.md", false)).toBe("在系统文件管理器中显示「当前文件.md」");
+  expect(desktop.openVaultFile).not.toHaveBeenCalled();
+});
+
 test("B09 定位原件等待父目录时撤销并重授 vault.list，旧请求不得进入宿主，新请求重新核验", async () => {
   desktop = syntheticHost();
   await act(() => root.render(<Harness />));

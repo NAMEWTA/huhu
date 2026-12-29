@@ -7,7 +7,7 @@ export interface HostTreePathActions {
   canCopyRestrictedPath?: ((path: string) => boolean) | undefined;
   copy(paths: readonly string[], kind: "full" | "relative"): Promise<void>;
   reveal?: ((path: string) => Promise<void>) | undefined;
-  revealLabel: string;
+  revealLabel(name: string, onlyAnchor: boolean): string;
 }
 
 export interface HostFsEntry {

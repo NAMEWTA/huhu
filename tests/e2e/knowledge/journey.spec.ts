@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/no-explicit-any */
-import { _electron as electron, expect, test, type Page } from "@playwright/test";
+import { _electron as electron, expect, test, type Page, type Route } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, openOwnedApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
@@ -505,6 +505,60 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
         .fields.map((field: { name: string }) => field.name),
     ).toEqual(["生日", "电话"]);
   } finally {
+    await close();
+  }
+});
+
+test("B07 右键隐藏等待写入，遇到版本冲突保留原件并按最新规则重试", async () => {
+  const { page, vault, close } = await openOwnedApp();
+  const release = Promise.withResolvers<void>();
+  const endpoint = "**/api/v1/call";
+  let held = false;
+  const delay = async (route: Route) => {
+    const request = route.request();
+    if (!held && request.method() === "POST" && request.postDataJSON()?.capability === "notes.hidden.set") {
+      held = true;
+      await release.promise;
+    }
+    await route.continue();
+  };
+  try {
+    const name = "B07-conflict.md";
+    const source = path.join(vault, name);
+    writeFileSync(source, "原件");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 40_000 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    const row = treeItem(page, name);
+    await expect(row).toBeVisible();
+    const call = await caller(page);
+    const initial = (await call("notes.hidden.get")).data;
+    const success = page.getByText(/已添加文件显示规则|Hidden .*B07-conflict|已隐藏.*B07-conflict/);
+    await page.route(endpoint, delay);
+    await treeMenu(page, row, /隐藏/);
+    await expect.poll(() => held).toBe(true);
+    await expect(success).toHaveCount(0);
+    await expect(row).toBeVisible();
+    const other = "# 并发保存";
+    const changed = await call("notes.hidden.set", {
+      kind: "displayRules",
+      displayIgnore: other,
+      expectedVersion: initial.version,
+    });
+    expect(changed.ok).toBe(true);
+    release.resolve();
+    await expect(page.getByText(/文件已被修改/).first()).toBeVisible();
+    await expect(success).toHaveCount(0);
+    await expect(row).toBeVisible();
+    expect((await call("notes.hidden.get")).data).toEqual(changed.data);
+    expect(readFileSync(source, "utf8")).toBe("原件");
+    await treeMenu(page, row, /隐藏/);
+    await expect(page.getByText("已添加文件显示规则。", { exact: true })).toBeVisible();
+    await expect(row).toHaveCount(0);
+    expect((await call("notes.hidden.get")).data.displayIgnore).toBe(`${other}\n/${name}`);
+    expect(readFileSync(source, "utf8")).toBe("原件");
+  } finally {
+    release.resolve();
+    await page.unroute(endpoint, delay).catch(() => {});
     await close();
   }
 });

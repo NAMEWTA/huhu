@@ -102,12 +102,13 @@ async function checkBatchPaths({ app, page, vault }: Awaited<ReturnType<typeof o
   const relative = selected.join("\n");
   const absolute = selected.map((file) => join(root, file)).join("\n");
   const writes: string[] = [];
-  for (const action of ["相对路径", "完整路径", "在系统文件管理器中显示"]) {
+  const only = `在系统文件管理器中显示（仅「${names[0]}」）`;
+  for (const action of ["相对路径", "完整路径", only]) {
     const observed = observePages(page);
     try {
       if (action === "完整路径") await anchor.press("Shift+F10");
       else await anchor.click({ button: "right" });
-      const reveal = action === "在系统文件管理器中显示";
+      const reveal = action === only;
       if (!reveal) {
         const copy = page.getByRole("menuitem", { name: "复制路径", exact: true });
         await copy.focus();

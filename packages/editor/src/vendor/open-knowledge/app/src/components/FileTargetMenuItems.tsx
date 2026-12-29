@@ -153,7 +153,7 @@ export function FileTargetMenuItems({
         {reveal ? (
           <Item disabled={reveal.disabled} onSelect={reveal.onSelect} aria-label={reveal.ariaLabel}>
             <FolderOpen aria-hidden="true" />
-            <span className="flex-1">{reveal.label}</span>
+            <span className="min-w-0 flex-1 truncate" title={reveal.ariaLabel}>{reveal.label}</span>
             {reveal.hint ? (
               <span aria-hidden="true" className="ms-2 text-muted-foreground text-xs">
                 {reveal.hint}

@@ -257,7 +257,11 @@ export function useResourceTree(
           (entry.kind === "dir" || !visible || visible.has(path))
         );
       },
-      revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
+      revealLabel: (name: string, onlyAnchor: boolean) => {
+        if (locale === "en")
+          return onlyAnchor ? `Show only “${name}” in file manager` : `Show “${name}” in file manager`;
+        return onlyAnchor ? `在系统文件管理器中显示（仅「${name}」）` : `在系统文件管理器中显示「${name}」`;
+      },
       copy: async (paths: readonly string[], kind: "full" | "relative") => {
         const { current, vaultId } = beginPathAction(kind);
         try {

@@ -970,7 +970,10 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await expect.poll(read).toEqual({ writes: [relative, absolute], reveals: [] });
     await expect(page.getByText("已复制 5 项完整路径", { exact: true })).toBeVisible();
     await first.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true }).click();
+    const only = `在系统文件管理器中显示（仅「${nameAt(0)}」）`;
+    const reveal = page.getByRole("menuitem", { name: only, exact: true });
+    await expect(reveal.getByTitle(only, { exact: true })).toHaveText(only);
+    await reveal.click();
     await expect
       .poll(read)
       .toEqual({ writes: [relative, absolute], reveals: [realpathSync(path.join(vault, nameAt(0)))] });
@@ -978,7 +981,8 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await expect(first).toHaveAttribute("data-item-selected", "true");
     await expect(outside).not.toHaveAttribute("data-item-selected", "true");
     await outside.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true }).click();
+    const single = `在系统文件管理器中显示「${nameAt(2)}」`;
+    await page.getByRole("menuitem", { name: single, exact: true }).click();
     const reveals = [nameAt(0), nameAt(2)].map((name) => realpathSync(path.join(vault, name)));
     await expect.poll(read).toEqual({ writes: [relative, absolute], reveals });
     const other = treeItem(page, nameAt(1));
@@ -1062,7 +1066,7 @@ test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用
     await expect(row).toBeVisible();
     await expect(subject).toHaveCount(0);
     await row.click({ button: "right" });
-    await expect(web.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true })).toHaveCount(0);
+    await expect(web.getByRole("menuitem", { name: /系统文件管理器/ })).toHaveCount(0);
     const copy = web.getByRole("menuitem", { name: "复制路径", exact: true });
     await copy.focus();
     await copy.press("ArrowRight");
