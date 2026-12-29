@@ -27,6 +27,12 @@ test("两小时回拨按库区当天的实际偏移识别，并保留秒和毫�
   expect(isLaterDstOverlap("2099-10-25T01:30:00Z", "UTC")).toBe(false);
 });
 
+test("四位年份的端点跨日取样时仍能解析库区时刻", () => {
+  expect(isLaterDstOverlap("9999-12-31T12:00:00Z", "UTC")).toBe(false);
+  expect(isLaterDstOverlap("9999-12-31T23:45:00Z", "Asia/Taipei")).toBe(false);
+  expect(isLaterDstOverlap("0000-01-01T00:01:00Z", "America/New_York")).toBe(false);
+});
+
 test("同一时刻按库区日界与年界显示，编辑态带年份，午夜使用 00", () => {
   const now = Date.parse("2025-12-31T16:00:00Z");
   const instant = "2026-12-16T11:09:07Z";

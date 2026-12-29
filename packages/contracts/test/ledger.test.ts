@@ -110,6 +110,21 @@ describe("ledger domain fixtures", () => {
     });
   });
 
+  it("resolves midnight on both sides of the four-digit ISO year range", () => {
+    expect(ledgerBusinessDayRange("9999-12-31", "UTC")).toEqual({
+      from: "9999-12-31T00:00:00.000Z",
+      until: "+010000-01-01T00:00:00.000Z",
+    });
+    expect(ledgerBusinessDayRange("9999-12-31", "Asia/Taipei")).toEqual({
+      from: "9999-12-30T16:00:00.000Z",
+      until: "9999-12-31T16:00:00.000Z",
+    });
+    expect(ledgerBusinessDayRange("0000-01-01", "UTC")).toEqual({
+      from: "0000-01-01T00:00:00.000Z",
+      until: "0000-01-02T00:00:00.000Z",
+    });
+  });
+
   it("uses the business start of the calibration date and both actual transfer sides", () => {
     const old = LedgerRecord.parse({
       ...common,

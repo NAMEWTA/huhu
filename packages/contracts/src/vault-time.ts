@@ -94,8 +94,9 @@ export function createVaultInstantFormatter(
 export function createWallClock(zone: string) {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,
-    calendar: "iso8601",
+    calendar: "gregory",
     numberingSystem: "latn",
+    era: "short",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -105,9 +106,19 @@ export function createWallClock(zone: string) {
     fractionalSecondDigits: 3,
     hourCycle: "h23",
   });
+  // The iso8601 formatter can omit the era even when requested. Compare the
+  // Gregorian era with a known instant, independent of the runtime's spelling.
+  const commonEra = formatter.formatToParts(0).find((part) => part.type === "era")?.value;
   return (milliseconds: number) => {
     const parts = Object.fromEntries(formatter.formatToParts(milliseconds).map(({ type, value }) => [type, value]));
-    return `${parts["year"]?.padStart(4, "0")}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}:${parts["second"]}.${parts["fractionalSecond"]}`;
+    // Intl uses years of the era, whereas ISO uses year zero and signed expanded years.
+    const year = Number(parts["year"]);
+    const isoYear = parts["era"] === commonEra ? year : 1 - year;
+    const prefix =
+      isoYear < 0 || isoYear > 9999
+        ? (isoYear < 0 ? "-" : "+") + String(Math.abs(isoYear)).padStart(6, "0")
+        : String(isoYear).padStart(4, "0");
+    return `${prefix}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}:${parts["second"]}.${parts["fractionalSecond"]}`;
   };
 }
 
