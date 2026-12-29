@@ -1,22 +1,30 @@
-import { useCallback, useSyncExternalStore, type RefObject } from "react";
+import { managedKnowledgePropertyKeys } from "@huhu/contracts";
+import { useCallback, useMemo, useSyncExternalStore, type RefObject } from "react";
 import { DeferredPropertyPanel, DeferredReadonlyPropertyPanel } from "@/components/DeferredPropertyPanel";
 import type { PropertyKeys } from "@/components/property-rows-contract";
-import { stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
+import { FRONTMATTER_RE, stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
 import type { LocalDocProvider } from "../host/hocuspocus-provider";
 
 export function DocumentProperties({
   provider,
   readOnly,
   chinese,
-  managedKeys,
+  managedKeys: explicitKeys,
+  persistedSource,
   composing,
 }: {
   provider: LocalDocProvider;
   readOnly: boolean;
   chinese: boolean;
-  managedKeys: PropertyKeys;
+  managedKeys: readonly string[] | undefined;
+  persistedSource?: string | undefined;
   composing: RefObject<boolean>;
 }) {
+  const managedKeys = useMemo<PropertyKeys>(() => {
+    if (explicitKeys) return explicitKeys;
+    if (persistedSource === undefined || !FRONTMATTER_RE.test(persistedSource)) return [];
+    return (read) => managedKnowledgePropertyKeys(read(persistedSource).map);
+  }, [explicitKeys, persistedSource]);
   const heading = chinese ? "笔记属性" : "Note properties";
   const managedHint = chinese ? "由记忆服务维护" : "Managed by the memory service";
   // 属性提交从 Y.Text 读取整个文件。直接激活复选框也可能没有先移动焦点或按下指针。
