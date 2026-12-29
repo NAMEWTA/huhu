@@ -8,58 +8,76 @@ async function interrupt(
   page: Page,
   selector: string,
   event: "Escape" | "Enter" | "resize",
-  action: () => Promise<void>,
+  ...actions: (() => Promise<void>)[]
 ) {
-  const probe = await page.locator(selector).evaluateHandle(
-    async (element, expected) => {
-      const deadline = performance.now() + 2000;
-      const findEntry = () =>
-        element
-          .getAnimations()
-          .find(
-            (item) =>
-              item.effect instanceof KeyframeEffect &&
-              !item.effect.pseudoElement &&
-              item.playState === "running" &&
-              Number(item.currentTime) >= 95,
-          );
-      let entry = findEntry();
-      while (!entry && element.isConnected && performance.now() < deadline) {
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        entry = findEntry();
-      }
-      if (!entry) throw new Error("未捕获约 100ms 的入场动效 " + expected);
-      const animation = entry;
+  // Reading and disposing a handle after each Enter can consume the *next* transition.
+  // Keep the measurements in the page until the entire sequence has been delivered.
+  const probe = await page.evaluateHandle(
+    async ({ selector, expected }) => {
       const type = expected === "resize" ? "resize" : "keydown";
-      const measure = () => ({
+      const measure = (element: Element, animation: Animation) => ({
         time: Number(animation.currentTime),
         duration: Number(animation.effect?.getComputedTiming().endTime),
         running: animation.playState === "running",
         content: Boolean(element.textContent?.trim()),
         focusInside: element.contains(document.activeElement),
       });
-      let sample: ReturnType<typeof measure> | null = null;
-      const record = (input: Event) => {
-        if (!sample && input.isTrusted && (!(input instanceof KeyboardEvent) || input.key === expected))
-          sample = measure();
+      const samples: ReturnType<typeof measure>[] = [];
+      let armed: (() => ReturnType<typeof measure>) | undefined;
+      const seen = new Set<Animation>();
+      const arm = async () => {
+        if (armed) throw new Error("未收到可信输入 " + expected);
+        const deadline = performance.now() + 2000;
+        do {
+          const matches = document.querySelectorAll(selector);
+          if (matches.length > 1) throw new Error("动效目标不唯一 " + selector);
+          const element = matches[0];
+          const animation = element
+            ?.getAnimations()
+            .find(
+              (item) =>
+                !seen.has(item) &&
+                item.effect instanceof KeyframeEffect &&
+                !item.effect.pseudoElement &&
+                item.playState === "running" &&
+                Number(item.currentTime) >= 95,
+            );
+          if (element && animation) {
+            seen.add(animation);
+            armed = () => measure(element, animation);
+            return;
+          }
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        } while (performance.now() < deadline);
+        throw new Error("未捕获约 100ms 的入场动效 " + expected);
       };
+      const record = (input: Event) => {
+        if (!armed || !input.isTrusted || (input instanceof KeyboardEvent && input.key !== expected)) return;
+        samples.push(armed());
+        armed = undefined;
+      };
+      await arm();
       window.addEventListener(type, record, true);
-      return { read: () => sample, stop: () => window.removeEventListener(type, record, true) };
+      return { arm, read: () => samples, stop: () => window.removeEventListener(type, record, true) };
     },
-    event,
-    { timeout: 3000 },
+    { selector, expected: event },
   );
   try {
-    await action();
+    for (const [i, action] of actions.entries()) {
+      if (i) await probe.evaluate((observer) => observer.arm());
+      await action();
+    }
     // CDP may acknowledge a resize before Chromium delivers its trusted resize event.
-    if (event === "resize") await expect.poll(() => probe.evaluate((observer) => observer.read())).not.toBeNull();
-    const sample = await probe.evaluate((observer) => observer.read());
-    expect(sample, selector).toMatchObject({ running: true, content: true });
-    if (!sample) throw new Error("未收到可信输入 " + event);
-    expect(sample.time).toBeGreaterThanOrEqual(95);
-    expect(sample.time).toBeLessThan(sample.duration);
-    if (event === "Escape") expect(sample.focusInside, selector).toBe(true);
-    return { event, ...sample };
+    if (event === "resize") await expect.poll(() => probe.evaluate((observer) => observer.read().length)).toBe(1);
+    const samples = await probe.evaluate((observer) => observer.read());
+    expect(samples, selector).toHaveLength(actions.length);
+    for (const sample of samples) {
+      expect(sample, selector).toMatchObject({ running: true, content: true });
+      expect(sample.time).toBeGreaterThanOrEqual(95);
+      expect(sample.time).toBeLessThan(sample.duration);
+      if (event === "Escape") expect(sample.focusInside, selector).toBe(true);
+    }
+    return samples.map((sample) => ({ event, ...sample }));
   } finally {
     await probe.evaluate((observer) => observer.stop());
     await probe.dispose();
@@ -95,7 +113,7 @@ async function reverseFive(walk: Walk, component: string, trigger: Locator, sele
   const samples = [];
   for (let i = 0; i < 5; i++) {
     await press(trigger);
-    const sample = await interrupt(page, selector, "Escape", () => page.keyboard.press("Escape"));
+    const [sample] = await interrupt(page, selector, "Escape", () => page.keyboard.press("Escape"));
     await page.locator(selector).waitFor({ state: "hidden" });
     await expect(trigger).toBeFocused();
     await expect(page.locator("dialog[open], .hu-anchored-popover[data-closing]")).toHaveCount(0);
@@ -109,13 +127,16 @@ async function interruptTabs(walk: Walk) {
   const history = surface.getByTestId("versioning-nav-history");
   const git = surface.getByTestId("versioning-nav-git");
   const leaving = '.version-surface > [data-layer="leaving"]';
-  const samples = [];
   await history.press("Enter");
-  for (const trigger of [git, history, git, history, git]) {
-    const sample = await interrupt(page, leaving, "Enter", () => trigger.press("Enter"));
-    await expect(trigger).toHaveAttribute("aria-pressed", "true");
-    samples.push(sample);
-  }
+  const samples = await interrupt(
+    page,
+    leaving,
+    "Enter",
+    ...[git, history, git, history, git].map((trigger) => async () => {
+      await trigger.press("Enter");
+      await expect(trigger.and(page.locator(":focus"))).toHaveAttribute("aria-pressed", "true");
+    }),
+  );
   await expect(page.locator(leaving)).toHaveCount(0);
   await expect(git).toBeFocused();
   await expect(surface.getByTestId("git-page")).toBeVisible();
@@ -230,7 +251,7 @@ export async function interruptVersioning(walk: Walk, row: Locator, diff: Locato
     await resize(1280);
     await check(1280);
     await surface.getByTestId("versioning-nav-history").press("Enter");
-    const sample = await interrupt(page, '.version-surface > [data-layer="leaving"]', "resize", () => resize(390));
+    const [sample] = await interrupt(page, '.version-surface > [data-layer="leaving"]', "resize", () => resize(390));
     await expect(surface.getByTestId("file-history")).toBeVisible();
     await surface.getByTestId("versioning-nav-git").press("Enter");
     await expect(surface.locator('.version-surface > [data-layer="leaving"]')).toHaveCount(0);
