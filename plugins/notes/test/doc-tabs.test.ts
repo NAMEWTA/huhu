@@ -122,11 +122,7 @@ describe("docTabs reducer", () => {
   test("普通索引刷新不能关闭专用技能页，切库或显式关闭仍移除技能标签", () => {
     const skill: DocTab = { kind: "file", vaultId: "v1", path: ".agents/skills/个人/SKILL.md", view: "agents" };
     const removed = f("已删除.md");
-    const opened = run(
-      createDocTabsState("v1"),
-      { type: "open", tab: removed },
-      { type: "open", tab: skill },
-    );
+    const opened = run(createDocTabsState("v1"), { type: "open", tab: removed }, { type: "open", tab: skill });
     const pruned = run(opened, { type: "prune", alive: new Set() });
     expect(pruned.tabs).toEqual([skill]);
     expect(activeTab(pruned)).toEqual(skill);

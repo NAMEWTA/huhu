@@ -16,7 +16,14 @@ import {
   type NativeHistorySource,
   type NativeHistoryWindow,
 } from "@huhu/contracts";
-import { closeHttp, listenHttp, CapabilityRegistry, EventBus, createHuhuContext, type CapabilityContext } from "@huhu/kernel";
+import {
+  closeHttp,
+  listenHttp,
+  CapabilityRegistry,
+  EventBus,
+  createHuhuContext,
+  type CapabilityContext,
+} from "@huhu/kernel";
 import { SystemDeletion } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";

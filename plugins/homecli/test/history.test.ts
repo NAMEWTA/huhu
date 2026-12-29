@@ -367,7 +367,9 @@ describe("历史扫描", async () => {
       const old = new Date("2026-09-01T00:00:00Z");
       const codexRows = [{ type: "session_meta", payload: { id: nativeId, cwd: root } }];
       const selectedCodex = codexFile(home, "2026-09-01", nativeId, codexRows, old);
-      codexFile(home, "2026-11-01", randomUUID(), [{ type: "session_meta", payload: { id: "new-in-space", cwd: root } }]);
+      codexFile(home, "2026-11-01", randomUUID(), [
+        { type: "session_meta", payload: { id: "new-in-space", cwd: root } },
+      ]);
       const piRecord = path.join(pi, "selected.jsonl");
       const piHeader = { type: "session", id: "pi-selection", cwd: root };
       writeFileSync(piRecord, jl(piHeader));
