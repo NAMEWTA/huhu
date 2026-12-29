@@ -372,10 +372,7 @@ export function Dashboard({
           narrow={narrow}
           items={items}
           editable={showControls && !locked}
-          definitionFor={(id) => {
-            const instance = byId.get(id);
-            return instance ? definitions.get(instance.widgetType) : undefined;
-          }}
+          definitionFor={(id) => definitions.get(byId.get(id)?.widgetType ?? "")}
           onChange={changeLayout}
           onCancel={() => setFeedback("已取消卡片调整。")}
           sorting={sorting}
@@ -446,6 +443,9 @@ export function Dashboard({
                 data-instance-id={p.instanceId}
                 {...sort?.itemProps}
               >
+                <span className="hu-edge-light" aria-hidden="true">
+                  <span />
+                </span>
                 {controls}
                 {!instance.hidden ? (
                   <div className="hu-dashboard-widget" inert={editing}>
