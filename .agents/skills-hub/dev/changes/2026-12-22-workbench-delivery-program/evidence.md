@@ -1,5 +1,10 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 首页与独立窗口的实取记录
+
+- [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) `3f1db00bc`、`668dd3393`、`5a015cf68`。Windows 独立桌面 `w706-ssh` 6/6，`q707-skin` 22/22，`w707-ui` 5/5。五条适用的独立首开中，桌面无库与恢复首页、Web 登录与恢复首页达到 JS 和 CSS 字节预算。Web 直达笔记仍达 1298360 B gzip JS 和 394206 B 原始 CSS。过渡路径与独立首开分别留存。
+- A23 对 `e39ebed98` 至 `5a015cf68` 的源码检查 `q708-sizes` 发现内置 UI 注册表 508 行、笔记资源树 504 行，均超过 500 行上限。拆分前先复核规则提交。B07 `q709-access-red` 三项失败，独立复审补出 `q712-menu-red`、`q712-editor-red`、`q712-read-red` 共四项失败。覆盖失效菜单、旧授权上的设置页成功与失败回执、缺少读取权限。修复后 `q713` 五个定向测试文件 110/110，尚需核对编辑器上游补丁与双入口行为。
+
 ## 2026-12-29 · 真实目录事务和四种模块样式
 
 - [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) `034ae36e3`。14 个原有场景中 13 通过、0 失败，1 个符号链接权限不足跳过。记录 `q691` 的 9 项超时和 `q693` 的真实刷盘测量。复验最长 19.274 秒，仍需同提交全量复核。
