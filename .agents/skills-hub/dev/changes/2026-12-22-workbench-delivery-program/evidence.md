@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 22:00 · 首建索引对照
+
+`d4b597fe1be89d48b18c242bd8a845d038b07856` 的干净预演树在 D 盘独立桌面执行 6 次 2,001 篇新库诊断，A、B 各 3 过，0 败。核对实际线程选择和主线程打开次数，数据不足以变更门槛。详见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。严格冷启仍失败。
+
 ## 2026-12-29 21:56 · 断订后恢复
 
 `fix/notes-reconnect-selection-20261229` 起点 `d87e2a6e8dc89a5d4e8cfcc4d55b23dec51e9cf3`。第一亲 `728339d308ff8f00d7aad2a83d24eca892942028`，第二亲 `1b084e4b48ca3b049bc4a04cd3714fe182d684a4`，合并 `d4b597fe1be89d48b18c242bd8a845d038b07856`，树 `ca276f7e5642a7eae370c26140e6eb81cb028d4e`。88 项定向通过，预演树另验 66 项，实机 2/2。见 [B06](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md)。[登记](branches.tsv)的最终提交整合线含 844 条，主线两端各 396 条，远端整合线含 836 条。

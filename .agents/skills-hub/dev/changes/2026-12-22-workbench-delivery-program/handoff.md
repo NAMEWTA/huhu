@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 22:00 · 三插件同版串行验证与按需加载
+
+产品 `d4b597fe1`，D 盘 `wt-owner-ssh-26`，独立桌面 `q799a-tasks`、`q799a-automations`、`q799a-notes` 依次核对，启动后须核实收集清单与逐项结果。6 次读取器对照见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。新分支 `perf/editor-atomic-views-20261229` 由 `b91946177` 分出，在 `wt-editor-atom-view-29` 核对非正文原子组件的渲染与专用样式。未推送、归档或发行。
+
 ## 2026-12-29 21:56 · 地址重连已合，接续性能与三插件
 
 整合线 `d4b597fe1`，见[证据](evidence.md)。`wt-owner-ssh-26` 继续作 Windows D 盘独立桌面验收检出。复核 A14 2,001 篇索引双读对照和首屏字节，A19 逐插件验证，保留 A12 时延、A18 E3 与原型、A23、B 同版矩阵、A24 等缺口。未推送、升版、发行或归档。
