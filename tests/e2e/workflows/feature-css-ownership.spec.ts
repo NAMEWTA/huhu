@@ -1,6 +1,8 @@
 import { chromium, expect, test, type Browser } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { tmpdir } from "node:os";
+import { graphGitOverrides, initGraphRepository } from "../../../packages/ui/test/commit-graph-fixture.js";
 import postcss from "postcss";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
@@ -11,14 +13,24 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 const artifact = process.env["HUHU_U0_DESKTOP_APP"];
 test.skip(!artifact, "需要同一产品的桌面与 Web 真实构建");
 
-for (const first of ["", "版本历史", "HomeCLI"]) {
-  const title = first
-    ? "A14 " + first + " 差异样式首次失败后转到 Notes 恢复相同资源"
-    : "A14 专属CSS不进入root，Notes查看差异才实际加载且失败不丢编辑";
+for (const [first, target] of [
+  ["", "笔记"],
+  ["版本历史", "笔记"],
+  ["HomeCLI", "笔记"],
+  ["HomeCLI", "版本历史"],
+  ["版本历史", "HomeCLI"],
+  ["版本历史", "版本历史"],
+] as const) {
+  const graph = target !== "笔记";
+  const title = graph
+    ? "A14 " + first + " 图谱样式首次失败后" + (first === target ? "原位重试" : "转到 " + target)
+    : first
+      ? "A14 " + first + " 差异样式首次失败后转到 Notes 恢复相同资源"
+      : "A14 专属CSS不进入root，Notes查看差异才实际加载且失败不丢编辑";
   test(title, async ({ browserName }, info) => {
     void browserName;
     test.setTimeout(180_000);
-    const reviewPaths = new Set<string>();
+    const stylePaths = new Set<string>();
     const groups = {
       xterm: ".xterm",
       terminal: ".hu-terminal-wrap",
@@ -47,7 +59,7 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
             let names = found.get(group);
             if (!names) found.set(group, (names = new Set()));
             names.add(name);
-            if (group === "review" && manifest.host === "web") reviewPaths.add("/" + name);
+            if (group === (graph ? "graph" : "review") && manifest.host === "web") stylePaths.add("/" + name);
           }
         });
       }
@@ -60,9 +72,13 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
 
     const note = "差异按需.md";
     const desktop = await openApp(
-      {},
-      withPluginChoices({ notes: true, versioning: first === "版本历史", homecli: first === "HomeCLI" }, (folder) =>
-        writeFileSync(path.join(folder, note), "# 原内容\n"),
+      graph ? graphGitOverrides(tmpdir()) : {},
+      withPluginChoices(
+        { notes: true, versioning: graph || first === "版本历史", homecli: graph || first === "HomeCLI" },
+        (folder) => {
+          if (graph) initGraphRepository(folder);
+          writeFileSync(path.join(folder, note), "# 原内容\n");
+        },
       ),
       artifact!,
     );
@@ -76,7 +92,7 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
       const requested: string[] = [];
       page.on("request", (request) => {
         const pathname = new URL(request.url()).pathname;
-        if (reviewPaths.has(pathname)) requested.push(pathname);
+        if (stylePaths.has(pathname)) requested.push(pathname);
       });
       await connectWebWorkbench(page, access.link);
       await page.goto(new URL(formatWebLocation({ module: "notes", target: note }), access.origin).href);
@@ -86,7 +102,7 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
       let failed = false;
       const retry = Promise.withResolvers<void>();
       await page.route(
-        (url) => reviewPaths.has(url.pathname),
+        (url) => stylePaths.has(url.pathname),
         async (route) => {
           if (!failed) {
             failed = true;
@@ -105,6 +121,42 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
         ).toBeVisible();
         expect(failed).toBe(true);
         expect(requested).toHaveLength(1);
+        if (graph) {
+          const module = page.getByTestId(target === "HomeCLI" ? "homecli-module" : "versioning-module");
+          try {
+            if (first === target) {
+              await page
+                .getByRole("status")
+                .filter({ hasText: "版本加载失败" })
+                .getByRole("button", { name: "重试", exact: true })
+                .click();
+            } else {
+              await page.getByRole("button", { name: target, exact: true }).first().click();
+            }
+            await expect.poll(() => requested.length).toBe(2);
+            expect(requested[1]).toBe(requested[0]);
+            await expect(module).toHaveCount(0);
+          } finally {
+            retry.resolve();
+          }
+          await expect(module).toBeVisible();
+          const view = page.getByTestId("git-page").getByTestId("commit-graph");
+          if (target !== "版本历史") {
+            await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+            const error = page.getByRole("status").filter({ hasText: "版本加载失败" });
+            await expect(view.or(error).first()).toBeVisible();
+            if (await error.isVisible()) await error.getByRole("button", { name: "重试", exact: true }).click();
+          }
+          await expect(view).toBeVisible();
+          await expect(view).toHaveCSS("container-type", "inline-size");
+          await expect(view).toHaveCSS("display", "flex");
+          expect(requested).toHaveLength(2);
+          await info.attach("graph-actual-loads", {
+            body: JSON.stringify({ requested }),
+            contentType: "application/json",
+          });
+          return;
+        }
         await page.getByRole("button", { name: "知识库", exact: true }).first().click();
         await expect(editor).toContainText("原内容");
       }
