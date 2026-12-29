@@ -19,19 +19,14 @@ import { guardRestoredContent } from "../src/engine/index.js";
 import { MANAGED_VERSIONS } from "../src/engine/managed-history.js";
 
 function setup() {
+  using cleanup = new DisposableStack();
   const root = mkdtempSync(path.join(tmpdir(), "huhu-h-"));
+  cleanup.defer(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   mkdirSync(path.join(root, ".huhu"), { recursive: true });
   let t = 0;
   const files = new VaultFiles(root);
   const h = new FileHistory(files, () => new Date(Date.UTC(2026, 10, 10, 0, 0, ++t)));
-  return {
-    root,
-    files,
-    h,
-    [Symbol.dispose]() {
-      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-    },
-  };
+  return Object.assign(cleanup.move(), { root, files, h });
 }
 const put = (root: string, rel: string, text: string) => {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -170,7 +165,7 @@ describe("文件历史", () => {
       // A runner timeout does not cancel Git reads or the rest of the async callback.
       const owned = fixture;
       await Promise.allSettled([active]);
-      owned[Symbol.dispose]();
+      owned?.[Symbol.dispose]();
     });
     test("改名后的时间线和遗忘清理不会追溯到正文相同的另一篇笔记", () => {
       active = verifyRenamedHistory();
@@ -193,10 +188,9 @@ describe("文件历史", () => {
       });
       expect(result.paths).toEqual(new Set(["旧名.md", "新名.md"]));
       expect(await h.timeline("新名.md")).toEqual([]);
-      expect(await Promise.all((await h.timeline("保留.md")).map((entry) => h.read(entry)))).toEqual([
-        "独立笔记的新版本",
-        shared,
-      ]);
+      const retained: string[] = [];
+      for (const entry of await h.timeline("保留.md")) retained.push(await h.read(entry));
+      expect(retained).toEqual(["独立笔记的新版本", shared]);
     }
   });
   test("ACC-VS-02 恢复：先留下「恢复前」版本，内容等于所选旧版本；当前版本过期被拒", async () => {
