@@ -508,6 +508,16 @@ export class OperationLog {
       this.checkFreshPublished(j.record);
       j.save((next) => {
         next.state = "committed";
+        // Windows publishes new files by exclusive move. Only seal a batch when
+        // the original parents prove both the stage and rollback names absent.
+        if (
+          process.platform === "win32" &&
+          !next.retainCommitProof &&
+          next.steps.length > 1 &&
+          next.steps.every(created) &&
+          !this.staging.inspect(next, undefined, undefined, true).problems.length
+        )
+          next.stagingCleared = true;
       });
     } catch (error) {
       if (j.record.state === "committed") return j.record;
