@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 22:13 · A19 首败与 A14 视图拆分
+
+产品 `d4b597fe1be89d48b18c242bd8a845d038b07856`，串行验收检出 `wt-owner-ssh-26`。任务插件首败见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。继续核对 `q799a-automations` 和 `q799a-notes`。分支 `fix/tasks-http-fixture-20261229` 由 `b254d3c6ec3e0edba81310b2aa835863688b923b` 分出，在 `wt-task-http-29` 定位原用例。独立分支 `perf/editor-atomic-views-20261229` 在 `wt-editor-atom-view-29` 处理 PDF、视频、Mermaid、Excalidraw 与共享样式。两分支均未验收。当前仅本机工作，未推送、升版、发行或归档。
+
 ## 2026-12-29 22:00 · 三插件同版串行验证与按需加载
 
 产品 `d4b597fe1`，D 盘 `wt-owner-ssh-26`，独立桌面 `q799a-tasks`、`q799a-automations`、`q799a-notes` 依次核对，启动后须核实收集清单与逐项结果。6 次读取器对照见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。新分支 `perf/editor-atomic-views-20261229` 由 `b91946177` 分出，在 `wt-editor-atom-view-29` 核对非正文原子组件的渲染与专用样式。未推送、归档或发行。

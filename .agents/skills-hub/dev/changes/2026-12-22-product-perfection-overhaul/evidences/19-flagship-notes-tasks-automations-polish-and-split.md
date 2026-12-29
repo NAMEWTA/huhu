@@ -1,5 +1,18 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-29 22:13 · 三插件整组首败
+
+Windows x64，独立桌面，D 盘。产品 `d4b597fe1be89d48b18c242bd8a845d038b07856`，干净检出，`q799a-tasks`。依次在同一提交用 `node node_modules/vitest/vitest.mjs run plugins/tasks/test/ --maxWorkers=1 --reporter=default --reporter=json --outputFile.json=<D 盘报告>` 执行。35 个登记文件与收集清单一致。658 过、46 败、2 跳过，850.34 秒。JSON SHA-256 `e16e1cf84203884a5d1c29e36cc21bcd29266ca97c8452932a4621a8ed064465`。
+
+| 文件 | 失败数 | 原始观察 |
+| --- | ---: | --- |
+| persistence-http | 34 | 33 个整例超时。包验收重放的两次 ACK 已过，最终 result 评论期望 1 条，实际 0 条 |
+| service | 1 | 复制分类子树超时 |
+| automation-task-chain | 10 | 真引擎计划与任务联动超时 |
+| task-folder-copy | 1 | 分类复制超时 |
+
+45 个整例触发 5 秒上限。清理另有 10 条 EPERM 与一次钩子超时，未重复计算为额外用例。TW6 需要 `process.getuid`，活动对账基准需要 `HUHU_F11_BENCH=1`，本轮均未运行。恢复时单跑原先的包验收用例，分辨事件受理和评论持久化，核对原回执、重放与最终条数，再复核原组和另外两插件。保留失败记录，不用重试覆盖首败。
+
 ## 2026-12-29 · 原票文件逐一回读
 
 `f4df5553628bcf6ec91b778789021e397c26811a`，Windows x64 独立桌面。`q773-prior` 使用 A23 的脚本和 Git 对象，与 `81ed9dc1d` 逐路径比较 LF。三插件原有超过 950 行的 11 份均已低于 950 行。原票另列的 `PlanDirectory.tsx` 为 885 → 468 行，未混入原 11 份。三插件完整测试和职责验收另核。
