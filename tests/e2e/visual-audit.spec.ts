@@ -284,7 +284,8 @@ async function agentTaskDialog(page: Page) {
   const spaceId = (await local.getAttribute("value"))!;
   await space.selectOption(spaceId);
   await expect(space).toHaveValue(spaceId);
-  await expect(cli).toBeEnabled();
+  // Local dispatch probes can themselves wait 5 s. Observe completion of the real request before capturing.
+  await expect(cli).toBeEnabled({ timeout: 15_000 });
   await expect(cli.locator('option[value]:not([value=""])').first()).toBeAttached();
   await editor.getByTestId("task-available-at").scrollIntoViewIfNeeded();
   await expect(cli).toBeInViewport();
@@ -1527,6 +1528,8 @@ test.describe("#18 知识库", () => {
           await confirm(dialog(page, state === "correct" ? "更正记忆" : "遗忘记忆"));
         } else if (state === "restored-tombstone") {
           if (!item.path) throw new Error("样例记忆没有受管路径");
+          await button(notes(page), "返回文档").click();
+          await treeSettled(page);
           const file = path.join(vault, item.path);
           const indexedPaths = async () => {
             const snapshot = await call<{ entries: { path: string }[] }>(page, "vault.indexSnapshot");
@@ -1576,7 +1579,6 @@ test.describe("#18 知识库", () => {
           expect(await call(page, "vault.reindex")).toMatchObject({ completed: true });
           expect(await indexedPaths()).not.toContain(item.path);
           await denied();
-          await button(notes(page), "返回文档").click();
           await treeSettled(page);
           await expect(treeItem(page, path.basename(item.path))).toHaveCount(0);
           await memoryView(page);

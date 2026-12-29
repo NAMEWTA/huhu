@@ -15,8 +15,8 @@ import {
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { readBoundedZip } from "../../../packages/vault/src/package/bounded-zip.js";
-import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
-import { openNoteProperties, treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
+import { openApp, rmTree, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
+import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;
@@ -262,8 +262,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
   }
 });
 
-test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与导出", async () => {
-  test.skip(process.platform !== "linux", "本用例实际读取 XDG Trash");
+test("M11 组合 3 回收站还原后墓碑继续约束查询、Wiki 与导出", async () => {
   test.setTimeout(90_000);
   const data = mkdtempSync(path.join(tmpdir(), "huhu-m11-xdg-"));
   const model = await wikiModel();
@@ -313,9 +312,10 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     await expect(exactVersion).toContainText(wiki.revision);
     await exactVersion.getByRole("button", { name: "关闭", exact: true }).last().click();
     await page.getByTestId("note-inspector-close").click();
-    const memoryPath = memory.path!;
-    await treeFolder(page, path.posix.dirname(memoryPath)).click();
-    await treeItem(page, memoryPath).click();
+    await page.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: "记忆", exact: true }).click();
+    await page.getByTestId("knowledge-memory").getByRole("row").filter({ hasText: marker }).click();
+    await page.getByRole("region", { name: "记忆详情" }).getByRole("button", { name: "在编辑器中打开" }).click();
+    await expect(page.getByTestId("markdown-editor").locator(".ProseMirror:visible")).toContainText(marker);
     const properties = await openNoteProperties(page);
     await expect(properties.locator('[data-testid="readonly-property-row"][data-key="memory"]')).toBeVisible();
 
@@ -325,8 +325,10 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     const beforeEntries = readBoundedZip(readFileSync(beforeZip), zipLimits);
     expect([...beforeEntries.values()].some((content) => Buffer.from(content).includes(marker))).toBe(true);
 
+    const directory = path.join(data, "Trash", "files");
+    if (process.platform !== "linux") await stubSystemTrash(desktop.app, directory);
     await call(page, "notes.delete", { path: memory.path });
-    const trash = path.join(data, "Trash", "files", path.basename(memory.path!));
+    const trash = path.join(directory, path.basename(memory.path!));
     expect(readFileSync(trash, "utf8")).toContain(marker);
     const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", {
       mode: "apply",
