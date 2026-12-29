@@ -542,7 +542,8 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
   const openPanel = () => {
     const target = resolveActionTarget('open-properties');
     if (!target) return;
-    editor.chain().focus().setNodeSelection(target.pos).run();
+    // The panel owns focus. Tiptap focus() would refocus the editor on the next frame.
+    editor.commands.setNodeSelection(target.pos);
     setPopoverOpen(true);
   };
 

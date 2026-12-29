@@ -927,3 +927,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/ComposerMentionInput.tsx` 和 `app/src/editor/composer-mention/composer-mention.ts` 区分批注和可启用代理命令的输入入口。两者共用输入和序列化逻辑，始终保留命令节点，粘贴或恢复已有内容仍能读回。
 - `app/src/editor/composer-mention/composer-slash-command.ts` 仅在显式传入命令配置时创建菜单扩展，保留空配置和可用命令两种状态。文档编辑器的斜杠菜单独立装配。
 - `app/src/editor/composer-mention/comment-mention.dom.test.tsx` 核对批注中普通斜杠、命令节点、提及、组合输入、提交和取消。
+
+## 属性占位符的焦点交接
+
+- `app/src/editor/extensions/JsxComponentView.tsx` 的属性占位符复用当前节点选择。键盘和指针打开时由属性面板接收焦点，避免下一帧编辑器再次聚焦。保留节点身份检查与 Escape 回焦。
