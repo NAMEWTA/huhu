@@ -161,6 +161,18 @@ test("一个连接切换三种视图保持目录与输入", async () => {
     await expect(separator).toHaveAttribute("aria-valuenow", "560");
     await separator.press("ArrowRight");
     await expect(separator).toHaveAttribute("aria-valuenow", "544");
+    await session.getByRole("button", { name: /^最大化 / }).click();
+    const restore = session.getByRole("button", { name: /^还原 / });
+    await terminal.getByRole("button", { name: "查找终端回滚" }).click();
+    const searchBox = terminal.getByRole("searchbox", { name: "查找终端回滚" });
+    await searchBox.fill("pending");
+    await terminal.getByRole("button", { name: "下一处" }).press("Escape");
+    await expect(searchBox).toHaveValue("");
+    await expect(searchBox).toBeFocused();
+    await terminal.getByRole("button", { name: "关闭搜索" }).press("Escape");
+    await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
+    await expect(restore).toBeVisible();
+    await restore.click();
     await mode("Shell").click();
     await expect(files).toBeHidden();
     await terminal.locator(".xterm-helper-textarea").focus();
@@ -182,6 +194,16 @@ test("一个连接切换三种视图保持目录与输入", async () => {
     await mode("并排").click();
     const drawer = session.getByRole("dialog", { name: "SSH 面板" });
     await expect(drawer.getByTestId("files-path")).toHaveText("/home/test/work");
+    const trigger = drawer.getByRole("button", { name: "搜索", exact: true });
+    await trigger.click();
+    const query = drawer.getByLabel("递归搜索文件名");
+    await query.fill("nested");
+    await drawer.getByRole("button", { name: "开始搜索" }).press("Escape");
+    await expect(query).toHaveValue("");
+    await expect(query).toBeFocused();
+    await drawer.getByRole("button", { name: "取消搜索" }).press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(drawer).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
     await resize(1366);
@@ -466,6 +488,10 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
       await expect(terminal.getByRole("status")).toHaveText("1/1");
       await expect(terminal.locator(".xterm-rows")).toContainText(value);
       await input.press("Escape");
+      await expect(input).toHaveValue("");
+      await expect(input).toBeFocused();
+      await input.press("Escape");
+      await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
     };
     await trigger.click();
     const search = terminal.getByRole("searchbox", { name: "查找终端回滚" });
@@ -479,7 +505,15 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
     expect(track.width).toBeGreaterThan(0);
     const form = (await terminal.getByRole("search", { name: "终端回滚搜索" }).boundingBox())!;
     expect(form.x + form.width).toBeLessThanOrEqual(track.x);
+    await search.dispatchEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true });
+    await expect(search).toHaveValue("fixture row ");
+    await expect(terminal.getByRole("status")).toHaveText("90/90");
     await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    await expect(terminal.getByRole("status")).toBeEmpty();
+    await search.press("Escape");
+    await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
     const collapsed = (await trigger.boundingBox())!;
     const closedTrack = (await scrollbar.boundingBox())!;
     expect(closedTrack.width).toBeGreaterThan(0);
@@ -1254,12 +1288,51 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await attached.getByRole("button", { name: "后退", exact: true }).click();
     await expect(attached.getByRole("button", { name: "remote-a.txt", exact: true })).toBeVisible();
     expect(linkVisits).toBe(0);
+    const searchCall = (request: Request, name: string) =>
+      request.url().endsWith("/api/v1/call") &&
+      request.method() === "POST" &&
+      request.postDataJSON()?.capability === name;
+    const start = attached.getByRole("button", { name: "开始搜索", exact: true });
+    const runHeld = async () => {
+      const before = held;
+      const request = page.waitForRequest((req) => searchCall(req, "ssh.fileSessions.search"));
+      await start.click();
+      await expect.poll(() => held).toBeGreaterThan(before);
+      return (await request).postDataJSON().input as { fileSessionId: string; searchId: string };
+    };
+    const cancelReceipt = async ({ fileSessionId, searchId }: { fileSessionId: string; searchId: string }) => {
+      const response = await page.waitForResponse((res) => searchCall(res.request(), "ssh.fileSessions.cancelSearch"));
+      expect(response.request().postDataJSON().input).toEqual({ fileSessionId, searchId });
+      expect(await response.json()).toMatchObject({ ok: true, data: { cancelled: true } });
+    };
     hold = true;
-    await attached.getByRole("button", { name: "开始搜索", exact: true }).click();
-    await expect.poll(() => held).toBeGreaterThan(0);
-    await attached.getByRole("button", { name: "取消搜索" }).click();
+    const first = await runHeld();
+    const recursiveInput = attached.getByLabel("递归搜索文件名");
+    await recursiveInput.focus();
+    await recursiveInput.dispatchEvent("keydown", { key: "Escape", keyCode: 229, bubbles: true, cancelable: true });
+    await expect(recursiveInput).toHaveValue("nested-marker");
+    await expect(recursiveInput).toBeFocused();
+    await Promise.all([cancelReceipt(first), attached.getByRole("button", { name: "取消搜索" }).click()]);
     await expect(attached.getByRole("button", { name: "搜索", exact: true })).toBeEnabled();
+    await attached.getByRole("button", { name: "搜索", exact: true }).click();
+    await recursiveInput.fill("nested");
+    const second = await runHeld();
+    expect(second.fileSessionId).toBe(first.fileSessionId);
+    expect(second.searchId).not.toBe(first.searchId);
+    const stale = await sshCall<{ cancelled: boolean }>(page, "ssh.fileSessions.cancelSearch", {
+      fileSessionId: first.fileSessionId,
+      searchId: first.searchId,
+    });
+    expect(stale).toMatchObject({ ok: true, data: { cancelled: false } });
     hold = false;
+    await Promise.all([cancelReceipt(second), recursiveInput.fill("remote-a")]);
+    await start.click();
+    await expect(attached.getByRole("button", { name: "/home/test/remote-a.txt", exact: true })).toBeVisible();
+    await attached.getByRole("button", { name: "取消搜索" }).press("Escape");
+    await expect(recursiveInput).toHaveValue("");
+    await expect(recursiveInput).toBeFocused();
+    await recursiveInput.press("Escape");
+    await expect(attached.getByRole("button", { name: "搜索", exact: true })).toBeFocused();
     await fileMore(attached, "打开独立双栏");
     const independent = page.getByTestId("ssh-independent-files").filter({ visible: true });
     const firstSession = (await independent.getAttribute("data-file-session-id"))!;
@@ -1302,8 +1375,16 @@ test("H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独
     await expect(pinned.getByRole("columnheader", { name: "大小" })).toHaveAttribute("aria-sort", "ascending");
     await pinned.getByRole("button", { name: "搜索", exact: true }).click();
     await pinned.getByRole("switch", { name: "递归" }).uncheck();
-    await pinned.getByLabel("筛选当前目录").fill("no-match");
+    const localFilter = pinned.getByLabel("筛选当前目录");
+    await localFilter.fill("no-match");
     await expect(pinned.getByRole("button", { name: "nested-marker.txt", exact: true })).toHaveCount(0);
+    await pinned.getByRole("switch", { name: "递归" }).press("Escape");
+    await expect(localFilter).toHaveValue("");
+    await expect(localFilter).toBeFocused();
+    await expect(pinned.getByRole("button", { name: "nested-marker.txt", exact: true })).toBeVisible();
+    await localFilter.press("Escape");
+    await expect(localFilter).toHaveCount(0);
+    await expect(pinned.getByRole("button", { name: "搜索", exact: true })).toBeFocused();
     await showRun(page, /双主机文件绑定.*代次 1/);
     await run.getByRole("tab", { name: "文件源乙", exact: true }).click();
     await sourcePane.getByRole("button", { name: "信任并连接" }).click();

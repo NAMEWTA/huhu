@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -81,6 +82,41 @@ describe("远端路径", () => {
 });
 
 describe("SFTP 浏览与文本预览", () => {
+  test("共享文件会话只取消同一搜索，前一窗口的迟到取消不会中断第二个窗口", async () => {
+    let hold = false;
+    let held = false;
+    const { srv, sessions, session } = await connected({
+      holdReadDirectory: () => {
+        if (hold) held = true;
+        return hold;
+      },
+    });
+    const id = session.fileSessionId;
+    const find = (searchId: string) =>
+      sessions.search(id, "/home/test", "marker", new AbortController().signal, searchId);
+    srv.fs.files.set("/home/test/marker.txt", Buffer.from("found"));
+    const first = randomUUID();
+    const second = randomUUID();
+    const receipt = await find(first);
+    hold = true;
+    const active = find(second).catch((error: unknown) => error);
+    try {
+      await until(() => held);
+      expect(held).toBe(true);
+      expect(sessions.cancelSearch(id, first)).toBe(false);
+      expect(receipt.hits.map(({ entry }) => entry.name)).toEqual(["marker.txt"]);
+      await expect(find(randomUUID())).rejects.toThrow(/已有搜索/);
+      expect(sessions.cancelSearch(id, second)).toBe(true);
+      expect(await active).toMatchObject({ message: "传输已取消" });
+    } finally {
+      hold = false;
+      sessions.cancelSearch(id, second);
+      await active;
+    }
+    expect(sessions.cancelSearch(id, second)).toBe(false);
+    expect((await find(randomUUID())).hits.map(({ entry }) => entry.name)).toEqual(["marker.txt"]);
+  });
+
   test("登录目录列表（目录在前、按名称），子目录，不存在 → NOT_FOUND；预览文本，二进制/过大被拒", async () => {
     const { srv, mgr, source } = await connected();
     srv.fs.dirs.add("/home/test/docs");

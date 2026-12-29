@@ -3236,8 +3236,14 @@ test.each(["cli", "mcp"] as const)(
     const readFileBegan = latch();
     const releaseRead = latch();
     const heldPath = "/home/test/held.bin";
+    const searchBegan = latch();
+    let holdSearch = false;
     try {
       const { hostId, server, password } = await f.host("owned SFTP fixture", [], {
+        holdReadDirectory: () => {
+          if (holdSearch) searchBegan.resolve();
+          return holdSearch;
+        },
         waitReadFile: (path) => {
           if (path !== heldPath) return;
           readFileBegan.resolve();
@@ -3402,10 +3408,28 @@ test.each(["cli", "mcp"] as const)(
         ok: true,
         data: { hits: [{ entry: { name: "moved.txt" } }] },
       });
-      expect(await invoke(searchCancel, { fileSessionId, searchId: query.searchId, intentKey: randomUUID() })).toEqual({
+      holdSearch = true;
+      const heldQuery = { ...query, searchId: randomUUID() };
+      const pendingSearch = invoke(search, heldQuery);
+      await Promise.race([
+        searchBegan.promise,
+        pendingSearch.then(() => {
+          throw new Error("搜索未等到回环目录读取就已结束");
+        }),
+      ]);
+      holdSearch = false;
+      const cancelQuery = { fileSessionId, searchId: query.searchId, intentKey: randomUUID() };
+      expect(await peer(searchCancel, cancelQuery)).toMatchObject(missing);
+      expect(await invoke(searchCancel, cancelQuery)).toEqual({
         ok: true,
         data: { cancelled: false },
       });
+      const cancelHeld = { fileSessionId, searchId: heldQuery.searchId, intentKey: randomUUID() };
+      expect(await peer(searchCancel, cancelHeld)).toMatchObject(missing);
+      const cancelled = await invoke(searchCancel, cancelHeld);
+      expect(cancelled).toEqual({ ok: true, data: { cancelled: true } });
+      expect(await pendingSearch).toMatchObject({ ok: false });
+      expect(await invoke(searchCancel, cancelHeld)).toEqual(cancelled);
       const receipts = await readFile(path.join(f.engine.vault.runtimeDir, "ssh-host-intents.ndjson"), "utf8");
       for (const secret of [
         password,

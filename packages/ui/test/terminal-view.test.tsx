@@ -465,6 +465,76 @@ test.each([
   },
 );
 
+test("scrollback Escape respects IME, clears the query before closing and returns focus only on close", async () => {
+  const { el, sockets, render, fit, close } = terminalFixture();
+  const parent = vi.fn();
+  document.body.addEventListener("keydown", parent);
+  try {
+    await render();
+    await fit();
+    await act(() => el.querySelector<HTMLButtonElement>('button[aria-label="查找终端回滚"]')!.click());
+    const form = el.querySelector("form")!;
+    const input = form.querySelector("input")!;
+    const status = form.querySelector('[role="status"]')!;
+    const escape = async (options: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...options });
+      await act(() => {
+        document.activeElement!.dispatchEvent(event);
+      });
+      expect(parent).not.toHaveBeenCalled();
+      return event.defaultPrevented;
+    };
+    const find = async () => {
+      await act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "aa");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(() => {
+        form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      });
+      expect(status.textContent).toBe("1/3");
+    };
+    await find();
+    for (const options of [{ isComposing: true }, { keyCode: 229 }]) {
+      expect(await escape(options)).toBe(false);
+      expect(input.value).toBe("aa");
+      expect(status.textContent).toBe("1/3");
+      expect(document.activeElement).toBe(input);
+    }
+    expect(await escape()).toBe(true);
+    expect(input.value).toBe("");
+    expect(status.textContent).toBe("");
+    expect(document.activeElement).toBe(input);
+    await find();
+    expect(await escape()).toBe(true);
+    expect(await escape({ keyCode: 229 })).toBe(false);
+    expect(document.activeElement).toBe(input);
+    const controls = form.querySelectorAll("button");
+    expect(controls).toHaveLength(3);
+    for (const button of controls) {
+      await find();
+      button.focus();
+      expect(await escape({ isComposing: true })).toBe(false);
+      expect(document.activeElement).toBe(button);
+      expect(input.value).toBe("aa");
+      expect(await escape()).toBe(true);
+      expect(input.value).toBe("");
+      expect(status.textContent).toBe("");
+      expect(document.activeElement).toBe(input);
+    }
+    controls[2]!.focus();
+    expect(xterm.focus).not.toHaveBeenCalled();
+    expect(await escape()).toBe(true);
+    expect(el.querySelector('[role="search"]')).toBeNull();
+    expect(xterm.focus).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.send).not.toHaveBeenCalled();
+  } finally {
+    document.body.removeEventListener("keydown", parent);
+    await close();
+  }
+});
+
 test("scrollback counts overlapping hits, wraps both ways and ignores IME navigation without sending keys", async () => {
   const { el, sockets, render, fit, close } = terminalFixture();
   try {
