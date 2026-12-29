@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 21:41 · 源码规模脚本正反例
+
+Windows x64 D 盘独立桌面，干净检出 `903eaf6f96b7848cbf0e55bcf4bd4ee08191ed4a`。`q794-source-size-test` 运行 `node --test scripts/check-source-size.test.mjs`，7 过、0 败、0 跳过。含错误比较基线、旧债转移、错误报告配对和原始采集文件等反例。`q794-size` 的 `pnpm check:source-size` 及 `q794-prior` 按前节方法对 `e39ebed9837c907720598d0b2973623c03ff6b5c` 比较均通过。2065 个文件、365763 LF，原 28 项均不超过 950，当前最大 947。日志 SHA-256 `e7ec8e4f6a9c42d38aabae2a8ff1d157af75589b292e9f640dac570a33b89f2b`。未触发远端工作流。
+
 ## 2026-12-29 · 双亲合并树的规模门槛
 
 `f4df5553628bcf6ec91b778789021e397c26811a`，Windows x64 D 盘。`q769-size` 发现编辑器 781 行超过 779 行。按属性职责调整后，`q772-size` 在合并差异上执行 `node scripts/check-source-size.mjs` 通过。`q773-prior` 在干净提交上调用同脚本 `selectBase` 和 `audit`，以 `origin/main` 的 `e39ebed9837c907720598d0b2973623c03ff6b5c` 模拟主线推送前后对比，2064 文件、365558 LF、0 越界。`snapshot` 从 `81ed9dc1d` 回查原 28 份，全部仍有原路径且不超过 950 行。当前最大 947 行。[三插件逐项结果](19-flagship-notes-tasks-automations-polish-and-split.md)。日志 SHA-256 `aa6a2f67414fc9b91a5076e819d03625ea80d4c223d142e5e9e7691b9d4dedf6`。未触发远端工作流。

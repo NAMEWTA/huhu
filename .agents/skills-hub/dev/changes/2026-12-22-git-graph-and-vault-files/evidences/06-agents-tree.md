@@ -1,5 +1,14 @@
 # B06 · B06 在文件树访问根 .agents · 验证进展（未签收）
 
+## 2026-12-29 21:41 · 同一凭证撤回单项授权
+
+Windows x64，D 盘独立桌面。`54ec8aa5fc0b167d56f9486a889b497edee06f9a` 上核准 8 份文件，第二亲 `29a891618250a6bacd40f5cbdbc5d8dcfb9fcd2c`，合并 `ca1ef0b9b619fd292901a3a2e39bb3b6c40c52e9`。Web 重挂先把已存标签留在待核准集合，普通正文等 `notes.list`，附件等可见文件索引。档案类型另等 `archives.types.list`，失败不阻塞普通笔记和附件。主动改选、关闭、外部删项和目录刷新都用例核对。未把类型目录作为记录正文的权限。旧有无 index.md 档案记录恢复仍缺可用的独立元数据判断。
+
+- `q789-red` 1 败、29 未选。`w789-red` 1 败，撤权后重挂看到一项旧标题。`w795a-notes` 使用前一份邮件构建，2 过 1 败，仍观察到一项。此轮作为对照，不能证明新源码通过。
+- `q795a`，按文件 `node node_modules/vitest/vitest.mjs run plugins/notes/test/<文件> --maxWorkers=1`。编辑意图 39、外壳 8、标签 13、导航 8、职责 14，82 过、0 败、0 跳过。格式、lint、规模、Notes 和根 TypeScript 通过。
+- `q795b-build` 执行 `pnpm build` 后，`w795b-notes` 执行 `pnpm e2e tests/e2e/knowledge/agents-display-scope.spec.ts --workers=1`，3 过、0 败、0 跳过、0 重试。覆盖同一主体单项授权撤回后重挂、换主体迟到结果与草稿、自建技能显示规则三态和受限检索工具集合。JSON SHA-256 `81ce1560f46328abdc0e805f2150b063eabcca5e9b74efed23ac1d9c4504c58a`。
+- 预演树与合并树均为 `ebf808e7f3cfd7769e9e575701da6bbb9ef4693e`。`q795m` 规模复验、编辑意图与标签 52/52。`w795m-notes` 以 `-g 'B06 同一凭证撤回单项授权'` 复验 1/1，其他两项未选。JSON SHA-256 `93a6540a144e986ad69d382b4cef6d2691c6e0c4743ba5fcacce40e8aace6748`。同候选矩阵仍待验。
+
 ## 2026-12-29 20:52 · 换主体后恢复标签
 
 `b933a4e0a`。命令、首败与回读见[编排证据](../../2026-12-22-workbench-delivery-program/evidence.md)。Web 打开 Notes 时，即使还没有显式配置来源，普通文件授权检查也会启用。两位受邀者的树都不展示 `.agents`，直接请求技能返回 `NOT_FOUND`，没有数据、路径或正文。桌面自建、保存、改稿后重置策略，重新从树内打开并显式恢复，核对编辑器、磁盘与未保存状态。
