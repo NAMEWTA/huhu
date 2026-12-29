@@ -128,7 +128,7 @@ export function docTabsReducer(state: DocTabsState, action: DocTabsAction): DocT
       });
       if (tabs.length === state.tabs.length) return state;
       const activeKey =
-        state.activeKey && tabs.some((t) => tabKey(t) === state.activeKey)
+        state.activeKey === null || tabs.some((t) => tabKey(t) === state.activeKey)
           ? state.activeKey
           : tabs[0]
             ? tabKey(tabs[0])

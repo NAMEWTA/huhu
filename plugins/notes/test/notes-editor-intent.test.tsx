@@ -18,8 +18,15 @@ const fixture = vi.hoisted(() => ({
   view: "files" as "files" | "wiki" | "memory",
   navigation: undefined as ReturnType<typeof useNotesTabNavigation> | undefined,
   create: undefined as ((folder: string) => void) | undefined,
-  every: {} as { data?: { path: string; title: string; id: null }[]; isError?: boolean; isFetching?: boolean },
-  snapshot: {} as { data?: { entries: { type: "file"; path: string }[] } },
+  every: {} as {
+    data?: { path: string; title: string; id: null }[];
+    isError?: boolean;
+    isFetching?: boolean;
+    isPaused?: boolean;
+    isEnabled?: boolean;
+  },
+  snapshot: {} as { data?: { entries: { type: "file"; path: string }[] }; isFetching?: boolean; isPaused?: boolean },
+  types: {} as { data?: { path: string }[]; isFetching?: boolean; isError?: boolean },
   observeIndex: vi.fn<(enabled: boolean) => void>(),
   rich: vi.fn(),
   preload: vi.fn(),
@@ -94,6 +101,7 @@ vi.mock("@huhu/workbench", async (original) => ({
       fixture.observeIndex(options?.enabled !== false);
       return fixture.snapshot;
     }
+    if (name === "archives.types.list" && options?.enabled) return fixture.types;
     return name === "settings.get" && fixture.language
       ? { data: { editor: { knowledgeLocale: fixture.language }, dateTime: {} }, isSuccess: true }
       : {};
@@ -152,21 +160,67 @@ afterEach(() => {
   fixture.commitView = false;
   fixture.view = "files";
   fixture.snapshot = {};
+  fixture.types = {};
   fixture.observeIndex.mockClear();
   fixture.preload.mockClear();
   releaseDocumentProviders(scope);
   localStorage.removeItem("huhu.notes.tabs.v1:" + fixture.engine.vaultId);
 });
 
+const browser = (draftScopeId: string, sessionId: string) => ({
+  kind: "browser",
+  draftScopeId,
+  sessionId,
+  generation: "g",
+});
+const clearReader = (host: typeof fixture.engine.endpoint.host) => {
+  fixture.engine.endpoint.host = host;
+  for (const key of Object.keys(localStorage)) if (key.includes(fixture.engine.vaultId)) localStorage.removeItem(key);
+};
+
+test("同一凭证撤回单项授权后不提前激活旧标签，失败重挂仍恢复获准的附件", async () => {
+  const host = fixture.engine.endpoint.host;
+  const path = "仅原先可读.md";
+  const image = "保留.png";
+  const snapshot = { data: { entries: [{ type: "file" as const, path: image }] } };
+  try {
+    fixture.engine.endpoint.host = browser("reader", "one");
+    fixture.every = { data: [listed(path)] };
+    fixture.snapshot = snapshot;
+    const first = mount();
+    await act(async () => fixture.navigation!.openNote(image, true));
+    await act(async () => fixture.navigation!.openNote(path, true));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path });
+    first.unmount();
+    fixture.preload.mockClear();
+    fixture.every = { data: [listed(path)], isFetching: true };
+    const pending = mount();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    fixture.every = { data: [listed(path)], isError: true };
+    pending.rerender(<NotesModule section="" onSection={() => undefined} />);
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    pending.unmount();
+    fixture.every = { data: [] };
+    fixture.snapshot = {};
+    const resumed = mount();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    fixture.snapshot = snapshot;
+    resumed.rerender(<NotesModule section="" onSection={() => undefined} />);
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: image });
+    expect(fixture.preload).not.toHaveBeenCalled();
+    await act(async () => close(image));
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    resumed.unmount();
+  } finally {
+    clearReader(host);
+  }
+});
+
 test("同一库的受邀主体分别恢复自己的标签，不把上一人的文件名带入首次渲染", async () => {
   const host = fixture.engine.endpoint.host;
-  const browser = (draftScopeId: string, sessionId: string) => ({
-    kind: "browser",
-    draftScopeId,
-    sessionId,
-    generation: "g",
-  });
   try {
+    fixture.every = { data: [listed("仅甲可读.md")] };
+    fixture.snapshot = { data: { entries: [{ type: "file", path: "乙的图片.png" }] } };
     fixture.engine.endpoint.host = browser("alpha", "one");
     const first = mount();
     await act(async () => fixture.navigation!.openNote("仅甲可读.md", true));
@@ -185,8 +239,7 @@ test("同一库的受邀主体分别恢复自己的标签，不把上一人的�
     mount();
     expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "乙的图片.png" });
   } finally {
-    fixture.engine.endpoint.host = host;
-    for (const key of Object.keys(localStorage)) if (key.includes(fixture.engine.vaultId)) localStorage.removeItem(key);
+    clearReader(host);
   }
 });
 
@@ -315,9 +368,9 @@ test("空白、附件、技能和受限文件不唤醒富编辑器；正文与�
   expect(fixture.catalog.mock.calls).toEqual([["en"]]);
 });
 
-function webEntry(path: string) {
+function webEntry(path?: string) {
   fixture.every = { isFetching: true };
-  window.history.replaceState({}, "", formatWebLocation({ module: "notes", target: path }));
+  if (path) window.history.replaceState({}, "", formatWebLocation({ module: "notes", target: path }));
   const navigation = createBrowserNavigation(createUiStore({ activeModule: "notes" }), window);
   const stop = navigation.start();
   const pane = () => (
@@ -330,6 +383,238 @@ function webEntry(path: string) {
 }
 
 const listed = (path: string) => ({ path, title: path, id: null });
+
+test("浏览器仅从档案类型列表恢复空类型，记录另按正文路径核对", async () => {
+  const host = fixture.engine.endpoint.host;
+  const folder = ARCHIVE_ROOT + "/项目/";
+  const record = folder + "甲/";
+  const empty = ARCHIVE_ROOT + "/空类型/";
+  try {
+    fixture.engine.endpoint.host = browser("archives", "one");
+    const first = mount();
+    await act(async () => fixture.navigation!.openArchivesHome());
+    await act(async () => fixture.navigation!.openArchiveType(ARCHIVE_ROOT + "/不可见/"));
+    await act(async () => fixture.navigation!.openArchive(record));
+    await act(async () => fixture.navigation!.openArchiveType(empty));
+    first.unmount();
+    fixture.every = { data: [listed(record + "index.md")] };
+    fixture.snapshot = { data: { entries: [] } };
+    fixture.types = { data: [{ path: empty }, { path: ARCHIVE_ROOT + "/不可见/" }], isFetching: true };
+    const resumed = mount();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    fixture.types = { data: [{ path: folder }, { path: empty }] };
+    resumed.rerender(<NotesModule section="" onSection={() => undefined} />);
+    const current = () => fixture.navigation!.activeTabRef.current;
+    expect(current()).toMatchObject({ kind: "archive-type", type: "空类型" });
+    await act(async () => fixture.navigation!.closeTab(tabKey(current()!)));
+    expect(current()).toMatchObject({ kind: "archive-record", name: "甲" });
+    await act(async () => fixture.navigation!.closeTab(tabKey(current()!)));
+    expect(current()).toMatchObject({ kind: "archives-home" });
+    resumed.unmount();
+  } finally {
+    clearReader(host);
+  }
+});
+
+test("档案类型列表失败时普通笔记和附件仍能恢复，重挂后再核对保留的类型", async () => {
+  const host = fixture.engine.endpoint.host;
+  const folder = ARCHIVE_ROOT + "/空类型/";
+  const image = "cover.png";
+  const note = "visible.md";
+  try {
+    fixture.engine.endpoint.host = browser("types", "one");
+    const first = mount();
+    await act(async () => fixture.navigation!.openNote(image));
+    await act(async () => fixture.navigation!.openArchiveType(folder));
+    await act(async () => fixture.navigation!.openNote(note));
+    first.unmount();
+    fixture.every = { data: [listed(note)] };
+    fixture.snapshot = { data: { entries: [{ type: "file", path: image }] } };
+    fixture.types = { data: [{ path: folder }], isError: true };
+    const partial = mount();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: note });
+    await act(async () => close(note));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: image });
+    partial.unmount();
+    fixture.types = { data: [{ path: folder }] };
+    const resumed = mount();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: image });
+    await act(async () => close(image));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ kind: "archive-type", type: "空类型" });
+    resumed.unmount();
+  } finally {
+    clearReader(host);
+  }
+});
+
+test("只剩档案类型待核准时，后台刷新索引不会重播附件地址抢回 Wiki", async () => {
+  const host = fixture.engine.endpoint.host;
+  const image = "cover.png";
+  const folder = ARCHIVE_ROOT + "/待核准/";
+  fixture.engine.endpoint.host = browser("pending-types", "one");
+  const first = mount();
+  await act(async () => fixture.navigation!.openArchiveType(folder));
+  first.unmount();
+  const view = webEntry(image);
+  try {
+    fixture.commitView = true;
+    fixture.types = { isError: true };
+    fixture.every = { data: [] };
+    const data = { entries: [{ type: "file" as const, path: image }] };
+    fixture.snapshot = { data };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: image });
+    await act(async () => view.getByText("Wiki").click());
+    view.update();
+    expect(fixture.view).toBe("wiki");
+    expect(window.location.pathname).toBe("/notes/cover.png");
+    fixture.snapshot = { data, isFetching: true };
+    view.update();
+    fixture.snapshot = { data };
+    view.update();
+    expect(fixture.view).toBe("wiki");
+    fixture.types = { data: [{ path: folder }] };
+    view.update();
+    expect(fixture.view).toBe("wiki");
+    await act(async () => close(image));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ kind: "archive-type", type: "待核准" });
+  } finally {
+    stopWeb(view);
+    clearReader(host);
+  }
+});
+
+async function directWithSavedCover(...otherImages: string[]) {
+  const image = "cover.png";
+  const entries = [image, ...otherImages].map((path) => ({ type: "file" as const, path }));
+  const snapshot = { data: { entries } };
+  fixture.engine.endpoint.host = browser("direct", "one");
+  const first = mount();
+  for (const { path } of entries) await act(async () => fixture.navigation!.openNote(path));
+  first.unmount();
+  fixture.observeIndex.mockClear();
+  return { image, snapshot, view: webEntry("url.md") };
+}
+
+test.each(["切换", "关闭"])("有待核对的浏览器标签时，直达正文仍先读，快照不覆盖主动%s", async (operation) => {
+  const host = fixture.engine.endpoint.host;
+  const { image, snapshot, view } = await directWithSavedCover();
+  try {
+    fixture.every = { data: ["url.md", "choice.md"].map(listed) };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "url.md" });
+    expect(fixture.observeIndex).not.toHaveBeenCalledWith(true);
+    await act(async () => {
+      if (operation === "关闭") close("url.md");
+      else fixture.navigation!.openNote("choice.md");
+    });
+    fixture.snapshot = snapshot;
+    view.update();
+    if (operation === "关闭") {
+      expect(fixture.navigation!.activeTabRef.current).toBeNull();
+      expect(window.location.pathname).toBe("/notes");
+    } else {
+      expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "choice.md" });
+      expect(window.location.pathname).toBe("/notes/choice.md");
+      await act(async () => close("choice.md"));
+      expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "url.md" });
+      await act(async () => close("url.md"));
+    }
+    await act(async () => fixture.navigation!.focusTab(tabKey(fileTab(fixture.engine.vaultId, image))));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: image });
+  } finally {
+    stopWeb(view);
+    clearReader(host);
+  }
+});
+
+test("快照返回前关闭直达正文，重挂仍保留空选中和可手动打开的附件，外部删除其他附件不激活", async () => {
+  const host = fixture.engine.endpoint.host;
+  const removed = "other.png";
+  const { image, snapshot, view } = await directWithSavedCover(removed);
+  let current = view;
+  try {
+    fixture.every = { data: [listed("url.md")] };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "url.md" });
+    await act(async () => close("url.md"));
+    expect(window.location.pathname).toBe("/notes");
+    view.unmount();
+    view.stop();
+    current = webEntry();
+    fixture.every = { data: [listed("url.md")] };
+    fixture.snapshot = snapshot;
+    current.update();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    expect(window.location.pathname).toBe("/notes");
+    fixture.snapshot = { data: { entries: [{ type: "file", path: image }] } };
+    current.update();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    await act(async () => fixture.navigation!.focusTab(tabKey(fileTab(fixture.engine.vaultId, removed))));
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    await act(async () => fixture.navigation!.focusTab(tabKey(fileTab(fixture.engine.vaultId, image))));
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: image });
+    expect(window.location.pathname).toBe("/notes/cover.png");
+  } finally {
+    stopWeb(current);
+    clearReader(host);
+  }
+});
+
+test.each([
+  { choice: "文件", state: { isPaused: true } },
+  { choice: "Wiki", state: { isEnabled: false } },
+])("列表暂停或停用期间改选 $choice 后，新投影不重放旧直达", async ({ choice, state }) => {
+  const host = fixture.engine.endpoint.host;
+  const { snapshot, view } = await directWithSavedCover();
+  try {
+    const data = ["url.md", "choice.md"].map(listed);
+    fixture.commitView = true;
+    fixture.every = { data, ...state };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    await act(async () => {
+      if (choice === "文件") fixture.navigation!.openNote("choice.md");
+      else view.getByText(choice).click();
+    });
+    const address = choice === "文件" ? "/notes/choice.md" : "/notes";
+    expect(window.location.pathname).toBe(address);
+    fixture.every = { data };
+    fixture.snapshot = snapshot;
+    view.update();
+    expect(window.location.pathname).toBe(address);
+    if (choice === "文件") expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "choice.md" });
+    else expect(fixture.view).toBe("wiki");
+  } finally {
+    stopWeb(view);
+    clearReader(host);
+  }
+});
+
+test("浏览器重连时旧附件地址不能凭暂停或刷新中的快照恢复", async () => {
+  const host = fixture.engine.endpoint.host;
+  const image = "revoked.png";
+  fixture.engine.endpoint.host = browser("reconnect", "one");
+  const first = mount();
+  await act(async () => fixture.navigation!.openNote(image));
+  first.unmount();
+  const view = webEntry(image);
+  try {
+    fixture.every = { data: [] };
+    for (const state of [{ isPaused: true }, { isFetching: true }]) {
+      fixture.snapshot = { data: { entries: [{ type: "file", path: image }] }, ...state };
+      view.update();
+      expect(fixture.navigation!.activeTabRef.current).toBeNull();
+    }
+    fixture.snapshot = { data: { entries: [] } };
+    view.update();
+    expect(view.getByText("此文件不存在或当前身份无法访问。")).toBeTruthy();
+    expect(fixture.navigation!.activeTabRef.current).toBeNull();
+  } finally {
+    stopWeb(view);
+    clearReader(host);
+  }
+});
 
 test.each(["切换", "关闭"])("Web 等待目录期间打开新标签再%s，恢复最后一次操作", async (operation) => {
   const view = webEntry("url.md");

@@ -3,8 +3,9 @@ import { BrowserNavigation } from "@huhu/workbench/web-location";
 import { type Dispatch, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { archiveNoteRoute } from "./archives/route.js";
-import type { NoteRef } from "./NoteExplorer.js";
+import type { useNotesExplorerLists } from "./NotesModuleExplorer.js";
 import type { ShellAction } from "./tabs/shellState.js";
+import { isTabProjectionActive } from "./tabs/useNotesTabRestore.js";
 
 // The full attachment index excludes Markdown. Give an admitted Web URL's
 // document one turn to start reading after the projected notes list settles.
@@ -13,7 +14,8 @@ export function useDirectNoteEntry(
   engine: EngineClient,
   active: boolean,
   selected: string | null,
-  every: { data: readonly NoteRef[] | undefined; isError: boolean; isFetching: boolean },
+  every: ReturnType<typeof useNotesExplorerLists>["every"],
+  dispatch: Dispatch<ShellAction>,
 ) {
   const navigation = useContext(BrowserNavigation);
   type Owner = { engine: EngineClient; navigation: NonNullable<typeof navigation> };
@@ -60,7 +62,7 @@ export function useDirectNoteEntry(
   }, [current, reading]);
 
   function ready(listsReady: boolean) {
-    if (every.isError) return false;
+    if (every.isError || !isTabProjectionActive(every)) return false;
     if (!current) return listsReady;
     return every.data !== undefined && (current.stage !== "list" || !every.isFetching);
   }
@@ -70,6 +72,7 @@ export function useDirectNoteEntry(
     // A secondary view may still be loading. Its click supersedes the address now.
     pendingTab.current = null;
     localView.current = { engine, navigation };
+    dispatch({ type: "leave-files" });
     navigation.push("notes");
     setEntry(null);
   }
@@ -82,11 +85,7 @@ export function useDirectNoteEntry(
       leaveFiles(listsReady);
       setBrowse(true);
     },
-    trackSelection(
-      dispatch: Dispatch<ShellAction>,
-      activeKey: string | null,
-      listsReady: boolean,
-    ): Dispatch<ShellAction> {
+    trackSelection(activeKey: string | null, listsReady: boolean): Dispatch<ShellAction> {
       if (!active || !navigation || ready(listsReady)) return dispatch;
       return (action) => {
         if (

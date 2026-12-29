@@ -164,15 +164,109 @@ async function holdNoteRead(web: Page, saved: string, draft: string, treeHost: s
   );
 }
 
-test("B06 组合 2 受邀端不能查看技能，撤权后迟到的笔记不串给新主体，桌面草稿仍在", async () => {
-  test.setTimeout(120_000);
-  const { page, vault, close } = await openOwnedApp(
+function openReaderVault() {
+  return openOwnedApp(
     {},
     withPluginChoices({ notes: true }, (root) => {
       writeFileSync(join(root, allowed), "公开对照正文");
       writeFileSync(join(root, priorFile), priorText);
     }),
   );
+}
+
+async function grantPriorFile(page: Page, subject: string) {
+  const scope = { scopeId: "scope-skillreader" };
+  await call(
+    page,
+    "knowledge.sources.configure",
+    {
+      registration: { kind: "vault", path: priorFile },
+      expectedRevision: "r0",
+      scope,
+      permissions: { recall: true, evidence: true },
+    },
+    "b06-skill-control",
+  );
+  const { revision } = await call<{ revision: string }>(page, "knowledge.policy.read", {});
+  await call(page, "knowledge.policy.update", {
+    expectedRevision: revision,
+    grants: [{ subject, scope, purposes: ["recall", "evidence"] }],
+  });
+  const resources = { "knowledge.scopes": [scope.scopeId] };
+  const policy = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+    resources,
+  });
+  await call(page, "gateway.policy.update", {
+    resources,
+    expectedRevision: policy.revision,
+    catalogRevision: policy.catalogRevision,
+  });
+}
+
+test("B06 同一凭证撤回单项授权，重挂等待列表时不回闪旧标签", async () => {
+  test.setTimeout(100_000);
+  const { page, close } = await openReaderVault();
+  let browser: Browser | undefined;
+  const release = Promise.withResolvers<void>();
+  try {
+    await engineReady(page);
+    const access = await createWebAccess(page, await startLocalHost(page), "单项授权读者");
+    await grantPriorFile(page, access.id);
+    browser = await chromium.launch({ headless: true });
+    const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, locale: "zh-CN" });
+    await connectWebWorkbench(web, access.link);
+    const session = await graphSession(web, access.origin);
+    await web.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeItem(web, allowed).click();
+    const editor = web.getByTestId("markdown-editor");
+    await expect(editor).toContainText("公开对照正文");
+    await treeItem(web, priorFile).click();
+    await expect(editor).toContainText(priorText);
+    const tabs = web.getByTestId("document-tabs");
+    const previous = tabs.getByRole("tab", { name: priorFile.slice(0, -3), exact: true });
+    await expect(previous).toHaveAttribute("title", priorFile);
+    const old = await previous.elementHandle();
+    let held = false;
+    const pattern = "**/api/v1/call";
+    await web.route(pattern, async (route) => {
+      const data = route.request().postDataJSON() as { capability?: string; input?: { filter?: string } } | null;
+      if (data?.capability !== "notes.list" || data.input?.filter !== "all") return route.continue();
+      const response = await route.fetch();
+      const answer = await response.json();
+      if (answer.ok && Array.isArray(answer.data)) {
+        const visible = paths(answer.data);
+        if (visible.includes(allowed) && !visible.includes(priorFile)) {
+          held = true;
+          await release.promise;
+        }
+      }
+      await route.fulfill({ response });
+    });
+    const { revision } = await call<{ revision: string }>(page, "knowledge.policy.read", {});
+    await call(page, "knowledge.policy.update", { expectedRevision: revision, grants: [] });
+    await expect.poll(() => held).toBe(true);
+    await expect.poll(() => old.evaluate((node) => node.isConnected)).toBe(false);
+    await expect(web.getByTestId("notes-module")).toBeVisible();
+    expect(await graphSession(web, access.origin)).toEqual(session);
+    await expect(previous).toHaveCount(0);
+    await expect(tabs.locator('[title="' + priorFile + '"]')).toHaveCount(0);
+    await expect(web.locator("body")).not.toContainText(priorText);
+    release.resolve();
+    await expect(tabs.getByRole("tab", { name: "public", exact: true })).toBeVisible();
+    await expect(treeItem(web, priorFile)).toHaveCount(0);
+    await expect(previous).toHaveCount(0);
+    await treeItem(web, allowed).click();
+    await expect(editor).toContainText("公开对照正文");
+  } finally {
+    release.resolve();
+    await browser?.close();
+    await close();
+  }
+});
+
+test("B06 组合 2 受邀端不能查看技能，撤权后迟到的笔记不串给新主体，桌面草稿仍在", async () => {
+  test.setTimeout(120_000);
+  const { page, vault, close } = await openReaderVault();
   let browser: Browser | undefined;
   try {
     await engineReady(page);
@@ -218,32 +312,7 @@ test("B06 组合 2 受邀端不能查看技能，撤权后迟到的笔记不串�
     };
     await checkLocal();
 
-    const scope = { scopeId: "scope-skillreader" };
-    await call(
-      page,
-      "knowledge.sources.configure",
-      {
-        registration: { kind: "vault", path: priorFile },
-        expectedRevision: "r0",
-        scope,
-        permissions: { recall: true, evidence: true },
-      },
-      "b06-skill-control",
-    );
-    const { revision } = await call<{ revision: string }>(page, "knowledge.policy.read", {});
-    await call(page, "knowledge.policy.update", {
-      expectedRevision: revision,
-      grants: [{ subject: first.id, scope, purposes: ["recall", "evidence"] }],
-    });
-    const resources = { "knowledge.scopes": [scope.scopeId] };
-    const policy = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
-      resources,
-    });
-    await call(page, "gateway.policy.update", {
-      resources,
-      expectedRevision: policy.revision,
-      catalogRevision: policy.catalogRevision,
-    });
+    await grantPriorFile(page, first.id);
     // Policy changes remount Notes. Restored skill tabs are metadata only.
     // Reacquire the path through the owner's tree before continuing to edit.
     await expect(page.getByTestId("file-card")).toHaveAttribute("data-viewer", "protected");

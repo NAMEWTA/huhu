@@ -131,6 +131,14 @@ describe("docTabs reducer", () => {
     expect(run(pruned, { type: "switchVault", vaultId: "v2" }).tabs).toEqual([]);
   });
 
+  test("prune：已有标签但无选中时，移除其他附件不会激活剩余附件", () => {
+    const initial = { ...createDocTabsState("v1"), tabs: [f("a.png"), f("b.png")] };
+    const pruned = run(initial, { type: "prune", alive: new Set(["a.png"]) });
+    expect(pruned.tabs).toEqual([f("a.png")]);
+    expect(pruned.activeKey).toBeNull();
+    expect(activeTab(run(pruned, { type: "focus", key: tabKey(f("a.png")) }))).toEqual(f("a.png"));
+  });
+
   test("prune：不存在的文件标签消失，档案视图标签保留；活动标签被移除则回退", () => {
     let s = run(
       createDocTabsState("v1"),
