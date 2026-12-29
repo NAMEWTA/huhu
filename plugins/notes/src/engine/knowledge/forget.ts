@@ -525,7 +525,7 @@ export class KnowledgeForget {
 
   private async run(cleanupId: string) {
     const path = prefix + cleanupId + ".json";
-    let view = this.catalog.writer.snapshot();
+    const view = this.catalog.writer.snapshot();
     const intent = readKnowledgeRecord(view, path, cleanupIntent)?.data;
     if (!intent || !intent.cleanup.some(({ state }) => state === "pending" || state === "failed")) return;
     const failed = new Set<Step["kind"]>();
@@ -577,37 +577,41 @@ export class KnowledgeForget {
         failed.add("snapshot");
       }
     }
-    for (let attempt = 0; attempt < 4; attempt++) {
-      view = this.catalog.writer.snapshot();
-      const record = readKnowledgeRecord(view, path, cleanupIntent);
-      if (!record) return;
-      const next = {
-        ...record.data,
-        cleanup: record.data.cleanup.map((step) =>
-          step.state === "outside-control"
-            ? step
-            : {
-                ...step,
-                state: failed.has(step.kind) ? "failed" : "cleared",
-                ...(failed.has(step.kind) ? { reason: "仍有纳管副本待核对，可重试" } : { reason: undefined }),
-              },
-        ),
-      };
-      const fingerprint = hashKnowledgeBytes(JSON.stringify(next));
-      try {
-        await this.catalog.writer.commit({
-          expectedCommitSeq: view.commitSeq,
-          intentKey: `cleanup:${cleanupId}:${view.commitSeq}`,
-          fingerprint,
-          writes: [knowledgeRecordStep(path, cleanupIntent.parse(next), record.version)],
-        });
-        this.api.events.publish("entity.changed", { kind: "knowledge-cleanup", id: cleanupId, op: "updated" });
-        return;
-      } catch {
-        this.signal.throwIfAborted();
-        if (this.catalog.writer.snapshot().commitSeq === view.commitSeq)
-          throw errors.versionConflict(String(view.commitSeq));
+    // Only publication advances the shared snapshot. History and file cleanup stay outside this queue.
+    await this.catalog.documents.enqueueChange(async () => {
+      this.signal.throwIfAborted();
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const view = this.catalog.writer.snapshot();
+        const record = readKnowledgeRecord(view, path, cleanupIntent);
+        if (!record) return;
+        const next = {
+          ...record.data,
+          cleanup: record.data.cleanup.map((step) =>
+            step.state === "outside-control"
+              ? step
+              : {
+                  ...step,
+                  state: failed.has(step.kind) ? "failed" : "cleared",
+                  ...(failed.has(step.kind) ? { reason: "仍有纳管副本待核对，可重试" } : { reason: undefined }),
+                },
+          ),
+        };
+        const fingerprint = hashKnowledgeBytes(JSON.stringify(next));
+        try {
+          await this.catalog.writer.commit({
+            expectedCommitSeq: view.commitSeq,
+            intentKey: `cleanup:${cleanupId}:${view.commitSeq}`,
+            fingerprint,
+            writes: [knowledgeRecordStep(path, cleanupIntent.parse(next), record.version)],
+          });
+          this.api.events.publish("entity.changed", { kind: "knowledge-cleanup", id: cleanupId, op: "updated" });
+          return;
+        } catch {
+          this.signal.throwIfAborted();
+          if (this.catalog.writer.snapshot().commitSeq === view.commitSeq)
+            throw errors.versionConflict(String(view.commitSeq));
+        }
       }
-    }
+    });
   }
 }

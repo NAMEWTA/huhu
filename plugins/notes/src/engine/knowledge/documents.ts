@@ -311,7 +311,11 @@ export class KnowledgeDocuments {
     return next;
   }
 
-  async save(relative: string, text: string, expectedVersion: string, beforeCommit?: () => void) {
+  save(relative: string, text: string, expectedVersion: string, beforeCommit?: () => void) {
+    return this.enqueueChange(() => this.saveCurrent(relative, text, expectedVersion, beforeCommit));
+  }
+
+  private async saveCurrent(relative: string, text: string, expectedVersion: string, beforeCommit?: () => void) {
     const view = this.writer.snapshot();
     const root = this.root(view);
     if (!root || !relative.startsWith(root + "/")) return;
@@ -333,9 +337,7 @@ export class KnowledgeDocuments {
     const current = view.read(relative);
     if (!current || current.version !== expectedVersion) throw errors.versionConflict(current?.version ?? "");
     if (!current.bytes.equals(Buffer.from(text)))
-      await this.enqueueChange(() =>
-        handle({ view, resource: row, path: relative, text, expectedVersion, beforeCommit }),
-      );
+      await handle({ view, resource: row, path: relative, text, expectedVersion, beforeCommit });
     return { version: versionOf(Buffer.from(text)) };
   }
 
