@@ -1,5 +1,16 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-29 · 逐模块输入二次连跑
+
+Windows x64，独立桌面，检出 `3d0d5ee79`，产物 `928b027fa`，两者只差中断采样助手。`HUHU_UX_WALK=1 pnpm e2e tests/e2e/workflows/ux-module-inputs.spec.ts --workers=1`。无重试或跳过。入口键盘、鼠标、触控合计 108/108，无文档横溢。四个宽度九模块共 36 条业务路径，35 通过。错误口令保留与冷却、关闭计划详情后继续导航均通过。Web 820 在动效期间缩放时首败，见 [A18](18-command-palette-q2a-dynamic-island-and-motion.md)。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w581-ux12 | 40 | 1 | 0 | `087338e388ae73eb2761134e7059f4facc890d8b7dbd169bb40d0a13a1fc0ae7` |
+| w582-ux12 | 3 | 1 | 0 | `b84526fc923012acf37bc5b6e67778a9fccf3d7008685c9a4ad3e7fd38c95f5e` |
+
+第二行仅跑 `-g '关键流程 .* versioning$' --trace off`，仍保留原主动截图、可信事件和实际动效判断。Web 820 走通。H5 390 点击取消暂存后，5 秒内索引仍有两个原测试文件，四次触控已收到。此项在第一次连跑通过，第二次失败。尚无证据说明是索引操作本身、触控落点或主机延迟。两轮不可拼接为通过。对照截图另发现 390 像素标题挤成八行，见 [B03](../../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。
+
 ## 2026-12-29 · UX12 首轮与场景间状态
 
 Windows 独立桌面，合成库，`HUHU_UX_WALK=1`，`HUHU_TEST_BASH` 指向本机 Git Bash，临时终端和合成提供程序。执行 `pnpm e2e tests/e2e/workflows/ux-module-inputs.spec.ts --workers=1`。首次为 `673bc5915` 的 D 卷全文件。后两次在 C 卷 `928b027fa`，分别只选四种环境中的 ledger、safe、automations、versioning，及 Web 820 的 versioning。复测时应用来自 `673bc5915`，两提交间除开发文档外仅走查 helper 变化。随后 `928b027fa` 的根构建、`check:ok-css`、独立 Web 构建通过。

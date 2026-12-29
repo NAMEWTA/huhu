@@ -1,5 +1,13 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 手机导航几何与开库测量
+
+`3387d8fc8`，手机标题和四个导航控件复验通过，首败与三次结果见 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。`2c9244430` 实际进程内 SQLite 配置、两档刷盘与就绪耗时见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。
+
+## 2026-12-29 · 登记回执与手机走查
+
+`b9f9a2364` 真实 SQLite 事务、旁路回滚、并发暂停与四包类型检查见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。`3d0d5ee79` 的输入连跑及两次首败见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)、[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 与 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。`2c9244430` 的 Windows 根构建通过。
+
 ## 2026-12-29 · 九个模块的输入及场景退出
 
 `673bc5915` 入口 108/108，UX12 首次 32/41。`928b027fa` 复查 15/16，新增失败原样单跑 1/1。详见 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)、[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md)、[A05](../2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md)。另有 [A14 冷启分段](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)，运行时和端到端时长仍不达标。
