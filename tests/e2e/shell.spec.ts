@@ -386,6 +386,90 @@ test("MO06 启动页导览：打开、翻页、方向键、圆点、跳过与完
   }
 });
 
+test("新库退出检查期间首页刚挂载时保留窗口并释放交互，用户可以再次退出", async () => {
+  const base = mkdtempSync(path.join(tmpdir(), "huhu-first-home-exit-"));
+  const empty = path.join(base, "空白");
+  mkdirSync(empty);
+  const app = await launchBare("--user-data-dir=" + path.join(base, "profile"));
+  const flush = Promise.withResolvers<void>();
+  try {
+    const page = await app.firstWindow();
+    await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
+    // Delay only Home's stylesheet completion signal. The real CSS is already on disk and applied.
+    await page.evaluate(() => {
+      const hold = (event: Event) => {
+        const link = event.target;
+        if (!(link instanceof HTMLLinkElement) || link.dataset.huhuStyleSlot !== "78") return;
+        document.removeEventListener("load", hold, true);
+        event.stopImmediatePropagation();
+        link.dataset.holdHome = "ready";
+      };
+      document.addEventListener("load", hold, true);
+    });
+    await stubPick(app, empty);
+    await page.getByTestId("vault-new").click();
+    await waitForVaultSwitch(page, empty);
+    const sheet = page.locator('link[data-hold-home="ready"]');
+    await expect(sheet).toHaveCount(1);
+    await expect(page.getByTestId("home-module")).toHaveCount(0);
+
+    const entered = Promise.withResolvers<void>();
+    let waiting = false;
+    await page.route("**/api/v1/call", async (route) => {
+      const req = route.request();
+      if (!waiting && req.method() === "POST" && req.postDataJSON()?.capability === "home.focus.get") {
+        waiting = true;
+        entered.resolve();
+        await flush.promise;
+      }
+      await route.continue();
+    });
+    const decision = app.evaluate(async ({ app, BrowserWindow, ipcMain }) => {
+      const { once } = process.getBuiltinModule("node:events") as typeof import("node:events");
+      const win = BrowserWindow.getAllWindows()[0]!;
+      const sender = win.webContents;
+      const send = sender.send;
+      const reply = once(ipcMain, "huhu:flushed", { signal: AbortSignal.timeout(5000) });
+      let released: unknown;
+      sender.send = (channel, ...args) => {
+        if (channel === "huhu:exit-release") released = args[0];
+        send.call(sender, channel, ...args);
+      };
+      try {
+        app.quit();
+        const [, id, outcome] = await reply;
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        return { outcome, released: typeof id === "number" && released === id, open: !win.isDestroyed() };
+      } finally {
+        if (!win.isDestroyed()) sender.send = send;
+      }
+    });
+    await Promise.all([
+      expect(decision).resolves.toEqual({ outcome: "stay", released: true, open: true }),
+      (async () => {
+        try {
+          await Promise.race([entered.promise, decision]);
+          expect(waiting).toBe(true);
+          expect(await page.evaluate(() => document.body.inert)).toBe(true);
+          await sheet.evaluate((link) => link.dispatchEvent(new Event("load")));
+          await expect(page.getByTestId("home-dashboard")).toBeAttached({ timeout: 2400 });
+        } finally {
+          flush.resolve();
+        }
+      })(),
+    ]);
+    await expect.poll(() => page.evaluate(() => document.body.inert)).toBe(false);
+    await waitForVaultSwitch(page, empty);
+    expect(await call(page, "vault.info", {})).toMatchObject({ name: path.basename(empty) });
+    await expect(page.getByTestId("home-module")).toBeVisible();
+    await Promise.all([app.waitForEvent("close"), app.evaluate(({ app }) => app.quit())]);
+  } finally {
+    flush.resolve();
+    if (app.process().exitCode === null) await app.close();
+    rmTree(base);
+  }
+});
+
 test("MO06 工作台抽屉导览：从左上角导航抽屉打开同一份导览，Esc 退出后回到原模块并把焦点还给导航按钮", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
@@ -3654,6 +3738,9 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    // Exercise full manual sync without letting a minute-boundary automatic run consume its preview.
+    const gate = await call<{ revision: string }>(page, "automations.plans.automationState", {});
+    await call(page, "automations.plans.setAutomationState", { paused: true, expectedRevision: gate.revision });
     const lines = (edit: Record<number, string> = {}) =>
       Array.from({ length: 12 }, (_, i) => `${edit[i] ?? `第${i}行`}\n`).join("");
     // 界面之外的前置步骤：初始化仓库并写一篇 12 行的笔记
@@ -3692,6 +3779,11 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await page.getByTestId("sync-mode-full").click();
     await page.getByTestId("sync-save").click();
     await expect(page.getByTestId("sync-settings").getByTestId("sync-message")).toHaveText("已保存");
+    expect(await call(page, "automations.plans.automationState", {})).toMatchObject({ paused: true });
+    expect(await call(page, "sync.get", {})).toMatchObject({
+      mode: "full",
+      periodics: { pull: { intent: "enabled" }, sync: { intent: "enabled" } },
+    });
     await page.getByRole("button", { name: "版本历史" }).first().click();
     await page.getByTestId("versioning-nav-sync").click();
     await page.getByTestId("sync-preview").click();

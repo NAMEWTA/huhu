@@ -72,7 +72,7 @@ test.skipIf(!(await gitInstalled()))(
     const configFile = path.join(vaultPath, ".huhu/sync/config.json");
     writeFileSync(configFile, JSON.stringify({ remote, branch: "main", exclude: [] }));
     let engine: RunningEngine | undefined;
-    const { call, settings, read } = desktop(() => engine);
+    const { call, dispatch, settings, read } = desktop(() => engine);
     async function pause(plan: PlanDetail) {
       expect(
         await call("automations.plans.pause", {
@@ -118,11 +118,19 @@ test.skipIf(!(await gitInstalled()))(
       });
       assert(fixture.runtime);
       await fixture.runtime.tick();
+      const manual = await call<{ confirmation: { id: string } }>("sync.preview", { mode: "sync" });
       fixture.now += 61_000;
       await fixture.runtime.tick();
       await expect.poll(async () => (await read(planId)).lastOccurrence?.state, { timeout: 8_000 }).toBe("completed");
       expect(readFileSync(path.join(vaultPath, "remote.md"), "utf8")).toBe("remote plan fixture");
       expect(git(remote, "show", "main:local.md")).toBe("local plan fixture");
+      const pushed = git(remote, "rev-parse", "main");
+      expect(await dispatch("sync.run", { mode: "sync", confirmationId: manual.confirmation.id })).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT", message: "同步预览或目标已变化，请重新预览并确认" },
+      });
+      expect(git(remote, "rev-parse", "main")).toBe(pushed);
+      expect(git(vaultPath, "rev-parse", "HEAD")).toBe(pushed);
 
       await pause((await settings()).periodics.sync);
       expect(await settings()).toMatchObject({ mode: "off" });
