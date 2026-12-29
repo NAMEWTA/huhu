@@ -1,5 +1,11 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 备份回执、模块色表与目录发布
+
+- [B14](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) `f62322e67` 修复同批撤权后接收旧路径及失败提示丢失。40 项定向与 3 项桌面场景通过，权限快速变化用受控查询序列验证。
+- [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) `1c53de833`。132 项定向、3 项桌面和 Web 场景、桌面构建与类型通过。桌面恢复首页 CSS 130836 B，Web 登录后进首页 130704 B，Web 直达笔记 396987 B。入口仍超预算，未签收。
+- [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) `f62322e67` 干净 Windows D 盘验收树复现 3 过、11 超时。独立复核及两次分组实验后保留同一资料库内的原始顺序。执行时限与实际性能分别记录。
+
 ## 2026-12-29 · 文件定位、备份提示和索引目录核验
 
 - `76fdda92d` 的 [B07](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) 和 [B09](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) 覆盖显示规则冲突重试、单锚点定位、邀请 Web、万条目录与 200 条规则，分别列出桌面和 Web 的取证条件。
