@@ -8,6 +8,7 @@ import { collectionId, type DocumentChange } from "../src/engine/knowledge/docum
 import { KnowledgeMemory } from "../src/engine/knowledge/memory.js";
 import { knowledgePackageSelection } from "../src/engine/knowledge/package.js";
 import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
+import { KNOWLEDGE_DIR, KnowledgeSnapshot } from "../src/engine/knowledge/publication.js";
 import { KnowledgeForget } from "../src/engine/knowledge/forget.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { exportPackage } from "@huhu/vault";
@@ -269,27 +270,72 @@ const owner = (allowed = true) =>
     }),
   }) as unknown as CapabilityContext;
 
-function pages(f: ReturnType<typeof fixture>, signal = AbortSignal.abort()) {
+function memoryServices(f: ReturnType<typeof fixture>, signal = AbortSignal.abort()) {
   const api = { vault: { vaultId, files: f.files, index: f.index }, events: { publish() {} } } as unknown as HuhuApi;
-  return new KnowledgeMemory(
+  // Only start background cleanup when the test waits for it.
+  const cleanup = new KnowledgeForget(
     api,
     f.catalog,
-    () => new Date(),
     () => {},
-    // Exercise the tombstone on every run. Only start background cleanup when the test waits for it.
-    new KnowledgeForget(
+    async () => {},
+    signal,
+  );
+  return {
+    cleanup,
+    memory: new KnowledgeMemory(
       api,
       f.catalog,
+      () => new Date(),
       () => {},
-      async () => {},
-      signal,
+      cleanup,
     ),
-  );
+  };
 }
+
+test("遗忘回执按公开契约校验原因，读取与列表都不暴露内部清理目标", () => {
+  const f = fixture();
+  const { cleanup } = memoryServices(f);
+  const cleanupId = "cleanup-12345678";
+  const logicalPath = `${KNOWLEDGE_DIR}/governance/cleanup/${cleanupId}.json`;
+  const intent = {
+    cleanupId,
+    deletionEpoch: 1,
+    scope: decision.scope,
+    logical: ["私有笔记.md"],
+    drafts: [],
+    paths: [],
+    entities: [],
+    content: [],
+    sources: [],
+  };
+  const snapshot = vi.spyOn(f.catalog.writer, "snapshot");
+  const setReceipt = (reason: string) => {
+    const steps = [{ kind: "backup", state: "failed", count: 1, reason }];
+    const text = JSON.stringify({ ...intent, cleanup: steps });
+    f.put(logicalPath, text);
+    snapshot.mockReturnValue(
+      new KnowledgeSnapshot(f.files, null, {
+        commitSeq: 1,
+        files: [{ logicalPath, path: logicalPath, contentHash: hashKnowledgeBytes(text) }],
+        collections: [],
+      }),
+    );
+    return { cleanupId, deletionEpoch: 1, cleanup: steps };
+  };
+  const report = setReceipt("可重试");
+  expect(cleanup.status(owner(), cleanupId)).toEqual(report);
+  expect(cleanup.list(owner())).toEqual([report]);
+  setReceipt("");
+  const invalidReason = expect.objectContaining({
+    issues: [expect.objectContaining({ path: ["cleanup", 0, "reason"] })],
+  });
+  expect(() => cleanup.status(owner(), cleanupId)).toThrow(invalidReason);
+  expect(() => cleanup.list(owner())).toThrow(invalidReason);
+});
 
 test("deletion reconciliation and one immediate forget publish in order without losing the approved revision", async () => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const saved = await memory.remember(owner(), { ...decision, core: true }, false);
   const { id, revision } = decodeKnowledgeRef(saved.ref);
   const original = f.catalog.documents.read(owner(), id, revision);
@@ -308,7 +354,7 @@ test("deletion reconciliation and one immediate forget publish in order without 
 
 test("a pending forget cannot quarantine an independent edited memory in the same file scan", async () => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const victim = await memory.remember(owner(), { ...decision, statement: "已撤下的临时通告" }, false);
   const sibling = await memory.remember(owner(), decision, false);
   const first = decodeKnowledgeRef(victim.ref);
@@ -330,7 +376,7 @@ test("a pending forget cannot quarantine an independent edited memory in the sam
 
 test("a queued save cannot edit an identity quarantined by a preceding duplicate scan", async () => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
   const original = f.catalog.documents.read(owner(), id, revision);
   const duplicate = path.posix.join(path.posix.dirname(original.path), "duplicate.md");
@@ -344,7 +390,7 @@ test("a queued save cannot edit an identity quarantined by a preceding duplicate
 
 test("a background cleanup receipt cannot quarantine another memory edited during publication", async () => {
   const f = fixture();
-  const memory = pages(f, new AbortController().signal);
+  const { memory } = memoryServices(f, new AbortController().signal);
   const victim = await memory.remember(owner(), { ...decision, statement: "已撤下的临时通告" }, false);
   const sibling = await memory.remember(owner(), decision, false);
   const first = decodeKnowledgeRef(victim.ref);
@@ -376,7 +422,7 @@ test("a background cleanup receipt cannot quarantine another memory edited durin
 
 test("one managed collection per vault and full scope, with isolated pending and historical Markdown", async () => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const { catalog, files } = f;
   const collection = collectionId(vaultId, decision.scope);
   expect(collectionId(vaultId, { teamId: "西", projectId: "同名" })).toBe(collection);
@@ -429,7 +475,7 @@ test("one managed collection per vault and full scope, with isolated pending and
 
 test("stops stale hits before observation, accepts safe edits and renames, then retires a missing file without regeneration", async () => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const changes: DocumentChange[] = [];
   const stop = f.catalog.documents.subscribe((change) => changes.push(change));
   const saved = await memory.remember(owner(), decision, false);
@@ -468,7 +514,7 @@ test("stops stale hits before observation, accepts safe edits and renames, then 
   expect(changes.at(-1)).toMatchObject({ id, oldPath: moved, deleted: true });
   stop();
   const reopened = knowledgeFixture(f.root);
-  const again = pages(reopened);
+  const { memory: again } = memoryServices(reopened);
   await reopened.catalog.reconcile();
   expect(again.rows(reopened.catalog.writer.snapshot())).toEqual([]);
   expect(reopened.files.exists(moved)).toBe(false);
@@ -477,7 +523,7 @@ test("stops stale hits before observation, accepts safe edits and renames, then 
 
 test("quarantines forged authority, duplicate ids, invalid YAML and unsafe content without changing the draft", async () => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
   const original = f.catalog.documents.read(owner(), id, revision);
   const duplicate = path.posix.dirname(original.path) + "/duplicate.md";
@@ -521,7 +567,7 @@ test("quarantines forged authority, duplicate ids, invalid YAML and unsafe conte
 
 test("does not follow a replacement symlink even when the bytes match", async ({ skip }) => {
   const f = fixture();
-  const memory = pages(f);
+  const { memory } = memoryServices(f);
   const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
   const doc = f.catalog.documents.read(owner(), id, revision);
   f.put("other.md", doc.text);

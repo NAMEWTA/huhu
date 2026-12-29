@@ -236,6 +236,35 @@ test.each(["unknown", "cycle"] as const)(
   },
 );
 
+test("停用上游只撤销依赖链的待办意图，重新启用不能恢复旧意图", () => {
+  const { registry, homecli, dependent } = dependencies();
+  const discardPending = vi.fn();
+  registry.registerBuiltin({
+    ...dependent,
+    id: "leaf",
+    dependsOn: ["dependent", "bridge"],
+    contributions: {},
+    discardPending,
+  });
+  registry.registerBuiltin({ ...dependent, id: "other", dependsOn: [], contributions: {} });
+  registry.registerBuiltin(dependent);
+  registry.registerBuiltin({ ...dependent, id: "bridge", contributions: {} });
+  registry.registerBuiltin(homecli);
+  registry.setEnabledPlugins(["leaf", "dependent", "bridge", "homecli", "other"]);
+  const capture = (id: string) => registry.captureIntent(id, () => true);
+  const leaf = capture("leaf");
+  const other = capture("other");
+  expect(leaf()).toBe(true);
+  expect(registry.observePluginIntentState("homecli", "disabled")).toEqual(["homecli", "dependent", "bridge", "leaf"]);
+  expect(discardPending).toHaveBeenCalledOnce();
+  expect(leaf()).toBe(false);
+  expect(capture("leaf")()).toBe(false);
+  expect(other()).toBe(true);
+  registry.observePluginIntentState("homecli", "active");
+  expect(leaf()).toBe(false);
+  expect(capture("leaf")()).toBe(true);
+});
+
 test("unregistering and replacing a prerequisite cascades through the selected graph only", () => {
   const { registry, events, receive, dependent, homecli, notify } = dependencies();
   const leaf = {

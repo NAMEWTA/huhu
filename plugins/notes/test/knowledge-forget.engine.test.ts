@@ -146,7 +146,11 @@ test(
       try {
         await expect
           .poll(async () => (await status()).cleanup, { timeout: 10_000 })
-          .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "failed" })]));
+          .toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ kind: "backup", state: "failed", reason: expect.stringContaining("重试") }),
+            ]),
+          );
       } finally {
         purge.mockRestore();
       }
@@ -154,11 +158,17 @@ test(
       await expect
         .poll(async () => (await status()).cleanup, { timeout: 10_000 })
         .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "cleared" })]));
-      expect((await status()).cleanup.map(({ state }) => state)).not.toContain("failed");
-      expect((await status()).cleanup).toEqual(
+      const { cleanup } = await status();
+      expect(cleanup.map(({ state }) => state)).not.toContain("failed");
+      expect(cleanup.find(({ kind }) => kind === "backup")?.reason).toBeUndefined();
+      expect(cleanup).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ kind: "index", state: "cleared" }),
-          expect.objectContaining({ kind: "sync", state: "outside-control" }),
+          expect.objectContaining({
+            kind: "sync",
+            state: "outside-control",
+            reason: expect.stringContaining("远端 Git"),
+          }),
         ]),
       );
       await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });

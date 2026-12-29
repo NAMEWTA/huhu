@@ -99,16 +99,13 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
 
   private affectedIntents(id: string) {
     const affected = new Set([id]);
-    let changed: boolean;
+    let previousSize: number;
     do {
-      changed = false;
+      previousSize = affected.size;
       for (const { entry } of this.entries.values()) {
-        if (!affected.has(entry.id) && entry.dependsOn?.some((dependency) => affected.has(dependency))) {
-          affected.add(entry.id);
-          changed = true;
-        }
+        if (entry.dependsOn?.some((dependency) => affected.has(dependency))) affected.add(entry.id);
       }
-    } while (changed);
+    } while (affected.size !== previousSize);
     return affected;
   }
 
@@ -152,8 +149,7 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
 
   /** Only an independently initiated, still-current authoritative read can release event blocks. */
   confirmFreshIntentList(fence: number, active: ReadonlySet<string>) {
-    if (this.intentFence !== fence) return;
-    this.releaseIntentBlocks(active);
+    if (this.intentFence === fence) this.releaseIntentBlocks(active);
   }
 
   // An independent confirmation can restore delivery without changing the

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, unlinkSync } from "node:fs";
 import {
+  KNOWLEDGE_CAPABILITY_CONTRACTS,
   KnowledgeAccessResource,
   KnowledgeEvidence,
   KnowledgeHash,
@@ -43,33 +44,7 @@ type Version = {
   sourceRefs: KnowledgeRef[];
   passages?: readonly { exact: string }[] | undefined;
 };
-const kind = z.enum([
-  "source",
-  "revision",
-  "evidence",
-  "claim",
-  "index",
-  "wiki",
-  "memory",
-  "skill",
-  "shadow-history",
-  "sync",
-  "snapshot",
-  "backup",
-]);
-const step = z.strictObject({
-  kind,
-  state: z.enum(["pending", "cleared", "failed", "outside-control"]),
-  count: z.int().nonnegative(),
-  reason: z.string().optional(),
-});
-export const cleanupReport = z.strictObject({
-  cleanupId: KnowledgeId,
-  deletionEpoch: z.int().nonnegative(),
-  cleanup: z.array(step),
-});
-type Step = z.infer<typeof step>;
-const cleanupIntent = cleanupReport.extend({
+const cleanupIntent = KNOWLEDGE_CAPABILITY_CONTRACTS["memory.cleanup.read"].output.extend({
   scope: KnowledgeScope,
   logical: z.array(KnowledgeVaultPath),
   drafts: z.array(
@@ -81,6 +56,7 @@ const cleanupIntent = cleanupReport.extend({
   sources: z.array(KnowledgeVaultPath),
 });
 type CleanupIntent = z.infer<typeof cleanupIntent>;
+type Step = CleanupIntent["cleanup"][number];
 const prefix = KNOWLEDGE_DIR + "/governance/cleanup/";
 const resources = KNOWLEDGE_DIR + "/governance/resources/";
 const sourceRevisions = KNOWLEDGE_DIR + "/revisions/";
