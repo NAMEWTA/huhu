@@ -15,7 +15,9 @@ import {
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { renameNoReplace } from "./rename.js";
-import { type OperationScope, publicationIdentity, VaultFiles, versionOf } from "./write.js";
+import { replacementPath } from "./write-stage.js";
+import { normalizeRelPath } from "./paths.js";
+import { type OperationScope, directoryIdentity, publicationIdentity, VaultFiles, versionOf } from "./write.js";
 
 /** Narrow, engine-owned publication of a new directory whose only initial
  * member is the preceding transaction-created SKILL.md. Never used for
@@ -74,6 +76,9 @@ export interface RetainedEntry {
 export type CreationPeerProof = (relative: string, info: BigIntStats, version: string) => boolean;
 
 export interface OperationHooks {
+  /** Authorize preparing an absent subtree under the same lease, before
+   * opening any file. Every publication still needs beforePublish. */
+  newTree?: string;
   beforeCommit?: () => void;
   afterPrepare?: () => void;
   beforePublish?: (index: number) => void;
@@ -234,6 +239,59 @@ export class Journal {
     } finally {
       this.check();
     }
+  }
+
+  // Only an explicitly new, entirely created tree may provision all its
+  // parents before the first file. No user directory is adopted below root.
+  prepareTree(files: VaultFiles, hooks: OperationHooks) {
+    const root = hooks.newTree;
+    if (root === undefined) return;
+    const steps = this.record.steps;
+    if (
+      !this.canGroupCreates(hooks) ||
+      !hooks.beforePublish ||
+      normalizeRelPath(root) !== root ||
+      !steps.every((s) => s.path.startsWith(root + "/") && s.creationStage)
+    )
+      throw errors.invalidInput("新目录必须只包含逐项核准的新建文件");
+
+    // An alias needs the actual spelling reported by stageWrite. Plan all
+    // prefixes first, so mixed spellings take the per-file path before mkdir.
+    if (present(files.abs(root))) throw errors.nameConflict(root);
+    const planned = new Map<string, string>();
+    for (const step of steps) {
+      let rel = "";
+      for (const name of step.path.split("/").slice(0, -1)) {
+        rel = rel ? rel + "/" + name : name;
+        const key = folded(rel);
+        const spelling = planned.get(key);
+        if (spelling && spelling !== rel) return;
+        planned.set(key, rel);
+      }
+    }
+
+    const directories = new Map<string, string>();
+    for (const rel of planned.values()) {
+      this.check();
+      const dir = files.abs(rel);
+      const parent = path.posix.dirname(rel);
+      if (parent !== ".")
+        requireEvidence(directoryIdentity(path.dirname(dir)) === directories.get(parent), "新建目录的父目录已变化");
+      if (!present(dir)) this.hook(() => mkdirSync(dir));
+      else if (atOrBelow(rel, root)) throw errors.nameConflict(rel);
+      else if (replacementPath(dir) !== dir) return;
+      directories.set(rel, directoryIdentity(dir));
+    }
+    // A single durable record binds all exact parents. stageWrite must still
+    // verify each identity before and after authorization, without mkdir.
+    this.save((next) => {
+      for (const step of next.steps) {
+        const parent = path.posix.dirname(step.path);
+        const identity = directories.get(parent);
+        requireEvidence(identity && directoryIdentity(files.abs(parent)) === identity, "新建目录身份发生变化");
+        step.stageParentIdentity = identity;
+      }
+    });
   }
 
   private canGroupCreates(hooks: OperationHooks) {

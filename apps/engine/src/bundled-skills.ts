@@ -41,6 +41,9 @@ export async function syncBundledSkills(
         }
         if (steps.length)
           await operations.run(installPrefix + randomUUID(), installKind, steps, {
+            ...(process.platform === "win32" &&
+              steps.length > 1 &&
+              !files.exists(skill.directory) && { newTree: skill.directory }),
             beforeCommit: () => {
               signal?.throwIfAborted();
               steps.forEach((step) => checkSkillPath(files.root, step.path));

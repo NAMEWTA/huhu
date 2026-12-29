@@ -85,3 +85,45 @@ test("重开和桌面重连均保留待恢复的技能原件，其他技能仍�
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("首次安装按技能绑定多级目录，首项中断不影响其他技能，重连补齐并保留个人文件", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "engine-skills-tree-"));
+  const source = path.join(root, "bundled");
+  const target = path.join(root, ".agents/skills");
+  const vault = await Vault.open(root, { create: true });
+  try {
+    for (const name of ["demo", "extra"]) {
+      mkdirSync(path.join(source, name, "references"), { recursive: true });
+      writeFileSync(path.join(source, name, "SKILL.md"), "---\nname: " + name + "\ndescription: demo\n---\n# Demo\n");
+      writeFileSync(path.join(source, name, "references/a.md"), name);
+    }
+    writeFileSync(path.join(source, "catalog.json"), JSON.stringify(discoverSkillIndex(source)));
+    vi.stubEnv("HUHU_BUNDLED_SKILLS_DIR", source);
+    const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
+    const run = operations.run.bind(operations);
+    const parents: boolean[] = [];
+    vi.spyOn(operations, "run").mockImplementationOnce((id, kind, steps, hooks) =>
+      run(id, kind, steps, {
+        ...hooks,
+        beforePublish(i) {
+          hooks?.beforePublish?.(i);
+          parents.push(...operations.load(id)!.steps.map((s) => !!s.stageParentIdentity));
+          throw new Error("首次中断");
+        },
+      }),
+    );
+    expect(await syncBundledSkills(vault.files, operations)).toEqual([expect.stringMatching(/^demo /u)]);
+    if (process.platform === "win32") expect(parents).toEqual([true, true]);
+    expect(readFileSync(path.join(target, "extra/references/a.md"), "utf8")).toBe("extra");
+    const personal = path.join(target, "demo/personal");
+    writeFileSync(personal, "keep", { flag: "wx" });
+    expect(await syncBundledSkills(vault.files, operations)).toEqual([]);
+    expect(readFileSync(path.join(target, "demo/references/a.md"), "utf8")).toBe("demo");
+    expect(readFileSync(personal, "utf8")).toBe("keep");
+    expect(await syncBundledSkills(vault.files, operations)).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+    await vault.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

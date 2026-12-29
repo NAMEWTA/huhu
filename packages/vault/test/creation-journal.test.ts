@@ -34,6 +34,140 @@ const steps = ["a", "b", "c"].map((name) => ({
   expectedVersion: null,
 }));
 
+const groupedCreates = steps.map((s, i) => ({ ...s, path: ["bundle/a", "bundle/ref/b", "bundle/ui/icons/c"][i]! }));
+
+test("全新目录树在写正文前一次登记不同父目录，仍逐项核准与发布", async () => {
+  const { log, root } = setup();
+  const save = vi.spyOn(Journal.prototype, "save");
+  const authorized: number[] = [];
+  const result = await log.run("bundle", "test", groupedCreates, {
+    newTree: "bundle",
+    beforePublish(i) {
+      const pending = log.load("bundle")!.steps;
+      expect(pending.every((entry) => !!entry.stageParentIdentity)).toBe(true);
+      expect(new Set(pending.map((entry) => entry.stageParentIdentity)).size).toBe(3);
+      expect(pending[i]!.creationStageIdentity).toBeUndefined();
+      expect(pending[i]!.phase).toBe("prepared");
+      authorized.push(i);
+    },
+  });
+  expect(authorized).toEqual([0, 1, 2]);
+  expect(save.mock.calls).toHaveLength(3 + 2 * steps.length + (process.platform === "win32" ? 0 : 1));
+  expect(result.state).toBe("committed");
+  expect(log.load("bundle")).toEqual(result);
+  for (const entry of groupedCreates) expect(readFileSync(path.join(root, entry.path))).toEqual(entry.bytes);
+});
+
+test.each([false, true])("登记后尚未使用的子目录被移走，不重建或向替身写入 %s", async (replace) => {
+  const { log, root, ops } = setup();
+  const parent = path.join(root, "bundle/ui/icons");
+  const moved = path.join(root, "moved");
+  await expect(
+    log.run("bundle", "test", groupedCreates, {
+      newTree: "bundle",
+      beforePublish(i) {
+        if (i !== 0) return;
+        renameSync(parent, moved);
+        if (replace) {
+          mkdirSync(parent);
+          writeFileSync(path.join(parent, "keep"), "local");
+        }
+      },
+    }),
+  ).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+  expect(existsSync(moved)).toBe(true);
+  expect(existsSync(parent)).toBe(replace);
+  expect(existsSync(path.join(parent, "c"))).toBe(false);
+  if (replace) expect(readFileSync(path.join(parent, "keep"), "utf8")).toBe("local");
+  const reopened = new OperationLog(new VaultFiles(root), ops);
+  const pending = reopened.load("bundle")!;
+  expect(pending.steps[2]!.creationStageIdentity).toBeUndefined();
+  expect(pending.state).toBe("needs_attention");
+  expect(pending.diagnostics).toContainEqual(expect.objectContaining({ step: 2 }));
+  expect(reopened.recover()).toEqual([]);
+  expect(reopened.load("bundle")).toEqual(pending);
+  expect(existsSync(path.join(root, "bundle/a"))).toBe(false);
+  expect(existsSync(path.join(root, "bundle/ref/b"))).toBe(false);
+});
+
+test.runIf(process.platform === "win32").each(["ancestor", "children"])(
+  "新目录树保留实际父目录拼写 %s",
+  async (scenario) => {
+    const { root, log } = setup();
+    const ancestor = scenario === "ancestor";
+    if (ancestor) mkdirSync(path.join(root, "Parent"));
+    const base = ancestor ? "parent/bundle" : "bundle";
+    const items = steps.map((s, i) => ({
+      ...s,
+      path: base + "/" + (!ancestor && i === 1 ? "References" : "references") + "/" + s.path,
+    }));
+    const result = await log.run("aliases", "test", items, { newTree: base, beforePublish() {} });
+    expect(result.state).toBe("committed");
+    for (const [i, item] of items.entries()) {
+      const file = path.join(root, item.path);
+      expect(readFileSync(file)).toEqual(item.bytes);
+      const actual = path
+        .relative(fs.realpathSync(root), fs.realpathSync.native(path.dirname(file)))
+        .split(path.sep)
+        .join("/");
+      expect(path.posix.dirname(result.steps[i]!.creationStage!)).toBe(actual);
+    }
+    expect(log.recover()).toEqual([]);
+  },
+);
+
+test.each([false, true])("绑定新目录树的父身份时失锁只按正式日志恢复，已改名 %s", async (published) => {
+  const { root, ops } = setup();
+  const files = new VaultFiles(root);
+  const probe = vi.spyOn(files, "assertWritable");
+  const actual = await vi.importActual<typeof fs>("node:fs");
+  const cause = new Error("lease");
+  let hit = false;
+  vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+    const record = JSON.parse(readFileSync(from, "utf8"));
+    const intercept = !hit && record.steps[2]?.stageParentIdentity && !record.steps[0].creationStageIdentity;
+    if (!intercept || published) actual.renameSync(from, to);
+    if (intercept) {
+      hit = true;
+      probe.mockImplementationOnce(() => {
+        throw cause;
+      });
+      if (!published) throw new Error("interrupted before rename");
+    }
+  });
+  try {
+    await expect(
+      new OperationLog(files, ops).run("bundle", "test", groupedCreates, { newTree: "bundle", beforePublish() {} }),
+    ).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause });
+    expect(hit).toBe(true);
+    const reopened = new OperationLog(new VaultFiles(root), ops);
+    const record = reopened.load("bundle")!;
+    expect(record.steps.every((s) => !!s.stageParentIdentity === published && !s.creationStageIdentity)).toBe(true);
+    const user = path.join(root, "bundle/ui/icons/user");
+    writeFileSync(user, "keep", { flag: "wx" });
+    expect(reopened.recover().map((op) => op.state)).toEqual(["rolled_back"]);
+    expect(reopened.recover()).toEqual([]);
+    expect(readFileSync(user, "utf8")).toBe("keep");
+    for (const s of groupedCreates) expect(existsSync(path.join(root, s.path))).toBe(false);
+  } finally {
+    vi.mocked(fs.renameSync).mockReset();
+  }
+});
+
+test("初始检查后出现同名目录或夹入树外目标，不认领现有目录或越界写入", async () => {
+  const { log, root } = setup();
+  const tree = path.join(root, "bundle");
+  const options = { newTree: "bundle", beforePublish() {} };
+  await expect(log.run("outside", "test", [...groupedCreates, steps[1]!], options)).rejects.toThrow();
+  expect(existsSync(tree)).toBe(false);
+  expect(existsSync(path.join(root, "b"))).toBe(false);
+  mkdirSync(tree);
+  writeFileSync(path.join(tree, "keep"), "user");
+  await expect(log.run("claimed", "test", groupedCreates, options)).rejects.toThrow();
+  expect(existsSync(path.join(tree, "a"))).toBe(false);
+  expect(readFileSync(path.join(tree, "keep"), "utf8")).toBe("user");
+});
+
 test("纯新建的确认并入下一次日志发布，受理及文件身份仍先于公开", async () => {
   const { log, root } = setup();
   const save = vi.spyOn(Journal.prototype, "save");

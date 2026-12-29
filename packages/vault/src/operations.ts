@@ -449,6 +449,7 @@ export class OperationLog {
     try {
       j.save();
       j.hook(hooks.afterPrepare);
+      j.prepareTree(this.files, hooks);
       for (const [i, s] of steps.entries()) {
         j.check();
         const rec = j.record.steps[i]!;
