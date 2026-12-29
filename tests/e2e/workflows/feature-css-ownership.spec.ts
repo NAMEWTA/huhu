@@ -86,13 +86,17 @@ test("A14 专属CSS不进入root，Notes查看差异才实际加载且失败不�
     expect(requested).toEqual([]);
 
     let failed = false;
+    const retry = Promise.withResolvers<void>();
     await page.route(
       (url) => reviewPaths.has(url.pathname),
       async (route) => {
         if (!failed) {
           failed = true;
           await route.abort();
-        } else await route.continue();
+        } else {
+          await retry.promise;
+          await route.continue();
+        }
       },
     );
     await page.getByTestId("note-view-diff").click();
@@ -101,7 +105,15 @@ test("A14 专属CSS不进入root，Notes查看差异才实际加载且失败不�
     expect(failed).toBe(true);
     expect(await editor.evaluate((node, previous) => node === previous, savedEditor)).toBe(true);
     await expect(editor).toContainText("我的一行");
-    await dialog.getByRole("button", { name: "重试", exact: true }).click();
+    try {
+      await dialog.getByRole("button", { name: "重试", exact: true }).click();
+      await expect.poll(() => requested.length).toBe(2);
+      expect(requested[1]).toBe(requested[0]);
+      await expect(dialog.locator(".hu-review-diff")).toHaveCount(0);
+      await expect(editor).toContainText("我的一行");
+    } finally {
+      retry.resolve();
+    }
     await expect(dialog).toContainText("外部一行");
     await expect(dialog).toContainText("我的一行");
     await expect(dialog.locator(".hu-review-diff")).toHaveCSS("border-top-style", "solid");
