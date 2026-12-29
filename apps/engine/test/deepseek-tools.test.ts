@@ -177,6 +177,11 @@ test("DeepSeek 凭据随原资料库重开，按原意图核对和清除，旧�
       refused,
     );
     expect(rejection).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect(await invoke(engine, "plugins.setEnabled", { id: "tools", enabled: true })).toMatchObject({ ok: true });
+    expect(await receipt(engine, intent)).toMatchObject({
+      ok: true,
+      data: { operationId: saved.opId, state: "completed" },
+    });
     expect(await receipt(engine, refused)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   } finally {
     vi.unstubAllGlobals();

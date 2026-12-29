@@ -143,8 +143,9 @@ export function useToolCredential(engine: EngineClient) {
       if (!done && !failed) return;
       if (done && saving.current === intentKey) clear();
       if (failed) setNotice("未能更新资料库密钥。请核对最新状态后重试。");
+      // A resolved intent must not survive unmount or a stalled status refresh.
+      session.set();
       await query.refetch();
-      if (current()) session.set();
     } catch {
       // Unknown writes remain blocked until the original operation has a terminal receipt.
     } finally {

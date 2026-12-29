@@ -409,3 +409,32 @@ test.each(["PLUGIN_DISABLED", "ENGINE_CLOSING"])("引擎在受理前返回 %s �
   expect(lookup).not.toHaveBeenCalled();
   expect(call).toHaveBeenCalledOnce();
 });
+
+test.each(["PLUGIN_DISABLED", "ENGINE_CLOSING", "not-accepted"])(
+  "受理前拒绝 %s 后，刷新阻塞时关闭工具再重开无待查请求",
+  async (code) => {
+    const lookup = vi.spyOn(EngineClient.prototype, "readOperation");
+    const call = vi.fn(async () => {
+      if (code === "not-accepted") throw new CapabilityError("VERSION_CONFLICT", "fixture", { outcome: code });
+      throw new CapabilityError(code, "fixture");
+    });
+    const refresh = Promise.withResolvers<typeof empty>();
+    const status = vi
+      .fn(async () => empty)
+      .mockResolvedValueOnce(empty)
+      .mockReturnValueOnce(refresh.promise);
+    await mount(call, status);
+    await fill(password, "draft-key");
+    await click("保存到资料库");
+    expect(status).toHaveBeenCalledTimes(2);
+    await act(async () => root.unmount());
+    refresh.resolve(empty);
+    await mount(call);
+    await settle();
+    await fill(password, "new-draft");
+    expect(document.body.textContent).not.toContain("核对保存结果");
+    expect(document.body.textContent).toContain("保存到资料库");
+    expect(lookup).not.toHaveBeenCalled();
+    expect(call).toHaveBeenCalledOnce();
+  },
+);
