@@ -27,13 +27,15 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { ForwardRule, ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
 import {
+  candidateCommit,
+  checkPackagedBuild,
   candidateEnvironment,
   candidatePackage,
   confirmCandidate,
   disposeCandidate,
   expectNoVectorResources,
 } from "../helpers/candidate-package.js";
-import { candidateCoreEndpoint, withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { candidateCoreEndpoint, withFixtureCleanup, withFixtureDeadline } from "../helpers/candidate-desktop.js";
 import { stopLocalHost } from "../helpers/public-workbench.js";
 import { webFixtureTest, widgetTests } from "../helpers/web-widget-fixture.js";
 import { coreSockets, stopScopedCore } from "../helpers/core-cleanup.js";
@@ -76,6 +78,12 @@ const ownedPlan = () => (owned ??= readOwnedPackagedPlan());
 const releaseCredentialAcceptance = process.env["HUHU_PACKAGED_RELEASE_CREDENTIAL_ACCEPTANCE"] === "1";
 const candidateAcceptance =
   process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] === "1" || process.env["HUHU_PACKAGED_SSH_ACCEPTANCE"] === "1";
+const localWidgetAcceptance =
+  process.platform === "win32" &&
+  !strictOwned &&
+  !releaseCredentialAcceptance &&
+  !candidateAcceptance &&
+  process.env["HUHU_WEB_TERMINAL_WIDGET_ACCEPTANCE"] === "1";
 test.skip(
   !EXE && !candidateAcceptance && !releaseCredentialAcceptance && !strictOwned,
   "需要 HUHU_PACKAGED_EXE 指向打包后的可执行文件",
@@ -254,8 +262,12 @@ async function closeOwnedNonLinuxDefaultCore(endpoint: string) {
     await waitOwned(50, undefined, { signal: deadline });
 }
 
+function removeFixtureDirectory(directory: string) {
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+}
+
 async function start(
-  vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
+  suppliedVault?: string,
   options: { plugins?: Readonly<Record<string, boolean>> } = {},
 ): Promise<{
   app: ElectronApplication;
@@ -265,6 +277,7 @@ async function start(
   call(cap: string, input?: unknown): Promise<any>;
   stop(): Promise<void>;
 }> {
+  let vault = suppliedVault ?? mkdtempSync(path.join(tmpdir(), "huhu-pk-"));
   const selected = strictOwned ? await ownedPlan() : undefined;
   const plan = selected?.plan;
   const strictLinux = strictOwned && process.platform === "linux";
@@ -386,6 +399,15 @@ async function start(
       } catch (cleanup) {
         throw new AggregateError([error, cleanup], "strict packaged start and close incomplete");
       }
+    } else if (localWidgetAcceptance) {
+      try {
+        await withFixtureDeadline(15_000, () => app.close());
+        await stopVaultCore(vault, env);
+        if (!suppliedVault) removeFixtureDirectory(vault);
+        removeFixtureDirectory(profile);
+      } catch (cleanup) {
+        throw new AggregateError([error, cleanup], "Windows 解包应用启动失败且回收未完成");
+      }
     }
     throw error;
   }
@@ -468,41 +490,46 @@ async function start(
       }
       // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
       try {
-        rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+        removeFixtureDirectory(vault);
+        removeFixtureDirectory(profile);
       } catch (e) {
-        if (strictOwned || process.platform !== "win32") throw e;
+        if (strictOwned || localWidgetAcceptance || process.platform !== "win32") throw e;
       }
     },
   };
 }
 
 // The hosted stock and credential selections keep their own inventory.
-if (
-  process.platform === "win32" &&
-  !strictOwned &&
-  !releaseCredentialAcceptance &&
-  !candidateAcceptance &&
-  process.env["HUHU_WEB_TERMINAL_WIDGET_ACCEPTANCE"] === "1"
-) {
+if (localWidgetAcceptance) {
   const webTest = webFixtureTest(async (identity, plugins) => {
-    const commit = process.env["HUHU_CANDIDATE_GIT_SHA"];
-    expect(commit).toMatch(/^[a-f0-9]{40}$/u);
+    const commit = candidateCommit();
     expect(realpathSync(EXE!)).toBe(realpathSync("apps/desktop/release/win-unpacked/HUHU.exe"));
     const desktop = await start(undefined, { plugins: { tasks: true, notes: true, ...plugins } });
     let verified = false;
     return withFixtureCleanup(async () => {
       await confirmPackagedApplication(desktop.app, desktop.page);
+      const archive = path.join(path.dirname(EXE!), "resources/app.asar");
+      const build = checkPackagedBuild(archive, commit);
+      expect(build.version).toBe(await desktop.app.evaluate(({ app }) => app.getVersion()));
       await test.info().attach(identity, {
         contentType: "application/json",
-        body: JSON.stringify({ commit, platform: process.platform, arch: process.arch, presentation: "win-unpacked" }),
+        body: JSON.stringify({
+          commit: build.commit,
+          version: build.version,
+          platform: process.platform,
+          arch: process.arch,
+          presentation: "win-unpacked",
+        }),
       });
       verified = true;
       return {
         page: desktop.page,
         env: desktop.env,
         close: () =>
-          withFixtureCleanup(() => stopLocalHost(desktop.page), [["关闭 Windows 解包版并核对引擎退出", desktop.stop]]),
+          withFixtureCleanup(
+            () => withFixtureDeadline(6_000, () => stopLocalHost(desktop.page)),
+            [["关闭 Windows 解包版并核对引擎退出", desktop.stop]],
+          ),
       };
     }, [
       [

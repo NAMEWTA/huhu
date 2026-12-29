@@ -27,6 +27,22 @@ async function digest(file: string) {
   return hash.digest("hex");
 }
 
+export function candidateCommit() {
+  const commit = process.env["HUHU_CANDIDATE_GIT_SHA"];
+  if (!commit || !/^[a-f0-9]{40}$/u.test(commit)) throw new Error("需要本次候选的完整提交号");
+  return commit;
+}
+
+export function checkPackagedBuild(archive: string, commit: string) {
+  const { extractFile } = desktopAsar();
+  const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as {
+    commit: string;
+    version: string;
+  };
+  expect(build.commit).toBe(commit);
+  return build;
+}
+
 function desktopAsar() {
   const desktopRequire = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url));
   const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
@@ -63,8 +79,7 @@ async function extractCandidate() {
   expect(process.env["HUHU_ACCEPTANCE_DBUS_ADDRESS"]).toBe(process.env["DBUS_SESSION_BUS_ADDRESS"]);
   const artifact = await realpath(process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]!);
 
-  const commit = process.env["HUHU_CANDIDATE_GIT_SHA"];
-  expect(commit).toMatch(/^[a-f0-9]{40}$/u);
+  const commit = candidateCommit();
   const directory = await mkdtemp(path.join(tmpdir(), "huhu-candidate-"));
   candidateDirectory = directory;
   const snapshot = path.join(directory, "candidate.AppImage");
@@ -82,12 +97,7 @@ async function extractCandidate() {
   expect(executablePath).toBe(path.join(directory, "squashfs-root", "huhu"));
   const resources = path.join(path.dirname(executablePath), "resources");
   const archive = path.join(resources, "app.asar");
-  const { extractFile } = desktopAsar();
-  const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as {
-    commit: string;
-    version: string;
-  };
-  expect(build.commit).toBe(commit);
+  const build = checkPackagedBuild(archive, commit);
   expect(existsSync(path.join(resources, "herdr"))).toBe(false);
   for (const retired of ["agent-pty", "protected-launch"])
     expect(existsSync(path.join(resources, retired))).toBe(false);

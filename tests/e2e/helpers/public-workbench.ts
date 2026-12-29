@@ -39,9 +39,14 @@ export async function createWebAccess(desktop: Page, listener: PublicHostStatus,
 }
 
 export async function connectWebWorkbench(page: Page, link: string) {
-  await page.goto(link);
+  try {
+    await page.goto(link);
+  } catch {
+    // Navigation errors can include the entire invitation in the call log.
+    throw new Error("浏览器未能打开工作台邀请");
+  }
   await engineReady(page);
-  expect(new URL(page.url()).hash).toBe("");
+  expect(new URL(page.url()).hash === "", "加入后应移除邀请片段").toBe(true);
   const session = await page.request.get(new URL("/api/v1/bootstrap", page.url()).href);
   try {
     expect(session.ok()).toBe(true);

@@ -56,14 +56,16 @@ export async function engineReady(page: Page): Promise<void> {
   } catch (error) {
     const document = await page
       .evaluate(() => ({
-        url: location.href,
+        protocol: location.protocol,
+        hasFragment: !!location.hash,
         readyState: window.document.readyState,
-        title: window.document.title,
-        body: window.document.body?.innerText,
+        hasEngineStatus: !!window.document.querySelector('[data-testid="engine-state"]'),
         hostAvailable: typeof window.huhuHost !== "undefined",
-        resources: performance.getEntriesByType("resource").map(({ name, duration }) => ({ name, duration })),
+        resources: performance
+          .getEntriesByType("resource")
+          .map((entry) => ({ duration: entry.duration, type: (entry as PerformanceResourceTiming).initiatorType })),
       }))
-      .catch((failure: unknown) => ({ unavailable: String(failure) }));
+      .catch(() => ({ unavailable: true }));
     await test
       .info()
       .attach("engine-ready-failure", { body: JSON.stringify(document), contentType: "application/json" });
