@@ -1,5 +1,13 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · D 盘定向回归与独立复核
+
+- [A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md) `58ed17c0d`、`f724ce08e`。历史独立回读、初始化异常和清理时序，最后整文件 19/19。
+- [B07](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) `c20b3e547`。普通文件改名和同名目录规则隔离，两份整文件 56 过，1 项相对符号链接受 Windows 创建权限限制。
+- [B13](../2026-12-22-git-graph-and-vault-files/evidences/13-time-arc.md) `cc088ac25`、`85bce091e`。两小时回拨、秒和毫秒、账本及提醒年界，最终定向四文件 80/80。
+
+各次使用独立验收树、合成库，文件散列与对应提交一致。以上为不同基线上的分项复验，未合并计为统一候选通过。
+
 ## 2026-12-29 · 依赖、清理回执和同一整合头的复验
 
 当前测试提交 `f1bb10b0f0ac1b295f720af4d6033f173fb89751`，其父提交 `bc18ff470` 仅补本机控制测试。[A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 记录了首次从 `e39ebed98` 对照发现的两个超限和复验，源码 2030 份、零违规。[A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md) 三份完整单测 131/131。[A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 根构建、编辑器样式和独立 Web 构建通过。[A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md) 四窗口单独走版本流程 4/4，有唯一写入和库主回读。[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 输入 108 组，完整走查 30 过、2 败、9 跳过。余下 11 个不同场景同版分次复验取得通过记录，最后的索引和检查点回读见 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。

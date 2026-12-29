@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-29 14:44 · 整合线、历史、文件规则和时区
+
+`integrate/workbench-completion-20261226` 的产品头 `85bce091edca0f1aebc239465cb9f08f8fb612e1`。[分项证据](evidence.md) 补 A22、B07、B13 的首败、独立审查与定向复验。主检出期间另有工具插件、调研及架构文档等提交。独立 D 盘验收树 `temp/skills-hub/worktree/wt-owner-ssh-26` 已同步，`q648-deps` 补齐工具插件依赖，冻结锁文件没有改动。两个已清理的交接目录保持删除。
+
+14:28 本地远端跟踪引用另有推送，14:30 实读 `origin/integrate/workbench-completion-20261226` 为 `4002c21b5`，`origin/main` 仍为 `e39ebed98`。未计入主线交付，未由本轮触发工作流。原标签、stash、共享历史不动。
+
+继续核对右键隐藏冲突、定位锚点、只读包操作与移除卡片后的原件回读。A19 目录测试和 A12/A14 性能仍有首败。统一验收、合回 main、推送、沉淀、发行和归档均未完成。
+
 ## 2026-12-29 · D 盘接续与独立复核
 
 使用 D 盘的测试进程配置、依赖与临时目录，逐次核实路径和资源。`integrate/workbench-completion-20261226` 的 `9d63106c4` 修复预留关闭错误，`3e07b52a2` 补回收站提前返回诊断。[A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md) 31/31，[A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 4/4 为工作区定向结果。未通过同版终验。
