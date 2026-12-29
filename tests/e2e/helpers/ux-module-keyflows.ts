@@ -2,7 +2,7 @@ import { checkDisclosure } from "./disclosure-target.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import {
   DOMAIN_AUTOMATION_ACTIONS,
   type OwnedAutomationPlan,
@@ -607,6 +607,67 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
   await expect(pane).toBeHidden();
 }
 
+async function saveCheckpoint({ page, owner, surface, press }: Walk) {
+  const control = button(surface, "保存当前版本");
+  const start = performance.now();
+  const elapsed = () => Math.round(performance.now() - start);
+  const calls = new Map<Request, { name: string; sent: number; received?: number; failed?: number }>();
+  const observe = (request: Request) => {
+    if (request.method() !== "POST" || new URL(request.url()).pathname !== "/api/v1/call") return;
+    const name = request.postDataJSON()?.capability;
+    if (["history.checkpoint", "history.timelinePage", "notes.read", "notes.list", "history.read"].includes(name))
+      calls.set(request, { name, sent: elapsed() });
+  };
+  const finished = (request: Request) => {
+    const timing = calls.get(request);
+    if (timing) timing.received = elapsed();
+  };
+  const failed = (request: Request) => {
+    const timing = calls.get(request);
+    if (timing) timing.failed = elapsed();
+  };
+  page.on("request", observe);
+  page.on("requestfinished", finished);
+  page.on("requestfailed", failed);
+  let selected = false;
+  let matches: number | null = null;
+  try {
+    await press(control);
+    // Saving opens the selected revision. Its list row is inert on narrow screens.
+    await expect(surface.getByTestId("history-entry").filter({ hasText: "走查版本" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(surface.getByTestId("version-diff-labels")).toContainText("走查版本");
+    selected = true;
+  } finally {
+    const observedAt = elapsed();
+    // Read the same file once even after a failed UI assertion. Never submit a second checkpoint.
+    page.off("request", observe);
+    try {
+      const read = await call<{ entries: { title: string | null; source: string }[] }>(
+        owner,
+        "history.timelinePage",
+        { path: "agenda.md" },
+        undefined,
+        5000,
+      );
+      matches = read.entries.filter((row) => row.title === "走查版本" && row.source === "checkpoint").length;
+    } catch {
+      // Keep the original interaction failure and report an unconfirmed read separately.
+    } finally {
+      page.off("requestfinished", finished);
+      page.off("requestfailed", failed);
+    }
+    await test.info().attach("checkpoint", {
+      contentType: "application/json",
+      body: JSON.stringify({ selected, observedAt, readAt: elapsed(), matches, calls: [...calls.values()] }),
+    });
+  }
+  expect([...calls.values()].filter(({ name }) => name === "history.checkpoint")).toHaveLength(1);
+  expect(matches).toBe(1);
+}
+
 async function versioning(walk: Walk) {
   const { page, surface, vault, press, capture } = walk;
   await press(surface.getByTestId("versioning-nav-git"));
@@ -636,13 +697,7 @@ async function versioning(walk: Walk) {
   await surface.getByTestId("history-file").fill("agenda");
   await press(page.getByRole("option", { name: "agenda.md", exact: true }));
   await surface.getByLabel("版本名称").fill("走查版本");
-  await press(button(surface, "保存当前版本"));
-  // Saving opens the selected revision. Its list row is inert on narrow screens.
-  await expect(surface.getByTestId("history-entry").filter({ hasText: "走查版本" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(surface.getByTestId("version-diff-labels")).toContainText("走查版本");
+  await saveCheckpoint(walk);
   await press(surface.getByTestId("history-edit-current"));
   const notes = page.getByTestId("notes-module");
   await expect(notes.getByTestId("note-toolbar")).toContainText("agenda.md");
