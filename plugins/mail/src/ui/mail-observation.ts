@@ -1,5 +1,16 @@
+import { useMotionPolicy } from "@huhu/ui";
 import { ModuleReadsActive, useEngine, useEngineEventStreamState, useQueryClient } from "@huhu/workbench";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { mailDayFormatter, mailDayWindowFromDay, type MailPeriod } from "../shared/mail-calendar.js";
 
 const documentVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
@@ -14,6 +25,56 @@ export function useMailReadsActive() {
   const active = useContext(ModuleReadsActive);
   const visible = useMailDocumentVisible();
   return active && visible;
+}
+
+// Rows are reparented between the inline sidebar and the narrow drawer.
+// Keep one deadline per uninterrupted busy interval in their common owner.
+export function useMailRefreshMotion(busy: ReadonlyMap<string, string | null>) {
+  const engine = useEngine();
+  const active = useMailReadsActive();
+  const { reduced } = useMotionPolicy();
+  const deadlines = useRef({ engine, times: new Map<string | undefined, number>(), starts: busy });
+  const [spinning, setSpinning] = useState<ReadonlySet<string | undefined>>(new Set());
+  useLayoutEffect(() => {
+    // React Activity tears down effects on hide. A refresh survives that boundary.
+    const previous = deadlines.current;
+    const current = new Map<string | undefined, number>();
+    const now = performance.now();
+    const wallTime = Date.now();
+    for (const [key, started] of busy) {
+      // Reopening may observe a different scheduled run for the same account.
+      const priorStart = previous.starts.get(key);
+      const sameRun =
+        previous.engine === engine && priorStart !== undefined && (!started || !priorStart || started === priorStart);
+      const elapsed = started ? Math.max(0, wallTime - Date.parse(started)) : 0;
+      const end = now + (Number.isFinite(elapsed) ? Math.max(0, 10_000 - elapsed) : 0);
+      const until = sameRun ? Math.min(previous.times.get(key) ?? end, end) : end;
+      current.set(key, until);
+      // The toolbar stays static while any original account is still refreshing.
+      const group = sameRun ? (previous.times.get(undefined) ?? until) : until;
+      current.set(undefined, Math.min(current.get(undefined) ?? until, until, group));
+    }
+    deadlines.current = { engine, times: current, starts: busy };
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function update() {
+      const time = performance.now();
+      let next = Infinity;
+      const visible = new Set<string | undefined>();
+      if (active && !reduced) {
+        for (const [key, end] of current) {
+          if (end <= time) continue;
+          visible.add(key);
+          next = Math.min(next, end);
+        }
+      }
+      setSpinning((old) => (old.size === visible.size && [...old].every((id) => visible.has(id)) ? old : visible));
+      if (next !== Infinity) timer = setTimeout(update, Math.ceil(next - time));
+    }
+    update();
+    return () => clearTimeout(timer);
+  }, [active, reduced, busy, engine]);
+  return spinning;
 }
 
 /** A stable date-filter window. There is no clock for all-mail and no render on a same-day tick. */

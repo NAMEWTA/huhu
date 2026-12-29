@@ -30,6 +30,7 @@ export function renderAccountSidebar(model: MailModuleViewModel, inlineAccounts:
     rowSync,
     rows,
     scheduledSync,
+    spinning,
     setAccountId,
     setCollapsed,
     setSelectedFolder,
@@ -68,6 +69,7 @@ export function renderAccountSidebar(model: MailModuleViewModel, inlineAccounts:
               : undefined
           }
           busy={rows.some((row) => !!isSyncing(row.accountId))}
+          spinning={spinning.has(undefined)}
           {...(canRefreshAll && { onRefresh: () => rows.forEach((row) => void refreshAccount(row)) })}
           onSelect={() => {
             setAccountId(null);
@@ -102,6 +104,7 @@ export function renderAccountSidebar(model: MailModuleViewModel, inlineAccounts:
                     selected={row.accountId === account?.accountId}
                     unread={row.mailbox?.unread}
                     busy={!!isSyncing(row.accountId)}
+                    spinning={spinning.has(row.accountId)}
                     status={accountStatus(
                       row,
                       !!isSyncing(row.accountId),

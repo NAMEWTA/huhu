@@ -1,7 +1,7 @@
 import { Banner, controlMotion, EmptyState, SearchBox, Select } from "@huhu/ui";
 import { Button, ContentButton } from "@huhu/ui/controls";
 import { useCapability } from "@huhu/workbench";
-import { Mail } from "lucide-react";
+import { Mail, RefreshCw } from "lucide-react";
 import type { MailPeriod } from "../shared/mail-calendar.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
 import { MailPaneSeparator } from "./MailPaneSeparator.js";
@@ -20,6 +20,7 @@ export function renderContactList({
   onConversation,
   onContactWidth,
   externalSyncing,
+  spinning,
   contactColumn,
   contactPaneId,
   periodId,
@@ -77,8 +78,15 @@ export function renderContactList({
                 <div className="hu-mail-row">
                   <span title={folder}>{folder}</span>
                   <Button
-                    loading={refreshing}
-                    disabled={readOnly || externalSyncing || account.authState["account-password"] !== "configured"}
+                    icon={RefreshCw}
+                    aria-busy={refreshing || undefined}
+                    loading={refreshing && spinning}
+                    disabled={
+                      readOnly ||
+                      refreshing ||
+                      externalSyncing ||
+                      account.authState["account-password"] !== "configured"
+                    }
                     onClick={() => void refresh()}
                   >
                     同步目录
@@ -93,12 +101,11 @@ export function renderContactList({
                   />
                 </div>
                 <p role="status">
-                  {sync.isError
-                    ? "无法读取目录同步状态"
-                    : syncLabel(
-                        sync.data,
-                        account.definition.settings.provider === "outlook" && !!account.definition.oauth,
-                      )}
+                  {syncLabel(
+                    sync.data,
+                    account.definition.settings.provider === "outlook" && !!account.definition.oauth,
+                    { refreshing, externalSyncing, isError: sync.isError },
+                  )}
                   {account.definition.oauth?.graphFallback &&
                     ` · ${graphFallbackLabels[account.definition.oauth.graphFallback]}`}
                 </p>

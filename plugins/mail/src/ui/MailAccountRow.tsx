@@ -1,7 +1,6 @@
-import { ActionMenu, Button, controlMotion, IconButton, useMotionPolicy } from "@huhu/ui";
+import { ActionMenu, Button, controlMotion, IconButton } from "@huhu/ui";
 import { Mail, MoreHorizontal, RefreshCw, type LucideProps } from "lucide-react";
-import { forwardRef, useId, useLayoutEffect, useRef, useState } from "react";
-import { useMailReadsActive } from "./mail-observation.js";
+import { forwardRef, useId, useRef, useState } from "react";
 
 export type MailAccountAction = "repair" | "rename" | "remove";
 export type MailAccountStatus = { text: string; warning?: boolean };
@@ -15,23 +14,7 @@ const RefreshSpinner = forwardRef<SVGSVGElement, LucideProps>(function RefreshSp
   { className = "", ...props },
   ref,
 ) {
-  const active = useMailReadsActive();
-  const { reduced } = useMotionPolicy();
-  // The icon lives for one refresh. Returning to the tab must not restart its budget.
-  const [until] = useState(() => performance.now() + 10_000);
-  const [expired, setExpired] = useState(false);
-  const spinning = active && !reduced && !expired;
-  useLayoutEffect(() => {
-    if (!spinning) return;
-    const remaining = until - performance.now();
-    if (remaining <= 0) {
-      setExpired(true);
-      return;
-    }
-    const timeout = setTimeout(() => setExpired(true), remaining);
-    return () => clearTimeout(timeout);
-  }, [spinning, until]);
-  return <RefreshCw ref={ref} {...props} className={spinning ? `hu-spin ${className}`.trim() : className} />;
+  return <RefreshCw ref={ref} {...props} className={`hu-spin ${className}`.trim()} />;
 });
 
 export function MailAccountRow({
@@ -41,6 +24,7 @@ export function MailAccountRow({
   unread,
   status,
   busy,
+  spinning,
   onSelect,
   onRefresh,
   onManage,
@@ -51,6 +35,7 @@ export function MailAccountRow({
   unread: number | undefined;
   status?: MailAccountStatus;
   busy: boolean;
+  spinning: boolean;
   onSelect(): void;
   onRefresh?: () => void;
   onManage?(kind: MailAccountAction, trigger: HTMLButtonElement): void;
@@ -115,7 +100,7 @@ export function MailAccountRow({
           {(onRefresh || busy) && (
             <span className={`hu-mail-account-refresh ${controlMotion.opacity}`}>
               <IconButton
-                icon={busy ? RefreshSpinner : RefreshCw}
+                icon={busy && spinning ? RefreshSpinner : RefreshCw}
                 label={`刷新 ${title}`}
                 aria-busy={busy || undefined}
                 aria-disabled={busy || !onRefresh}

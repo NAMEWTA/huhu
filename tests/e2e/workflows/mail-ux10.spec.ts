@@ -1,4 +1,4 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium, expect, test, type Route } from "@playwright/test";
 import { loopbackSmtp } from "../../../plugins/mail/test/fixtures/smtp.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
@@ -68,6 +68,70 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
       const conversation = page.getByTestId("mail-conversation-row").filter({ hasText: "sender@example.test" });
       await expect(conversation).toBeVisible();
       await expect(page.getByLabel("时间", { exact: true })).toHaveValue("all");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await row.getByRole("button", { name: "fixture@example.test", exact: true }).click();
+      const syncFolder = page.getByRole("button", { name: "同步目录", exact: true });
+      const rowRefresh = row.getByRole("button", { name: "刷新 fixture@example.test" });
+      await expect(syncFolder).toBeEnabled();
+      const originalWidth = await syncFolder.evaluate((node) => node.getBoundingClientRect().width);
+      const releaseSync = Promise.withResolvers<void>();
+      let syncCalls = 0;
+      let sent: Promise<void> | undefined;
+      const holdSync = async (route: Route) => {
+        if (route.request().postDataJSON()?.capability !== "mail.sync.refresh") return route.fallback();
+        syncCalls++;
+        sent = releaseSync.promise.then(() => route.continue());
+        await sent;
+      };
+      await page.route("**/api/v1/call", holdSync);
+      try {
+        await syncFolder.press("Enter");
+        await expect.poll(() => syncCalls).toBe(1);
+        await expect(rowRefresh.locator(".hu-spin")).toHaveCount(1);
+        await expect(syncFolder.locator(".hu-spin")).toHaveCount(1);
+        await expect
+          .poll(() =>
+            syncFolder
+              .locator(".hu-spin")
+              .evaluate((icon) =>
+                icon
+                  .getAnimations()
+                  .some(
+                    (animation) =>
+                      animation instanceof CSSAnimation &&
+                      animation.animationName === "hu-spin" &&
+                      animation.playState === "running",
+                  ),
+              ),
+          )
+          .toBe(true);
+        expect.soft(await syncFolder.evaluate((node) => node.getBoundingClientRect().width)).toBe(originalWidth);
+        const columns = page.locator(".hu-mail-account-columns");
+        await page.setViewportSize({ width: 820, height: 950 });
+        await expect(columns).toHaveAttribute("data-accounts-inline", "false");
+        await expect(syncFolder).toBeVisible();
+        await expect(syncFolder).toHaveAttribute("aria-busy", "true");
+        await expect(syncFolder).toBeDisabled();
+        await expect(syncFolder.locator(".hu-spin")).toHaveCount(0, { timeout: 12_000 });
+        await expect(syncFolder).toBeVisible();
+        await expect(page.getByRole("status").filter({ hasText: "正在同步目录" })).toBeVisible();
+        await syncFolder.evaluate((button: HTMLButtonElement) => button.click());
+        await page.setViewportSize({ width: 1440, height: 950 });
+        await expect(columns).toHaveAttribute("data-accounts-inline", "true");
+        await expect(rowRefresh).toHaveAttribute("aria-busy", "true");
+        await expect(syncFolder).toHaveAttribute("aria-busy", "true");
+        await expect(syncFolder).toBeDisabled();
+        await expect(page.getByRole("status").filter({ hasText: "正在同步目录" })).toBeVisible();
+        expect(await rowRefresh.locator(".hu-spin").count()).toBe(0);
+        expect(syncCalls).toBe(1);
+      } finally {
+        releaseSync.resolve();
+        await sent;
+        await page.unroute("**/api/v1/call", holdSync);
+      }
+      await expect(syncFolder).toBeEnabled();
+      await expect(rowRefresh).not.toHaveAttribute("aria-busy", "true");
+      await expect(conversation).toBeVisible();
 
       const rail = page.locator('[data-shell-rail-item][data-module-id="mail"]');
       const dot = rail.locator(".shell-rail-dot");

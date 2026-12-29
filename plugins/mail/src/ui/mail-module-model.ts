@@ -28,8 +28,16 @@ export const graphFallbackLabels = {
   "graph-api-unavailable": "Graph 暂时无法连接",
 };
 
-export function syncLabel(sync: MailFolderSyncStatus | null | undefined, exchange: boolean) {
-  if (!sync) return "等待首次同步";
+export function syncLabel(
+  sync: MailFolderSyncStatus | null | undefined,
+  exchange: boolean,
+  { refreshing, externalSyncing, isError }: { refreshing: boolean; externalSyncing: boolean; isError: boolean },
+) {
+  const progress = refreshing ? "正在同步目录…" : externalSyncing ? "正在同步邮箱…" : "";
+  const history = isError ? "无法读取目录同步状态" : sync ? syncHistory(sync, exchange) : "";
+  return [progress, history].filter(Boolean).join(" · ") || "等待首次同步";
+}
+function syncHistory(sync: MailFolderSyncStatus, exchange: boolean) {
   if (sync.transport === "gmail") {
     const recovery =
       sync.recovery === "history-expired"

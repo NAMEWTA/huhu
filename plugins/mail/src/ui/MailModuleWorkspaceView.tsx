@@ -34,6 +34,7 @@ export function MailModuleWorkspaceView({ model }: { model: MailModuleViewModel 
     closeAccounts,
     folder,
     isSyncing,
+    spinning,
     rows,
     switchAccounts,
     toggleAccounts,
@@ -295,6 +296,7 @@ export function MailModuleWorkspaceView({ model }: { model: MailModuleViewModel 
                 contactWidth={contactWidth}
                 onContactWidth={(width) => resizePane("contactWidth", width)}
                 externalSyncing={account ? !!isSyncing(account.accountId) : false}
+                spinning={!!account && spinning.has(account.accountId)}
                 onFolderSync={setSync}
                 onCompose={composeFromMessage}
                 onCheckDelivery={openDelivery}

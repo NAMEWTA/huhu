@@ -1,6 +1,7 @@
 import { useHasCapability, useEngineEvents } from "@huhu/workbench";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type MailProvider } from "../shared/presets.js";
+import { useMailRefreshMotion } from "./mail-observation.js";
 import { onMailSearchRequest } from "./mail-search-command.js";
 import type { MailAccountRowData } from "./mail-types.js";
 import { emptyAccounts, canRefreshAccount, type ConversationSelection } from "./mail-module-model.js";
@@ -90,8 +91,24 @@ export function useMailPresentation(state: MailModuleState) {
   const accountSetup = useHasCapability("mail.accounts.save");
   const canManageAccounts = useHasCapability("mail.accounts.rename");
   const aiSettings = useHasCapability("mail.ai.saveSettings");
-  const scheduledSync = new Map(syncSettings.data?.accounts.map((state) => [state.accountId, state]));
-  const isSyncing = (id: string) => rowSync.get(id)?.busy || scheduledSync.get(id)?.phase === "refreshing";
+  const scheduledSync = useMemo(
+    () => new Map(syncSettings.data?.accounts.map((state) => [state.accountId, state])),
+    [syncSettings.data?.accounts],
+  );
+  const isSyncing = useCallback(
+    (id: string) => rowSync.get(id)?.busy || scheduledSync.get(id)?.phase === "refreshing",
+    [rowSync, scheduledSync],
+  );
+  const syncing = useMemo(() => {
+    const busy = new Map<string, string | null>();
+    for (const { accountId } of rows) {
+      if (!isSyncing(accountId)) continue;
+      const scheduled = scheduledSync.get(accountId);
+      busy.set(accountId, scheduled?.phase === "refreshing" ? scheduled.at : null);
+    }
+    return busy;
+  }, [isSyncing, rows, scheduledSync]);
+  const spinning = useMailRefreshMotion(syncing);
   const canRefreshAll = !readOnly && rows.some((row) => canRefreshAccount(row) && !isSyncing(row.accountId));
 
   const refetchAccounts = accounts.refetch;
@@ -180,6 +197,7 @@ export function useMailPresentation(state: MailModuleState) {
     canManageAccounts,
     aiSettings,
     scheduledSync,
+    spinning,
     isSyncing,
     canRefreshAll,
     refetchAccounts,

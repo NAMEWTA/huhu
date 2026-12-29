@@ -42,6 +42,7 @@ type MailboxProps = {
   contactWidth: number;
   onContactWidth(width: number): void;
   externalSyncing: boolean;
+  spinning: boolean;
   onFolderSync(accountId: string, state: { busy: boolean; failure?: string }): void;
 };
 function useMailboxModel({
@@ -66,6 +67,7 @@ function useMailboxModel({
   contactWidth,
   onContactWidth,
   externalSyncing,
+  spinning,
   onFolderSync,
 }: MailboxProps) {
   const engine = useEngine();
@@ -255,6 +257,7 @@ function useMailboxModel({
     onConversation,
     onContactWidth,
     externalSyncing,
+    spinning,
     contactColumn,
     contactPaneId,
     periodId,

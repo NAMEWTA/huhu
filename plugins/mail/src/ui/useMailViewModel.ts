@@ -51,6 +51,7 @@ export function useMailViewModel(
       rowSync: state.rowSync,
       rows: presentation.rows,
       scheduledSync: presentation.scheduledSync,
+      spinning: presentation.spinning,
       setAccountId: state.setAccountId,
       setCollapsed: state.setCollapsed,
       setSelectedFolder: state.setSelectedFolder,

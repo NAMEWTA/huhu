@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
-import { act, type ReactNode } from "react";
+import { Activity, act, useMemo, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const conversation = (id: string, who: string, subject: string) => ({
@@ -50,7 +50,9 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   };
 });
 
+const { syncLabel } = await import("../src/ui/mail-module-model.js");
 const { Mailbox } = await import("../src/ui/MailModule.js");
+const { useMailRefreshMotion } = await import("../src/ui/mail-observation.js");
 const { MailAccountRow } = await import("../src/ui/MailAccountRow.js");
 const { MailAccountRemovalDialog } = await import("../src/ui/MailAccountRemovalDialog.js");
 
@@ -145,6 +147,7 @@ const mountMailbox = async (
             contactWidth={300}
             onContactWidth={() => undefined}
             externalSyncing={false}
+            spinning={false}
             onFolderSync={() => undefined}
           />
         </div>
@@ -288,19 +291,30 @@ test("刷新中隐藏或减动立即停转，恢复后仍按本次起点计时�
   vi.useFakeTimers();
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   const refresh = vi.fn();
-  const render = async (busy: boolean, reduced = false) =>
+  function RefreshOwner({ busy, layout }: { busy: boolean; layout: string }) {
+    const accounts = useMemo(() => new Map<string, string | null>(busy ? [["acct", null]] : []), [busy]);
+    const icons = useMailRefreshMotion(accounts);
+    return (
+      <MailAccountRow
+        key={layout}
+        accountId="acct"
+        title="示例邮箱"
+        selected
+        busy={busy}
+        spinning={icons.has("acct")}
+        unread={1}
+        onSelect={vi.fn()}
+        onRefresh={refresh}
+      />
+    );
+  }
+  const render = async (busy: boolean, reduced = false, layout = "inline", mode: "visible" | "hidden" = "visible") =>
     act(() =>
       root.render(
         <MotionProvider preference={reduced ? "reduced" : "full"}>
-          <MailAccountRow
-            accountId="acct"
-            title="示例邮箱"
-            selected
-            busy={busy}
-            unread={1}
-            onSelect={vi.fn()}
-            onRefresh={refresh}
-          />
+          <Activity mode={mode}>
+            <RefreshOwner busy={busy} layout={layout} />
+          </Activity>
         </MotionProvider>,
       ),
     );
@@ -322,7 +336,7 @@ test("刷新中隐藏或减动立即停转，恢复后仍按本次起点计时�
     expect(spinning()).toBe(false);
     await visible("visible");
     expect(spinning()).toBe(true);
-    await render(true, true);
+    await render(true, true, "drawer");
     expect(spinning()).toBe(false);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6999);
@@ -332,6 +346,8 @@ test("刷新中隐藏或减动立即停转，恢复后仍按本次起点计时�
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
+    expect(spinning()).toBe(false);
+    await render(true, false, "drawer");
     expect(spinning()).toBe(false);
     expect(button().getAttribute("aria-busy")).toBe("true");
     await click(button());
@@ -349,7 +365,65 @@ test("刷新中隐藏或减动立即停转，恢复后仍按本次起点计时�
     });
     await visible("visible");
     expect(spinning()).toBe(false);
+    await render(false);
+    await render(true);
+    expect(spinning()).toBe(true);
+    await render(true, false, "inline", "hidden");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_001);
+    });
+    await render(true);
+    expect(spinning()).toBe(false);
+    expect(button().getAttribute("aria-busy")).toBe("true");
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("打开邮箱时按计划同步的实际起点限时，账号之间各自计时", async () => {
+  vi.useFakeTimers();
+  try {
+    const ongoing = new Map([
+      ["old", new Date(Date.now() - 15_000).toISOString()],
+      ["recent", new Date(Date.now() - 9_000).toISOString()],
+    ]);
+    function Observer({ accounts }: { accounts: Map<string, string> }) {
+      const spinning = useMailRefreshMotion(accounts);
+      return <output>{[...spinning].map((id) => id ?? "all").join(",")}</output>;
+    }
+    await act(() =>
+      root.render(
+        <MotionProvider preference="full">
+          <Observer accounts={ongoing} />
+        </MotionProvider>,
+      ),
+    );
+    expect(host.querySelector("output")?.textContent).toBe("recent");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_001);
+    });
+    expect(host.querySelector("output")?.textContent).toBe("");
+    const next = new Map([["old", new Date().toISOString()]]);
+    await act(() =>
+      root.render(
+        <MotionProvider preference="full">
+          <Observer accounts={next} />
+        </MotionProvider>,
+      ),
+    );
+    expect(host.querySelector("output")?.textContent?.split(",").sort()).toEqual(["all", "old"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("首次同步提示和历史、错误提示互不冲突", () => {
+  const pending = { refreshing: true, externalSyncing: true, isError: false };
+  expect(syncLabel(null, false, pending)).toBe("正在同步目录…");
+  expect(syncLabel(undefined, false, { ...pending, refreshing: false })).toBe("正在同步邮箱…");
+  expect(syncLabel(null, false, { ...pending, isError: true })).toBe("正在同步目录… · 无法读取目录同步状态");
+  expect(syncLabel(null, false, { ...pending, refreshing: false, externalSyncing: false })).toBe("等待首次同步");
+  expect(syncLabel({ transport: "imap", range: "folder", limit: 200 }, false, pending)).toContain(
+    "正在同步目录… · IMAP",
+  );
 });
