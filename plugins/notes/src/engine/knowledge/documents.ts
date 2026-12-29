@@ -128,6 +128,7 @@ export type DocumentChange = Pick<KnowledgeAccessResource, "id" | "revision" | "
 
 /** The publication is authoritative. File notifications only request a new byte check. */
 export class KnowledgeDocuments {
+  private pending: Promise<unknown> = Promise.resolve();
   private readonly handlers = new Map<string, EditHandler>();
   private verifySources?: VerifySources;
   private readonly conflicts = new Set<string>();
@@ -302,6 +303,14 @@ export class KnowledgeDocuments {
     return parsed;
   }
 
+  // Serialize the scan itself with memory commands. Queuing its individual writes
+  // would let a pending forget invalidate the scan's snapshot for unrelated pages.
+  enqueueChange<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.pending.then(task);
+    this.pending = next.catch(() => undefined);
+    return next;
+  }
+
   async save(relative: string, text: string, expectedVersion: string, beforeCommit?: () => void) {
     const view = this.writer.snapshot();
     const root = this.root(view);
@@ -324,11 +333,17 @@ export class KnowledgeDocuments {
     const current = view.read(relative);
     if (!current || current.version !== expectedVersion) throw errors.versionConflict(current?.version ?? "");
     if (!current.bytes.equals(Buffer.from(text)))
-      await handle({ view, resource: row, path: relative, text, expectedVersion, beforeCommit });
+      await this.enqueueChange(() =>
+        handle({ view, resource: row, path: relative, text, expectedVersion, beforeCommit }),
+      );
     return { version: versionOf(Buffer.from(text)) };
   }
 
-  async reconcile(paths?: readonly string[]) {
+  reconcile(paths?: readonly string[]) {
+    return this.enqueueChange(() => this.reconcileCurrent(paths));
+  }
+
+  private async reconcileCurrent(paths?: readonly string[]) {
     const initial = this.writer.snapshot();
     const root = this.root(initial);
     if (

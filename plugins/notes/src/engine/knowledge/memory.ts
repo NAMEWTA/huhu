@@ -204,8 +204,6 @@ export function directoryMemories(
 }
 
 export class KnowledgeMemory {
-  private pending: Promise<unknown> = Promise.resolve();
-
   constructor(
     private readonly api: HuhuApi,
     private readonly catalog: KnowledgeCatalog,
@@ -219,9 +217,7 @@ export class KnowledgeMemory {
   ) {
     catalog.documents.register(
       "memory",
-      // A removal can retire the page without changing its revision. Let the next memory
-      // command read the committed catalog sequence, while keeping the edit's original snapshot.
-      (edit) => this.enqueue(() => this.publishEdit(edit)),
+      (edit) => this.publishEdit(edit),
       (ctx, refs, view) => this.validateSources(ctx, refs, view),
     );
   }
@@ -437,12 +433,6 @@ export class KnowledgeMemory {
     );
   }
 
-  private enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const next = this.pending.then(task);
-    this.pending = next.catch(() => undefined);
-    return next;
-  }
-
   private authorize(ctx: CapabilityContext, scope: KnowledgeScope): void {
     if (ctx.caller !== "desktop" && !ctx.currentKnowledge?.().allowScope(scope))
       throw errors.notFound("资料不存在或不可访问");
@@ -599,7 +589,7 @@ export class KnowledgeMemory {
   }
 
   remember(ctx: CapabilityContext, input: Change, proposal: boolean, passage?: RememberedPassage) {
-    return this.enqueue(async () => {
+    return this.catalog.documents.enqueueChange(async () => {
       this.validate(ctx, input);
       let view = this.catalog.writer.snapshot();
       if (!this.catalog.managedRoots(view).wiki) {
@@ -868,7 +858,7 @@ export class KnowledgeMemory {
       const plan = this.forgetter.plan(view, row, this.withHistory(view, row));
       return { mode: "preview" as const, ref: memoryRef(row), cleanup: plan.intent.cleanup };
     }
-    return this.enqueue(async () => {
+    return this.catalog.documents.enqueueChange(async () => {
       const view = this.catalog.writer.snapshot();
       const row = target(view);
       if (row.revision !== input.expectedRevision) throw errors.versionConflict(row.revision);
@@ -910,7 +900,7 @@ export class KnowledgeMemory {
     expected: string,
     apply: (view: KnowledgeSnapshot, row: MemoryRecord) => Promise<T>,
   ) {
-    return this.enqueue(async () => {
+    return this.catalog.documents.enqueueChange(async () => {
       const view = this.catalog.writer.snapshot();
       const row = this.load(ctx, view, id);
       if (row.revision !== expected) throw errors.versionConflict(row.revision);
