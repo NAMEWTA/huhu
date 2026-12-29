@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 受管根与普通目录混合检索
+
+[A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) `86e8b7e4b`，空规则目录 200 篇检索由 600 次身份核验降至 0 次。普通动态策略仍为 600 次。独立审查后补充混合目录，定向去重 51/51。万篇全部可见的性能目标仍待验证。
+
 ## 2026-12-29 · 键盘交接与分片清单
 
 `24ad070ab`。[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 在 F22 双宿主首败后 1/1，桌面和 375px 触控 2/2。[A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 的四片联合与同版普通清单逐项相等，共 275 个文件、1644 个用例。全量执行另验。

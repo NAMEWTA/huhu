@@ -1,5 +1,13 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-29 · 规则为空的受管目录
+
+`86e8b7e4b`。权限守卫只在静态受限策略、合法目录位于受管根内且整份路径规则为空时，直接排除这一组。逐个逻辑名原本就会在普通读取回调前拒绝。保留目录边界和大小写处理。所有者、相似前缀、普通动态规则、祖先或子项授权仍走原检查。逐次重新载入授权，返回前无法再证明整组拒绝时恢复逐文件复核。独立审查后补充了权威发布、冻结选择和动态正文回调共存的用例。
+
+Windows x64 D 盘独立桌面，`24ad070ab` 加同一三文件差异。`q750-red` 仅加测试，5 过 1 败。200 份文档、4 个目录、同一 CLI 全匹配，匹配结果和总数都为空。原实现调用 `searchIdentity` 600 次，修复后 0 次。未发布的普通动态回调仍有 600 次。仅保留两篇根外文档的混合场景对普通文档完成 3 轮身份复核，并对每篇实际正文观察至少 3 次。没有推算万篇全可见时延，L3 25 ms 目标仍未达成。
+
+逐文件 `node node_modules/vitest/vitest.mjs run packages/kernel/test/search-<名称>.test.ts --maxWorkers=1`。`q751` 的 `parent-denial` 6/6，`q752` 只扩该测试后 7/7。其余 9 份保持相同生产文件，`dynamic-recheck` 1，`restricted` 24，`path-policy-parity` 1，`cooperative-identity` 7，`path-syntax-integration` 1，`observation-lifetime` 3，`scope-values` 1，`confirmed-relative` 3，`restricted-stages` 3。按最终用例去重 51 过、0 败、0 跳过。格式、lint、kernel TypeScript、`node scripts/check-source-size.mjs` 均通过。
+
 ## 2026-12-29 · 索引读取的目录复核和可取消线程
 
 `c15f34374` 复用原有 Windows 目录身份解析。打开前、读前、读后三次分别核对父目录和根，不缓存路径，保留只读根绑定和 `statPath` 的 ENOENT 判断。可被强制结束的工作线程仍用单次 `realpathSync.native`。独立复核指出线程中断可能跳过裸句柄关闭，未观测到真实泄漏。`q670-worker-red` 在模拟工作线程走入了原生绑定，`q670-count-red` 的弱身份重读计数为 0，预期 6。测试探针改在解析函数处计数，委托给 Node 不重复计时。
