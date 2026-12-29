@@ -15,7 +15,7 @@ import {
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { renameNoReplace } from "./rename.js";
-import { replacementPath } from "./write-stage.js";
+import { confirmedExistingParent, matchesStage, replacementPath, type TransactionWrite } from "./write-stage.js";
 import { normalizeRelPath } from "./paths.js";
 import { type OperationScope, directoryIdentity, publicationIdentity, VaultFiles, versionOf } from "./write.js";
 
@@ -79,6 +79,8 @@ export interface OperationHooks {
   /** Authorize preparing an absent subtree under the same lease, before
    * opening any file. Every publication still needs beforePublish. */
   newTree?: string;
+  /** Authorize reserving the next empty stage. Writing bytes still requires beforePublish. */
+  beforeReserve?: (index: number) => void;
   beforeCommit?: () => void;
   afterPrepare?: () => void;
   beforePublish?: (index: number) => void;
@@ -200,6 +202,8 @@ export class Journal {
   compensating = false;
   private readonly creationBatch: boolean;
   private publishedCreation?: number;
+  private reserve?: (index: number) => void;
+  private reserved?: { index: number; path: string; fd: number; identity: string };
   private readonly tracked = new Map<string, () => void>();
   constructor(
     readonly scope: OperationScope,
@@ -228,8 +232,17 @@ export class Journal {
     for (const name of names)
       if (!this.tracked.has(name)) this.tracked.set(name, files.receipts.trackTemporaryFile(name));
   }
+  closeReserved() {
+    const file = this.reserved;
+    delete this.reserved;
+    if (file) closeSync(file.fd);
+  }
   release() {
-    for (const release of this.tracked.values()) release();
+    try {
+      this.closeReserved();
+    } finally {
+      for (const release of this.tracked.values()) release();
+    }
   }
   move(from: string, to: string, label: string) {
     if (present(to)) throw errors.nameConflict(label);
@@ -292,6 +305,69 @@ export class Journal {
         step.stageParentIdentity = identity;
       }
     });
+    if (process.platform === "win32" && hooks.beforeReserve) this.reserve = hooks.beforeReserve;
+  }
+
+  writeStage(files: VaultFiles, index: number, hooks: OperationHooks): Omit<TransactionWrite, "accept" | "replace"> {
+    const step = this.record.steps[index]!;
+    return {
+      stage: step.creationStage!,
+      prepare: (name, parent) => {
+        this.prepareWrite(index, name, parent, hooks);
+        this.track(files, name, name + "-rollback");
+      },
+      takeReserved: (name) => {
+        const file = this.reserved;
+        if (!file) return;
+        requireEvidence(
+          file.index === index && file.path === name && file.identity === step.creationStageIdentity,
+          "预留的暂存文件与日志不符",
+        );
+        delete this.reserved;
+        return file;
+      },
+      identify: (creationStageIdentity) => this.step(index, { creationStageIdentity }),
+    };
+  }
+
+  // The current file is already flushed and checked. Carry one empty stage's
+  // handle proof in this acceptance, before any bytes or public name for it.
+  acceptCreation(files: VaultFiles, index: number) {
+    const next = index + 1;
+    const step = this.record.steps[next];
+    const authorize = this.reserve;
+    if (!authorize || !step) return this.step(index, { phase: "accepted" });
+    const stage = step.creationStage,
+      parent = step.stageParentIdentity;
+    requireEvidence(!this.reserved && stage && parent && !step.creationStageIdentity, "缺少新建目录的预留依据");
+    this.hook(() => authorize(next));
+    const target = files.abs(step.path);
+    if (present(target)) throw errors.nameConflict(step.path);
+    const { directory } = confirmedExistingParent(path.dirname(target), parent);
+    const name = path.join(directory, path.posix.basename(stage));
+    this.track(files, stage, stage + "-rollback");
+    this.check();
+    const fd = openSync(name, "wx");
+    try {
+      this.check();
+      const stat = fstatSync(fd, { bigint: true });
+      const identity = publicationIdentity(stat);
+      requireEvidence(
+        identity &&
+          stat.size === 0n &&
+          stat.isFile() &&
+          stat.nlink === 1n &&
+          matchesStage({ path: name, identity, parent }),
+        "无法核验预留的空文件",
+      );
+      this.save((record) => {
+        record.steps[index]!.phase = "accepted";
+        record.steps[next]!.creationStageIdentity = identity;
+      });
+      this.reserved = { index: next, fd, identity, path: name };
+    } finally {
+      if (!this.reserved) closeSync(fd);
+    }
   }
 
   private canGroupCreates(hooks: OperationHooks) {

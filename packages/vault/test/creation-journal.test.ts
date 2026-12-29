@@ -58,6 +58,154 @@ test("全新目录树在写正文前一次登记不同父目录，仍逐项核�
   for (const entry of groupedCreates) expect(readFileSync(path.join(root, entry.path))).toEqual(entry.bytes);
 });
 
+test.runIf(process.platform === "win32")("受理当前文件时仅为下一项预留空文件，写入前仍须逐项校验", async () => {
+  const { log, root } = setup();
+  const saved = vi.spyOn(Journal.prototype, "save");
+  const events: string[] = [];
+  const result = await log.run("bundle", "test", groupedCreates, {
+    newTree: "bundle",
+    beforeReserve(i) {
+      const snapshot = log.load("bundle")!.steps;
+      expect(snapshot[i]!.creationStageIdentity).toBeUndefined();
+      expect(snapshot[i - 1]!.phase).toBe("prepared");
+      expect(existsSync(path.join(root, snapshot[i - 1]!.path))).toBe(false);
+      events.push("reserve" + i);
+    },
+    beforePublish(i) {
+      const snapshot = log.load("bundle")!.steps;
+      if (i) {
+        const stage = snapshot[i]!;
+        expect(snapshot[i - 1]!.phase).toBe("accepted");
+        expect(stage.creationStageIdentity).toBeTruthy();
+        expect(stage.phase).toBe("prepared");
+        expect(readFileSync(path.join(root, stage.creationStage!))).toHaveLength(0);
+        expect(readFileSync(path.join(root, snapshot[i - 1]!.path))).toEqual(groupedCreates[i - 1]!.bytes);
+      }
+      expect(snapshot[i + 1]?.creationStageIdentity).toBeUndefined();
+      events.push("publish" + i);
+    },
+  });
+  expect(events).toEqual(["publish0", "reserve1", "publish1", "reserve2", "publish2"]);
+  expect(saved).toHaveBeenCalledTimes(4 + groupedCreates.length);
+  expect(result.state).toBe("committed");
+  expect(result.stagingCleared).toBe(true);
+  for (const s of groupedCreates) expect(readFileSync(path.join(root, s.path))).toEqual(s.bytes);
+});
+
+test.runIf(process.platform === "win32")("拒绝预留时不打开后一项，也不提前发布第一项", async () => {
+  const { log, root } = setup();
+  let requested = -1;
+  const published = vi.fn();
+  await expect(
+    log.run("refused", "test", groupedCreates, {
+      newTree: "bundle",
+      beforeReserve(i) {
+        requested = i;
+        throw new Error("reservation refused");
+      },
+      beforePublish: published,
+    }),
+  ).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+  expect(requested).toBe(1);
+  expect(published.mock.calls).toEqual([[0]]);
+  const record = log.load("refused")!;
+  expect(record.state).toBe("rolled_back");
+  expect(record.steps[1]!.creationStageIdentity).toBeUndefined();
+  for (const step of record.steps) {
+    expect(existsSync(path.join(root, step.path))).toBe(false);
+    expect(existsSync(path.join(root, step.creationStage!))).toBe(false);
+  }
+});
+
+test.runIf(process.platform === "win32").each(["replace", "edit", "deny", "collision", "link"])(
+  "下一项预留后再遇到 %s 时保护外部文件并撤回前一项",
+  async (reason) => {
+    const { log, root, ops } = setup();
+    let disputed = "";
+    let reached = false;
+    await expect(
+      log.run("reserved", "test", groupedCreates, {
+        newTree: "bundle",
+        beforeReserve() {},
+        beforePublish(i) {
+          if (i !== 1) return;
+          const step = log.load("reserved")!.steps[i]!;
+          if (!step.creationStageIdentity) throw new Error("missing reservation");
+          const empty = path.join(root, step.creationStage!);
+          reached = true;
+          if (reason === "deny") throw new Error("withdrawn");
+          if (reason === "link") {
+            disputed = path.join(root, "linked");
+            fs.linkSync(empty, disputed);
+            return;
+          }
+          if (reason === "replace") renameSync(empty, path.join(root, "moved"));
+          disputed = reason === "collision" ? path.join(root, step.path) : empty;
+          writeFileSync(disputed, "other");
+        },
+      }),
+    ).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+    expect(reached).toBe(true);
+    const reopened = new OperationLog(new VaultFiles(root), ops);
+    expect(reopened.recover()).toEqual([]);
+    expect(existsSync(path.join(root, groupedCreates[0]!.path))).toBe(false);
+    expect(existsSync(path.join(root, groupedCreates[2]!.path))).toBe(false);
+    if (disputed) expect(readFileSync(disputed, "utf8")).toBe(reason === "link" ? "" : "other");
+    if (reason === "replace") expect(readFileSync(path.join(root, "moved"))).toHaveLength(0);
+    const record = reopened.load("reserved")!;
+    const uncertain = ["edit", "replace", "link"].includes(reason);
+    expect(record.state).toBe(uncertain ? "needs_attention" : "rolled_back");
+    if (record.state === "rolled_back")
+      expect(existsSync(path.join(root, record.steps[1]!.creationStage!))).toBe(false);
+  },
+);
+
+test.runIf(process.platform === "win32").each([false, true])(
+  "预留的身份与上一项受理共用一次日志，失锁后按正式版本恢复 %s",
+  async (published) => {
+    const { root, ops } = setup();
+    const files = new VaultFiles(root);
+    const probe = vi.spyOn(files, "assertWritable");
+    const actual = await vi.importActual<typeof fs>("node:fs");
+    const cause = new Error("lease");
+    let hit = false;
+    vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+      const record = JSON.parse(readFileSync(from, "utf8"));
+      const intercept = !hit && record.steps[0].phase === "accepted" && record.steps[1].creationStageIdentity;
+      if (!intercept || published) actual.renameSync(from, to);
+      if (intercept) {
+        hit = true;
+        probe.mockImplementationOnce(() => {
+          throw cause;
+        });
+        if (!published) throw new Error("before rename");
+      }
+    });
+    try {
+      await expect(
+        new OperationLog(files, ops).run("reserved", "test", groupedCreates, {
+          newTree: "bundle",
+          beforeReserve() {},
+          beforePublish() {},
+        }),
+      ).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause });
+      expect(hit).toBe(true);
+      const reopened = new OperationLog(new VaultFiles(root), ops);
+      const original = reopened.load("reserved")!;
+      expect(!!original.steps[1]!.creationStageIdentity).toBe(published);
+      expect(original.steps[0]!.phase).toBe(published ? "accepted" : "prepared");
+      const stage = path.join(root, original.steps[1]!.creationStage!);
+      expect(readFileSync(stage)).toHaveLength(0);
+      expect(reopened.recover().map((op) => op.state)).toEqual([published ? "rolled_back" : "needs_attention"]);
+      expect(existsSync(stage)).toBe(!published);
+      expect(reopened.recover()).toEqual([]);
+      for (const s of groupedCreates) expect(existsSync(path.join(root, s.path))).toBe(false);
+    } finally {
+      vi.mocked(fs.renameSync).mockReset();
+    }
+  },
+);
+
 test.each([false, true])("登记后尚未使用的子目录被移走，不重建或向替身写入 %s", async (replace) => {
   const { log, root, ops } = setup();
   const parent = path.join(root, "bundle/ui/icons");

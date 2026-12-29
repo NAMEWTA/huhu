@@ -32,6 +32,7 @@ import {
   replacementPath,
   publicationIdentity,
   type Stage,
+  type TransactionWrite,
   directoryIdentity,
   confirmedExistingParent,
   matchesStage,
@@ -57,14 +58,6 @@ export interface WriteOptions {
   expectedParentIdentity?: string;
   /** Internal transaction creation: use the existing native no-replace move or fail closed. */
   exclusiveCreateMove?: true;
-}
-
-interface TransactionWrite {
-  stage: string;
-  prepare(relative: string, parentIdentity: string): void;
-  identify(identity: string): void;
-  accept(target: string): void;
-  replace(target: string, stage: string): void;
 }
 
 export interface OperationScope {
@@ -423,7 +416,10 @@ export class VaultFiles {
     let published = false;
     try {
       check();
-      const file = sync ? openSync(stage, "wx") : ((yield open(stage, "wx", previous?.mode)) as FileHandle);
+      const reserved = sync ? transaction?.takeReserved(stage) : undefined;
+      const file = sync
+        ? (reserved?.fd ?? openSync(stage, "wx"))
+        : ((yield open(stage, "wx", previous?.mode)) as FileHandle);
       try {
         check();
         const stat =
@@ -433,11 +429,12 @@ export class VaultFiles {
         check();
         const identity = publicationIdentity(stat);
         if (!identity || !stat.isFile() || stat.nlink !== 1n) throw errors.invalidInput("无法核验暂存文件身份");
+        if (reserved && (reserved.identity !== identity || stat.size !== 0n)) throw errors.versionConflict(rel);
         const opened = { path: stage, parent, identity };
         if (!matchesStage(opened)) throw errors.versionConflict(expectedVersion ?? "");
         evidence = opened;
         check();
-        transaction?.identify(identity);
+        if (!reserved) transaction?.identify(identity);
         check();
         if (typeof file === "number") writeFileSync(file, bytes);
         else yield file.writeFile(bytes);

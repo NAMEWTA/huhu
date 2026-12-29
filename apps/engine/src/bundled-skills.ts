@@ -39,16 +39,20 @@ export async function syncBundledSkills(
           problems.push(skill.name + " · 上次安装仍待恢复，请先核对恢复详情");
           continue;
         }
+        const check = (index: number) => {
+          signal?.throwIfAborted();
+          checkSkillPath(files.root, steps[index]!.path);
+        };
         if (steps.length)
           await operations.run(installPrefix + randomUUID(), installKind, steps, {
             ...(process.platform === "win32" &&
               steps.length > 1 &&
-              !files.exists(skill.directory) && { newTree: skill.directory }),
+              !files.exists(skill.directory) && { newTree: skill.directory, beforeReserve: check }),
             beforeCommit: () => {
               signal?.throwIfAborted();
               steps.forEach((step) => checkSkillPath(files.root, step.path));
             },
-            beforePublish: (index) => checkSkillPath(files.root, steps[index]!.path),
+            beforePublish: check,
           });
       } catch (error) {
         problems.push(`${skill.name} · ${error instanceof Error ? error.message : String(error)}`);

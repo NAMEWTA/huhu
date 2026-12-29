@@ -466,14 +466,9 @@ export class OperationLog {
                 ...(hooks.beforePublish && { beforeCommit: () => hooks.beforePublish?.(i) }),
               },
               {
-                stage: rec.creationStage!,
-                prepare: (creationStage, stageParentIdentity) => {
-                  j.prepareWrite(i, creationStage, stageParentIdentity, hooks);
-                  j.track(this.files, creationStage, creationStage + "-rollback");
-                },
-                identify: (creationStageIdentity) => j.step(i, { creationStageIdentity }),
+                ...j.writeStage(this.files, i, hooks),
                 accept: (target) => {
-                  if (created(rec)) j.step(i, { phase: "accepted" });
+                  if (created(rec)) j.acceptCreation(this.files, i);
                   else this.retain(j, i, target);
                 },
                 replace: (target, stage) => this.changeExisting(j, j.record.steps[i]!, target, stage),
@@ -524,6 +519,7 @@ export class OperationLog {
       if (j.record.state === "committed") return j.record;
       j.scope.checkLost();
       if (error instanceof UncertainLog || j.record === initial) throw error;
+      j.closeReserved();
       const restored = this.rollbackReserved(j);
       if (
         restored.state === "rolled_back" &&

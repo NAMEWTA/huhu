@@ -13,6 +13,15 @@ export function publicationIdentity(
   const file = filesystemIdentity(info);
   return file && info.birthtimeNs > 0n ? `${file}:${info.birthtimeNs}` : null;
 }
+export interface TransactionWrite {
+  stage: string;
+  takeReserved(path: string): { fd: number; identity: string } | undefined;
+  prepare(relative: string, parentIdentity: string): void;
+  identify(identity: string): void;
+  accept(target: string): void;
+  replace(target: string, stage: string): void;
+}
+
 export interface Stage {
   path: string;
   parent: string;
