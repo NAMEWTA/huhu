@@ -1,5 +1,17 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-29 21:04 · SSH 搜索在途隔离与分层退出
+
+Windows x64，D 盘独立桌面。`q781-s0`、`q781-s1` 首次分别 3 败和 1 败，`w781-ssh` 2 败。第一次修正后 `q782-s0` 与 `q782-s1` 39/39，`w782-ssh` 2/2。独立审查指出旧面板取消会打断同一文件会话的新搜索，按钮按 Escape 先触发外层快捷键。
+
+首轮实现重放新增反例。`q787-old0` 共享文件会话误取消，`q787-old1` 缺失搜索标识仍受理，`q787-old2` 9 败 1 过，`q787-old4` 终端按钮未拦住退出。`q787-old3` 外部调用 2 过。`w787-oldssh` 1 过 2 败，最大化终端“下一处”按 Escape 未清词，同一连接两次请求均无搜索编号。
+
+`7fcd3fe37` 由 `b933a4e0a` 加 16 份受测文件合入 `aa2b01d7c`，两基线只差交付记录。每次搜索必须有新 UUID。工作台按文件会话与请求标识取消，外部调用同时复核主体、原连接和意图。迟到取消不拦住已释放槽位的下一次查询。首份目录未确认时禁止提交。焦点在表单内的按钮或开关时也先清词，关闭后才回焦。
+
+- `pnpm exec vitest run <文件> --maxWorkers=1`，`q788-suite0` 至 `q788-suite5` 依次核对 `plugins/ssh/test/` 中的 `sftp.test.ts` 15、`workbench-baseline.test.ts` 7、`public-resources.engine.test.ts` 筛 `binds byte transfers to owned SFTP sessions` 2、`files-panel.test.tsx` 31、`files-panel-owner.test.ts` 1，以及 `packages/ui/test/terminal-view.test.tsx` 14。`q788-exposure` 在 `domain-exposure.engine.test.ts` 筛 `SSH Vault settings are individually authorized` 2。共 72 过、64 未选。`q788m-suite0` 与 `q788m-suite3` 在合并差异重跑 46/46。
+- `pnpm e2e tests/e2e/workflows/ssh-workspaces.spec.ts -g '一个连接切换三种视图|H6.1 附属文件|A06 live SSH' --workers=1`，`w788-ssh` 和 `w788m-ssh` 各 3/3，均无重试。覆盖最大化、文件抽屉、回环 SFTP 两次搜索、新旧取消回执、改词重搜与独立双栏。报告摘要依次 `37781424f3936032eac72877eb6d57291b871ad38b5e8cf0b5dcab1ba72ed18d`、`0e8eabefeaacf34e288c9e24bc8ab386c78551283ffbad9535e0e4811289c6aa`。选词走合成键盘事件，真实输入法待验。
+- 格式、lint、规模、UI 与 SSH 及根测试类型、`pnpm build` 和样式冲突检查通过。仍需邮件同步计时、单卡命中、E3、视觉与统一候选复核。
+
 ## 2026-12-29 20:22 · 复制反馈、提交宽度与勾选中断
 
 `a42bf225b9728f0062ad91d327258c1405cd32d4`。基线 `0e39033ea394c810bf7bf786148ddb4c85757855`，Windows x64 独立桌面 D 盘。在本地先加用例后改产品，按 9 个文件的启动与结束 SHA-256 核对最终差异。
