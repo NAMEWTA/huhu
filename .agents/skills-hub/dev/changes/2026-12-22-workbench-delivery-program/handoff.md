@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-29 · D 盘接续与独立复核
+
+使用 D 盘的测试进程配置、依赖与临时目录，逐次核实路径和资源。`integrate/workbench-completion-20261226` 的 `9d63106c4` 修复预留关闭错误，`3e07b52a2` 补回收站提前返回诊断。[A10](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md) 31/31，[A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 4/4 为工作区定向结果。未通过同版终验。
+
+主检出另有其他会话在修改插件、引擎登记、工作台、依赖和文档。只提交本批明确路径，继续使用 `temp/skills-hub/worktree/wt-owner-ssh-26` 的独立依赖和干净产品基线，逐项记录测试差异。保留共享提交、已有标签、stash 和其他工作。不在另一会话测试时并行验证。
+
+下一步为目录整文件、同文笔记历史与干净检出遗忘回归，接着复验索引与双入口成本。其余原票和统一终验缺口见[分项证据](evidence.md)。按本轮要求，三份 Change 全部完成后再统一归档，未提前移动。
+
 ## 2026-12-29 13:42 · 当前整合提交和验收缺口
 
 整合分支 `integrate/workbench-completion-20261226` 和独立验收工作树 `temp/skills-hub/worktree/wt-owner-ssh-26` 均在 `f1bb10b0f` 完成这一轮定向复验。后续进度提交只更改证据。干净验收树保留供继续原版复现，有依赖、构建和测试输出。`hc ls --all` 未见本项目的在用终端，进程复查未见遗留的本批测试、Electron 或开发服务器。共享提交、31 个本地标签和原 stash 不动。13:42 `fetch --atomic --tags` 和远端回读一致。整合线 836/836，两个 main 仍各 396/836。
