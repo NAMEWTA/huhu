@@ -25,18 +25,7 @@ import {
   type ModuleProps,
 } from "@huhu/workbench";
 import { FileText, Folder, Plus } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
@@ -44,9 +33,10 @@ import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
 import { notesDialogActions, useCreatedNoteFocus } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
-import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
+import { createShellState, restoreAction, shellReducer } from "./tabs/shellState.js";
+import { useNotesTabRestore } from "./tabs/useNotesTabRestore.js";
 import { captureDocumentProviderDrop } from "@huhu/editor/document-provider-lifetime";
-import { documentProviderScope, documentSessions, hasDesktopWikiDraft } from "./documents/useDocumentSession.js";
+import { documentProviderScope, documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeSettings, useNotesCatalog } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
@@ -117,7 +107,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const { section, setSection, tag, setTag, setQuery, setArchiveQuery, setTextQuery } = explorerFilters;
   const vaultId = engine.vaultId;
   /** 标签 + 侧栏上下文的组合状态（同一个纯 reducer，没有互相触发的 effect，E02）。 */
-  const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) => restoreShellState(v, loadTabs(engine)));
+  const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) =>
+    shellReducer(createShellState(v), restoreAction(engine)),
+  );
   const vaultRef = useRef(vaultId);
   vaultRef.current = vaultId;
   const tab = activeTab(shell.tabs);
@@ -266,10 +258,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const updateSourceSelection = () => setHasSourceSelection(!!editorPort?.getSourceSelection()?.quote.trim());
   const rememberFromEditor = () =>
     secondaryViews.rememberFromEditor({ editorPort, flushForComments, activeTabRef, vaultRef });
-  const direct = useDirectNoteEntry(engine, active, selected, every);
+  const direct = useDirectNoteEntry(engine, active, selected, every, dispatch);
   const { context } = shell.sidebar;
   const explorerSearch = useNotesExplorerSearch(explorerFilters, explorerLists, context, direct.indexEnabled);
-  const { indexEntries, fileRefs, folderOptions, listsReady, aliveKey } = explorerSearch;
+  const { indexEntries, fileRefs, folderOptions } = explorerSearch;
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
   const restrictedFile =
     tab?.kind === "file" &&
@@ -329,18 +321,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setMoveRevision((revision) => revision + 1);
     }
   }
-  // 普通文件列表不包含暂时不可读的 Wiki。只为当前编辑中的原稿保留会话，正文另按路径复核。
-  const keepWikiDraft = useEffectEvent((alive: Set<string>) => {
-    if (tab?.kind === "file" && tab.vaultId === vaultId && hasDesktopWikiDraft(engine, tab.path)) alive.add(tab.path);
-  });
-  useEffect(() => {
-    if (aliveKey === null) return;
-    const alive = new Set(aliveKey ? aliveKey.split("\n") : []);
-    keepWikiDraft(alive);
-    // 索引可能先看到旧路径消失。保留正在移动的标签，直到操作回执把它们重定位。
-    for (const held of pathsBeingMoved.current) for (const path of held) alive.add(path);
-    dispatch({ type: "prune", alive });
-  }, [aliveKey]);
+  const listsReady = useNotesTabRestore(engine, shell, dispatch, every, explorerSearch, pathsBeingMoved);
   // 标签随 Vault 记录；切 Vault 时重新读取该库的标签
   const restoredVault = useRef(vaultId);
   useEffect(() => {
@@ -361,10 +342,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setWikiPage(null);
     setWikiProject("");
     setSourceLocation(undefined);
-    const saved = loadTabs(engine);
-    dispatch({ type: "restore", vaultId, tabs: saved?.tabs ?? [], activeKey: saved?.activeKey ?? null });
+    dispatch(restoreAction(engine));
   }, [engine, vaultId]);
-  useEffect(() => saveTabs(engine, shell.tabs), [engine, shell.tabs]);
   // 从已提交的标签集合判断文件生命周期。切到后台仍保留标签，同一文件的档案视图也占一个标签。
   const openDocuments = useRef<{ vaultId: string; names: Set<string> } | null>(null);
   useEffect(() => {
@@ -388,7 +367,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   }, [shell.tabs, vaultId]);
   const navigation = useNotesTabNavigation({
     shell,
-    dispatch: direct.trackSelection(dispatch, shell.tabs.activeKey, listsReady),
+    dispatch: direct.trackSelection(shell.tabs.activeKey, listsReady),
     tab,
     selected,
     vaultId,

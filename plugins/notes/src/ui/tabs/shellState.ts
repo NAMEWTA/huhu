@@ -1,5 +1,13 @@
 import { ARCHIVE_ROOT, archiveSegments, type DocTab, type WorkbenchEndpoint } from "@huhu/contracts";
-import { activeTab, createDocTabsState, docTabsReducer, type DocTabsAction, type DocTabsState } from "./docTabs.js";
+import {
+  activeTab,
+  createDocTabsState,
+  docTabsReducer,
+  tabFilePath,
+  tabKey,
+  type DocTabsAction,
+  type DocTabsState,
+} from "./docTabs.js";
 import { initialSidebarState, sidebarReducer, type SidebarAction, type SidebarState } from "./sidebarContext.js";
 
 /**
@@ -12,15 +20,56 @@ import { initialSidebarState, sidebarReducer, type SidebarAction, type SidebarSt
 export interface ShellState {
   readonly tabs: DocTabsState;
   readonly sidebar: SidebarState;
+  /** A saved Web selection describes intent, never current access. Keep it out of the live pane. */
+  readonly pending?: { readonly waitingFor: "files" | "types"; readonly saved: DocTabsState };
 }
 
-export type ShellAction = DocTabsAction | { type: "sidebar"; action: SidebarAction };
+export type ShellAction =
+  | DocTabsAction
+  | { type: "sidebar"; action: SidebarAction }
+  | { type: "stage"; saved: DocTabsState }
+  | { type: "leave-files" }
+  | { type: "admit"; vaultId: string; files: ReadonlySet<string>; archives: ReadonlySet<string> | undefined };
 
 export function createShellState(vaultId: string): ShellState {
   return { tabs: createDocTabsState(vaultId), sidebar: initialSidebarState };
 }
 
 export function shellReducer(state: ShellState, action: ShellAction): ShellState {
+  if (action.type === "stage")
+    return { ...createShellState(action.saved.vaultId), pending: { waitingFor: "files", saved: action.saved } };
+  if (action.type === "leave-files") {
+    // Choosing another view cancels a pending activation, without closing the user's tabs.
+    if (!state.pending || state.pending.saved.activeKey === state.tabs.activeKey) return state;
+    const saved = { ...state.pending.saved, activeKey: state.tabs.activeKey };
+    return { ...state, pending: { ...state.pending, saved } };
+  }
+  if (action.type === "admit") {
+    const saved = state.pending?.saved;
+    if (!saved || saved.vaultId !== action.vaultId) return state;
+    const live = new Set(state.tabs.tabs.map(tabKey));
+    const tabs = saved.tabs.filter((tab) => {
+      if (live.has(tabKey(tab)) || tab.kind === "archives-home") return true;
+      if (tab.kind === "archive-type") return !action.archives || action.archives.has(archiveSelectionOf(tab) + "/");
+      return action.files.has(tabFilePath(tab)!);
+    });
+    // An explicit close while waiting can leave no active document. Never reopen one for it.
+    const restored = docTabsReducer(state.tabs, {
+      type: "restore",
+      vaultId: action.vaultId,
+      tabs,
+      activeKey: saved.activeKey,
+    });
+    const retained = saved.activeKey === null ? { ...restored, activeKey: null } : restored;
+    // A failed or unfinished type listing must neither erase saved types nor block verified files.
+    const visible = action.archives ? tabs : tabs.filter((tab) => tab.kind !== "archive-type" || live.has(tabKey(tab)));
+    const activeKey = visible.some((tab) => tabKey(tab) === retained.activeKey) ? retained.activeKey : null;
+    const admitted = { ...retained, tabs: visible, activeKey };
+    const sidebar = sidebarReducer(state.sidebar, { type: "activate", tab: activeTab(admitted) });
+    return visible.length === tabs.length
+      ? { tabs: admitted, sidebar }
+      : { tabs: admitted, sidebar, pending: { waitingFor: "types", saved: retained } };
+  }
   if (action.type === "sidebar") {
     const sidebar = sidebarReducer(state.sidebar, action.action);
     return sidebar === state.sidebar ? state : { ...state, sidebar };
@@ -33,6 +82,19 @@ export function shellReducer(state: ShellState, action: ShellAction): ShellState
   const remapped =
     action.type === "remap" ? sidebarReducer(sidebar, { type: "remap", from: action.from, to: action.to }) : sidebar;
   if (tabs === state.tabs && remapped === state.sidebar) return state;
+  if (state.pending && action.type !== "restore" && action.type !== "switchVault") {
+    // Mirror explicit opens, closes and moves in the saved ordering. A list prune
+    // applies to live tabs only until the browser has a complete projection.
+    const { waitingFor, saved } = state.pending;
+    const next = action.type === "prune" && waitingFor === "files" ? saved : docTabsReducer(saved, action);
+    if (waitingFor === "types" && next.tabs.length === tabs.tabs.length) return { tabs, sidebar: remapped };
+    // Hidden types cannot be neighbours of a closed or removed visible tab.
+    const selectionChanged = state.tabs.activeKey !== tabs.activeKey;
+    const followVisible =
+      selectionChanged && (action.type === "close" || (action.type === "prune" && waitingFor === "types"));
+    const pending = { waitingFor, saved: followVisible ? { ...next, activeKey: tabs.activeKey } : next };
+    return { tabs, sidebar: remapped, pending };
+  }
   return { tabs, sidebar: remapped };
 }
 
@@ -117,13 +179,21 @@ export function parseTabs(raw: unknown, vaultId: string): PersistedTabs | null {
   }
   return { tabs, activeKey: typeof r.activeKey === "string" ? r.activeKey : null };
 }
-export function loadTabs(owner: TabOwner): PersistedTabs | null {
+function loadTabs(owner: TabOwner): PersistedTabs | null {
   try {
     const raw = globalThis.localStorage?.getItem(tabStorageKey(owner));
     return raw ? parseTabs(JSON.parse(raw), owner.vaultId) : null;
   } catch {
     return null;
   }
+}
+export function restoreAction(owner: TabOwner): ShellAction {
+  const { vaultId } = owner;
+  const saved = loadTabs(owner);
+  if (!saved?.tabs.length || owner.endpoint.host.kind !== "browser")
+    return { type: "restore", vaultId, tabs: saved?.tabs ?? [], activeKey: saved?.activeKey ?? null };
+  // The browser may have deliberately closed its last visible tab while other tabs were still pending.
+  return { type: "stage", saved: { ...createDocTabsState(vaultId), ...saved } };
 }
 export function saveTabs(owner: TabOwner, state: DocTabsState): void {
   if (state.vaultId !== owner.vaultId) return;
