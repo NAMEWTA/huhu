@@ -48,11 +48,33 @@ test("纯新建的确认并入下一次日志发布，受理及文件身份仍�
     },
   });
   expect(phases).toEqual(["accepted", "accepted"]);
-  // 初始登记、一个父目录、每项的句柄身份及受理、整批提交、清理。
-  expect(save.mock.calls.length).toBeLessThanOrEqual(4 + 2 * steps.length);
+  // 独占移动不留下硬链接，只有核实两个暂存名均已消失才可随提交封存。
+  const cleanup = process.platform === "win32" ? 0 : 1;
+  expect(save.mock.calls.length).toBeLessThanOrEqual(3 + 2 * steps.length + cleanup);
+  expect(result.stagingCleared).toBe(true);
   expect(log.load("new")).toEqual(result);
   expect(result.state).toBe("committed");
   expect(result.steps.every((s) => s.phase === "confirmed" && s.done)).toBe(true);
+});
+
+test.each(["", "-rollback"])("独占移动后外部重用暂存名 %s，提交保留诊断，重开不清除外来文件", async (suffix) => {
+  const { log, root } = setup();
+  let claimed = "";
+  const result = await log.run("new", "test", steps, {
+    exclusiveCreateMove: true,
+    beforePublish(i) {
+      if (i !== 1) return;
+      claimed = path.join(root, log.load("new")!.steps[0]!.creationStage! + suffix);
+      writeFileSync(claimed, "external", { flag: "wx" });
+    },
+  });
+  expect(result.state).toBe("committed");
+  expect(result.stagingCleared).toBeUndefined();
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ step: 0 }));
+  expect(log.recover()).toEqual([]);
+  expect(log.load("new")?.stagingCleared).toBeUndefined();
+  expect(readFileSync(claimed, "utf8")).toBe("external");
+  expect(readFileSync(path.join(root, "a"), "utf8")).toBe("a");
 });
 
 test.each([false, true])("同批新建中父目录移走，不重新创建或写入替代目录 %s", async (replaced) => {
