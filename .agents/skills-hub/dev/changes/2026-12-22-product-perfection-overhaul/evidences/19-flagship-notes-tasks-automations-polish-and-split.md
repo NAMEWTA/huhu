@@ -1,5 +1,23 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-29 · 原票文件逐一回读
+
+`f4df5553628bcf6ec91b778789021e397c26811a`，Windows x64 独立桌面。`q773-prior` 使用 A23 的脚本和 Git 对象，与 `81ed9dc1d` 逐路径比较 LF。三插件原有超过 950 行的 11 份均已低于 950 行。原票另列的 `PlanDirectory.tsx` 为 885 → 468 行，未混入原 11 份。三插件完整测试和职责验收另核。
+
+| 文件 | 原版 LF | 当前 LF |
+| --- | ---: | ---: |
+| `plugins/automations/src/engine/plan-service.ts` | 1033 | 943 |
+| `plugins/notes/src/engine/knowledge/recall.ts` | 1115 | 814 |
+| `plugins/notes/src/ui/KnowledgeMemory.tsx` | 1389 | 796 |
+| `plugins/notes/src/ui/NotesModule.tsx` | 1317 | 828 |
+| `plugins/notes/src/ui/documents/DocumentSession.ts` | 1370 | 809 |
+| `plugins/notes/src/ui/notes.css` | 2083 | 222 |
+| `plugins/tasks/src/engine/dispatch.ts` | 1649 | 823 |
+| `plugins/tasks/src/engine/index.ts` | 1445 | 835 |
+| `plugins/tasks/src/ui/TaskEditor.tsx` | 1200 | 912 |
+| `plugins/tasks/src/ui/TasksModule.tsx` | 1268 | 912 |
+| `plugins/tasks/src/ui/tasks.css` | 1271 | 20 |
+
 ## 2026-12-29 · 知识目录同实例的 14 个用例
 
 `034ae36e3`。保留测试名称、实际写入与原有 121 条 expect 调用，增加扫描前状态检查。用例独享资料库，在第一个并发请求失败时也等其余原请求结束后才回收。清理期间编辑其他记忆的用例直接等待真实提交与扫描，测试中止时解除等待。11 个实际多文件发布场景复用 `durableWait(5_000)`，本机 Windows 为 20 秒，其他系统保持 5 秒。原有三个非该类用例保留默认上限。对比 `knowledge-maintenance.test.ts` 与 `knowledge-publication.test.ts`。生产事务、超时、轮询和刷盘策略未改。

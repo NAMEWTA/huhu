@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 · 双亲合并树的规模门槛
+
+`f4df5553628bcf6ec91b778789021e397c26811a`，Windows x64 D 盘。`q769-size` 发现编辑器 781 行超过 779 行。按属性职责调整后，`q772-size` 在合并差异上执行 `node scripts/check-source-size.mjs` 通过。`q773-prior` 在干净提交上调用同脚本 `selectBase` 和 `audit`，以 `origin/main` 的 `e39ebed9837c907720598d0b2973623c03ff6b5c` 模拟主线推送前后对比，2064 文件、365558 LF、0 越界。`snapshot` 从 `81ed9dc1d` 回查原 28 份，全部仍有原路径且不超过 950 行。当前最大 947 行。[三插件逐项结果](19-flagship-notes-tasks-automations-polish-and-split.md)。日志 SHA-256 `aa6a2f67414fc9b91a5076e819d03625ea80d4c223d142e5e9e7691b9d4dedf6`。未触发远端工作流。
+
 ## 2026-12-29 · 实际分片清单逐项比对
 
 `24ad070ab` 干净检出。Windows D 盘独立桌面依次 `pnpm e2e --list --workers=1 --forbid-only --reporter=json`，再与 `scripts/e2e-shards.mjs` 的 `discoverSpecs`、`planShards` 所列四份 `--test-list` 分别核对。`q749-list-files`、`w749-inventory0` 至 `w749-inventory4`、`q749-compare` 均退出 0。四片文件数 69、69、68、69，用例数 462、321、538、323。`collectReceipt` 核对每片后，联合 275 文件 1644 条按文件及用例 ID 排序，等于完整普通清单，无遗漏或重复。未分片清单 SHA-256 `34a520b952da53b3147d83aa9db67bbe88455b55c5c9467869afb728da9f149b`。这是用例发现，未执行测试，安装包另计。候选变更后仍要核对。
