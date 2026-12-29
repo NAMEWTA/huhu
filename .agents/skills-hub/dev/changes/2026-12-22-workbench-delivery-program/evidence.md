@@ -1,5 +1,12 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 文件定位、备份提示和索引目录核验
+
+- `76fdda92d` 的 [B07](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) 和 [B09](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) 覆盖显示规则冲突重试、单锚点定位、邀请 Web、万条目录与 200 条规则，分别列出桌面和 Web 的取证条件。
+- `71151b81c` 的 [B15](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md) 增加实际保存空布局、重载和重新添加，核对源任务与原文件。
+- `7d26867bf` 与 `b66760e4e` 的 [B14](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) 复验只读入口、备份提示、包回执。第二轮三个真实桌面场景均通过，选择器同批撤权另有失败。
+- `c15f34374` 的 [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) 保留六次路径核验并限制线程使用原生句柄。定向 90 过，1 跳过。同步读取的交替实验不代替启动和端到端检索预算。
+
 ## 2026-12-29 · D 盘定向回归与独立复核
 
 - [A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md) `58ed17c0d`、`f724ce08e`。历史独立回读、初始化异常和清理时序，最后整文件 19/19。

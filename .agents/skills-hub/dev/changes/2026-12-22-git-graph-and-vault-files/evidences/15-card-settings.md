@@ -1,5 +1,11 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-29 · 移除后保存、空布局与原任务
+
+独立复核发现原有两次移除均取消，保存路径未覆盖实际移除。`71151b81c` 在 Windows D 盘独立桌面加入重开用例。`76fdda92d` 加该单一测试文件差异，使用先前 `q657-build` 的桌面产物，构建输入一致。`w659-card` 运行 `pnpm e2e tests/e2e/workflows/b15-dashboard-card-settings.spec.ts -g "B15 保存移除" --workers=1`，1 过、0 败、0 跳过。格式和 lint 通过。
+
+创建真实任务和同名的两张任务卡，两张卡分别显示今日和全部任务。按实例移除第一张，保存并重开，核对仅留下第二张且配置不变。再移除并保存空看板，重开后从空态重新添加，获得新实例。每次重开核对 `home.dashboard.get`、`.huhu/home/widgets.json`、`tasks.read` 和原任务文件全字节。日志 SHA-256 `817fbd848c57a94dffe2bbc0aa6f8c1ec5b6bddce8c01a8e5187aa187a2ae3b2`。该路径只覆盖桌面。
+
 ## 2026-12-29 · 读写撤回与应用身份
 
 `673bc5915`，Windows 非发布解包版。沿用下节 W05–W06，两种权限退化 2/2，常规打包 9/9，无跳过或重试。包内版本与完整 SHA 各比对两次。仅将预期提交末位从 b 改为 1，负例在进入卡片操作前按预期拒绝。见 [A24](../../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。

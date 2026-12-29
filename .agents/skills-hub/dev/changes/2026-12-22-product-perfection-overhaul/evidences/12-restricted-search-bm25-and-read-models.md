@@ -1,5 +1,13 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-29 · 索引读取的目录复核和可取消线程
+
+`c15f34374` 复用原有 Windows 目录身份解析。打开前、读前、读后三次分别核对父目录和根，不缓存路径，保留只读根绑定和 `statPath` 的 ENOENT 判断。可被强制结束的工作线程仍用单次 `realpathSync.native`。独立复核指出线程中断可能跳过裸句柄关闭，未观测到真实泄漏。`q670-worker-red` 在模拟工作线程走入了原生绑定，`q670-count-red` 的弱身份重读计数为 0，预期 6。测试探针改在解析函数处计数，委托给 Node 不重复计时。
+
+Windows D 盘独立桌面，`7d26867bf` 加该提交 8 文件差异。`q671` 逐文件 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`，search-identity-path 6、search-restricted-stages 3、search-directory-identity 2、initial-index-workers 14、index-root 36、vault-index 29 通过，共 90 过、0 失败、1 项因 Windows 文件符号链接权限跳过。取消后改名再重建已测。改动文件 oxfmt、oxlint 及 vault、kernel 两包 TypeScript 通过。
+
+`q663` 与 `q665` 分进程的 6 次热读中位为 1151.19 / 1213.48 ms，方向不稳定。`q671-pair` 用相同进程、相同目录交替执行旧版和新版 `readIndexBytes`，每轮逐个读取根与 20 个子目录下合计 2,001 份合成 Markdown，核对正文逐字节相同且摘要长度 64，每侧 9 轮各 18,009 成功，0 失败。首轮各 1799.08 / 2032.57 ms 单列。随后两种先后顺序交替，8 组旧版 [1762.65, 1351.48, 1734.5, 1638.25, 1733.34, 1873.3, 1782.25, 1806.61]，新版 [1400.64, 1331.38, 1339.19, 1298.43, 1343.44, 1397.24, 1653.26, 1522.64] ms，中位 1748.58 / 1370.34 ms。日志 SHA-256 `f273c510f97794f9c6845f199e38399fd2aa716249a95be81d09015d0f950652`。结果限于这段同步读取，不能推导首建、整库启动或受限搜索已达标。
+
 ## 2026-12-28 · Windows 每次访问都重新核实路径
 
 `0f092cc79` 在普通 Windows 64 位盘符路径上复用 Vault 的 Koffi 依赖。沿用 [libuv 1.52.1 的打开方式](https://github.com/libuv/libuv/blob/v1.52.1/src/win/fs.c#L2815-L2884)，用固定容量执行一次 [GetFinalPathNameByHandleW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew)，省去单独查询长度。各轮仍分别核对文件与根，动态授权返回后重新读取，未跨访问缓存。出现实际观察错误、异常返回名或关闭失败时本次拒绝。特殊路径、[Node 权限模型](https://nodejs.org/docs/latest-v24.x/api/process.html#processpermission) 和不适用的平台沿用 Node。绑定初始化失败发生在首次访问文件前，仍可使用 Node。
