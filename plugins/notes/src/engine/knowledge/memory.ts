@@ -219,7 +219,9 @@ export class KnowledgeMemory {
   ) {
     catalog.documents.register(
       "memory",
-      (edit) => this.publishEdit(edit),
+      // A removal can retire the page without changing its revision. Let the next memory
+      // command read the committed catalog sequence, while keeping the edit's original snapshot.
+      (edit) => this.enqueue(() => this.publishEdit(edit)),
       (ctx, refs, view) => this.validateSources(ctx, refs, view),
     );
   }
