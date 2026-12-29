@@ -1,5 +1,23 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-29 20:22 · 复制反馈、提交宽度与勾选中断
+
+`a42bf225b9728f0062ad91d327258c1405cd32d4`。基线 `0e39033ea394c810bf7bf786148ddb4c85757855`，Windows x64 独立桌面 D 盘。在本地先加用例后改产品，按 9 个文件的启动与结束 SHA-256 核对最终差异。
+
+- `q779-tasks` 1 败 3 未选，切回标准时任务再次出现。`q779-refresh` 1 败 7 未选，隐藏页仍在转。先清除勾选标记，独立五秒撤销队列不变。刷新行在页面不可见、减动或当前图标等待达到十秒时保持静态忙态。
+- `w779-motion` 两端各败一次。手动减动下复制仍指定 `opacity, translate`，重建按钮仍为 `hu-spinner-pulse`。改为默认静止，只在两种减动均关闭时开启动画。Web 通过模拟剪贴板写入合成资料库标识，暂停真实勾号过渡，再启用系统减动，断言无剩余动画。未操作系统剪贴板。
+- `w779-mail` 一败。1,440 × 900，发件从 74 像素变到 95 像素。保存和发件使用现有按钮图标槽。挂起 `mail.outbox.submit`，核实原宽度、禁止重复提交、拒绝后输入保留，随后以本机回环邮箱复核失败收件人。送达须以投递结果为准。
+
+`q780` 逐文件 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`，任务卡片 4、邮件动效 8、动效变量 2、控件回执 14、附件和投递结果 18。46 过 0 败 0 跳过。格式、TS/TSX lint、规模、tasks、mail 和根测试类型、`pnpm build`、`pnpm check:ok-css` 通过。`pnpm e2e tests/e2e/workflows/<文件> --workers=1`，`ux-motion-foundation.spec.ts` 3/3，`mail-ux10.spec.ts` 2/2。JSON SHA-256 分别为 `961752eae8dbe831bce20a69bc252824968c59610a08ba1485b0306be0ba75ef`、`0f2701e1a406b50a648efe14281d2fa298933bd241a388aa06a9ab00b0f65be8`。
+
+独立审查另查到同一目录同步还会驱动目录按钮及账号行，切换抽屉布局后图标可能重新计时。需用同步生命周期统一限制，另验窄屏、发送回焦、草稿回执、搜索和单卡聚光。十二类动效、E3 和原型复核仍未整体通过。
+
+## 2026-12-29 · UX12 四个窗口同次整组回读
+
+`e502fb93cf1da230a355a751852358f05613da04`，Windows x64 D 盘干净验收树，独立桌面。`w777-ux12`，`HUHU_UX_WALK=1`，`pnpm e2e tests/e2e/workflows/ux-module-inputs.spec.ts --forbid-only --workers=1 --reporter=list,json --trace off`。共 407.6 秒。整组入口 1 项和四种窗口各 10 项，合计 41 过、0 败、0 超时、0 跳过、0 重试。`w616-ux12` 的 30 过 2 败 9 跳和后续单跑均保留。
+
+版本流程各例总时长为 `electron-1280` 15,570 ms、`web-820` 16,686 ms、`h5-320` 16,614 ms、`h5-390` 16,711 ms，包含导航与回读。390 像素用例本轮随整组通过。日志 SHA-256 `82d4d3bf782a9897894a54301fa1aef6c274617493b367a855df88ffdec50215`，JSON SHA-256 `2539fe7912f140fe6ddfec2bbfda5fff5009fbdc91e3d23739da94d0f346bfcf`。覆盖这个提交的输入走查，不替代三份 Change 的统一候选和性能验收。
+
 ## 2026-12-29 · F22 面板键盘回归
 
 `24ad070ab`。使用 `bdc312bea` 受测产品，差异仅有整合记录与 `workbench-baseline.spec.ts`。Windows x64 D 盘独立桌面，`HUHU_U0_DESKTOP_APP` 指向本检出，`pnpm e2e tests/e2e/workflows/workbench-baseline.spec.ts -g F22 --workers=1`。`w747-red` 放开本机执行后，桌面和 Web 都在 Shift+Tab 期望回到背景按钮时失败。按 A18 的原生模态约定，`w748-f22` 核实关闭按钮和输入框的反向、正向循环，Esc 回焦，快速新建笔记不被覆盖，组合输入不执行命令，跳转后任务标签回焦，双宿主 1/1。保留 U0 构建目录要求，其余 Linux 专属用例未解禁。

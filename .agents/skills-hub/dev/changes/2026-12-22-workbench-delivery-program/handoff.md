@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 20:22 · 四窗口整组通过与两条验证分支
+
+整合线 `a42bf225b`。`wt-owner-ssh-26` 在 Windows D 盘独立桌面串行验证。`fix/workbench-search-input-20261229` 基于 `0e39033ea`，检出 `wt-search-input-29`。`q781` 文件和终端搜索 Escape 四项先败，`w781-ssh` 两项实机先败。按 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 续核选词、清词和回焦、同步计时与动效。`wt-b-journeys-29` 上三条 B 组合在按独立审查补断言。仍需 A12、A14、A18、A19、A23、B 矩阵及 A24 统一终验。未推送、升级、发行或归档。
+
 ## 2026-12-29 20:06 · 新建技能树回执与跨端验证
 
 整合线 `e502fb93c`，见[最新证据](evidence.md)。Windows D 盘独立桌面验收检出 `wt-owner-ssh-26`。`test/workbench-vault-journeys-20261229` 自 `bb2b54c43` 分出，`wt-b-journeys-29` 补推送目标更换、任务原位比较时外部改写、个人技能断线撤权三条真实路径。Web 对个人技能仍只读，桌面本人保留工作稿。继续核对 A12 性能、A14 冷启动和直达笔记、A18 降动效、A19 三插件、A23、B 矩阵和 A24 统一候选。开发期只在本机验证，不提前推送、发行或归档。
