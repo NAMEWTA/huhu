@@ -15,7 +15,7 @@ function hold() {
 
 test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试和样式到达先于挂载", async () => {
   test.setTimeout(120_000);
-  const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true }));
+  const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true, safe: true }));
   try {
     await engineReady(desktop.page);
     const { link } = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "按需样式");
@@ -37,7 +37,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await expect(slot(77)).toHaveCount(1);
       await expect(web.locator(".hu-drop-actions")).toHaveCSS("flex-shrink", "0");
       await expect(slot(78)).toHaveCount(1);
-      for (const rank of [20, 22, 24, 27, 33, 34, 38, 41, 56, 59, 61, 62, 79, 81, 82, 101, 102])
+      for (const rank of [20, 22, 24, 27, 28, 33, 34, 38, 41, 56, 57, 59, 61, 62, 71, 79, 81, 82, 83, 101, 102])
         await expect(slot(rank)).toHaveCount(0);
       const palette = () =>
         web.evaluate(() => {
@@ -53,7 +53,8 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
         collapsibleRows = 0,
         selections = 0,
         noteTabs = 0,
-        pageBodies = 0;
+        pageBodies = 0,
+        details = 0;
       await web.route(/\.css(?:\?.*)?$/, async (route) => {
         const rank = await web.evaluate(
           (url) =>
@@ -64,6 +65,10 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
         );
         if (rank === "20" && ++pageBodies === 1) {
           await ledger.ready;
+          await route.abort("failed");
+          return;
+        }
+        if (rank === "83" && ++details === 1) {
           await route.abort("failed");
           return;
         }
@@ -120,14 +125,14 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       const activeColors = await palette();
       expect(activeColors[0]).toBe(badge);
       expect(activeColors.every(Boolean)).toBe(true);
-      for (const rank of [22, 27, 34, 41, 59, 61, 81, 82, 102]) {
+      for (const rank of [22, 27, 28, 34, 41, 57, 59, 61, 71, 81, 82, 102]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
         );
       }
       expect(collapsibleRows).toBe(1);
-      for (const rank of [24, 33, 38, 56, 79, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [24, 33, 38, 56, 79, 83, 101]) await expect(slot(rank)).toHaveCount(0);
 
       await web.getByTestId("rail-module-notes").tap();
       await expect.poll(() => noteTabs).toBe(1);
@@ -140,7 +145,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await tabs.first().press("ArrowRight");
       await expect(tabs.nth(1)).toBeFocused();
       expect(await palette()).toEqual(activeColors);
-      for (const rank of [22, 24, 27, 76, 77, 78, 79, 102]) {
+      for (const rank of [22, 24, 27, 28, 57, 71, 76, 77, 78, 79, 102]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
@@ -164,6 +169,23 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       expect(pageBodies).toBe(2);
       await book.getByRole("button", { name: "创建第一个账本" }).press("Enter");
       await expect(web.getByRole("dialog", { name: "新建账本" }).getByLabel("账本名称")).toBeFocused();
+      await web.keyboard.press("Escape");
+      await expect(web.getByRole("dialog", { name: "新建账本" })).toBeHidden();
+
+      await expect(slot(83)).toHaveCount(0);
+      await web.getByTestId("rail-module-safe").tap();
+      const retrySafe = web.getByRole("status").filter({ hasText: "保险箱加载失败" });
+      await expect(retrySafe).toBeVisible();
+      expect(details).toBe(1);
+      await expect(slot(83)).toHaveCount(0);
+      await expect(web.getByTestId("safe-module")).toHaveCount(0);
+      await retrySafe.getByRole("button", { name: "重试" }).press("Enter");
+      await expect(web.getByTestId("safe-module")).toBeVisible();
+      expect(details).toBe(2);
+      await expect(slot(83)).toHaveCount(1);
+      expect(await slot(83).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
+        true,
+      );
     } finally {
       ledger.release();
       notes.release();

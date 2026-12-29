@@ -18,6 +18,10 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
     "::view-transition-group(*.hu-shared-image)",
   ];
   const shared = [
+    ".hu-motion-reveal",
+    ".hu-form-surface",
+    ".hu-copy-feedback",
+    ".hu-modal[data-form-width=wide]",
     ".hu-page-body",
     ".hu-anchored-popover",
     ".hu-anchored-surface",
@@ -120,6 +124,10 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
 }
 
 const commonSkin = {
+  ".hu-motion-reveal": ["feature", "workbench-module-motion"],
+  ".hu-form-surface": ["feature", "workbench-form-surface"],
+  ".hu-copy-feedback": ["feature", "workbench-copy-feedback"],
+  ".hu-modal[data-form-width=wide]": ["feature", "workbench-detail-controls"],
   ".hu-page-body": ["feature", "workbench-page-body"],
   ".hu-system-pane-search .hu-search-box": ["feature", "workbench-system-tools"],
   "dialog.hu-modal[data-dialog-layout=detail-drawer]": ["feature", "workbench-preview-drawer"],

@@ -73,7 +73,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([19, 26, 31, 35, 40, 55, 58, 60, 77, 80, 100]);
   expect(features.map((x) => x.slot)).toEqual([
-    20, 22, 24, 27, 33, 34, 36, 38, 41, 56, 59, 61, 62, 74, 75, 76, 78, 79, 81, 82, 101, 102,
+    20, 22, 24, 27, 28, 33, 34, 36, 38, 41, 56, 57, 59, 61, 62, 71, 74, 75, 76, 78, 79, 81, 82, 83, 101, 102,
   ]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
@@ -222,7 +222,6 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
     ".hu-page-head",
     ".hu-slide-drawer[data-side=",
     ".hu-search-surface",
-    ".hu-form-surface",
   ]) {
     expect(access, selector).not.toContain(selector);
     expect(workspace, selector).toContain(selector);
@@ -242,6 +241,14 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
       return owns ? [slot.slot] : [];
     });
   for (const [selector, slot] of [
+    [".hu-motion-reveal", 28],
+    [".hu-motion-compact-group[hidden]", 28],
+    [".hu-motion-count", 28],
+    [".hu-form-surface", 57],
+    [".hu-copy-feedback", 71],
+    [".hu-copy-caption", 71],
+    ['[data-form-width="wide"]', 83],
+    ['[data-row-appearance="navigation-link"]', 83],
     [".hu-module-versioning .hu-resource-pane", 36],
     [".hu-resource-head .row > strong", 36],
     [".hu-resource-list", 36],
@@ -275,6 +282,11 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     expect(slotsFor(w, selector), selector).toEqual([]);
     expect(slotsFor("packages/workbench-app/src/feature-skin.ts", selector), selector).toEqual([slot]);
   }
+  // 树行有独立的相邻布局，显示与隐藏的过渡仍归模块动效。
+  expect(slotsFor("packages/workbench-app/src/feature-skin.ts", ".hu-motion-compact-group")).toEqual([24, 28]);
+  for (const selector of [".hu-motion-grid-height", ".hu-motion-transform", ".hu-motion-chevron"])
+    expect(slotsFor(w, selector)).toEqual([26]);
+  for (const selector of [".hu-empty-icon", ".hu-callout"]) expect(slotsFor(a, selector)).toEqual([70]);
   // 普通链接、卡片指标和导航在模块按钮加载前已可操作。色调和触控尺寸仍排在模块变体之后。
   for (const selector of [
     ":where(.hu-control-content, .hu-control-completion, .hu-control-round-submit)",
@@ -293,7 +305,6 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     ".hu-settings-row",
     ".hu-tabstrip-semantics",
     ".hu-segmented-underline",
-    ".hu-form-surface",
     '[data-dialog-layout="confirmation"]',
     '[data-dialog-layout="small-form"]',
   ]) {

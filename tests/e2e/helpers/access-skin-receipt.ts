@@ -6,8 +6,8 @@ const base = [10, 21, 23, 25, 32, 50, 70, 90, 110],
 const routes = {
   gate: base,
   home: [...workspace, 76, 78],
-  notes: [...workspace, 22, 24, 27, 36, 59, 61, 76, 79, 102],
-  "notes-to-home": [...workspace, 22, 24, 27, 36, 59, 61, 76, 78, 79, 102],
+  notes: [...workspace, 22, 24, 27, 28, 36, 57, 59, 61, 71, 76, 79, 102],
+  "notes-to-home": [...workspace, 22, 24, 27, 28, 36, 57, 59, 61, 71, 76, 78, 79, 102],
 };
 export async function observeAccessSkin(
   page: Page,

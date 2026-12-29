@@ -1,5 +1,4 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @import "../components/completion-feedback.css" layer(components);
-@import "../components/detail-controls.css" layer(components);
 @import "../vendor-overrides.css";

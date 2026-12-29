@@ -28,6 +28,7 @@
 @import "./components/control-motion.css" layer(components);
 @import "./components/titlebar-search.css" layer(components);
 @import "./components/toggle.css" layer(components);
+@import "./components/module-motion.css" layer(components);
 @import "./components/file-input.css" layer(components);
 @import "./components/workspace-separators.css" layer(components);
 @import "./components/workspace-page-content.css" layer(components);
@@ -49,8 +50,8 @@
 @import "./components/combobox-popup.css";
 @import "./components/overlays.css" layer(components);
 @import "./components/workspace-overlays.css" layer(components);
-@import "./components/form-surface.css";
 @import "./components/detail-drawer.css";
+@import "./components/form-surface.css";
 @import "./components/dialog-layouts.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
@@ -59,6 +60,7 @@
 @import "./components/collapsible-row.css" layer(components);
 @import "./components/notification-drawer.css" layer(components);
 @import "./components/feedback.css" layer(components);
+@import "./components/copy-feedback.css" layer(components);
 @import "./components/personal-rows.css" layer(components);
 @import "./components/card-action.css" layer(components);
 @import "./components/sortable.css" layer(components);
@@ -69,8 +71,8 @@
 @import "./components/compact-tabs.css" layer(components);
 @import "./components/row-actions.css" layer(components);
 @import "./components/completion-feedback.css" layer(components);
-@import "./components/detail-controls.css" layer(components);
 @import "./vendor-overrides.css";
 @import "./components/quick-entry-form.css" layer(components);
 @import "./components/task-row-feedback.css" layer(components);
 @import "./components/shared-fields.css" layer(components);
+@import "./components/detail-controls.css" layer(components);

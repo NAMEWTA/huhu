@@ -1,0 +1,123 @@
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-motion-detail-enter {
+    animation: hu-detail-enter var(--motion-enter) ease-out;
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-motion-detail-return {
+    animation: hu-detail-return 160ms ease-out;
+  }
+}
+
+@keyframes hu-detail-enter {
+  from {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes hu-detail-return {
+  from {
+    transform: translateX(-8px);
+    opacity: 0;
+  }
+}
+
+.hu-motion-fade-in {
+  animation: hu-motion-fade-in var(--motion-soft-enter) var(--ease-out) both;
+}
+
+.hu-motion-pop-in {
+  animation: hu-motion-pop-in var(--motion-soft-enter) var(--ease-spring-snappy) both;
+}
+
+.hu-motion-count {
+  font-variant-numeric: tabular-nums;
+  animation: hu-motion-count var(--motion-spatial-fast) var(--ease-out);
+}
+
+.hu-motion-opacity {
+  transition: opacity var(--motion-opacity-fast) var(--ease-out);
+}
+
+.hu-motion-highlight-in {
+  animation: hu-motion-highlight-in var(--motion-soft-enter) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-motion-highlight {
+    transition:
+      background-color var(--motion-opacity-fast) var(--ease-out),
+      border-color var(--motion-opacity-fast) var(--ease-out),
+      color var(--motion-opacity-fast) var(--ease-out);
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-motion-highlight .hu-swipe-row-face {
+    transition: border-inline-start-color var(--motion-opacity-fast) var(--ease-out);
+  }
+}
+
+.hu-motion-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-spatial-move) var(--ease-out),
+    opacity var(--motion-opacity-fast) var(--ease-out);
+}
+.hu-motion-reveal[data-visible] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.hu-motion-reveal > :first-child {
+  min-block-size: 0;
+  overflow: clip;
+}
+
+@supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+  .hu-motion-compact-group {
+    interpolate-size: allow-keywords;
+    block-size: auto;
+    transition:
+      block-size var(--motion-spatial-fast) var(--ease-spring-snappy),
+      opacity var(--motion-opacity-fast) var(--ease-out),
+      display var(--motion-spatial-fast) allow-discrete;
+  }
+  .hu-motion-compact-group[hidden] {
+    block-size: 0;
+    opacity: 0;
+  }
+  @starting-style {
+    .hu-motion-compact-group:not([hidden]) {
+      block-size: 0;
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes hu-motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hu-motion-pop-in {
+  from {
+    opacity: 0;
+    scale: calc(1 - var(--motion-distance) * 0.15);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes hu-motion-count {
+  from {
+    scale: calc(1 + var(--motion-distance) * 0.12);
+  }
+}
+@keyframes hu-motion-highlight-in {
+  from {
+    background: var(--success-bg);
+  }
+}

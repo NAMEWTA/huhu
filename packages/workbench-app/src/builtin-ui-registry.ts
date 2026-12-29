@@ -496,7 +496,9 @@ export function builtinUiModules(
           import("@huhu/plugin-versioning/ui-widget").then(({ VersioningHomeWidget }) => VersioningHomeWidget),
         ).component,
         SyncSettingsPage: deferredUi("版本与同步设置", () =>
-          import("@huhu/plugin-versioning/ui-settings").then(({ SyncSettingsPage }) => SyncSettingsPage),
+          withFeatureSkin("syncSettings", import("@huhu/plugin-versioning/ui-settings")).then(
+            ({ SyncSettingsPage }) => SyncSettingsPage,
+          ),
         ).component,
       }),
     ),
