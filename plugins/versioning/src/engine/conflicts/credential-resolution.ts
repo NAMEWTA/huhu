@@ -12,6 +12,7 @@ const labels: Record<string, string> = {
   mail: "邮箱",
   "mail.ai": "邮件 AI",
   "knowledge-model": "知识模型",
+  "tools.deepseek": "DeepSeek 工具",
   "ssh.keys": "SSH 密钥库",
   "ssh.proxy": "SSH 代理",
 };

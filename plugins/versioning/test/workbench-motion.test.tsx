@@ -1786,7 +1786,7 @@ test("读取认证修订期间同步权限失效，即使恢复也不自动提�
   await fill(container.querySelector<HTMLInputElement>('[data-testid="sync-remote"]')!, remote);
   const fields = container.querySelector('[data-testid="sync-auth-with-remote"]')!;
   expect(fields.textContent).toContain("保存在当前资料库中");
-  expect(container.textContent).toContain("普通 Git 同步可携带邮箱、模型和 SSH 凭据");
+  expect(container.textContent).toContain("普通 Git 同步可携带邮箱、模型、DeepSeek 工具和 SSH 凭据");
   expect(container.textContent).toContain("不含 MCP 来源凭据、Git 远端认证或本机执行许可");
   await fill(fields.querySelector<HTMLInputElement>('input:not([type="password"])')!, "fixture");
   await fill(fields.querySelector<HTMLInputElement>('input[type="password"]')!, "synthetic");

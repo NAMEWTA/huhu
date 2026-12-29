@@ -13,6 +13,13 @@
     "settingsPages": [],
     "homeWidgets": [],
     "commands": [],
-    "capabilities": ["tools.ocr.stage", "tools.ocr.discard", "tools.ocr.recognize", "tools.webSearch.query"]
+    "capabilities": [
+      "tools.deepseek.read",
+      "tools.deepseek.configure",
+      "tools.ocr.stage",
+      "tools.ocr.discard",
+      "tools.ocr.recognize",
+      "tools.webSearch.query"
+    ]
   }
 }

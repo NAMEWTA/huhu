@@ -1,4 +1,4 @@
-import { type CapabilityDefinition } from "@huhu/kernel";
+import { type CapabilityContext, type CapabilityDefinition } from "@huhu/kernel";
 import { createToolsPlugin } from "../src/engine/index.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { recognize, search } from "../src/engine/deepseek.js";
@@ -8,7 +8,7 @@ import { BLOCK_SIZE, MAX_FILE, fileProblem, validQuery, website } from "../src/s
 
 const signal = new AbortController().signal;
 const request = {
-  apiKey: "synthetic",
+  credential: { source: "input", apiKey: "synthetic" },
   purpose: "text_recognition",
   uploadId: crypto.randomUUID(),
   fileName: "example.pdf",
@@ -23,7 +23,7 @@ test("工作台会话不能消费他人文件，外部调用与内置插件转�
   const provider = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", provider);
   const handlers = new Map<string, CapabilityDefinition["handler"]>();
-  const plugin = createToolsPlugin();
+  const plugin = createToolsPlugin(undefined);
   const dispose: Array<() => void> = [];
   type Inputs = Parameters<typeof plugin.apply>;
   await plugin.apply(
@@ -36,8 +36,13 @@ test("工作台会话不能消费他人文件，外部调用与内置插件转�
       defineCapability: (definition: CapabilityDefinition) => handlers.set(definition.name, definition.handler),
     } as unknown as Inputs[1],
   );
-  const run = async (name: string, caller: string, subject: string, data: unknown) =>
-    handlers.get(name)!({ signal, caller, subject, requestId: crypto.randomUUID() }, data);
+  const run = async (
+    name: string,
+    caller: string,
+    subject: string,
+    data: unknown,
+    extra?: Partial<CapabilityContext>,
+  ) => handlers.get(name)!({ signal, caller, subject, requestId: crypto.randomUUID(), ...extra }, data);
   const stage = { uploadId: request.uploadId, data: "YQ==", offset: 0 };
   try {
     for (const caller of ["cli", "http", "mcp", "plugin:ledger", "plugin:notes", "plugin:automations"]) {
@@ -45,6 +50,24 @@ test("工作台会话不能消费他人文件，外部调用与内置插件转�
         await expect(run(name, caller, "A", stage)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
       }
     }
+    for (const name of plugin.manifest.contributes.capabilities) {
+      const delegatedBy = {
+        pluginId: "automations",
+        command: "test",
+        caller: "desktop",
+        subject: "A",
+        vaultInstance: "B",
+      };
+      await expect(run(name, "desktop", "A", stage, { delegatedBy })).rejects.toMatchObject({
+        code: "PERMISSION_DENIED",
+      });
+    }
+    await expect(run("tools.deepseek.read", "web:client", "A", {})).resolves.toEqual({
+      revision: null,
+      state: "temporarily-unavailable",
+      writable: false,
+      receiptScope: expect.stringMatching(/^[a-zA-Z0-9_-]{43}$/),
+    });
     await expect(run("tools.ocr.stage", "web:client", "A", stage)).resolves.toEqual({ received: 1 });
     await expect(run("tools.ocr.recognize", "web:client", "B", request)).rejects.toThrow("文件不完整");
     await expect(run("tools.ocr.discard", "web:client", "B", stage)).resolves.toEqual({ discarded: false });
@@ -93,14 +116,28 @@ test("文件格式、字符数及结果链接按边界校验", () => {
   for (const value of ["javascript:bad()", "file:///tmp/x", "http://user@localhost", "text"])
     expect(website(value)).toBeUndefined();
   for (const descriptor of Object.values(descriptors)) {
-    expect(descriptor).toMatchObject({ exposable: false, defaultExposed: false, idempotency: "handler" });
+    expect(descriptor).toMatchObject({ exposable: false, defaultExposed: false });
+    if (descriptor.scope === "execute") expect(descriptor.idempotency).toBe("handler");
   }
+  expect(descriptors.read.scope).toBe("read");
+  expect(descriptors.configure).toMatchObject({ scope: "write", idempotency: "durable" });
+  const invalid = { expectedRevision: null, key: { action: "clear", value: "x" } };
+  expect(descriptors.configure.input.safeParse(invalid).success).toBe(false);
+  expect(descriptors.recognize.input.safeParse({ ...request, apiKey: "extra" }).success).toBe(false);
+  expect(
+    descriptors.recognize.input.safeParse({
+      ...request,
+      credential: { source: "vault", revision: crypto.randomUUID(), apiKey: "extra" },
+    }).success,
+  ).toBe(false);
 });
 
 test("拒绝 HTTP 200 内嵌错误、页数不一致、异常响应和网络中断，不回显凭据或自动重发", async () => {
   const provider = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(Response.json({ error: { type: "gateway_timeout_error", message: request.apiKey } }))
+    .mockResolvedValueOnce(
+      Response.json({ error: { type: "gateway_timeout_error", message: request.credential.apiKey } }),
+    )
     .mockResolvedValueOnce(
       Response.json({
         id: "ocr-1",
@@ -111,9 +148,9 @@ test("拒绝 HTTP 200 内嵌错误、页数不一致、异常响应和网络中�
       }),
     )
     .mockResolvedValueOnce(new Response("bad evidence"))
-    .mockRejectedValueOnce(new Error(request.apiKey));
+    .mockRejectedValueOnce(new Error(request.credential.apiKey));
   vi.stubGlobal("fetch", provider);
-  const submit = () => recognize(request, new Blob(["a"]), signal);
+  const submit = () => recognize(request, new Blob(["a"]), request.credential.apiKey, signal);
   await expect(submit()).rejects.toThrow(/超时/);
   for (let i = 0; i < 3; i++) await expect(submit()).rejects.toThrow(/请先核对用量/);
   expect(provider).toHaveBeenCalledTimes(4);
@@ -135,7 +172,7 @@ test("网页摘要和正文保留纯文本，忽略额外字段，不另行抓�
     }),
   );
   vi.stubGlobal("fetch", provider);
-  const result = await search({ apiKey: request.apiKey, query: "hello", count: 50, need_content: true }, signal);
+  const result = await search({ query: "hello", count: 50, need_content: true }, request.credential.apiKey, signal);
   expect(result.results).toEqual([hit]);
   expect(provider).toHaveBeenCalledOnce();
 });

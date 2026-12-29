@@ -87,6 +87,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "home-dashboard": ["home.dashboard.get"],
   "home-habits": ["home.habits.get"],
   "home-focus": ["home.focus.get", "automations.plans."],
+  "tools-deepseek": ["tools.deepseek.read"],
   "tool-access": ["gateway.get", "capabilities.", "mcp.catalog."],
   "mcp-source": ["mcp.sources.", "mcp.catalog.", "mcp.diagnostics."],
   ledger: ["ledger."],
@@ -397,7 +398,7 @@ export function invalidateForEvent(
     else if (typeof p["id"] === "string" && Object.hasOwn(PLAN_SOURCE_CAPS, p["id"])) {
       prefixes.push("automations.plans.", ...PLAN_SOURCE_CAPS[p["id"]]!);
     }
-  } else if (e.type === "sync.statusChanged") prefixes.push("sync.", "conflicts.");
+  } else if (e.type === "sync.statusChanged") prefixes.push("sync.", "conflicts.", ...ENTITY_CAPS["tools-deepseek"]!);
   else if (e.type === "notification.created") prefixes.push("notifications.");
   else if (e.type === "run.stateChanged") prefixes.push("automations.", "tasks.");
   if (prefixes.length === 0) return Promise.resolve();

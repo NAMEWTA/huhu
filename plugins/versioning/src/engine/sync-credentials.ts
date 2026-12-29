@@ -15,7 +15,14 @@ import { matchingExclude } from "./sync-policy.js";
 type Tree = Awaited<ReturnType<typeof gitTree>>;
 
 // MCP declarations have their own opt-in redaction policy. Git's own login never goes to its remote.
-export const credentialOwners = ["mail", "mail.ai", "ssh.keys", "ssh.proxy", "knowledge-model"] as const;
+export const credentialOwners = [
+  "mail",
+  "mail.ai",
+  "ssh.keys",
+  "ssh.proxy",
+  "knowledge-model",
+  "tools.deepseek",
+] as const;
 const sshFiles = new Set<string>(sshCredentialPaths);
 export const managedCredential = (file: string) => isCredentialFile(file) || sshFiles.has(file);
 
