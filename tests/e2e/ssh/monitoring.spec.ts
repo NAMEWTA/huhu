@@ -8,7 +8,14 @@ import { CONTAINER_LIST, IMAGE_LIST, PROCESS_LIST } from "../../../plugins/ssh/s
 import type { MonitorPanel } from "../../../plugins/ssh/src/shared/monitoring.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixCommand } from "../../../plugins/ssh/test/shell-relay-fixture.js";
-import { browserBinary, controlledMenu, localWebLink, menuCommand, sshTool } from "./workbench.js";
+import {
+  expectSshWindowStyles,
+  browserBinary,
+  controlledMenu,
+  localWebLink,
+  menuCommand,
+  sshTool,
+} from "./workbench.js";
 
 async function call<T>(page: Page, capability: string, input: unknown) {
   const result = await page.evaluate(
@@ -188,6 +195,7 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
     const toolsA = windowA.getByTestId("ssh-tool-window");
     const sessionA = await run.getByRole("article", { name: "工具甲" }).getAttribute("data-session-id");
     await expect(toolsA).toHaveAttribute("data-shell-id", sessionA!);
+    await expectSshWindowStyles(windowA, "tools");
     await expect(toolsA.getByRole("listitem")).toContainText("process-a");
     await toolsA.getByRole("button", { name: "容器", exact: true }).click();
     await expect(toolsA.getByRole("alert")).toHaveText("当前主机缺少 Docker 命令");

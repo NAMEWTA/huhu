@@ -1,3 +1,4 @@
+import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import type { CapabilityResult } from "@huhu/contracts";
@@ -153,4 +154,81 @@ export async function shortcutPanel(run: Locator) {
   await expect(panel).toBeVisible();
   await expect(trigger).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
   return panel;
+}
+
+export async function openSsh(page: Page) {
+  await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+  await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+  await expect(page.getByTestId("ssh-module")).toBeVisible();
+}
+
+export async function approve(page: Page, hostId: string) {
+  let prompt: Extract<ConnectionStatus, { prompt: unknown }>["prompt"] | undefined;
+  await expect
+    .poll(async () => {
+      const statuses = await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status");
+      const status = statuses.find((entry) => entry.hostId === hostId);
+      prompt = status?.state === "waiting" ? status.prompt : undefined;
+      return Boolean(prompt);
+    })
+    .toBe(true);
+  if (!prompt) throw new Error("回环夹具没有待答指纹");
+  await desktopCall(page, "ssh.hostKey.decide", {
+    attemptId: prompt.attemptId,
+    promptId: prompt.promptId,
+    hop: prompt.hop,
+    accept: true,
+    remember: true,
+  });
+}
+
+export function saveHost(page: Page, name: string, port: number, password: string) {
+  return desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+    name,
+    host: "127.0.0.1",
+    port,
+    user: "fixture",
+    authKind: "password",
+    expectedRevision: null,
+    vaultPassphrase: "ssh-fixture-wrap",
+    credentials: [{ action: "replace", purpose: "password", value: password }],
+  });
+}
+
+/** Check the independent renderer, including the rule inside the file window's narrow media query. */
+export async function expectSshWindowStyles(page: Page, view: "terminal" | "workspace" | "files" | "tools") {
+  const seen = await page.evaluate(() => {
+    const probes = new Map<number, readonly [string, string, string]>([
+      [29, [".hu-entry-input[data-entry]", "inline-size", "4rem"]],
+      [30, [".hu-search-box", "display", "flex"]],
+      [37, [".hu-setting-row", "flex-wrap", "wrap"]],
+      [63, ['.hu-tabstrip[data-orientation="vertical"]', "flex-direction", "column"]],
+    ] as const);
+    const found: number[] = [];
+    for (const link of document.querySelectorAll<HTMLLinkElement>("link[data-huhu-style-slot]")) {
+      const rank = Number(link.dataset.huhuStyleSlot);
+      const marker = probes.get(rank);
+      if (!marker) continue;
+      if (!link.sheet || link.sheet.disabled) throw Error("独立窗口样式未生效 " + rank);
+      const [selector, property, value] = marker;
+      const pending = [...link.sheet.cssRules];
+      let matched = false;
+      while (pending.length) {
+        const rule = pending.pop();
+        if (rule instanceof CSSGroupingRule) pending.push(...rule.cssRules);
+        if (
+          rule instanceof CSSStyleRule &&
+          rule.selectorText === selector &&
+          rule.style.getPropertyValue(property) === value
+        )
+          matched = true;
+      }
+      if (!matched) throw Error("独立窗口缺少规则 " + selector);
+      found.push(rank);
+    }
+    return found;
+  });
+  expect(seen, "首次打开 SSH " + view).toEqual(
+    view === "files" ? [29, 30, 37] : view === "workspace" ? [29, 63] : [29],
+  );
 }
