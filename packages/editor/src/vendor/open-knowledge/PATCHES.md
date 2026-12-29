@@ -60,11 +60,11 @@
 
 ## S5（文件树 / 右键菜单 / 隐藏）补丁
 
-- P-S5-01 / B07 `app/src/components/FileTree.tsx`、`app/src/lib/host-hidden.ts` 将文件和目录的相对路径交给宿主。由宿主在显示规则写入后反馈结果，未注册时禁用入口。保留非 Markdown 文件的隐藏操作。
+- P-S5-01 / B07 `app/src/components/FileTree.tsx`、`app/src/lib/host-hidden.ts` 逐树接收 `onHide`，打开菜单时固定写入回调。授权变化后旧菜单禁用隐藏，重开后可用。文件和目录的相对路径交给宿主，保留非 Markdown 文件。由宿主在显示规则写入后反馈结果。
 - B09 `app/src/components/FileTree.tsx`、`app/src/components/FileTargetMenuItems.tsx` 在桌面定位菜单显示锚点名称。多选时明确仅定位本项，长名称保留完整提示。定位仍按锚点重新校验，复制仍按原选区快照。
 - P-S5-02 `app/src/components/FileTree.tsx`：Q2 不提供“Open with AI”子菜单。删除未消费的代理交接参数、派遣钩子和窗口聚焦时的安装探测，保留工作区路径、文件分享、复制和系统定位。批注仍由原发送入口独立构造代理指令。删除仅由文件树引入的 `app/src/components/handoff/useInstalledAgents.ts`、`app/src/lib/handoff/install-detect.ts`，并移除 `app/src/components/file-tree-refresh.dom.test.tsx` 内对应的模拟模块。
 - P-S5-03 `app/src/components/FileTree.tsx`：恢复“作为模板导入”，由 `/api/template/import` 在源文件同级的 `模板/` 中创建副本并保留源文件。“从模板新建”选中项目后复用新建对话框，确认名称后直接写入最终路径。
-- P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx` 通过当前文件树的 `menuItems` 属性接收宿主的“移动到…”“星标”“保存版本…”。已打开的菜单随当前树的收藏状态更新。菜单在打开时保存宿主的有效性判断，同路径重绘不为失效动作重新授权。受限行不追加项。`app/src/lib/host-hidden.ts` 只保留隐藏操作。
+- P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx` 通过当前文件树的 `menuItems` 属性接收宿主的“移动到…”“星标”“保存版本…”。已打开的菜单随当前树的收藏状态更新。菜单在打开时保存宿主的有效性判断，同路径重绘不为失效动作重新授权。受限行不追加项。`app/src/lib/host-hidden.ts` 仅为本次菜单保存隐藏操作。
 - 新增（非上游）：`app/src/lib/host-hidden.ts`；宿主侧 `host/routes/files.ts`、`host/explorer.tsx`、`host/ok-explorer.d.ts`、`harness/tree.{html,tsx}`。
 - P-S5-05 `app/src/components/ui/alert-dialog.tsx`、`app/src/components/ui/dialog.tsx`、`app/src/components/ui/dropdown-menu.tsx`、`app/src/components/ui/popover.tsx`、`app/src/components/ui/select.tsx`、`app/src/components/ui/tooltip.tsx`、`app/src/lib/ok-portal.ts`（新增）：文件树在原生抽屉内使用自己的 `DropdownMenuContainer`，主菜单及子菜单留在可交互区域。其余 Radix Portal 默认挂到 `#ok-portal-root.ok-root`（design §12“所有 OK 渲染的根与 portal 容器都挂 .ok-root”）；否则 body 上的浮层没有作用域化的 Tailwind 工具类，菜单宽度为 0。
   - B09 窄屏文件树位于原生对话框内时，由宿主通过 DropdownMenuContainer 传入本树的 .ok-root，避免主菜单和子菜单挂在浏览器已禁用的框外。普通树和其他编辑器继续使用公共浮层容器。

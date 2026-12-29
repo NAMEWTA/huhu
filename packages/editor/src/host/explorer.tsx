@@ -15,7 +15,6 @@ import { TreeRefresh, type WatchDirectories } from "./tree-refresh";
 import { useEditorLanguage } from "./use-editor-language";
 import { EditorLanguageNotice } from "./editor-language-notice";
 import { emitDocumentsChanged } from "@/lib/documents-events";
-import { setHostHiddenPaths } from "@/lib/host-hidden";
 import { i18n } from "#huhu-editor-locale";
 import { OkFetchContext } from "@/lib/ok-fetch";
 import { HostConfigProvider } from "./config-provider";
@@ -119,10 +118,6 @@ export function OkExplorer({
     return createHostFetch(filesRoutes(tracked));
   }, [deps, known, restricted]);
   useEffect(() => {
-    setHostHiddenPaths({ hide: (p, k) => onHide(p, k) });
-    return () => setHostHiddenPaths(null);
-  }, [onHide]);
-  useEffect(() => {
     if (refreshToken > 0) notifyExplorerChanged();
   }, [refreshToken]);
   const host = useMemo(() => {
@@ -182,6 +177,7 @@ export function OkExplorer({
                               visibleFilePaths={visibleFilePaths}
                               requestSystemDelete={onDelete}
                               folderCount={folderCount}
+                              onHide={onHide}
                               hostPathActions={hostPathActions}
                               menuItems={menuItems}
                             />

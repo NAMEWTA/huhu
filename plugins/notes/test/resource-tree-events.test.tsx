@@ -29,7 +29,13 @@ const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 let rules = initialRules;
 let rulesPending = false;
 const lookup = vi.fn();
-const queries = { getQueryCache: () => ({ find: lookup }) };
+const queries = {
+  getQueryCache: () => ({ find: lookup }),
+  getQueryData: () => rules,
+  cancelQueries: vi.fn(async () => {}),
+  setQueryData: vi.fn(),
+  invalidateQueries: vi.fn(),
+};
 vi.mock("@huhu/workbench", () => ({
   host: () => desktop ?? null,
   useEngine: () => engine,
@@ -140,6 +146,9 @@ beforeEach(async () => {
   desktop = undefined;
   engine = { vaultId: "notes-test", call: vi.fn() };
   lookup.mockReset();
+  queries.cancelQueries.mockReset();
+  queries.setQueryData.mockReset();
+  queries.invalidateQueries.mockReset();
   engine.call.mockReset().mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
     entries: dir === ".agents" ? [skill] : [],
   }));
@@ -798,6 +807,76 @@ test("B06 原菜单标签丢失后不可把受保护目标移交通用打开入�
   } finally {
     ordinary.mockRestore();
   }
+});
+
+test.each(["write", "cancel"] as const)("B07 等待 %s 时撤权再授予，旧隐藏回执不回填或提示成功", async (stage) => {
+  const done = Promise.withResolvers<void>();
+  const result = { ...initialRules, displayIgnore: "/普通.md", version: "v2" };
+  const entered = Promise.withResolvers<void>();
+  engine.call.mockReset().mockImplementation(async () => {
+    if (stage === "write") {
+      entered.resolve();
+      await done.promise;
+    }
+    return result;
+  });
+  if (stage === "cancel")
+    queries.cancelQueries.mockImplementationOnce(() => {
+      entered.resolve();
+      return done.promise;
+    });
+  const save = tree.writeHidden(result.displayIgnore, initialRules.version);
+  await entered.promise;
+  canSetRules = false;
+  await act(() => root.render(<Harness />));
+  canSetRules = true;
+  await act(() => root.render(<Harness />));
+  done.resolve();
+  expect(await save).toBe(false);
+  expect(engine.call).toHaveBeenCalledTimes(1);
+  expect(queries.setQueryData).not.toHaveBeenCalled();
+  expect(queries.invalidateQueries).not.toHaveBeenCalled();
+  expect(feedback).not.toHaveBeenCalledWith(expect.any(String), "success");
+  // The same version is still valid for a new user action after regrant.
+  expect(await tree.writeHidden(result.displayIgnore, initialRules.version)).toBe(true);
+  expect(engine.call).toHaveBeenCalledTimes(2);
+  expect(queries.setQueryData).toHaveBeenCalledExactlyOnceWith(["notes-test", "notes.hidden.get", {}], result);
+  expect(queries.invalidateQueries).toHaveBeenCalledOnce();
+});
+
+test("B07 取消读取期间另一份更新已到达，已写回执不能替换新缓存", async () => {
+  const result = { ...initialRules, displayIgnore: "/普通.md", version: "v2" };
+  engine.call.mockReset().mockResolvedValueOnce(result);
+  queries.cancelQueries.mockImplementationOnce(async () => {
+    rules = { ...result, displayIgnore: "/其他.md", version: "v3" };
+  });
+  expect(await tree.writeHidden(result.displayIgnore, initialRules.version)).toBe(true);
+  expect(engine.call).toHaveBeenCalledTimes(1);
+  expect(queries.setQueryData).not.toHaveBeenCalled();
+  expect(queries.invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+    queryKey: ["notes-test", "notes.hidden.get", {}],
+    exact: true,
+  });
+});
+
+test("B07 读权限撤回后保留的显示规则缓存不能授权写入", async () => {
+  withheld = "notes.hidden.get";
+  await act(() => root.render(<Harness />));
+  engine.call.mockClear();
+  expect(tree.writeAllowed).toBe(false);
+  await act(async () => tree.explorer.onHide("普通.md", "file"));
+  expect(engine.call).not.toHaveBeenCalled();
+});
+
+test("B07 已打开的右键菜单不能借用重新授予的隐藏权限", async () => {
+  const old = tree.explorer.onHide;
+  engine.call.mockClear();
+  canSetRules = false;
+  await act(() => root.render(<Harness />));
+  canSetRules = true;
+  await act(() => root.render(<Harness />));
+  await act(async () => old("普通.md", "file"));
+  expect(engine.call).not.toHaveBeenCalled();
 });
 
 test("B07 规则写能力独立撤权时，旧菜单的隐藏动作不能继续发送", async () => {

@@ -15,6 +15,7 @@ import { createFilesDeps, indexedFolderCounts, type ListedDirState, type HostFsE
 import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
 import { checkedTreePaths, isAgentsCopyMarker, prepareTreeCopy } from "./tree-path-actions.js";
+import { saveDisplayRules } from "../save-display-rules.js";
 import { treeChange } from "./tree-events.js";
 import { useDirectoryRefresh, useFolderCounts } from "./useDirectoryRefresh.js";
 import { r } from "./i18n.js";
@@ -114,8 +115,9 @@ export function useResourceTree(
     current.full = full ? (current.full ?? {}) : null;
   }, [relative, full]);
   const mayWrite = (name: string) => readable && !location.isError && location.data?.readOnly === false && has(name);
-  const writeAllowed = mayWrite("notes.hidden.set");
-  const writeAllowedRef = useRef(writeAllowed);
+  const writeAllowed = has("notes.hidden.get") && mayWrite("notes.hidden.set");
+  const writeGrant = useMemo(() => (writeAllowed ? Symbol() : null), [engine, generation, writeAllowed]);
+  const committedWrite = useRef<symbol | null>(null);
   const writingRules = useRef(false);
   const showRef = useRef(showHidden);
   const rootRef = useRef(location.data?.root ?? "");
@@ -133,7 +135,7 @@ export function useResourceTree(
     hiddenRef.current = predicate;
     prefsRef.current = prefs;
     readableRef.current = readable;
-    writeAllowedRef.current = writeAllowed;
+    committedWrite.current = writeGrant;
     showRef.current = showHidden;
     rootRef.current = location.data?.root ?? "";
     cb.current = p;
@@ -210,7 +212,8 @@ export function useResourceTree(
       // Discard both the host's directory receipts and the child's rendered rows. Do not let
       // an old list, skill open or clipboard request recover access after a later regrant.
       pathLifetime.current = null;
-      readableRef.current = writeAllowedRef.current = false;
+      readableRef.current = false;
+      committedWrite.current = null;
       loadedRef.current = new Map();
       setLoaded(loadedRef.current);
       setGeneration(++access.current);
@@ -327,7 +330,8 @@ export function useResourceTree(
         owner.current !== engine ||
         generation !== access.current ||
         !pathLifetime.current ||
-        !writeAllowedRef.current ||
+        !writeGrant ||
+        committedWrite.current !== writeGrant ||
         writingRules.current ||
         prefsRef.current?.version !== expectedVersion
       ) {
@@ -335,30 +339,13 @@ export function useResourceTree(
         return false;
       }
       const life = pathLifetime.current;
+      const active = () => pathLifetime.current === life && committedWrite.current === writeGrant;
       writingRules.current = true;
       try {
-        const result = DisplayRulePreferences.parse(
-          await engine.call(
-            "notes.hidden.set",
-            {
-              kind: "displayRules",
-              displayIgnore: next,
-              expectedVersion,
-            },
-            { write: true },
-          ),
-        );
-        const active = () => pathLifetime.current === life && writeAllowedRef.current;
-        if (!active()) return false;
-        const key = queryKey(engine.vaultId, "notes.hidden.get", {});
-        const current = () => qc.getQueryData<DisplayRulePreferences>(key)?.version === expectedVersion;
-        if (current()) await qc.cancelQueries({ queryKey: key, exact: true });
-        if (!active()) return false;
-        if (current()) qc.setQueryData(key, result);
-        void qc.invalidateQueries({ queryKey: key, exact: true });
-        return pathLifetime.current === life;
+        await saveDisplayRules(engine, qc, { kind: "displayRules", displayIgnore: next, expectedVersion }, active);
+        return active();
       } catch (e) {
-        if (pathLifetime.current === life && writeAllowedRef.current) {
+        if (active()) {
           feedback(e instanceof Error ? e.message : String(e), "error");
           void refetchRules();
         }
@@ -367,7 +354,7 @@ export function useResourceTree(
         writingRules.current = false;
       }
     },
-    [engine, generation, qc, feedback, refetchRules],
+    [engine, generation, qc, feedback, refetchRules, writeGrant],
   );
   const onHide = useCallback(
     async (path: string, kind: "file" | "folder") => {

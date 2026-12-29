@@ -12,7 +12,6 @@ import { ExternalHandoffGateProvider } from "@/components/handoff/ExternalHandof
 import { PageListProvider } from "@/components/PageListContext";
 import { dynamicActivate } from "@/lib/activate-locale";
 import { i18n } from "@/lib/i18n";
-import { setHostHiddenPaths } from "@/lib/host-hidden";
 import { emitDocumentsChanged } from "@/lib/documents-events";
 import { HostConfigProvider } from "../src/host/config-provider";
 import { DocumentProvider } from "../src/host/document-context";
@@ -85,12 +84,10 @@ const deps: FilesRouteDeps = {
   workspace: () => ({ root: "/vault", separator: "/" }),
 };
 registerHostRoutes(filesRoutes(deps));
-setHostHiddenPaths({
-  hide: (p) => {
-    hiddenPaths.push(p);
-    emitDocumentsChanged(["files"]);
-  },
-});
+function hide(path: string) {
+  hiddenPaths.push(path);
+  emitDocumentsChanged(["files"]);
+}
 
 declare global {
   interface Window {
@@ -129,6 +126,7 @@ void dynamicActivate("en").then(() => {
                           data-testid="tree-root"
                         >
                           <FileTree
+                            onHide={hide}
                             requestSystemDelete={(paths) => {
                               for (const target of paths) {
                                 log.push(["delete", target]);

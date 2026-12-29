@@ -1,6 +1,7 @@
 import { DisplayRulePreferences, type DisplayRuleWrite, type VaultIndexSnapshot } from "@huhu/contracts";
 import { Button, Field, SettingsGroup } from "@huhu/ui";
-import { queryKey, useCapability, useEngine, useDiscoveredCapabilities, useQueryClient } from "@huhu/workbench";
+import { saveDisplayRules } from "../save-display-rules.js";
+import { useCapability, useEngine, useDiscoveredCapabilities, useQueryClient } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { compileDisplayIgnore, normalizeDisplayIgnore } from "../../shared/display-ignore.js";
 import { displayHidden } from "../explorer/displayRules.js";
@@ -34,13 +35,15 @@ export function DisplayIgnoreEditor({
   const [edit, setEdit] = useState<Edit | undefined>(() => latest && { base: latest, draft: latest.displayIgnore });
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  const live = useRef<Props["latest"]>(latest);
+  const writable = canWrite && readAccess === "granted" && !readError && !!latest;
+  const grant = useMemo(() => (writable ? Symbol() : undefined), [writable]);
+  const live = useRef<{ grant: symbol; latest: DisplayRulePreferences } | undefined>(undefined);
   useLayoutEffect(() => {
-    live.current = canWrite && !readError ? latest : undefined;
+    live.current = grant && latest ? { grant, latest } : undefined;
     return () => {
       live.current = undefined;
     };
-  }, [canWrite, readError, latest]);
+  }, [grant, latest]);
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
     if (!latest) return;
@@ -66,7 +69,7 @@ export function DisplayIgnoreEditor({
     const matched = samples.filter((x) => hidden(x.path, x.type));
     return { total: samples.length, hidden: matched.length, examples: matched.slice(0, 8) };
   }, [compiled.matcher, previewUnavailable, samples]);
-  const canSave = !!edit && !!latest && dirty && !conflict && !compiled.error && !readError && canWrite && !saving;
+  const canSave = !!edit && !!latest && dirty && !conflict && !compiled.error && writable && !saving;
   const cancel = () => {
     if (!busy.current && latest) {
       setEdit({ base: latest, draft: latest.displayIgnore });
@@ -74,7 +77,7 @@ export function DisplayIgnoreEditor({
     }
   };
   const submit = async () => {
-    if (!canSave || !edit || !compiled.matcher || busy.current) return;
+    if (!canSave || !edit || !compiled.matcher || busy.current || !grant || grant !== live.current?.grant) return;
     busy.current = true;
     setSaving(true);
     setMessage(null);
@@ -84,10 +87,14 @@ export function DisplayIgnoreEditor({
         displayIgnore: compiled.matcher.text,
         expectedVersion: edit.base.version,
       });
-      if (live.current && (live.current.version === edit.base.version || live.current.version === result.version))
+      const current = live.current;
+      if (
+        current?.grant === grant &&
+        (current.latest.version === edit.base.version || current.latest.version === result.version)
+      )
         setEdit({ base: result, draft: result.displayIgnore });
     } catch (e) {
-      if (!live.current) return;
+      if (live.current?.grant !== grant) return;
       setMessage(errorText(e));
       // Read the authoritative revision, but never replace unsaved text.
       void onReload();
@@ -285,17 +292,7 @@ export function DisplayIgnoreSettings() {
       samples={samples}
       previewUnavailable={!canPreview || index.isError || !index.data}
       onReload={() => (canRead ? rules.refetch() : grants.refetch())}
-      onSave={async (input) => {
-        const result = DisplayRulePreferences.parse(await engine.call("notes.hidden.set", input, { write: true }));
-        const key = queryKey(engine.vaultId, "notes.hidden.get", {});
-        if (committed.current !== owner) return result;
-        const current = () => qc.getQueryData<DisplayRulePreferences>(key)?.version === input.expectedVersion;
-        if (current()) await qc.cancelQueries({ queryKey: key, exact: true });
-        if (committed.current !== owner) return result;
-        if (current()) qc.setQueryData(key, result);
-        void qc.invalidateQueries({ queryKey: key, exact: true });
-        return result;
-      }}
+      onSave={(input) => saveDisplayRules(engine, qc, input, () => committed.current === owner)}
     />
   );
 }

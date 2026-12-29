@@ -137,3 +137,32 @@ test("卸载后原请求失败不能再使用旧规则读取入口", async () =>
   await act(async () => pending.reject(new Error("旧请求失败")));
   expect(retry).not.toHaveBeenCalled();
 });
+
+test.each(["resolve", "reject"])("B07 设置保存后撤权再授权，过期 %s 不清草稿也不重读", async (outcome) => {
+  const pending = Promise.withResolvers<DisplayRulePreferences>();
+  const props = {
+    latest: snapshot("", "one"),
+    canWrite: true,
+    readError: false,
+    samples: fixture,
+    previewUnavailable: false,
+    onSave: vi.fn(() => pending.promise),
+    onReload: vi.fn(),
+  };
+  const { rerender } = render(<DisplayIgnoreEditor {...props} />);
+  const input = screen.getByTestId("notes-display-rules-text") as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: "*.tmp" } });
+  fireEvent.click(screen.getByTestId("notes-display-rules-save"));
+  expect(props.onSave).toHaveBeenCalledOnce();
+  rerender(<DisplayIgnoreEditor {...props} canWrite={false} />);
+  rerender(<DisplayIgnoreEditor {...props} />);
+  await act(async () => {
+    if (outcome === "resolve") pending.resolve(snapshot("*.tmp", "two"));
+    else pending.reject(new Error("旧规则失败"));
+  });
+  expect(props.onReload).not.toHaveBeenCalled();
+  expect(screen.queryByText("旧规则失败")).toBeNull();
+  expect(input.value).toBe("*.tmp");
+  expect((screen.getByTestId("notes-display-rules-save") as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByText("未保存")).toBeTruthy();
+});

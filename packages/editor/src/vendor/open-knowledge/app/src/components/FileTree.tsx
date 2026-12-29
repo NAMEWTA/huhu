@@ -206,7 +206,7 @@ import {
 import { cn } from '@/lib/utils';
 import { getValidationSnapshot, subscribeToValidationStore } from '@/lib/validation-store';
 import { joinWorkspacePath } from '@/lib/workspace-paths';
-import { getHostHiddenPaths } from '@/lib/host-hidden';
+import { type HostHide, useMenuHide } from '@/lib/host-hidden';
 import { cancelHoverPrewarm, scheduleHoverPrewarm } from './sidebar-hover-prewarm';
 import { useSidebar } from './ui/sidebar';
 import { useFileTreeListing } from './use-file-tree-listing';
@@ -483,6 +483,7 @@ interface FileTreeMenuProps {
   documents: readonly FileEntry[];
   restriction: (path: string) => string | null;
   hostPathActions?: HostTreePathActions | undefined;
+  onHide?: HostHide | undefined;
   menuItems?: HostTreeMenuItems | undefined;
 }
 
@@ -505,6 +506,7 @@ function FileTreeMenu({
   documents,
   restriction,
   hostPathActions,
+  onHide,
   menuItems,
 }: FileTreeMenuProps) {
   const { t } = useLingui();
@@ -512,7 +514,7 @@ function FileTreeMenu({
   const isFolder = item.kind === 'directory';
   const restricted = restriction(item.path);
   const isOkRow = hasOkPathSegment(item.path) || restricted !== null;
-  const canHide = getHostHiddenPaths() !== null;
+  const hide = useMenuHide(onHide);
   const hideLabel = isFolder ? t`Hide folder` : t`Hide this file`;
   const folderPath = isFolder ? treeDirectoryPathToFolderPath(item.path) : null;
   const folderConfig = useFolderConfig(folderPath);
@@ -593,11 +595,10 @@ function FileTreeMenu({
   const revealAriaLabel = revealLabel && revealHint ? `${revealLabel}, ${revealHint}` : revealLabel;
 
   function hideTarget() {
-    const hidden = getHostHiddenPaths();
-    if (!hidden) return;
+    if (!hide) return;
     close();
     // The host confirms the rules write, including version conflicts, before notifying the user.
-    void hidden.hide(relativePath, isFolder ? 'folder' : 'file');
+    void hide(relativePath, isFolder ? 'folder' : 'file');
   }
 
   return (
@@ -767,7 +768,7 @@ function FileTreeMenu({
           }
           hide={
             !isOkRow
-              ? { label: hideLabel, disabled: !canHide, onSelect: hideTarget }
+              ? { label: hideLabel, disabled: !hide, onSelect: hideTarget }
               : undefined
           }
           onDelete={
@@ -794,10 +795,11 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths, hostPathActions, menuItems }: {
+export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths, hostPathActions, onHide, menuItems }: {
   newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: 'collapse' | 'locate' } | undefined;
   hostPathActions?: HostTreePathActions | undefined;
+  onHide?: HostHide | undefined;
   menuItems?: HostTreeMenuItems | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
@@ -2990,6 +2992,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
               documents={documents}
               restriction={restrictionForPath}
               hostPathActions={hostPathActions}
+              onHide={onHide}
               menuItems={menuItems}
             />
           )}

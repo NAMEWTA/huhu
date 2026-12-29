@@ -97,14 +97,25 @@ function inlineFolderTree(entries: HostFsEntry[]) {
     await waitFor(() => expect(input()).toBeInstanceOf(HTMLInputElement));
     return input()!;
   };
-  const content = (visibleFilePaths: ReadonlySet<string> | null, menuItems?: HostTreeMenuItems) => (
+  const content = (
+    visibleFilePaths: ReadonlySet<string> | null,
+    menuItems?: HostTreeMenuItems,
+    onHide?: () => void,
+  ) => (
     <>
-      <FileTree ref={tree} requestSystemDelete={onDelete} visibleFilePaths={visibleFilePaths} menuItems={menuItems} />
+      <FileTree
+        ref={tree}
+        requestSystemDelete={onDelete}
+        visibleFilePaths={visibleFilePaths}
+        menuItems={menuItems}
+        onHide={onHide}
+      />
       <Toaster />
     </>
   );
   const view = renderTree(content(null));
   return {
+    showHide: (onHide?: () => void) => view.rerender(content(null, undefined, onHide)),
     showMenu: (items: HostTreeMenuItems) => view.rerender(content(null, items)),
     showOnly: (...paths: string[]) => view.rerender(content(new Set(paths))),
     entries,
@@ -714,4 +725,32 @@ test("定向目录更新只向文件路由列举受影响的展开目录，窗�
     view.unmount();
   }
   expect(invalidate).toBeUndefined();
+});
+
+test("B07 真实文件树菜单不能把隐藏操作交给重授后的写入方", async () => {
+  const { root, close, showHide } = inlineFolderTree([newEntry(path)]);
+  const old = vi.fn(),
+    fresh = vi.fn();
+  const row = () => root()?.querySelector(`[data-item-path="${path}"]`);
+  const action = () => screen.findByRole("menuitem", { name: /Hide this file|隐藏此文件|隐藏此文档|隐藏该文件/i });
+  try {
+    showHide(old);
+    await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
+    fireEvent.contextMenu(row()!, { composed: true });
+    await action();
+    showHide();
+    showHide(fresh);
+    await waitFor(async () => expect((await action()).getAttribute("aria-disabled")).toBe("true"));
+    fireEvent.keyDown(await action(), { key: "Enter" });
+    expect(fresh).not.toHaveBeenCalled();
+    expect(old).not.toHaveBeenCalled();
+    fireEvent.keyDown(await action(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    fireEvent.contextMenu(row()!, { composed: true });
+    fireEvent.keyDown(await action(), { key: "Enter" });
+    await waitFor(() => expect(fresh).toHaveBeenCalledExactlyOnceWith(path, "file"));
+    expect(old).not.toHaveBeenCalled();
+  } finally {
+    close();
+  }
 });
