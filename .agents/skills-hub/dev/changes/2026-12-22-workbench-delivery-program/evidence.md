@@ -1,5 +1,40 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · Web 差异样式、终端、邮件与图谱复验
+
+Windows x64，干净验收检出串行运行，每例单 worker、无重试、无跳过。各表对应各自的提交。详见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)、[A20](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) 和 [A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md)。
+
+`63db1f752`。P06 两种宽度 1280、390 均经回环邀请加入、修改、保存和重访。跨设备局域网仍未验。笔记差异首败保留。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w554-a14 | 3 | 1 | 0 | `b53a11b2bec1840fd390a94e7e6342d533195a7f50f63986fc1fdec6f1ba03da` |
+| w554-bash | 1 | 0 | 0 | `afc4edded6f78445f05c46122f0536bd43de004522560c1fe6fad8de5b460553` |
+| w554-p06 | 2 | 0 | 0 | `d03de25a74eb997915cc895433498302a258a13f0225c6ca54adbb07bb269814` |
+
+`869752210`。笔记原地重试、文件对照和知识面板恢复通过，另核本地 Pi 与历史分页、邮件。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w556-a14 | 4 | 0 | 0 | `0a45736f49d523701f3d43d100852840ba6c4087c4ae4da3d709e342cf733c60` |
+| w556-compare | 2 | 0 | 0 | `0fcb3f07ee740079ffdae17369098d744971081d135c2cb66fd24cd716c0a19c` |
+| w556-pi | 1 | 0 | 0 | `8a27396caa1a1e8244348661256a03fb2c65dd914c60b01ade1c7e95f658eb96` |
+| w556-hist-mail | 2 | 0 | 0 | `a6c2c53ec39250220b47a29b3b4986167052a96309e60cc6f22aeefc9cd3fdca` |
+
+`1f0d369f8`。补测版本历史和 HomeCLI 首败后跨入口恢复，二者均未重取样式。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w557-a14 | 0 | 2 | 0 | `86414f87750802e3a8dfb3dc2933452c8207d64d768d5d314b1fd0fc79b1022c` |
+
+`b6131249f`。共用差异加载器后 10/10。B01–B03 窄屏图谱核对改名、分父、同路径暂存提交、同步范围、第二客户端预览与取消冲突均通过。入口字节预算仍失败。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w559-a14 | 6 | 0 | 0 | `4892faa82e020f9c3aa8a6ff5d8a653c93bfb82bcac93819005e2d7669fefff9` |
+| w559-compare | 2 | 0 | 0 | `8ffdeb11ff2c69435d975acd83dc5d85ccdf0714b1325dcd79eef47db5ca94d4` |
+| w559-route | 2 | 0 | 0 | `8e553047045ba42f8c9e771bd0f51b713eb1d53453ddf8889220da1dcc8f9fb9` |
+
 ## 2026-12-29 · 51 项首败对照与冷启动
 
 按 `final488-e2e` 的文件、标题与实际用例逐一对照。49 项同名定向通过，1 项 B05 改名后通过，另 1 项冷启动仍失败。B05 保留 H2 命令的一次撤销、磁盘回读，外部全文替换后另核撤销与重做均不再可用。此前的 387 个跳过和进程回收超时单列，跨提交结果不能替代整套。
@@ -141,7 +176,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [A11 应用层内置插件统一登记契约、离线清单校验与 120 列格式基线](../2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md) | 4/4 | 部分。注册、清单和启动 108/108。10 插件 684 能力无漂移。待全量门禁。 |
 | [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 4/4 | 0f092cc79 路径与受限检索 70/70，真实权限拒绝通过。L3 同驱动 255/255、索引 51/51。四个非空档热调度 p95 为 63.76、550.72、2033.91、3753.27 ms，超 25 ms。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) |
 | [A13 首连 WS 订阅先行去重、细粒度订阅与 4 槽安全保活 LRU](../2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md) | 3/3 | 定向通过。d3ba3add8 四槽、SSH 与 HomeCLI 和保险箱快返 11/11，e22cac033 清敏、换身份等单测 13/13。六态桌面工作集仍超限，归入 E3 继续处理。 |
-| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 2/4 | c9c7952d4 七条路径 CSP 通过。恢复首页 CSS 140054 B，直达笔记 JS 1295934 B gzip、CSS 395771 B 超标。新库冷启动超标。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) |
+| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 2/4 | b6131249f 三入口恢复、七路径 CSP 与字体核对通过。首页 CSS 140054 B，直达笔记 JS 1295844 B gzip、CSS 395771 B 超标。新库冷启动仍失败。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) |
 | [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 3/3 | Windows 定向通过。c516846b8 主题 79/79、生成一致、250 份 CSS 审计、两端三字号与 SSH 回环，桌面与 Web 构建和样式检查通过。 |
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 4d18fef49 两端键盘、几何与缩放 11/11，模式名空间 6→34 px，需 26 px。c9c7952d4 断点样式和文稿滚动、焦点 2/2。待整批复核。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/16-css-architecture-cleanup-and-outer-scroll.md) |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。bc65aa2a9 窄窗工作室和十二标签 2/2。cffaf924d 修复设置无目标切库，切库、启动、Web 导览及路由 13/13。待同版。 |

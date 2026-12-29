@@ -1,5 +1,9 @@
 # A21 · 21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解 · 分项验收
 
+## 2026-12-29 · Windows 同一 MIME 回读
+
+`869752210`，`w556-hist-mail` 的 `perf.spec.ts -g 'F12 同一 MIME'` 1/1，合成邮件 106843 B 一封。首次读取 21.78 ms，五次重复读取 14.83、17.26、18.46、14.66、17.80 ms。这组数据不能替代多账户、多封邮件的尾延迟。
+
 ## 2026-12-28 · 三目录与插件中心复验
 
 Windows 独立桌面干净检出 `47780cfab2f4deb5ee9f1ad7f4d18f8abe357372`。目录逐个执行 `pnpm exec vitest run plugins/<插件>/ --maxWorkers=1 --no-file-parallelism`，插件中心执行 `pnpm exec vitest run packages/workbench/test/plugin-center --maxWorkers=1`。核过首尾提交、退出码和日志摘要。三个插件共 549 项，另有中心 23 项。

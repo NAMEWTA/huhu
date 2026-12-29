@@ -1,5 +1,25 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-29 · 三个入口的差异样式恢复与实际预算
+
+Windows 独立桌面与无头 Web，按批次串行执行 `pnpm e2e`，单 worker，无重试。`63db1f752` 的 `w554-a14` 首次故障是笔记点重试后，组件已出现而外框仍为 `none`。`869752210` 复用 `withViewStyles` 追踪该次导入的样式。`w556-a14` 的 `feature-css-ownership`、`json-format`、`noto-font-registration` 4/4，另有 `note-saved-comparison`、`notes-knowledge-css-retry` 2/2。单文件 Vitest 编辑意图、样式重试和归属 12/12。
+
+独立审查补出跨入口顺序。`1f0d369f8` 先阻断版本历史或 HomeCLI 的差异 CSS，再从同一页进入笔记，两个案例均只收到一次请求。`b6131249f` 让三个入口共用按需请求，先由差异组件登记样式，再导入插件。`w559-a14` 与 `w559-compare` 共 8/8。三例各核对相同资源请求 2 次、延迟解除前未挂载、外框恢复 1 px 实线，原编辑器、我的内容、关闭、重开与写盘均符合预期。三个产物的专属 CSS 都未列为初始必需。Windows 单文件 Vitest 编辑意图、样式归属、模块代码加载、生命周期与注册共 25/25。
+
+`w559-route` 的 `home-route-style-first-use` 和 `versioning-graph-integration` 2/2。按实际响应逐文件 gzip 9，CSS、字体取原字节。七个入口均无内联脚本和策略违规。每行只观测一次，切换行含上一步的资源，时间不当作 p95。
+
+| 路径 | 宿主 | JS gzip B | CSS B | 字体 B | 可见 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| entry-no-vault | desktop | 302461 | 66385 | 542320 | 730.7 |
+| transition-vault-to-home | desktop | 425526 | 140054 | 667488 | 3696.9 |
+| entry-restored-home | desktop | 425526 | 140054 | 549820 | 1425.9 |
+| entry-login | web | 302905 | 66253 | 428668 | 521.6 |
+| transition-login-to-home | web | 420228 | 139922 | 612264 | 1705.8 |
+| entry-direct-notes | web | 1295844 | 395771 | 612220 | 2366.6 |
+| entry-notes-to-home | web | 1348999 | 410389 | 612220 | 3665.1 |
+
+恢复首页 CSS 仍超 120000 B。直达笔记 JS、CSS 仍超 600000 B、120000 B。图谱另有独立样式，恢复尚待核对。`869752210`、`b6131249f` 均重建桌面、Web 并通过编辑器 CSS 检查。
+
 ## 2026-12-29 · 两个卷的新进程和引擎工作集
 
 `63db1f752`，Windows 独立桌面，干净验收检出。`pnpm e2e tests/e2e/perf.spec.ts -g 冷启动到工作台可交互 --workers=1`，每卷 1 次无重试。计时仍从含 2,000 篇笔记的新库启动前至首页可见且引擎就绪。耗时超标仍使测试失败，继续核对索引完成后的账本启停和当前 Engine 进程工作集。
