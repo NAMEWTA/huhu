@@ -1,9 +1,15 @@
+.hu-edge-light {
+  display: none;
+  opacity: 0;
+}
+
 @supports (mask-composite: exclude) {
-  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (forced-colors: none) {
-    :root:not([data-motion="reduced"]) [data-edge-light]::after {
-      content: "";
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    :root:not([data-motion="reduced"]) [data-edge-light] > .hu-edge-light {
+      display: block;
       position: absolute;
       inset: 0;
+      overflow: clip;
       border-radius: inherit;
       padding: 1.5px;
       z-index: 2;
@@ -12,19 +18,21 @@
         linear-gradient(var(--glint-center) 0 0) content-box,
         linear-gradient(var(--glint-center) 0 0);
       mask-composite: exclude;
-      background:
-        radial-gradient(ellipse 46px 45px at var(--light-x) var(--light-y), var(--glint-center), transparent 52%),
-        radial-gradient(
-          circle 96px at var(--light-x) var(--light-y),
-          var(--glint-warm),
-          var(--glint-cool) 48%,
-          transparent
-        );
-      opacity: 0;
-      transition: opacity var(--motion-exit) var(--ease-exit);
     }
-    :root:not([data-motion="reduced"]) [data-edge-light][data-lit]::after {
+
+    [data-edge-light][data-lit] > .hu-edge-light {
       opacity: var(--glint-strength);
+    }
+
+    .hu-edge-light > span {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 192px;
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      background:
+        radial-gradient(ellipse 46px 45px, var(--glint-center), transparent 52%),
+        radial-gradient(circle closest-side, var(--glint-warm), var(--glint-cool) 48%, transparent);
     }
   }
 }

@@ -2,9 +2,7 @@ import { useLayoutEffect, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { useMotionPolicy } from "./motion.js";
 
-const radius = 96;
-
-/** Mark positioned cards with data-edge-light so they share one pointer and one frame. */
+/** One pointer and one pending frame for the grid. Only the hit card's light moves. */
 export function useEdgeLight(container: RefObject<HTMLElement | null>, enabled: boolean) {
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
@@ -19,57 +17,42 @@ export function useEdgeLight(container: RefObject<HTMLElement | null>, enabled: 
       typeof window.matchMedia !== "function"
     )
       return;
-    const media = window.matchMedia("(hover: hover) and (forced-colors: none)");
-    let lit = new Set<HTMLElement>();
-    let frame = 0;
-    let x = 0;
-    let y = 0;
+    const media = window.matchMedia("(hover: hover) and (pointer: fine) and (forced-colors: none)");
+    let lit: { card: HTMLElement; light: HTMLElement } | undefined;
+    let frame: number | undefined;
+    let pending: PointerEvent | undefined;
     function clear() {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      for (const tile of lit) tile.removeAttribute("data-lit");
-      lit.clear();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      pending = undefined;
+      lit?.card.removeAttribute("data-lit");
+      lit?.light.style.removeProperty("transform");
+      lit = undefined;
     }
+    const paint = () => {
+      frame = undefined;
+      if (!pending) return;
+      const { target, clientX, clientY } = pending;
+      pending = undefined;
+      const card = target instanceof Element && target.closest<HTMLElement>("[data-edge-light]");
+      if (!card || !grid.contains(card)) return clear();
+      const rect = card.getBoundingClientRect();
+      if (clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) return clear();
+      const x = clientX - rect.left - card.clientLeft;
+      const y = clientY - rect.top - card.clientTop;
+      if (lit?.card !== card) {
+        clear();
+        const light = card.querySelector<HTMLElement>(":scope > .hu-edge-light > span");
+        if (!light) return;
+        lit = { card, light };
+        card.toggleAttribute("data-lit", true);
+      }
+      lit.light.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    };
     function move(event: PointerEvent) {
       if (!media.matches || event.pointerType === "touch" || event.buttons) return clear();
-      x = event.clientX;
-      y = event.clientY;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        // Read all bounds before writing. The same viewport point lights both sides of a gap.
-        const bounds = Array.from(grid!.querySelectorAll<HTMLElement>("[data-edge-light]"), (tile) => ({
-          tile,
-          rect: tile.getBoundingClientRect(),
-        }));
-        const next = new Set<HTMLElement>();
-        for (const { tile, rect } of bounds) {
-          if (
-            !rect.width ||
-            !rect.height ||
-            x < rect.left - radius ||
-            x > rect.right + radius ||
-            y < rect.top - radius ||
-            y > rect.bottom + radius
-          )
-            continue;
-          if (
-            Math.min(
-              Math.abs(x - rect.left),
-              Math.abs(x - rect.right),
-              Math.abs(y - rect.top),
-              Math.abs(y - rect.bottom),
-            ) > radius
-          )
-            continue;
-          tile.style.setProperty("--light-x", `${x - rect.left}px`);
-          tile.style.setProperty("--light-y", `${y - rect.top}px`);
-          tile.toggleAttribute("data-lit", true);
-          next.add(tile);
-        }
-        for (const tile of lit) if (!next.has(tile)) tile.removeAttribute("data-lit");
-        lit = next;
-      });
+      pending = event;
+      frame ??= requestAnimationFrame(paint);
     }
     const controller = new AbortController();
     const options = { signal: controller.signal };
@@ -78,6 +61,8 @@ export function useEdgeLight(container: RefObject<HTMLElement | null>, enabled: 
       grid.addEventListener(type, clear, options);
     document.addEventListener("scroll", clear, { ...options, capture: true });
     document.addEventListener("keydown", clear, options);
+    window.visualViewport?.addEventListener("scroll", clear, options);
+    window.visualViewport?.addEventListener("resize", clear, options);
     window.addEventListener("resize", clear, options);
     window.addEventListener("blur", clear, options);
     media.addEventListener("change", clear, options);

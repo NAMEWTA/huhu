@@ -58,6 +58,9 @@ function CatalogCard({
       data-flipped={flipped || undefined}
       data-reduced={reduced || undefined}
     >
+      <span className="hu-edge-light" aria-hidden="true">
+        <span />
+      </span>
       <label className="hu-dashboard-flip" htmlFor={triggerId} onClick={preserveSelection}>
         <span className={`hu-dashboard-flip-inner ${controlMotion.transform}`}>
           {/* The label forwards pointer activation to the same button used by the keyboard. */}

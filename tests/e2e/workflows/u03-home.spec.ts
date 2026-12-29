@@ -162,6 +162,8 @@ test("U03 触屏跨断点保留选项，短屏滚动和取消归焦", async () =
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await connectWebWorkbench(page, access.link);
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      await expectTaskCardLights(page, 0);
       const trigger = page.getByTestId("global-create");
       const menu = page.getByRole("group", { name: "快捷新建" });
       const task = menu.getByRole("button", { name: "新建任务" });
@@ -202,61 +204,119 @@ test("U03 触屏跨断点保留选项，短屏滚动和取消归焦", async () =
   }
 });
 
-async function pointBetweenCards(page: Page, selector: string) {
+async function expectTaskCardLights(page: Page, count: 0 | 1) {
+  const tile = page.locator('.hu-dashboard-tile[data-instance-id="default-tasks"]');
+  // Hover's implicit scroll can be delivered after pointermove. A real scroll must clear the light.
+  await tile.scrollIntoViewIfNeeded();
+  const point = await tile.evaluate(async (card) => {
+    card.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    await new Promise(requestAnimationFrame);
+    const box = card.getBoundingClientRect();
+    const x = box.left + 8;
+    const y = box.top + 32;
+    return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-edge-light]") === card };
+  });
+  expect(point.hit).toBe(true);
+  await page.mouse.move(point.x, point.y);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(page.locator("[data-edge-light][data-lit]")).toHaveCount(count);
+}
+
+async function checkCardEdges(page: Page, selector: string) {
   const cards = page.locator(selector);
-  await expect(cards.first()).toBeVisible();
-  const point = await cards.evaluateAll((elements) => {
+  await cards.first().scrollIntoViewIfNeeded();
+  const { left, right, y } = await cards.evaluateAll((elements) => {
     const boxes = elements.map((element) => element.getBoundingClientRect());
     for (const a of boxes)
       for (const b of boxes) {
         const top = Math.max(a.top, b.top, 0);
         const bottom = Math.min(a.bottom, b.bottom, innerHeight);
-        if (b.left >= a.right && b.left - a.right < 32 && bottom - top > 40)
-          return { x: (a.right + b.left) / 2, y: (top + bottom) / 2 };
+        if (b.left > a.right && b.left - a.right < 32 && bottom - top > 40)
+          return { left: a.right, right: b.left, y: (top + bottom) / 2 };
       }
     throw new Error("没有可见的相邻卡片");
   });
-  await page.mouse.move(point.x, point.y);
-  const lit = page.locator(selector + "[data-lit]");
-  await expect.poll(() => lit.count()).toBeGreaterThanOrEqual(2);
-  await expect
-    .poll(() =>
-      lit.evaluateAll(
-        (cards) =>
-          cards.filter((card) => {
-            const edge = getComputedStyle(card, "::after");
-            return (
-              Number(edge.opacity) > 0 &&
-              edge.backgroundImage.includes("radial-gradient") &&
-              edge.pointerEvents === "none"
-            );
-          }).length,
-      ),
-    )
-    .toBeGreaterThanOrEqual(2);
-  return lit;
+  const lit = page.locator("[data-edge-light][data-lit]");
+  await page.mouse.move(left - 8, y);
+  await expect(lit).toHaveCount(1);
+  await page.mouse.move((left + right) / 2, y);
+  await expect(lit).toHaveCount(0);
+  for (const x of [right + 8, right + 40, left - 8]) {
+    await page.mouse.move(x, y);
+    await expect(lit).toHaveCount(1);
+    await expect
+      .poll(() =>
+        lit.evaluate(
+          (card, point) => document.elementFromPoint(point.x, point.y)?.closest("[data-edge-light]") === card,
+          { x, y },
+        ),
+      )
+      .toBe(true);
+    const edge = lit.locator(".hu-edge-light");
+    await expect(edge).toHaveCSS("pointer-events", "none");
+    await expect(edge).toHaveCSS("mask-composite", /exclude/);
+    await expect.poll(() => edge.evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(0);
+    const light = edge.locator("span");
+    await expect(light).toHaveCSS("background-image", /radial-gradient/);
+    await expect(light).toHaveCSS("transform", /matrix/);
+    await expect
+      .poll(async () => {
+        const box = (await light.boundingBox())!;
+        return Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y);
+      })
+      .toBeLessThan(2);
+  }
+  return { lit, x: left - 8, y };
 }
 
-test("U03 看板与目录的相邻边光响应离开、编辑和减少动效", async () => {
+test("U03 看板与目录仅命中单卡边光，间隙、触摸、滚动、编辑和减少动效时熄灭", async () => {
   const { app, page, close } = await openApp();
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 720));
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);
     await expect(page.getByTestId("card-tasks")).toBeVisible();
-    const board = await pointBetweenCards(page, ".hu-dashboard-grid > .hu-dashboard-tile");
+    const { lit, x, y } = await checkCardEdges(page, ".hu-dashboard-grid > .hu-dashboard-tile");
+    await lit.dispatchEvent("pointermove", { pointerType: "touch", clientX: x, clientY: y });
+    await expect(lit).toHaveCount(0);
+    await page.mouse.move(x, y + 8);
+    await expect(lit).toHaveCount(1);
+    const scroll = page.locator(".shell-home-scroll");
+    await scroll.evaluate((node) => node.scrollBy(0, 16));
+    await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    await expect(lit).toHaveCount(0);
+    await page.mouse.move(x, y);
+    await expect(lit).toHaveCount(1);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1420, 720));
+    await expect(lit).toHaveCount(0);
+    await expectTaskCardLights(page, 1);
     await page.mouse.move(1, 1);
-    await expect(board).toHaveCount(0);
+    await expect(lit).toHaveCount(0);
     await page.getByTestId("home-customize").click();
-    await expect(board).toHaveCount(0);
+    await expectTaskCardLights(page, 0);
     const add = page.getByRole("button", { name: "添加卡片", exact: true });
     await add.click();
-    const catalog = await pointBetweenCards(page, ".hu-dashboard-catalog-card");
+    const catalog = await checkCardEdges(page, ".hu-dashboard-catalog-card");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(catalog).toHaveCount(0);
+    await expect(lit).toHaveCount(0);
+    await page.mouse.move(catalog.x, catalog.y + 8);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(lit).toHaveCount(0);
+    const flip = page.getByRole("button", { name: "查看 专注 的参数", exact: true });
+    await flip.press("Space");
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+    await expect(flip).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(add).toBeFocused();
     await page.getByRole("button", { name: "取消编辑" }).click();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "full");
+    await expectTaskCardLights(page, 1);
+    await call(page, "settings.update", { patch: { appearance: { motion: "reduced" } } });
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+    await expect(lit).toHaveCount(0);
+    await page.mouse.move(1, 1);
+    await expectTaskCardLights(page, 0);
   } finally {
     await close();
   }
