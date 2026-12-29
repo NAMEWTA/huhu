@@ -1528,6 +1528,11 @@ test.describe("#18 知识库", () => {
         } else if (state === "restored-tombstone") {
           if (!item.path) throw new Error("样例记忆没有受管路径");
           const file = path.join(vault, item.path);
+          const indexedPaths = async () => {
+            const snapshot = await call<{ entries: { path: string }[] }>(page, "vault.indexSnapshot");
+            return snapshot.entries.map((entry) => entry.path);
+          };
+          await expect.poll(indexedPaths).toContain(item.path);
           const original = readFileSync(file);
           expect(original.toString("utf8")).toContain(memoryText);
           const trash =
@@ -1549,6 +1554,9 @@ test.describe("#18 知识库", () => {
           expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
           renameSync(saved, file);
           expect(readFileSync(file)).toEqual(original);
+          // A collapsed virtual folder alone cannot prove an entry disappeared from the index.
+          expect(await call(page, "vault.reindex")).toMatchObject({ completed: true });
+          expect(await indexedPaths()).not.toContain(item.path);
           await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
           await expect(call(page, "knowledge.read", { ref: item.ref })).rejects.toThrow("NOT_FOUND");
           await button(notes(page), "返回文档").click();
