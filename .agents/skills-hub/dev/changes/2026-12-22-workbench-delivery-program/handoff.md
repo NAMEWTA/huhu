@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 20:52 · 三条组合与 SSH 再验
+
+整合线 `b933a4e0a`，Windows D 盘独立桌面。跨目标推送、个人技能草稿与换主体、任务跳转原位比较三条通过。见[证据](evidence.md)。继续核同一浏览器凭证在单项授权被收回后，旧文件标签是否早于权限列表显示。`fix/workbench-search-input-20261229` 在 `wt-search-input-29`，独立审查后已补搜索请求身份、表单 Escape、首份目录确认、延迟取消和重搜。接续 `wt-owner-ssh-26` 定向验证。A12、A14 指标与冷启、A18 邮件与卡片、A19 三插件、A23、B 同版矩阵及 A24 仍待核对。未推送、升级、发行或归档。
+
 ## 2026-12-29 20:22 · 四窗口整组通过与两条验证分支
 
 整合线 `a42bf225b`。`wt-owner-ssh-26` 在 Windows D 盘独立桌面串行验证。`fix/workbench-search-input-20261229` 基于 `0e39033ea`，检出 `wt-search-input-29`。`q781` 文件和终端搜索 Escape 四项先败，`w781-ssh` 两项实机先败。按 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 续核选词、清词和回焦、同步计时与动效。`wt-b-journeys-29` 上三条 B 组合在按独立审查补断言。仍需 A12、A14、A18、A19、A23、B 矩阵及 A24 统一终验。未推送、升级、发行或归档。

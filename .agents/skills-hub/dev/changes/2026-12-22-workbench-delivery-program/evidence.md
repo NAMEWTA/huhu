@@ -1,5 +1,13 @@
 # 工作台整批交付证据
 
+## 2026-12-29 20:52 · 工作台文件与任务的组合验证
+
+Windows x64，D 盘独立桌面，`2e68a9d91` 加六个文件。`test/workbench-vault-journeys-20261229` 从 `bb2b54c435e56d908f61a73978b804f8a876a17f` 分出。最终 `d7b3b53a49fe3d217fee02c5cc1202fad68cd781` 为合入 `b933a4e0a672aa9be0e3fdd4cfe802443fd30dee` 的第二亲，第一亲 `2e68a9d914560864b06264b996c76e9ca4857ed3`。合并前后核对各文件和测试报告 SHA-256。按[分支登记](branches.tsv)，整合线含 840 条，跟踪引用 `main`、`origin/main` 各含 396 条，`origin/integrate/workbench-completion-20261226` 含 836 条。未向远端推送。
+
+首轮 `w783-journeys` 通过 2 项，受邀 Web 看不到 `.agents`。`w784-b06` 核到知识访问层返回 `NOT_FOUND`。`w784b` 至 `w784d` 证实桌面策略重置后只展示保护元数据，树中重开需明确恢复草稿。`w784e` 捕获跨身份闪现。`w784g-b06` 已排除旧树与注销前本人可见内容，最终画面正确，但新主体一度看见旧主体的标题和路径。`q785-red` 重现恢复了前一人的标签。改用当前资料库和受邀主体的草稿范围区分浏览器标签，保持桌面原有行为。`w785-journeys` 3/3。
+
+最终差异定向通过 71/71，合并前复验 29/29。包含编辑入口和标签导航职责。格式、lint、文件规模、Notes 与根测试类型、`pnpm build` 通过。另以 `pnpm e2e tests/e2e/workflows/versioning-ux11.spec.ts tests/e2e/knowledge/agents-display-scope.spec.ts tests/e2e/knowledge/note-timeline.spec.ts -g 'B04 组合 1 纯推送确认在途换目标|B06 组合 2 受邀端不能查看技能|B05 B11 组合 3 从任务比较未保存稿' --workers=1` 复验。`w785b-journeys` 与 `w786-journeys` 各 3/3，零重试和跳过，报告摘要分别为 `67c8cc475b75d84247b4e6e618d26ad8c074ac485334ade6ade8f0d4d5eb6eed` 和 `a9839f96a2db240dce1cba835a93e0d46e0ae1505dfc7ab887bea8baf332e83e`。合成资料库和本地 Git 目标，未动真实凭据。仅验证所选路径。
+
 ## 2026-12-29 20:22 · UX12、减动与邮件
 
 `e502fb93c` 的 41 项输入走查一次全过。`a42bf225b` 的定向单测 46/46、独立桌面与 Web 操作 5/5。见 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md)。账号与目录同步的计时边界、搜索和卡片聚光待核对。`perf/vault-first-stage-reservation-20261229` 已按双亲和受测文件回读，确认无占用和保留文件后回收。
@@ -319,14 +327,14 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [B01 进入项目提交图并浏览拓扑](../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 2/3 | c9c7952d4 图谱成本 192/192，逐页命中 265/265。受邀 Web 跳父、刷新、重载与重连通过。待平台组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/01-graph-navigation.md) |
 | [B02 从提交选文件和比较父版本](../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 2/3 | c9c7952d4 真实图选文件 64/64，操作前后 Git 快照一致。5fd82a7be 断线撤权换主体与浅克隆 2/2。待完整矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md) |
 | [B03 在图和右栏暂存并提交](../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | e502fb93c 四窗口版本操作随整组一次通过，历史 390 像素超时保留。W、D、P 待验。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) |
-| [B04 分清纯推送和受控同步](../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 3bc938296 临时目标区分纯推送和同步，拒收、写后丢回复与认证失败均走各自的核对路径。待最终同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md) |
-| [B05 在原编辑器比较当前文件](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | f1bb10b0f 四个窗口均有唯一写入和库主回读。c3ccbadd1 覆盖分页失效，权限四例见 82be8685b。仍待同版组合与终验。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/05-note-timeline.md) |
-| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | c9c7952d4 八组触控通过。组合 2 丢失编辑面板，修正后 cb967e201 重验工作稿、受限检索与工具边界通过。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
+| [B04 分清纯推送和受控同步](../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | b933a4e0a 确认在途换目标后旧批准拒绝，重验只推新目标。另有 3bc938296 的拒收与写后核对。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md) |
+| [B05 在原编辑器比较当前文件](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | b933a4e0a 从任务比较笔记时外改，返回恢复反向选区并显式核对版本。f1bb10b0f 四窗口回读。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/05-note-timeline.md) |
+| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | b933a4e0a 修复浏览器换主体后旧标题闪现，核对两次拒绝、旧回执和桌面手动恢复草稿。待同凭证撤权和同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
 | [B07 在插件设置维护逐行忽略规则](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | c9c7952d4 万项保存与清空 64/64，热轮 p95 为 678.1、710.8 ms。95004cada 只读菜单和授权单测 84/84、实机 2/2。待同版组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) |
 | [B08 标签按需上浮并精简工具栏](../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 分项。89b593d64 八组触控通过，含长标签滚动、精确筛选与回焦。待同版组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/08-tree-tools.md) |
 | [B09 复制整个选区并定位原件](../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | cc94288d2 五选、长名称、两种路径和定位通过，两种尺寸加 A06 菜单共 3/3。另见 c9c7952d4 Web 和撤权。待同版 F/P/U。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) |
 | [B10 直接弹图并居中无预览操作](../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 2/3 | 分项。89b593d64 八组触控通过，含原图与适应、信息栏、返回目录与无预览。82be8685b 关联跳转和受邀 Web 在途、离线撤权 3/3。待同版组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/10-attachment-viewer.md) |
-| [B11 修复任务正文的假缺页](../2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md) | 2/3 | c9c7952d4 三种编辑视图原位比较和组合 3 任务同页、草稿对照及选区恢复共 4/4。另核撤权与冲突。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/11-task-links.md) |
+| [B11 修复任务正文的假缺页](../2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md) | 2/3 | b933a4e0a 从任务跳入未保存稿并处理外改，任务正文与版本未变。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/11-task-links.md) |
 | [B12 让贴边提醒浮层完整可用](../2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md) | 2/3 | 分项。13602d6f4 补 390×568 受邀 Web 末行触控和取消回焦，原失败已复验通过。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/12-reminder-layout.md) |
 | [B13 一次拖动覆盖全天](../2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md) | 4/5 | c9c7952d4 热拖动首帧 30/30，预览 p95 14.2 ms。85bce091e 跨年、零年与提醒等 80/80。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/13-time-arc.md) |
 | [B14 修正数据与存储四个分区](../2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md) | 2/3 | b261ed80c 受邀 Web 授权变更与重建 2/2。f62322e67 同批权限变化和失败反馈单测 40/40，存储实机 3/3。待故障与同版组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) |
