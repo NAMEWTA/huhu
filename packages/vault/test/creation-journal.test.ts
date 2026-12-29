@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +8,11 @@ import { pathToFileURL } from "node:url";
 import { afterEach, expect, test, vi } from "vitest";
 import { OperationLog, VaultFiles } from "../src/index.js";
 import { Journal } from "../src/operation-journal.js";
+
+vi.mock("node:fs", async (original) => {
+  const actual = await original<typeof fs>();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -55,6 +61,47 @@ test("纯新建的确认并入下一次日志发布，受理及文件身份仍�
   expect(log.load("new")).toEqual(result);
   expect(result.state).toBe("committed");
   expect(result.steps.every((s) => s.phase === "confirmed" && s.done)).toBe(true);
+});
+
+test.each([false, true])("纯新建的正式提交改名前后失锁只恢复正式记录，已改名 %s", async (published) => {
+  const { root, ops } = setup();
+  const files = new VaultFiles(root);
+  const probe = vi.spyOn(files, "assertWritable");
+  const actual = await vi.importActual<typeof fs>("node:fs");
+  const cause = new Error("lease");
+  let hit = false;
+  let sealed = false;
+  vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+    const record = JSON.parse(readFileSync(from, "utf8"));
+    const intercept = !hit && record.state === "committed";
+    if (!intercept || published) actual.renameSync(from, to);
+    if (intercept) {
+      hit = true;
+      sealed = record.stagingCleared === true;
+      probe.mockImplementationOnce(() => {
+        throw cause;
+      });
+      if (!published) throw new Error("interrupted before rename");
+    }
+  });
+  try {
+    const task = new OperationLog(files, ops).run("batch", "test", steps, { beforePublish() {} });
+    if (published) await expect(task).resolves.toMatchObject({ state: "committed" });
+    else await expect(task).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause });
+    expect(hit).toBe(true);
+    expect(sealed).toBe(process.platform === "win32");
+    const reopened = new OperationLog(new VaultFiles(root), ops);
+    expect(reopened.load("batch")?.state).toBe(published ? "committed" : "prepared");
+    expect(reopened.recover().map((op) => op.state)).toEqual(published ? [] : ["rolled_back"]);
+    expect(reopened.recover()).toEqual([]);
+    for (const step of steps) {
+      const file = path.join(root, step.path);
+      if (published) expect(readFileSync(file)).toEqual(step.bytes);
+      else expect(existsSync(file)).toBe(false);
+    }
+  } finally {
+    vi.mocked(fs.renameSync).mockReset();
+  }
 });
 
 test.each(["", "-rollback"])("独占移动后外部重用暂存名 %s，提交保留诊断，重开不清除外来文件", async (suffix) => {
