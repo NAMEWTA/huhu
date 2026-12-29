@@ -44,6 +44,22 @@ function writesFor(engine: EngineClient) {
   return writes;
 }
 
+// A page can be hidden while its update waits for an earlier settings write.
+// Observe the original query through dispatch so a rapid regrant cannot revive the old choice.
+function watchStorageAccess(qc: ReturnType<typeof useQueryClient>, vaultId: string) {
+  const cache = qc.getQueryCache();
+  const info = cache.find<{ readOnly: boolean }>({ queryKey: queryKey(vaultId, "vault.info", {}), exact: true });
+  const writable = () => info?.state.status === "success" && info.state.data?.readOnly === false;
+  let revoked = !writable();
+  const stop = cache.subscribe(({ query, type }) => {
+    if (query === info && (type === "removed" || !writable())) revoked = true;
+  });
+  return () => {
+    stop();
+    if (revoked) throw new Error("资料库权限已变化，请重新设置备份提示。");
+  };
+}
+
 /** 设置（原型 Preferences）：页面由外壳左侧导航选择（系统页 + 插件页，见注册表）；修改立即生效，随当前 Vault 独立保存。 */
 export function SettingsModule({ section, onSection, onNavigate, registerProtection }: ModuleProps) {
   const active = useCrossfadePaneActive();
@@ -146,10 +162,12 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
     writes.pending++;
     let refresh = Promise.resolve();
     // 串行提交，确保 Vault 文件按选择顺序保存。
+    const checkAccess = patch.storage ? watchStorageAccess(qc, engine.vaultId) : undefined;
     const submitted = writes.tail.then(async () => {
       let errorMessage: string | null = null;
       let zoneChanged = false;
       try {
+        checkAccess?.();
         const next = await engine.call<Settings>("settings.update", { patch }, { write: true });
         zoneChanged = next.dateTime.zone !== (writes.saved ?? s).dateTime.zone;
         writes.saved = next;

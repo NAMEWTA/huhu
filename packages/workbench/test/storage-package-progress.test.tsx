@@ -124,6 +124,7 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 600));
   vi.useFakeTimers();
+  const originalInfo = fixtureData.get("vault.info") as { readOnly: boolean };
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const button = (label: string) =>
@@ -134,22 +135,26 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
     const unexpectedSettingsWrite = async () => {
       throw new Error("package fixture must not submit settings");
     };
-    await act(async () =>
-      root.render(
-        <SettingsDataContext.Provider
-          value={{
-            s: SettingsSchema.parse({}),
-            update: unexpectedSettingsWrite,
-            updateAppearance: unexpectedSettingsWrite,
-            previewAppearance: () => undefined,
-            cancelAppearancePreview: () => undefined,
-            densitySave: null,
-          }}
-        >
-          <StoragePage />
-        </SettingsDataContext.Provider>,
-      ),
-    );
+    const render = async (readOnly: boolean) => {
+      fixtureData.set("vault.info", { ...originalInfo, readOnly });
+      await act(async () =>
+        root.render(
+          <SettingsDataContext.Provider
+            value={{
+              s: SettingsSchema.parse({}),
+              update: unexpectedSettingsWrite,
+              updateAppearance: unexpectedSettingsWrite,
+              previewAppearance: () => undefined,
+              cancelAppearancePreview: () => undefined,
+              densitySave: null,
+            }}
+          >
+            <StoragePage />
+          </SettingsDataContext.Provider>,
+        ),
+      );
+    };
+    await render(false);
     await act(async () => button("导出与迁移").click());
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(request).not.toHaveBeenCalled();
@@ -199,7 +204,10 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
     expect(progressIds).toEqual([operationId]);
     if (cancelled) {
       expect(button("对外分享").disabled).toBe(true);
+      await render(true);
+      expect(button("核对原导出").disabled).toBe(false);
       await act(async () => button("核对原导出").click());
+      await render(false);
       expect(request).toHaveBeenCalledTimes(3);
       expect(pickSavePath).toHaveBeenCalledTimes(1);
       expect(host.querySelector("[data-testid=storage-export-result]")?.textContent).toContain(
@@ -227,18 +235,31 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
         });
       await input("storage-import-zip", "/synthetic/fixture.zip");
       await input("storage-import-target", "/synthetic/new");
-      await act(async () => host.querySelector<HTMLButtonElement>("[data-testid=storage-import]")!.click());
+      const submit = () => host.querySelector<HTMLButtonElement>("[data-testid=storage-import]")!;
+      expect(submit().disabled).toBe(false);
+      await render(true);
+      expect(submit().disabled).toBe(true);
+      await act(async () => submit().click());
+      await render(false);
+      expect(submit().disabled).toBe(false);
+      expect(importIntent).toBeUndefined();
+      expect(request).toHaveBeenCalledTimes(2);
+      await act(async () => submit().click());
       expect(importIntent).toBeTruthy();
+      await render(true);
+      expect(button("核对原导入").disabled).toBe(false);
       for (let i = 0; i < 3; i++) {
         expect(host.querySelector("[data-testid=storage-import-result]")).toBeNull();
         await act(async () => button("核对原导入").click());
       }
       expect(host.querySelector("[data-testid=storage-import-result]")?.textContent).toContain("/synthetic/new");
       expect(request).toHaveBeenCalledTimes(6);
+      await render(false);
       await input("storage-import-target", "/synthetic/next");
       expect(host.querySelector("[data-testid=storage-import-result]")).toBeNull();
     }
   } finally {
+    fixtureData.set("vault.info", originalInfo);
     await act(async () => root.unmount());
     host.remove();
     vi.useRealTimers();

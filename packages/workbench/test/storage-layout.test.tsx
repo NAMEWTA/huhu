@@ -228,6 +228,42 @@ test("B14 受管文件合计与索引分开，截断、筛选和读取失败都�
   expect(fixture.action).not.toHaveBeenCalled();
 });
 
+test.each(["只读", "离开分区后撤权", "清除缓存"])("B14 备份提示等候期间%s，重授后也不能补发旧选择", async (change) => {
+  const prior = deferred<Settings>();
+  fixture.write.mockReturnValueOnce(prior.promise);
+  await mount("datetime");
+  await act(async () => {
+    const zone = container.querySelector<HTMLSelectElement>('[data-testid="settings-zone"]')!;
+    zone.value = "Asia/Shanghai";
+    zone.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(fixture.write.mock.calls).toEqual([["a", zonePatch]]);
+  await openPrompt();
+  await click(prompt());
+  expect(prompt().disabled).toBe(true);
+  const key = queryKey("a", "vault.info", {});
+  const info = queries.getQueryData<object>(key)!;
+  if (change === "离开分区后撤权") await mount("datetime");
+  await act(async () => {
+    if (change === "清除缓存") queries.removeQueries({ queryKey: key, exact: true });
+    else queries.setQueryData(key, { ...info, readOnly: true });
+    queries.setQueryData(key, { ...info, readOnly: false });
+  });
+  if (change !== "只读") await openPrompt();
+  await act(async () => prior.resolve(persist("a", zonePatch)));
+  expect(fixture.write.mock.calls).toEqual([["a", zonePatch]]);
+  expect(checked()).toBe(false);
+  expect(prompt().disabled).toBe(false);
+  expect(protection?.isProtected()).toBe(false);
+  expect(container.textContent).toContain("资料库权限已变化，请重新设置备份提示。");
+  await click(prompt());
+  expect(fixture.write.mock.calls).toEqual([
+    ["a", zonePatch],
+    ["a", promptPatch],
+  ]);
+  expect(checked()).toBe(true);
+});
+
 test("B14 备份提示与日期设置走同一保护队列，回读成功后重开仍保留已保存值", async () => {
   const first = deferred<Settings>();
   const second = deferred<Settings>();
