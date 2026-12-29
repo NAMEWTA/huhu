@@ -1,5 +1,11 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-29 22:34 · 自动化插件首败
+
+Windows x64 独立桌面，干净检出 `d4b597fe1be89d48b18c242bd8a845d038b07856`。`q799a-automations` 采用任务插件同样的串行命令，目标 `plugins/automations/test/`。27 个登记文件全部收集。212 过、1 败、0 跳过，242.88 秒。JSON SHA-256 `5aeae354705a184c2d0b98c0b72d90c7f053e6248d0e022df30c16738a594c3c`。
+
+`plan-journal-recovery.test.ts` 的 coalesce 重叠计划在第 5,036 ms 触发整例 5 秒上限。保留另一个计划可推进、单个计划仅一名发送者及两种策略的跳过与完成次数断言。需验证忙碌期间释放闸门和最后一轮执行回读，再核对整个插件。
+
 ## 2026-12-29 22:13 · 三插件整组首败
 
 Windows x64，独立桌面，D 盘。产品 `d4b597fe1be89d48b18c242bd8a845d038b07856`，干净检出，`q799a-tasks`。依次在同一提交用 `node node_modules/vitest/vitest.mjs run plugins/tasks/test/ --maxWorkers=1 --reporter=default --reporter=json --outputFile.json=<D 盘报告>` 执行。35 个登记文件与收集清单一致。658 过、46 败、2 跳过，850.34 秒。JSON SHA-256 `e16e1cf84203884a5d1c29e36cc21bcd29266ca97c8452932a4621a8ed064465`。

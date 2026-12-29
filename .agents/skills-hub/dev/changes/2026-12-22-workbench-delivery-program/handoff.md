@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 22:34 · 证据目录与远端首败清单
+
+整合 `5b9e50a6e`。远端未变。详见 [A23 分片回读](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 和 [A19 首败](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。`wt-owner-ssh-26` 串行执行 `q799a-notes`，之后在同检出复核证据、编辑器来源、UI 控件和原失败。已审的 `wt-task-http-29` 涉及两插件和测试夹具，`wt-editor-atom-view-29` 补入媒体复制和装饰预览修复，依次在整合提交预演。B03、B04 的只读重开与 Web 纯推送撤权用例在 D 盘验收目录 `b805-versioning-write-receipt.spec.ts` 待入检出。没有推送或发行。
+
 ## 2026-12-29 22:13 · A19 首败与 A14 视图拆分
 
 产品 `d4b597fe1be89d48b18c242bd8a845d038b07856`，串行验收检出 `wt-owner-ssh-26`。任务插件首败见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。继续核对 `q799a-automations` 和 `q799a-notes`。分支 `fix/tasks-http-fixture-20261229` 由 `b254d3c6ec3e0edba81310b2aa835863688b923b` 分出，在 `wt-task-http-29` 定位原用例。独立分支 `perf/editor-atomic-views-20261229` 在 `wt-editor-atom-view-29` 处理 PDF、视频、Mermaid、Excalidraw 与共享样式。两分支均未验收。当前仅本机工作，未推送、升版、发行或归档。

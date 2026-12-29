@@ -1,5 +1,29 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 22:34 · 最新远端整合线的原始失败
+
+只读 [CI 52464691186](https://github.com/NAMEWTA/huhu/actions/runs/52464691186)，提交 `4002c21b5b8d621435808127e4b887ff8950db1f`。未派发或重跑工作流。远端整合线未变，远端主线为 `e39ebed9837c907720598d0b2973623c03ff6b5c`。该主线的 [bench](https://github.com/NAMEWTA/huhu/actions/runs/52288354396) 不能替代普通 CI。
+
+- [上游目录校验](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739222) 在 Open Knowledge 的 `PATCHES.md` 和 `app/src/editor/extensions/JsxComponentView.tsx` 停止。[Windows 第一片](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739806) 因该文件的原生按钮检查失败。[macOS 第一片](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739799) 首败为 lint。整合线已更新来源清单，但这轮媒体视图改动还需重新生成并重验目录、回放和组件检查。
+- [Linux 第一片](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739601) 的 `node scripts/check-development-evidence.mjs` 拒绝事务所 Change 中没有对应票的原型报告和两张组件运行截图。`5b9e50a6e` 将原型记录集中到 [v5 走查](../2026-12-28-accounting-firm-books/prototype-v5-verification.md)，[工具报告](../2026-12-28-accounting-firm-books/evidences/09-tools-plugin.md) 保留原始提交链接。D 盘已有的两份截图与 `7d82f8f45` 逐字节相同。未改该项目的计划、原型或实现。门禁待复跑。
+- 其余 9 项均在实机套件失败，执行身份核对随之失败。[总覆盖核对](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162324681354) 也失败。第一片没有对应的实机结果，不计为跳过或通过。
+
+| 平台与分片 | 通过 | 失败 | 跳过 |
+| --- | ---: | ---: | ---: |
+| [mac-2](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739657) | 213 | 12 | 100 |
+| [mac-3](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739720) | 176 | 10 | 214 |
+| [mac-4](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739724) | 307 | 14 | 85 |
+| [ubuntu-2](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739800) | 235 | 3 | 87 |
+| [ubuntu-3](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739767) | 189 | 3 | 208 |
+| [ubuntu-4](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739905) | 326 | 11 | 69 |
+| [win-2](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739730) | 227 | 1 | 97 |
+| [win-3](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739868) | 181 | 4 | 215 |
+| [win-4](https://github.com/NAMEWTA/huhu/actions/runs/52464691186/job/162301739682) | 310 | 5 | 91 |
+
+按相对文件名、套件名与用例标题匹配，保留报错的嵌套步骤。63 次失败对应 53 个用例。Windows 有 10 个，另有 35 个在既往 Windows 套件中实际执行，其余 8 个在该套件中跳过。这里仅用于选例。`final488-e2e` 是更早的 `c9c7952d4`，不能作为这次修正的通过证明。
+
+Windows 原始位置为 `agents/homecli-workbench-tools.spec.ts:113`、`knowledge/explorer-first-listing.spec.ts:197`、`knowledge/journey.spec.ts:300`、`knowledge/remembered-passages.spec.ts:8`、`workflows/plugin-center-layout.spec.ts:52`、`workflows/t3-ui-05-workspaces.spec.ts:10`、`workflows/tasks-layout.spec.ts:1417`、`workflows/ui09-touch-targets.spec.ts:626` 390、`workflows/ui09-touch-targets.spec.ts:626` 1280、`workflows/workbench-pages.spec.ts:294`。D 盘 `temp/skills-hub/dev/2026-12-26-delivery-0948/` 的 `q805-win.txt`、`q805-portable.txt` 分别为 10 项和 35 项。用当前 Playwright 收集清单逐项核对，单 worker 在独立桌面执行，保留首败。其他平台留正式推送和发行回读。
+
 ## 2026-12-29 21:41 · 源码规模脚本正反例
 
 Windows x64 D 盘独立桌面，干净检出 `903eaf6f96b7848cbf0e55bcf4bd4ee08191ed4a`。`q794-source-size-test` 运行 `node --test scripts/check-source-size.test.mjs`，7 过、0 败、0 跳过。含错误比较基线、旧债转移、错误报告配对和原始采集文件等反例。`q794-size` 的 `pnpm check:source-size` 及 `q794-prior` 按前节方法对 `e39ebed9837c907720598d0b2973623c03ff6b5c` 比较均通过。2065 个文件、365763 LF，原 28 项均不超过 950，当前最大 947。日志 SHA-256 `e7ec8e4f6a9c42d38aabae2a8ff1d157af75589b292e9f640dac570a33b89f2b`。未触发远端工作流。

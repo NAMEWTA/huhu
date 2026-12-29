@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 22:34 · 远端首败与本机三插件
+
+[最新整合 CI](https://github.com/NAMEWTA/huhu/actions/runs/52464691186) 对应 `4002c21b5`，9 个已运行的实机分片共 63 次失败、53 个不同用例，另有三项第一片前置失败和一项来源校验失败。分片数据与恢复方法见 [A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md)。当前 `5b9e50a6e` 已调整错放的跨项目证据，保留原件。自动化插件在 `d4b597fe1` 212 过、1 败，见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。
+
 ## 2026-12-29 22:13 · 任务插件整组首败
 
 `d4b597fe1be89d48b18c242bd8a845d038b07856` 在 Windows D 盘独立桌面完整收集任务插件 35 个文件，658 过、46 败、2 跳过。分类、时限和报告摘要见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。保留同版自动化与知识库串行排期。
@@ -346,7 +350,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 4d18fef49 两端键盘、几何与缩放 11/11，模式名空间 6→34 px，需 26 px。c9c7952d4 断点样式和文稿滚动、焦点 2/2。待整批复核。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/16-css-architecture-cleanup-and-outer-scroll.md) |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。bc65aa2a9 窄窗工作室和十二标签 2/2。cffaf924d 修复设置无目标切库，切库、启动、Web 导览及路由 13/13。待同版。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) |
 | [A18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核](../2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md) | 2/3 | 178a8a487 单卡边光、触屏和快捷新建 5/5，约 60 Hz 扫过两场景无双亮。另验邮件和 SSH。E3 全套与并排原型待核。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) |
-| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 11 份均低于 950 行。d4b597fe1 任务插件 35 个文件，658 过、46 败、2 跳过。待核对包验收的最终评论、批量落盘及三插件整组。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) |
+| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 11 份均低于 950 行。d4b597fe1 任务 658 过、46 败、2 跳过，自动化 212 过、1 败。待核对最终评论、批量落盘及三插件整组。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) |
 | [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | f1bb10b0f Web 820 的测试终端首轮未就绪，单独复验同会话切换和响应通过。cb967e201 复验 SSH 搜索及收起后拖动、HomeCLI 协议重连通过。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 3/3 | d6dcebef4 卸载绑定安装实例。68b364e8d 开关、到期交付等 6/6，粗指针及邮件 2/2。首次邮件进程超时，二次 216/218，77e05923d 修复回调端口及取消。47780cfab 八个入口均低于 950 LF，三插件 549/549，中心 23/23。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md) |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | f1bb10b0f 四窗口保存与回读 4/4，完整历史 18/19。f724ce08e 初始化和并发读取回收调整后历史 19/19。待同候选复查。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md) |
