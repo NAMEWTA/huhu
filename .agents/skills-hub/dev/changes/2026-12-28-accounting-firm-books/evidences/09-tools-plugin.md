@@ -30,7 +30,9 @@
 
 ## 可视操作
 
-[OCR 分页与截断提示](tools-result.png) · [WebSearch 窄屏展开正文](tools-search.png)
+[OCR 分页与截断提示](https://github.com/NAMEWTA/huhu/blob/7d82f8f45a46e205af25a90a4c8371661325af4c/.agents/skills-hub/dev/changes/2026-12-28-accounting-firm-books/evidences/tools-result.png) · [WebSearch 窄屏展开正文](https://github.com/NAMEWTA/huhu/blob/7d82f8f45a46e205af25a90a4c8371661325af4c/.agents/skills-hub/dev/changes/2026-12-28-accounting-firm-books/evidences/tools-search.png)
+
+图片链接固定到原始提交。两份截图原件在 `temp/skills-hub/dev/2026-12-28-accounting-firm-books/deepseek-tools/`，文件名为 `tools-result.png` 和 `tools-search.png`。
 
 用本机 `temp/skills-hub/dev/2026-12-28-accounting-firm-books/deepseek-tools/visual.mjs` 临时装载实际 ToolsModule、HUHU 组件、主题及 EngineProvider。仅模拟引擎响应，拦截浏览器外部网络。无头 Chromium 151.0.7922.34，合成 PDF 数据为 3 MiB 加 2 字节。选择后无调用，提交后收到两次分块和一次识别，第二页有截断标志。手动复制降级、翻页、下载、搜索框 Enter、正文展开和清除密钥均走查。1080 与 360 像素窗口未见整页溢出。取证是组件演示，并非桌面或安装包实机图。
 

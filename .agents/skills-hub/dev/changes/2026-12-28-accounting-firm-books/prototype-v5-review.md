@@ -18,7 +18,7 @@ node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/skills-hub/dev
 
 ## 界面与操作
 
-本轮对照 HUHU 账本实机图，按 [设计记录](design.md#月度做账界面与动效) 和 [界面验收](evidences/design.md) 检查。打开即为 005 年中接账。可通过锦澜 006 对照成表，按 Ctrl K 搜索公司，或通过顶部标签切到内置工具与知识库。
+本轮对照 HUHU 账本实机图，按 [设计记录](design.md#月度做账界面与动效) 和 [界面验收](prototype-v5-verification.md) 检查。打开即为 005 年中接账。可通过锦澜 006 对照成表，按 Ctrl K 搜索公司，或通过顶部标签切到内置工具与知识库。
 
 调整后的 1280×720 视图可以同屏对照 5 笔资料、第一笔银行回单、两行分录和借贷合计。窄屏点行进入详情，返回定位原行。连续切换筛选、取消离开、草稿回读、文件读取失败和重试均已走查。交互采用 `dev-ui-design` 和 `dev-ui-motion` 的选中、焦点与中断处理。仅内置工具走查之后做了格式化，未改变对应行为。
 

@@ -7,7 +7,7 @@
 | 范围 | 状态 | 可以核对的内容 |
 | --- | --- | --- |
 | 01–08 事务所账务 | [v6 离线原型](prototype-review.md)，正式插件待实施 | 手工接上期余额、导入本月清单、制证复核、结账、回查和导出底稿。只用合成账例，刷新会重置。 |
-| 09 独立工具 | [源码](../../../../../plugins/tools/)已接入工作台，[定向验收](evidences/09-tools-plugin.md)通过 | [OCR 分页](evidences/tools-result.png)和 [WebSearch 搜索](evidences/tools-search.png)均有实际组件演示。测试使用模拟响应，未发起真实收费请求。 |
+| 09 独立工具 | [源码](../../../../../plugins/tools/)已接入工作台，[定向验收](evidences/09-tools-plugin.md)通过 | [OCR 分页](https://github.com/NAMEWTA/huhu/blob/7d82f8f45a46e205af25a90a4c8371661325af4c/.agents/skills-hub/dev/changes/2026-12-28-accounting-firm-books/evidences/tools-result.png)和 [WebSearch 搜索](https://github.com/NAMEWTA/huhu/blob/7d82f8f45a46e205af25a90a4c8371661325af4c/.agents/skills-hub/dev/changes/2026-12-28-accounting-firm-books/evidences/tools-search.png)均有实际组件演示。测试使用模拟响应，未发起真实收费请求。 |
 | 10 业务与外部调用 | [暂缓](tasks/10-consumers.md) | 做账、知识库和自动化均不调用工具，CLI、MCP 和外部 HTTP 入口未开放。 |
 
 千户是容量目标。原型用 1,000 个合成账套测试查找和切换，一次处理一家、一个月。真实产能还要按[试点方案](breakthrough.md)测量收件、人工核对、返工和交付耗时。

@@ -1,10 +1,10 @@
 # 事务所账务 · 界面验收
 
-2026-12-29。验收对象为 [设计记录](../design.md) 对应的 [离线原型](../prototype/index.html)。本记录对应 v5 历史候选，未获用户确认。工作区基线、完整目录指纹、账例和运行边界见 [走查记录](../prototype-v5-review.md)。
+2026-12-29。验收对象为 [设计记录](design.md) 对应的 [离线原型](prototype/index.html)。本记录对应 v5 历史候选，未获用户确认。工作区基线、完整目录指纹、账例和运行边界见 [走查记录](prototype-v5-review.md)。
 
 ## 本机检查方式
 
-Windows，Node 24.21.0，仓库 Playwright，无头 Chromium 151.0.7922.34。通过 file 协议运行，所有示例均为虚构数据。对照图为 [HUHU 账本工作台](../../../../../../docs/screenshots/ledger.png)。此次截图来自独立原型。字体优先本机可用的 Noto Sans SC，其次使用系统中文字体。未在 Electron 或安装包上取证。
+Windows，Node 24.21.0，仓库 Playwright，无头 Chromium 151.0.7922.34。通过 file 协议运行，所有示例均为虚构数据。对照图为 [HUHU 账本工作台](../../../../../docs/screenshots/ledger.png)。此次截图来自独立原型。字体优先本机可用的 Noto Sans SC，其次使用系统中文字体。未在 Electron 或安装包上取证。
 
 脚本和图片位于 `temp/skills-hub/dev/2026-12-28-accounting-firm-books/ui-v5/`。仓库根执行，资源满足项目门槛后串行运行，缓存和临时文件均定向到 D 盘。未创建新 worktree、开发服务器或额外 Agent。
 
