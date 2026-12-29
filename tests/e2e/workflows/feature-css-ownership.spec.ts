@@ -5,13 +5,11 @@ import { tmpdir } from "node:os";
 import { graphGitOverrides, initGraphRepository } from "../../../packages/ui/test/commit-graph-fixture.js";
 import postcss from "postcss";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openApp, withPluginChoices, workbenchBuildRoot } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
-const artifact = process.env["HUHU_U0_DESKTOP_APP"];
-test.skip(!artifact, "需要同一产品的桌面与 Web 真实构建");
 
 for (const [first, target] of [
   ["", "笔记"],
@@ -40,9 +38,9 @@ for (const [first, target] of [
       status: ".hu-status-tree",
     };
     for (const root of [
-      path.join(artifact!, "out/renderer"),
-      path.resolve(artifact!, "../web/dist"),
-      path.resolve(artifact!, "../web/out/standalone"),
+      path.join(workbenchBuildRoot, "out/renderer"),
+      path.resolve(workbenchBuildRoot, "../web/dist"),
+      path.resolve(workbenchBuildRoot, "../web/out/standalone"),
     ]) {
       const manifest = JSON.parse(readFileSync(path.join(root, "renderer-assets.json"), "utf8")) as {
         host: string;
@@ -80,7 +78,7 @@ for (const [first, target] of [
           writeFileSync(path.join(folder, note), "# 原内容\n");
         },
       ),
-      artifact!,
+      workbenchBuildRoot,
     );
     let browser: Browser | undefined;
     try {

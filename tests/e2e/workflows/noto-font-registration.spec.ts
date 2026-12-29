@@ -8,15 +8,20 @@ import postcss from "postcss";
 import { compileWorkbenchNoto } from "../../../scripts/workbench-noto-fonts.js";
 import { canonicalFontRanges, decodeFontRanges } from "../../../packages/ui/src/fonts/unicode-ranges.js";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
-import { electronEnvironment, openApp, rmTree, testEnv, withPluginChoices } from "../helpers/launch.js";
+import {
+  electronEnvironment,
+  openApp,
+  rmTree,
+  testEnv,
+  withPluginChoices,
+  workbenchBuildRoot,
+} from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
-const artifact = process.env["HUHU_U0_DESKTOP_APP"];
 const workspace = path.resolve(import.meta.dirname, "../../..");
 const note = "中文字体.md";
 const content = "字体真实字形，扩展汉字 龘";
-test.skip(!artifact, "需要同一产品提交构建的 Electron 与独立 Web 产物");
 
 test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 API 走原样式", async ({ browserName }, info) => {
   void browserName;
@@ -33,9 +38,9 @@ test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 A
   // binary. A graph-required reference is not itself a browser network preload.
   const fallbackPaths = new Set<string>();
   for (const root of [
-    path.join(artifact!, "out/renderer"),
-    path.resolve(artifact!, "../web/dist"),
-    path.resolve(artifact!, "../web/out/standalone"),
+    path.join(workbenchBuildRoot, "out/renderer"),
+    path.resolve(workbenchBuildRoot, "../web/dist"),
+    path.resolve(workbenchBuildRoot, "../web/out/standalone"),
   ]) {
     const manifest = JSON.parse(readFileSync(path.join(root, "renderer-assets.json"), "utf8")) as {
       host: string;
@@ -216,7 +221,7 @@ test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 A
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
     bare = await electron.launch({
-      args: [artifact!, "--no-sandbox", "--user-data-dir=" + profile],
+      args: [workbenchBuildRoot, "--no-sandbox", "--user-data-dir=" + profile],
       env: electronEnvironment(env),
     });
     const launchPage = await bare.firstWindow();
@@ -226,7 +231,7 @@ test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 A
     desktop = await openApp(
       {},
       withPluginChoices({ notes: true }, (vault) => writeFileSync(path.join(vault, note), "# " + content + "\n")),
-      artifact!,
+      workbenchBuildRoot,
     );
     await engineReady(desktop.page);
     await sample(desktop.page, "desktop-home", "#home-welcome-title, [data-testid='home-dashboard'] h2", () =>

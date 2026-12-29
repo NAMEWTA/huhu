@@ -2,9 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import postcss from "postcss";
 import { expect, test, type TestInfo } from "@playwright/test";
-
-const artifact = process.env["HUHU_U0_DESKTOP_APP"];
-test.skip(!artifact, "需要同一产品桌面与Web真实构建");
+import { workbenchBuildRoot } from "../helpers/launch.js";
 
 test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口", async () => {
   const info = test.info();
@@ -80,9 +78,9 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
 async function verifyCssOwners(markers: string[], shared: string[], info: TestInfo): Promise<CssOwnership> {
   const ownership: CssOwnership = new Map();
   for (const [host, root] of [
-    ["desktop", path.join(artifact!, "out/renderer")],
-    ["dual-web", path.resolve(artifact!, "../web/dist")],
-    ["standalone-web", path.resolve(artifact!, "../web/out/standalone")],
+    ["desktop", path.join(workbenchBuildRoot, "out/renderer")],
+    ["dual-web", path.resolve(workbenchBuildRoot, "../web/dist")],
+    ["standalone-web", path.resolve(workbenchBuildRoot, "../web/out/standalone")],
   ] as const) {
     const manifest = JSON.parse(readFileSync(path.join(root, "renderer-assets.json"), "utf8")) as {
       files: Record<string, { required: boolean; size: number }>;
@@ -114,8 +112,8 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
     }
     const graphPath =
       host === "standalone-web"
-        ? path.resolve(artifact!, "../web/out/renderer-graph/renderer-graph.json")
-        : path.join(artifact!, "out/renderer-graph/renderer-graph.json");
+        ? path.resolve(workbenchBuildRoot, "../web/out/renderer-graph/renderer-graph.json")
+        : path.join(workbenchBuildRoot, "out/renderer-graph/renderer-graph.json");
     const { graph } = JSON.parse(readFileSync(graphPath, "utf8")) as { graph: RendererGraph };
     verifyCommonSkin(host, graph, manifest.files, found, shared);
     ownership.set(root, found);
@@ -251,16 +249,16 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
   const projections = [
     {
       kind: "dual",
-      graphPath: path.join(artifact!, "out/renderer-graph/renderer-graph.json"),
+      graphPath: path.join(workbenchBuildRoot, "out/renderer-graph/renderer-graph.json"),
       roots: [
-        ["desktop", path.join(artifact!, "out/renderer")],
-        ["dual-web", path.resolve(artifact!, "../web/dist")],
+        ["desktop", path.join(workbenchBuildRoot, "out/renderer")],
+        ["dual-web", path.resolve(workbenchBuildRoot, "../web/dist")],
       ],
     },
     {
       kind: "standalone-web",
-      graphPath: path.resolve(artifact!, "../web/out/renderer-graph/renderer-graph.json"),
-      roots: [["standalone-web", path.resolve(artifact!, "../web/out/standalone")]],
+      graphPath: path.resolve(workbenchBuildRoot, "../web/out/renderer-graph/renderer-graph.json"),
+      roots: [["standalone-web", path.resolve(workbenchBuildRoot, "../web/out/standalone")]],
     },
   ] as const;
   for (const { kind, graphPath, roots } of projections) {

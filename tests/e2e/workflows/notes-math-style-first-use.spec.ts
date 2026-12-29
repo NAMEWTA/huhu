@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import postcss from "postcss";
-import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices, workbenchBuildRoot } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -84,6 +84,7 @@ test("A14 普通笔记立即可编辑；含公式文档的第一笔行内和块�
       writeFileSync(path.join(vault, plain), "# 普通正文\n");
       writeFileSync(path.join(vault, math), samples);
     }),
+    workbenchBuildRoot,
   );
   const pages: Page[] = [];
   const records: { host: string; first: FirstMath }[] = [];
@@ -191,20 +192,22 @@ test("A14 普通笔记立即可编辑；含公式文档的第一笔行内和块�
 
 test("A14 三个构建投影将数学样式静态绑定至实际公式入口而非普通编辑代码", async () => {
   const info = test.info();
-  const artifact = process.env["HUHU_U0_DESKTOP_APP"];
-  test.skip(!artifact, "需要同一产品构建后的三个 bundle 投影");
   type Graph = Record<string, { modules: string[]; imports: string[]; dynamicImports: string[]; assets: string[] }>;
   for (const [host, dir, graphPath] of [
-    ["desktop", path.join(artifact!, "out/renderer"), path.join(artifact!, "out/renderer-graph/renderer-graph.json")],
+    [
+      "desktop",
+      path.join(workbenchBuildRoot, "out/renderer"),
+      path.join(workbenchBuildRoot, "out/renderer-graph/renderer-graph.json"),
+    ],
     [
       "dual-web",
-      path.resolve(artifact!, "../web/dist"),
-      path.join(artifact!, "out/renderer-graph/renderer-graph.json"),
+      path.resolve(workbenchBuildRoot, "../web/dist"),
+      path.join(workbenchBuildRoot, "out/renderer-graph/renderer-graph.json"),
     ],
     [
       "standalone-web",
-      path.resolve(artifact!, "../web/out/standalone"),
-      path.resolve(artifact!, "../web/out/renderer-graph/renderer-graph.json"),
+      path.resolve(workbenchBuildRoot, "../web/out/standalone"),
+      path.resolve(workbenchBuildRoot, "../web/out/renderer-graph/renderer-graph.json"),
     ],
   ] as const) {
     const { graph } = JSON.parse(readFileSync(graphPath, "utf8")) as { graph: Graph };
@@ -268,16 +271,17 @@ test("A14 三个构建投影将数学样式静态绑定至实际公式入口而�
 test("A14 真 Web 属性模块阻塞时不打断正文；取消后迟到模块不抢焦点，重开才显示可编辑首字段", async ({
   browser,
 }, info) => {
-  const artifact = process.env["HUHU_U0_DESKTOP_APP"];
-  test.skip(!artifact, "需要同一已构建产品的双宿主与独立 Web 导入图");
   test.setTimeout(150_000);
   const panelModule = "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx";
   const targets = new Map<string, Set<string>>();
   for (const [webDir, graphFile] of [
-    [path.resolve(artifact!, "../web/dist"), path.join(artifact!, "out/renderer-graph/renderer-graph.json")],
     [
-      path.resolve(artifact!, "../web/out/standalone"),
-      path.resolve(artifact!, "../web/out/renderer-graph/renderer-graph.json"),
+      path.resolve(workbenchBuildRoot, "../web/dist"),
+      path.join(workbenchBuildRoot, "out/renderer-graph/renderer-graph.json"),
+    ],
+    [
+      path.resolve(workbenchBuildRoot, "../web/out/standalone"),
+      path.resolve(workbenchBuildRoot, "../web/out/renderer-graph/renderer-graph.json"),
     ],
   ]) {
     const { graph } = JSON.parse(readFileSync(graphFile!, "utf8")) as { graph: Record<string, { modules: string[] }> };
@@ -298,6 +302,7 @@ test("A14 真 Web 属性模块阻塞时不打断正文；取消后迟到模块�
     withPluginChoices({ notes: true }, (vault) => {
       writeFileSync(path.join(vault, math), samples);
     }),
+    workbenchBuildRoot,
   );
   const fresh = await browser.newPage();
   let listening = false,

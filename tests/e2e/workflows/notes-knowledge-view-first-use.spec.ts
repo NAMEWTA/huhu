@@ -3,13 +3,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { loadRendererManifest, rendererAssetFile } from "../../../packages/contracts/src/renderer-assets.js";
-import { openOwnedApp, root as desktopRoot, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, workbenchBuildRoot, withPluginChoices } from "../helpers/launch.js";
 import { startLocalHost, createWebAccess, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 type Chunk = { modules: string[]; imports: string[]; dynamicImports: string[]; assets: string[] };
 type Graph = Record<string, Chunk>;
-const artifact = process.env["HUHU_U0_DESKTOP_APP"] ?? desktopRoot;
 const ui = "plugins/notes/src/ui/";
 const first = "首用正文.md",
   second = "还在编辑.md";
@@ -308,11 +307,14 @@ test("A14 three builds retain actual ordinary Notes + restore, and route memory/
     ["dual-web", "out/renderer-graph/renderer-graph.json"],
     ["standalone-web", "../web/out/renderer-graph/renderer-graph.json"],
   ] as const) {
-    const info = graphInfo(path.resolve(artifact, file));
+    const info = graphInfo(path.resolve(workbenchBuildRoot, file));
     admit(info, host);
     const projection =
       host === "desktop" ? "out/renderer" : host === "dual-web" ? "../web/dist" : "../web/out/standalone";
-    const layer = emittedPanelSkin(path.resolve(artifact, projection), host === "desktop" ? "desktop" : "web");
+    const layer = emittedPanelSkin(
+      path.resolve(workbenchBuildRoot, projection),
+      host === "desktop" ? "desktop" : "web",
+    );
     expect(info.cssFor(info.entry).has(layer.core.name), host + " genuine ordinary Notes skin").toBe(true);
     expect(info.cssFor(info.entry).has(layer.name), host + " ordinary file fetched panel layer").toBe(false);
     expect(info.cssFor(info.entry).has(layer.archive.name), host + " ordinary file fetched archive layer").toBe(false);
@@ -320,7 +322,7 @@ test("A14 three builds retain actual ordinary Notes + restore, and route memory/
     for (const route of [info.wiki, info.memory, info.inspector, info.remember])
       expect(info.cssFor(route).has(layer.name), host + " earlier than first reveal").toBe(true);
     const manifest = (
-      JSON.parse(readFileSync(path.resolve(artifact, projection, "renderer-assets.json"), "utf8")) as {
+      JSON.parse(readFileSync(path.resolve(workbenchBuildRoot, projection, "renderer-assets.json"), "utf8")) as {
         files: Record<string, unknown>;
       }
     ).files;
@@ -342,7 +344,7 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
   browser,
 }, info) => {
   test.setTimeout(150000);
-  const owners = graphInfo(path.resolve(artifact, "out/renderer-graph/renderer-graph.json"));
+  const owners = graphInfo(path.resolve(workbenchBuildRoot, "out/renderer-graph/renderer-graph.json"));
   admit(owners, "dual");
   const desktop = await openOwnedApp(
     {},
@@ -350,7 +352,7 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
       writeFileSync(path.join(vault, first), "# 实时正文\n");
       writeFileSync(path.join(vault, second), "# 第二份正文\n");
     }),
-    artifact,
+    workbenchBuildRoot,
   );
   let web: Page | undefined;
   let cssWeb: Page | undefined;
@@ -365,8 +367,8 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
     url.pathname = "/notes/" + encodeURIComponent(first);
     web = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await web.addInitScript(witness);
-    const webSkin = emittedPanelSkin(path.resolve(artifact, "../web/dist"), "web");
-    const desktopSkin = emittedPanelSkin(path.resolve(artifact, "out/renderer"), "desktop");
+    const webSkin = emittedPanelSkin(path.resolve(workbenchBuildRoot, "../web/dist"), "web");
+    const desktopSkin = emittedPanelSkin(path.resolve(workbenchBuildRoot, "out/renderer"), "desktop");
     const webTraffic = observePanelSkin(web, url.href, webSkin.name);
     const browserSeen = observeRequests(web);
     await web.goto(url.href);

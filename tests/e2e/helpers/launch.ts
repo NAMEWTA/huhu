@@ -54,6 +54,8 @@ export async function stubSystemTrash(app: ElectronApplication, directory: strin
 }
 
 export const root = path.resolve(import.meta.dirname, "../../../apps/desktop");
+// A14 reads the desktop and its two sibling Web projections from the same build.
+export const workbenchBuildRoot = process.env["HUHU_U0_DESKTOP_APP"] ?? root;
 const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
 export async function stopVaultCore(vault: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
