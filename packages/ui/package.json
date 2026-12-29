@@ -21,6 +21,7 @@
     "./styles.css": "./src/styles/index.css",
     "./noto-fonts": "./src/fonts/workbench-fonts.ts",
     "./review": "./src/components/ReviewDiff.tsx",
+    "./review-loader": "./src/review-loader.ts",
     "./diff-model": "./src/components/review-diff-model.ts",
     "./commit-graph-view": "./src/commit-graph-view.ts",
     "./file-tree": "./src/file-tree.ts",

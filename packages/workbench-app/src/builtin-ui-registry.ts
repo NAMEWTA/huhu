@@ -18,6 +18,7 @@ import * as mcp from "@huhu/plugin-mcp/ui-meta";
 import { ContributionRegistry, type EngineClient, type ModuleProps, type createUiStore } from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
+import { withReview } from "@huhu/ui/review-loader";
 import { createElement, type ComponentType, type ReactNode } from "react";
 
 import type { BuiltinUiManifestEntry, BuiltinUiManifestRegistry } from "./builtin-ui-manifest-contract.js";
@@ -348,7 +349,10 @@ export function builtinUiModules(
       withFeatureSkin("safe", import("@huhu/plugin-safe/ui")).then(({ SafeModule }) => SafeModule),
     ),
     homecli: deferredUi("智能体", () =>
-      withFeatureSkin("homecli", import("@huhu/plugin-homecli/ui")).then(({ HomecliModule }) => HomecliModule),
+      withFeatureSkin(
+        "homecli",
+        withReview(() => import("@huhu/plugin-homecli/ui")),
+      ).then(({ HomecliModule }) => HomecliModule),
     ),
     automations: deferredUi("自动化", () =>
       withFeatureSkin("automations", import("@huhu/plugin-automations/ui")).then(
@@ -359,9 +363,10 @@ export function builtinUiModules(
       withFeatureSkin("sshModule", import("@huhu/plugin-ssh/ui")).then(({ SshModule }) => SshModule),
     ),
     versioning: deferredUi("版本", () =>
-      withFeatureSkin("versioning", import("@huhu/plugin-versioning/ui")).then(
-        ({ VersioningModule }) => VersioningModule,
-      ),
+      withFeatureSkin(
+        "versioning",
+        withReview(() => import("@huhu/plugin-versioning/ui")),
+      ).then(({ VersioningModule }) => VersioningModule),
     ),
     mcp: deferredUi("MCP 管理", () =>
       withFeatureSkin("mcp", import("@huhu/plugin-mcp/ui")).then(({ McpModule }) => McpModule),
