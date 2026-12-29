@@ -80,7 +80,7 @@ const taskAutomationViews = {
   describePlanTrigger,
 };
 const SshFileWindow = deferredUi("SSH 文件", () =>
-  withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-file-window")).then(({ SshFileWindow }) => SshFileWindow),
+  withFeatureSkin("sshFiles", import("@huhu/plugin-ssh/ui-file-window")).then(({ SshFileWindow }) => SshFileWindow),
 ).component;
 
 export interface WorkbenchAppProps {

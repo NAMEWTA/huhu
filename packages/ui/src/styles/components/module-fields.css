@@ -1,0 +1,109 @@
+.hu-tw-source-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-meta);
+  line-height: 1.85;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  padding: 12px;
+}
+
+.hu-entry-input[data-entry] {
+  flex: 1;
+  min-inline-size: 0;
+  inline-size: 4rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.hu-entry-input[data-entry="pill"] {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--muted-bg);
+}
+.hu-entry-input[data-entry]:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .hu-entry-input[data-entry] {
+    min-block-size: var(--control-hit-size);
+  }
+}
+
+.hu-entry-input[data-entry="inset"]:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.hu-native-selection[type="checkbox"] {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .hu-native-selection[type="checkbox"] {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"] {
+    opacity: 0;
+    transition:
+      opacity var(--motion-opacity-fast) var(--ease-out),
+      background-color var(--motion-opacity-fast) var(--ease-out),
+      border-color var(--motion-opacity-fast) var(--ease-out),
+      color var(--motion-opacity-fast) var(--ease-out);
+  }
+  [data-row-actions]:is(:hover, :focus-within) .hu-icon-btn[data-row-action="on-interaction"],
+  [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"]:is([aria-pressed="true"], [aria-expanded="true"]) {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  .hu-icon-btn[data-row-action] {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
+  }
+}
+
+.hu-field[data-layout="inline"] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.hu-input-heading {
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  inline-size: 100%;
+}
+
+.hu-field-help-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.hu-field-help {
+  max-inline-size: min(32ch, 100%);
+  padding: var(--space-2);
+  font-size: var(--fs-list);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-row-actions] > [data-row-action-group] {
+    transition: opacity var(--motion-opacity-fast) var(--ease-out);
+  }
+  [data-row-actions]:not(:hover, :focus-within) > [data-row-action-group]:not(:has([aria-expanded="true"])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

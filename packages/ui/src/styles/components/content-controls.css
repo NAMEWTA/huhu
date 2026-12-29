@@ -184,53 +184,11 @@ button.hu-control-completion:focus-visible {
   outline-offset: calc(-1 * var(--focus-width));
 }
 
-.hu-entry-input[data-entry] {
-  flex: 1;
-  min-inline-size: 0;
-  inline-size: 4rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-}
-.hu-entry-input[data-entry="pill"] {
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: var(--muted-bg);
-}
-.hu-entry-input[data-entry]:focus-visible {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: 1px;
-}
-@media (pointer: coarse) {
-  .hu-entry-input[data-entry] {
-    min-block-size: var(--control-hit-size);
-  }
-}
-
 .hu-date-box:has(:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
 
-.hu-entry-input[data-entry="inset"]:focus-visible {
-  outline-offset: calc(-1 * var(--focus-width));
-}
-
 .hu-btn[draggable="true"]:not(:disabled, [aria-disabled="true"]) {
   cursor: grab;
-}
-.hu-native-selection[type="checkbox"] {
-  inline-size: 18px;
-  block-size: 18px;
-  margin: 0;
-  accent-color: var(--accent-strong);
-  cursor: pointer;
-}
-@media (pointer: coarse) {
-  .hu-native-selection[type="checkbox"] {
-    min-inline-size: var(--control-hit-size);
-    min-block-size: var(--control-hit-size);
-  }
 }

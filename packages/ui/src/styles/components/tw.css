@@ -1,13 +1,3 @@
-.hu-tw-source-preview {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-meta);
-  line-height: 1.85;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--bg);
-  padding: 12px;
-}
 .hu-form-columns {
   container: hu-form / inline-size;
   display: grid;
@@ -27,30 +17,6 @@
   align-content: start;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-.hu-form-aside {
-  border-block-start: 1px solid var(--line);
-  padding-block-start: var(--space-4);
-}
-.hu-field-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.hu-form-advanced {
-  border-top: 1px solid var(--line);
-  padding-block-start: var(--space-2);
-}
-@container hu-form (min-width: 560px) {
-  .hu-form-grid:has(> .hu-form-aside) {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  }
-  .hu-form-aside {
-    padding-block-start: 0;
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--line);
-    padding-inline-start: var(--space-4);
-  }
 }
 .hu-form-grid .hu-field {
   margin: 0;

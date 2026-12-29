@@ -66,22 +66,22 @@ test("功能样式跟随真实宿主，首次加载等待每张表，失败只�
   await initial;
   expect(ranks(doc)).toEqual([32, 90]);
   const request = prepareFeatureSkin("tasks", doc);
-  expect(ranks(doc)).toEqual([22, 27, 28, 32, 34, 41, 57, 59, 61, 71, 81, 82, 90, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 32, 34, 41, 57, 59, 61, 71, 81, 82, 90, 102]);
   const check = slot(doc, 34),
     table = slot(doc, 59),
     collapse = slot(doc, 61),
     quick = slot(doc, 81),
     fields = slot(doc, 82);
-  loaded(doc, 22, 27, 28, 34, 41, 57, 59, 61, 71, 82, 102);
+  loaded(doc, 22, 27, 28, 29, 30, 34, 41, 57, 59, 61, 71, 82, 102);
   quick!.dispatchEvent(new Event("error"));
   await expect(request).rejects.toThrow("工作台样式暂不可用");
-  expect(ranks(doc)).toEqual([22, 27, 28, 32, 34, 41, 57, 59, 61, 71, 82, 90, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 32, 34, 41, 57, 59, 61, 71, 82, 90, 102]);
   let ready = false;
   const retry = prepareFeatureSkin("tasks", doc).then(() => {
     ready = true;
   });
   const other = prepareFeatureSkin("plugins", doc);
-  expect(ranks(doc)).toEqual([22, 27, 28, 32, 34, 36, 38, 41, 57, 59, 61, 71, 76, 81, 82, 90, 101, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 32, 34, 36, 38, 41, 57, 59, 61, 71, 76, 81, 82, 90, 101, 102]);
   expect(slot(doc, 34)).toBe(check);
   expect(slot(doc, 82)).toBe(fields);
   expect(slot(doc, 59)).toBe(table);
@@ -92,7 +92,7 @@ test("功能样式跟随真实宿主，首次加载等待每张表，失败只�
   await retry;
   expect(ready).toBe(true);
   const next = prepareFeatureSkin("notifications", doc);
-  expect(ranks(doc)).toEqual([22, 27, 28, 32, 34, 36, 38, 41, 57, 59, 61, 62, 71, 76, 81, 82, 90, 101, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 32, 34, 36, 38, 41, 57, 59, 61, 62, 71, 76, 81, 82, 90, 101, 102]);
   expect(slot(doc, 61)).toBe(collapse);
   loaded(doc, 62);
   await next;
@@ -102,10 +102,10 @@ test("组合框由版本、设置和任务共享，健康中心自带表格、�
   const doc = frame();
   enableFeatureSkin(doc);
   const health = prepareFeatureSkin("system", doc);
-  expect(ranks(doc)).toEqual([28, 59, 61, 101]);
+  expect(ranks(doc)).toEqual([28, 30, 59, 61, 101]);
   const settings = prepareFeatureSkin("settings", doc);
   const history = prepareFeatureSkin("versioning", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27, 28, 38, 41, 59, 61, 71, 101, 102]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 28, 29, 30, 37, 38, 41, 59, 61, 71, 101, 102]);
   for (const item of links(doc)) item.dispatchEvent(new Event("load"));
   await Promise.all([health, settings, history]);
 });
@@ -114,24 +114,24 @@ test("直达笔记不预付首页操作，首次切回首页等待样式，失�
   const doc = frame();
   enableFeatureSkin(doc);
   const notes = prepareFeatureSkin("notes", doc);
-  expect(ranks(doc)).toEqual([22, 24, 27, 28, 36, 57, 59, 61, 71, 76, 79, 102]);
+  expect(ranks(doc)).toEqual([22, 24, 27, 28, 29, 30, 36, 57, 59, 61, 71, 76, 79, 102]);
   const pane = slot(doc, 36),
     sorting = slot(doc, 76),
     tabs = slot(doc, 79);
   for (const link of links(doc)) link.dispatchEvent(new Event("load"));
   await notes;
   const first = prepareFeatureSkin("home", doc);
-  expect(ranks(doc)).toEqual([22, 24, 27, 28, 36, 57, 59, 61, 71, 76, 78, 79, 102]);
+  expect(ranks(doc)).toEqual([22, 24, 27, 28, 29, 30, 36, 57, 59, 61, 71, 76, 78, 79, 102]);
   const failed = slot(doc, 78);
   failed!.dispatchEvent(new Event("error"));
   await expect(first).rejects.toThrow("工作台样式暂不可用");
-  expect(ranks(doc)).toEqual([22, 24, 27, 28, 36, 57, 59, 61, 71, 76, 79, 102]);
+  expect(ranks(doc)).toEqual([22, 24, 27, 28, 29, 30, 36, 57, 59, 61, 71, 76, 79, 102]);
   let ready = false;
   const retry = prepareFeatureSkin("home", doc).then(() => {
     ready = true;
   });
   const shared = prepareFeatureSkin("home", doc);
-  expect(ranks(doc)).toEqual([22, 24, 27, 28, 36, 57, 59, 61, 71, 76, 78, 79, 102]);
+  expect(ranks(doc)).toEqual([22, 24, 27, 28, 29, 30, 36, 57, 59, 61, 71, 76, 78, 79, 102]);
   const retained = slot(doc, 36),
     prior = slot(doc, 76),
     dashboard = slot(doc, 78),
@@ -156,20 +156,20 @@ test("仅 SSH 首次打开需要远程预览，独立排序、系统工具与预
   sortLink.dispatchEvent(new Event("load"));
   await reorder;
   const safe = prepareFeatureSkin("safe", doc);
-  expect(ranks(doc)).toEqual([22, 27, 28, 38, 59, 61, 71, 74, 76, 82, 83, 101, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 38, 59, 61, 71, 74, 76, 82, 83, 101, 102]);
   for (const link of links(doc)) link.dispatchEvent(new Event("load"));
   await safe;
   const ssh = prepareFeatureSkin("ssh", doc);
-  expect(ranks(doc)).toEqual([22, 27, 28, 38, 56, 59, 61, 71, 74, 76, 82, 83, 101, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 38, 56, 59, 61, 71, 74, 76, 82, 83, 101, 102]);
   expect(slot(doc, 76)).toBe(sortLink);
   const preview = slot(doc, 56);
-  preview.dispatchEvent(new Event("load"));
+  loaded(doc, 56);
   await ssh;
   const main = prepareFeatureSkin("sshModule", doc);
-  expect(ranks(doc)).toEqual([22, 27, 28, 36, 38, 56, 57, 59, 61, 71, 74, 76, 82, 83, 101, 102]);
+  expect(ranks(doc)).toEqual([22, 27, 28, 29, 30, 36, 37, 38, 56, 57, 59, 61, 63, 71, 74, 76, 82, 83, 101, 102]);
   expect(slot(doc, 56)).toBe(preview);
   expect(slot(doc, 76)).toBe(sortLink);
-  loaded(doc, 36, 57);
+  loaded(doc, 36, 37, 57, 63);
   await main;
 });
 
@@ -182,12 +182,13 @@ test("从首页打开账本时等待卡片操作样式，失败后保留排序�
   for (const link of original) link.dispatchEvent(new Event("load"));
   await home;
   const first = prepareFeatureSkin("ledger", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27, 57, 59, 75, 76, 78, 102]);
-  const [page, rows, toggle, surface, table, failed, , , palette] = links(doc);
-  loaded(doc, 20, 22, 27, 57, 59, 102);
+  expect(ranks(doc)).toEqual([20, 22, 27, 30, 57, 59, 75, 76, 78, 102]);
+  const failed = slot(doc, 75),
+    remaining = links(doc).filter((node) => node !== failed);
+  loaded(doc, 20, 22, 27, 30, 57, 59, 102);
   failed!.dispatchEvent(new Event("error"));
   await expect(first).rejects.toThrow("工作台样式暂不可用");
-  expect(links(doc)).toEqual([page, rows, toggle, surface, table, ...original, palette]);
+  expect(links(doc)).toEqual(remaining);
   const retry = prepareFeatureSkin("ledger", doc);
   const card = slot(doc, 75),
     sorting = slot(doc, 76),
@@ -213,7 +214,7 @@ test("首页未用行按钮、树行和开关时不请求；卡片和主模块�
   const main = prepareFeatureSkin("homecli", doc).then(() => {
     mounted = true;
   });
-  expect(ranks(doc)).toEqual([22, 24, 27, 28, 33, 57, 71, 76, 78, 83, 102]);
+  expect(ranks(doc)).toEqual([22, 24, 27, 28, 29, 30, 33, 57, 71, 76, 78, 83, 102]);
   expect(links(doc)[0]).toBe(rows);
   for (const sheet of links(doc).slice(1)) sheet.dispatchEvent(new Event("load"));
   await Promise.resolve();
@@ -227,7 +228,7 @@ test.each(["mail", "automations"] as const)("%s 独立首开即加载时间选�
   const doc = frame();
   enableFeatureSkin(doc);
   const first = prepareFeatureSkin(module, doc);
-  expect(ranks(doc)).toEqual(module === "mail" ? [20, 22, 27, 28, 57, 61, 71, 83] : [22, 27, 28, 57, 59]);
+  expect(ranks(doc)).toEqual(module === "mail" ? [20, 22, 27, 28, 30, 57, 61, 71, 83] : [22, 27, 28, 29, 30, 57, 59]);
   for (const sheet of links(doc)) sheet.dispatchEvent(new Event("load"));
   await first;
 });
@@ -236,25 +237,25 @@ test("邮件和版本共用页面正文，首次失败只补回原槽位并同�
   const doc = frame();
   enableFeatureSkin(doc);
   const mail = prepareFeatureSkin("mail", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27, 28, 57, 61, 71, 83]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 28, 30, 57, 61, 71, 83]);
   const [failed, rows, toggle, ...rest] = links(doc);
-  loaded(doc, 22, 27, 28, 57, 61, 71, 83);
+  loaded(doc, 22, 27, 28, 30, 57, 61, 71, 83);
   failed!.dispatchEvent(new Event("error"));
   await expect(mail).rejects.toThrow("工作台样式暂不可用");
   expect(links(doc)).toEqual([rows, toggle, ...rest]);
   const ready: string[] = [];
   const history = prepareFeatureSkin("versioning", doc).then(() => ready.push("versioning"));
-  expect(ranks(doc)).toEqual([20, 22, 27, 28, 41, 57, 61, 71, 83, 102]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 28, 29, 30, 41, 57, 61, 71, 83, 102]);
   const retry = prepareFeatureSkin("mail", doc).then(() => ready.push("mail"));
-  expect(ranks(doc)).toEqual([20, 22, 27, 28, 41, 57, 61, 71, 83, 102]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 28, 29, 30, 41, 57, 61, 71, 83, 102]);
   const page = slot(doc, 20),
     suggestions = slot(doc, 41);
   expect(page).not.toBe(failed);
   expect(links(doc).slice(1, 3)).toEqual([rows, toggle]);
   suggestions!.dispatchEvent(new Event("load"));
-  links(doc).at(-1)!.dispatchEvent(new Event("load"));
+  loaded(doc, 29, 102);
   const plans = prepareFeatureSkin("automations", doc);
-  expect(ranks(doc)).toEqual([20, 22, 27, 28, 41, 57, 59, 61, 71, 83, 102]);
+  expect(ranks(doc)).toEqual([20, 22, 27, 28, 29, 30, 41, 57, 59, 61, 71, 83, 102]);
   loaded(doc, 59);
   await plans;
   expect(ready).toEqual([]);
@@ -343,6 +344,45 @@ test("首开模块按使用场景准备动效、表单、复制和详情，首�
     const ready = prepareFeatureSkin(feature, doc);
     expect(
       ranks(doc).filter((slot) => [28, 57, 71, 83].includes(slot)),
+      feature,
+    ).toEqual(expected);
+    for (const item of links(doc)) item.dispatchEvent(new Event("load"));
+    await ready;
+  }
+});
+
+test("首次打开模块时再准备行内编辑、检索、设置组和纵向标签，保留外壳分段导航", async () => {
+  for (const [feature, expected] of [
+    ["home", []],
+    ["rows", []],
+    ["reorder", []],
+    ["palette", []],
+    ["ssh", [29]],
+    ["sshFiles", [29, 30, 37]],
+    ["sshWorkspace", [29, 63]],
+    ["notifications", []],
+    ["plugins", [30]],
+    ["gateway", []],
+    ["system", [30]],
+    ["mail", [30]],
+    ["safe", [29, 30]],
+    ["sshModule", [29, 30, 37, 63]],
+    ["homecli", [29, 30]],
+    ["ledger", [30]],
+    ["notes", [29, 30]],
+    ["tasks", [29, 30]],
+    ["automations", [29, 30]],
+    ["versioning", [29, 30]],
+    ["settings", [29, 30, 37]],
+    ["mcp", [30]],
+    ["tools", [29]],
+    ["syncSettings", []],
+  ] as const) {
+    const doc = frame();
+    enableFeatureSkin(doc);
+    const ready = prepareFeatureSkin(feature, doc);
+    expect(
+      ranks(doc).filter((rank) => [29, 30, 37, 63].includes(rank)),
       feature,
     ).toEqual(expected);
     for (const item of links(doc)) item.dispatchEvent(new Event("load"));

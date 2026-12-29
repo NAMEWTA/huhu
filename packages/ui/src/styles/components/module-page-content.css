@@ -1,0 +1,79 @@
+.hu-virtual-row-groups {
+  position: relative;
+}
+.hu-virtual-row-groups > [data-batch] {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.hu-search-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: var(--field-h);
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--muted);
+}
+.hu-search-box > svg {
+  flex: none;
+}
+.hu-search-box > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
+  min-height: max(var(--field-h) - 2px, var(--touch-min, 0px));
+  margin-block: -1px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.hu-search-box > input:focus-visible {
+  outline: none;
+}
+.hu-search-box:has(> input:focus) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: -1px;
+}
+.hu-search-box button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  flex: none;
+  min-inline-size: var(--control-min);
+  min-block-size: var(--control-min);
+  margin-block: -1px;
+  color: var(--muted);
+}
+
+.hu-settings-section {
+  padding: 24px;
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.hu-settings-section > h2 {
+  font-size: var(--fs-heading);
+  line-height: 1.34;
+}
+.hu-settings-section > p {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  margin-top: -7px;
+}
+.hu-settings-section > .hu-btn {
+  align-self: flex-start;
+}
+.hu-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.hu-setting-row:last-child {
+  border-bottom: 0;
+}

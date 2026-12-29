@@ -28,13 +28,4 @@
       min-block-size: var(--control-hit-size);
     }
   }
-  @media (hover: hover) and (pointer: fine) {
-    [data-row-actions] > [data-row-action-group] {
-      transition: opacity var(--motion-opacity-fast) var(--ease-out);
-    }
-    [data-row-actions]:not(:hover, :focus-within) > [data-row-action-group]:not(:has([aria-expanded="true"])) {
-      opacity: 0;
-      pointer-events: none;
-    }
-  }
 }

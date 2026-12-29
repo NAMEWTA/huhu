@@ -73,7 +73,8 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([19, 26, 31, 35, 40, 55, 58, 60, 77, 80, 100]);
   expect(features.map((x) => x.slot)).toEqual([
-    20, 22, 24, 27, 28, 33, 34, 36, 38, 41, 56, 57, 59, 61, 62, 71, 74, 75, 76, 78, 79, 81, 82, 83, 101, 102,
+    20, 22, 24, 27, 28, 29, 30, 33, 34, 36, 37, 38, 41, 56, 57, 59, 61, 62, 63, 71, 74, 75, 76, 78, 79, 81, 82, 83, 101,
+    102,
   ]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
@@ -241,6 +242,22 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
       return owns ? [slot.slot] : [];
     });
   for (const [selector, slot] of [
+    [".hu-entry-input[data-entry]", 29],
+    [".hu-native-selection", 29],
+    ['.hu-icon-btn[data-row-action="on-interaction"]', 29],
+    [".hu-field-help-label", 29],
+    [".hu-input-heading", 29],
+    [".hu-tw-source-preview", 29],
+    [".hu-virtual-row-groups", 30],
+    [".hu-search-box > svg", 30],
+    [".hu-settings-section > .hu-btn", 30],
+    [".hu-code-field", 37],
+    [".hu-settings-stack", 37],
+    [".hu-form-grid:has(> .hu-form-aside)", 57],
+    [".hu-form-advanced", 57],
+    ['.hu-tabstrip[data-orientation="vertical"]', 63],
+    ['.hu-tabstrip[data-appearance="framed"]', 63],
+    [".hu-tabstrip-group", 63],
     [".hu-motion-reveal", 28],
     [".hu-motion-compact-group[hidden]", 28],
     [".hu-motion-count", 28],
@@ -301,7 +318,6 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
   for (const selector of [
     ".hu-drop-actions",
     ".hu-mini-empty",
-    ".hu-virtual-row-groups",
     ".hu-settings-row",
     ".hu-tabstrip-semantics",
     ".hu-segmented-underline",
@@ -339,7 +355,24 @@ test("共享标签栏和分段导航保留强制色、触控及工作区尾规�
     media.push(at.params);
   });
   expect(media).toEqual(["(forced-colors: active)", "(pointer: coarse)", "(pointer: coarse)"]);
-  expect(tail).toContain("border-color: Highlight");
+  const variants = read(dir + "module-tab-layouts.css");
+  const variantMedia: string[] = [];
+  postcss.parse(variants).walkAtRules("media", (at) => {
+    variantMedia.push(at.params);
+  });
+  expect(variantMedia).toEqual(["(forced-colors: active)", "(pointer: coarse)"]);
+  const selectors = new Set<string>();
+  postcss.parse(variants).walkRules((rule) => {
+    for (const selector of rule.selectors) selectors.add(selector);
+  });
+  for (const selector of [
+    '.hu-tabstrip[data-orientation="vertical"] .hu-tabstrip-item',
+    '.hu-tabstrip[data-orientation="vertical"] .hu-tabstrip-item[data-selected]',
+    '.hu-tabstrip[data-appearance="framed"]',
+  ])
+    expect(selectors, selector).toContain(selector);
+  expect(variants).toContain("border-color: Highlight");
+  expect(variants).toContain("min-block-size: var(--control-hit-size)");
   expect(tail).toContain("border-block-end: 2px solid Highlight");
   expect(tail).toContain("min-block-size: var(--control-hit-size)");
   expect(tail.indexOf('[data-appearance="workspace"]')).toBeGreaterThan(tail.indexOf("min-block-size:"));

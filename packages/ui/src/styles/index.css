@@ -29,6 +29,8 @@
 @import "./components/titlebar-search.css" layer(components);
 @import "./components/toggle.css" layer(components);
 @import "./components/module-motion.css" layer(components);
+@import "./components/module-fields.css" layer(components);
+@import "./components/module-page-content.css" layer(components);
 @import "./components/file-input.css" layer(components);
 @import "./components/workspace-separators.css" layer(components);
 @import "./components/workspace-page-content.css" layer(components);
@@ -41,6 +43,7 @@
 @import "./components/view-frame.css";
 @import "./components/resource-list-layout.css";
 @import "./components/resource-pane-breakpoints.css";
+@import "./components/settings-groups.css" layer(components);
 @import "./components/capabilities-filter.css";
 @import "./components/capabilities-filter-breakpoints.css";
 @import "./components/system-pane-search.css";
@@ -52,6 +55,7 @@
 @import "./components/workspace-overlays.css" layer(components);
 @import "./components/detail-drawer.css";
 @import "./components/form-surface.css";
+@import "./components/form-aside.css" layer(components);
 @import "./components/dialog-layouts.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
@@ -59,6 +63,7 @@
 @import "./components/tab-inputs.css";
 @import "./components/collapsible-row.css" layer(components);
 @import "./components/notification-drawer.css" layer(components);
+@import "./components/module-tab-layouts.css" layer(components);
 @import "./components/feedback.css" layer(components);
 @import "./components/copy-feedback.css" layer(components);
 @import "./components/personal-rows.css" layer(components);

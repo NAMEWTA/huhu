@@ -2,10 +2,6 @@
 
 @layer components {
   @media (forced-colors: active) {
-    .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item[data-selected] {
-      border-color: Highlight;
-    }
-
     .hu-segmented-alt > button[aria-selected="true"] {
       text-decoration: underline;
     }
@@ -15,7 +11,6 @@
     }
   }
   @media (pointer: coarse) {
-    .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item,
     .hu-segmented-underline > button {
       min-block-size: var(--control-hit-size);
     }

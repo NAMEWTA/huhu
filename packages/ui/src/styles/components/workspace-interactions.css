@@ -23,17 +23,6 @@
     --page-gutter: 16px;
   }
 }
-@media (max-width: 780px) {
-  .hu-settings-section {
-    padding: 20px;
-  }
-}
-@media (max-width: 780px) {
-  .hu-setting-row {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-}
 .hu-page-head h1,
 .hu-page-head h2 {
   letter-spacing: -0.022em;
@@ -53,14 +42,4 @@
 }
 .hu-page-head ~ :nth-child(n + 4):nth-child(-n + 20) {
   animation-delay: calc(3 * var(--motion-stagger-delay));
-}
-.hu-settings-section .hu-form-body,
-.hu-settings-section .row {
-  margin-top: 4px;
-}
-
-.hu-code-field {
-  resize: vertical;
-  overflow-wrap: anywhere;
-  font: var(--fs-mono) / 1.5 var(--font-ui);
 }

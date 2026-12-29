@@ -7,17 +7,6 @@
     gap: 6px;
     min-width: 0;
   }
-  .hu-field[data-layout="inline"] {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .hu-input-heading {
-    font-size: var(--fs-heading);
-    font-weight: 600;
-    inline-size: 100%;
-  }
   .hu-field-error {
     color: var(--danger-text);
   }
@@ -25,18 +14,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-  .hu-field-help-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .hu-field-help {
-    max-inline-size: min(32ch, 100%);
-    padding: var(--space-2);
-    font-size: var(--fs-list);
-    line-height: 1.6;
-    overflow-wrap: anywhere;
   }
   .hu-field-label {
     font-size: var(--fs-label);

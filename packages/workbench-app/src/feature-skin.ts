@@ -3,9 +3,12 @@ import style22 from "@huhu/ui/style-parts/workbench-module-buttons.css?url";
 import style24 from "@huhu/ui/style-parts/workbench-tree-row.css?url";
 import style27 from "@huhu/ui/style-parts/workbench-switch.css?url";
 import style28 from "@huhu/ui/style-parts/workbench-module-motion.css?url";
+import style29 from "@huhu/ui/style-parts/workbench-module-fields.css?url";
+import style30 from "@huhu/ui/style-parts/workbench-module-page-content.css?url";
 import style33 from "@huhu/ui/style-parts/workbench-agent-options.css?url";
 import style34 from "@huhu/ui/style-parts/workbench-task-selection.css?url";
 import style36 from "@huhu/ui/style-parts/workbench-resource-pane.css?url";
+import style37 from "@huhu/ui/style-parts/workbench-settings-groups.css?url";
 import style38 from "@huhu/ui/style-parts/workbench-system-tools.css?url";
 import style41 from "@huhu/ui/style-parts/workbench-suggestions.css?url";
 import style56 from "@huhu/ui/style-parts/workbench-preview-drawer.css?url";
@@ -13,6 +16,7 @@ import style57 from "@huhu/ui/style-parts/workbench-form-surface.css?url";
 import style59 from "@huhu/ui/style-parts/workbench-tables.css?url";
 import style61 from "@huhu/ui/style-parts/workbench-collapsible-rows.css?url";
 import style62 from "@huhu/ui/style-parts/workbench-notice-drawer.css?url";
+import style63 from "@huhu/ui/style-parts/workbench-module-tab-layouts.css?url";
 import style71 from "@huhu/ui/style-parts/workbench-copy-feedback.css?url";
 import style74 from "@huhu/ui/style-parts/workbench-personal-rows.css?url";
 import style75 from "@huhu/ui/style-parts/workbench-ledger-cards.css?url";
@@ -32,6 +36,10 @@ const hosted = new WeakSet<Document>();
 export function enableFeatureSkin(doc: Document) {
   hosted.add(doc);
 }
+const moduleFields = [29, style29] as const;
+const moduleContent = [30, style30] as const;
+const groups = [37, style37] as const;
+const moduleTabs = [63, style63] as const;
 const motion = [28, style28] as const;
 const formSurface = [57, style57] as const;
 const copyFeedback = [71, style71] as const;
@@ -49,7 +57,7 @@ const tables = [59, style59] as const;
 const collapsible = [61, style61] as const;
 // Terminal, syntax, diff and domain tag colours must be ready with their first consumer.
 const palette = [102, style102] as const;
-const ssh = [rows, toggle, [56, style56], tables, collapsible, sorting, palette] as const;
+const ssh = [moduleFields, rows, toggle, [56, style56], tables, collapsible, sorting, palette] as const;
 const suggestions = [41, style41] as const;
 const fields = [82, style82] as const;
 const resources = [101, style101] as const;
@@ -60,6 +68,8 @@ const slots = {
   syncSettings: [motion],
   rows: [rows],
   notes: [
+    moduleFields,
+    moduleContent,
     motion,
     formSurface,
     copyFeedback,
@@ -73,11 +83,15 @@ const slots = {
     [79, style79],
     palette,
   ],
-  ledger: [formSurface, pageLayout, rows, toggle, tables, [75, style75], sorting, palette],
+  ledger: [moduleContent, formSurface, pageLayout, rows, toggle, tables, [75, style75], sorting, palette],
   reorder: [sorting],
   ssh,
-  sshModule: [motion, formSurface, copyFeedback, details, resourcePane, ...ssh],
+  sshFiles: [moduleContent, groups, ...ssh],
+  sshWorkspace: [moduleTabs, ...ssh],
+  sshModule: [moduleContent, groups, moduleTabs, motion, formSurface, copyFeedback, details, resourcePane, ...ssh],
   tasks: [
+    moduleFields,
+    moduleContent,
     motion,
     formSurface,
     copyFeedback,
@@ -91,12 +105,26 @@ const slots = {
     fields,
     palette,
   ],
-  mail: [motion, formSurface, copyFeedback, details, pageLayout, rows, toggle, collapsible],
-  automations: [motion, formSurface, rows, toggle, tables],
-  homecli: [motion, formSurface, copyFeedback, details, rows, tree, toggle, [33, style33], palette],
+  mail: [moduleContent, motion, formSurface, copyFeedback, details, pageLayout, rows, toggle, collapsible],
+  automations: [moduleFields, moduleContent, motion, formSurface, rows, toggle, tables],
+  homecli: [
+    moduleFields,
+    moduleContent,
+    motion,
+    formSurface,
+    copyFeedback,
+    details,
+    rows,
+    tree,
+    toggle,
+    [33, style33],
+    palette,
+  ],
   notifications: [collapsible, [62, style62]],
-  plugins: [toggle, resourcePane, systemTools, tables, sorting, fields, resources],
+  plugins: [moduleContent, toggle, resourcePane, systemTools, tables, sorting, fields, resources],
   safe: [
+    moduleFields,
+    moduleContent,
     motion,
     copyFeedback,
     details,
@@ -110,12 +138,24 @@ const slots = {
     resources,
     palette,
   ],
-  tools: [copyFeedback, pageLayout, rows, toggle, fields],
-  mcp: [copyFeedback, rows, toggle, tables, collapsible, fields],
-  system: [motion, tables, collapsible, resources],
+  tools: [moduleFields, copyFeedback, pageLayout, rows, toggle, fields],
+  mcp: [moduleContent, copyFeedback, rows, toggle, tables, collapsible, fields],
+  system: [moduleContent, motion, tables, collapsible, resources],
   gateway: [rows, tables, resources],
-  settings: [copyFeedback, rows, toggle, systemTools, suggestions, tables, collapsible, resources],
-  versioning: [motion, copyFeedback, pageLayout, rows, suggestions, collapsible, palette],
+  settings: [
+    moduleFields,
+    moduleContent,
+    groups,
+    copyFeedback,
+    rows,
+    toggle,
+    systemTools,
+    suggestions,
+    tables,
+    collapsible,
+    resources,
+  ],
+  versioning: [moduleFields, moduleContent, motion, copyFeedback, pageLayout, rows, suggestions, collapsible, palette],
 } as const satisfies Record<string, readonly RendererStyleSlot[]>;
 
 export function prepareFeatureSkin(feature: keyof typeof slots, doc = globalThis.document) {

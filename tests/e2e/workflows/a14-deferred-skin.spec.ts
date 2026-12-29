@@ -37,7 +37,9 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await expect(slot(77)).toHaveCount(1);
       await expect(web.locator(".hu-drop-actions")).toHaveCSS("flex-shrink", "0");
       await expect(slot(78)).toHaveCount(1);
-      for (const rank of [20, 22, 24, 27, 28, 33, 34, 38, 41, 56, 57, 59, 61, 62, 71, 79, 81, 82, 83, 101, 102])
+      for (const rank of [
+        20, 22, 24, 27, 28, 29, 30, 33, 34, 37, 38, 41, 56, 57, 59, 61, 62, 63, 71, 79, 81, 82, 83, 101, 102,
+      ])
         await expect(slot(rank)).toHaveCount(0);
       const palette = () =>
         web.evaluate(() => {
@@ -125,14 +127,14 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       const activeColors = await palette();
       expect(activeColors[0]).toBe(badge);
       expect(activeColors.every(Boolean)).toBe(true);
-      for (const rank of [22, 27, 28, 34, 41, 57, 59, 61, 71, 81, 82, 102]) {
+      for (const rank of [22, 27, 28, 29, 30, 34, 41, 57, 59, 61, 71, 81, 82, 102]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
         );
       }
       expect(collapsibleRows).toBe(1);
-      for (const rank of [24, 33, 38, 56, 79, 83, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [24, 33, 37, 38, 56, 63, 79, 83, 101]) await expect(slot(rank)).toHaveCount(0);
 
       await web.getByTestId("rail-module-notes").tap();
       await expect.poll(() => noteTabs).toBe(1);
@@ -145,7 +147,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await tabs.first().press("ArrowRight");
       await expect(tabs.nth(1)).toBeFocused();
       expect(await palette()).toEqual(activeColors);
-      for (const rank of [22, 24, 27, 28, 57, 71, 76, 77, 78, 79, 102]) {
+      for (const rank of [22, 24, 27, 28, 29, 30, 57, 71, 76, 77, 78, 79, 102]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,

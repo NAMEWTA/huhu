@@ -39,7 +39,7 @@ const desktopViews = {
     withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-desktop-windows")).then(({ SshToolWindow }) => SshToolWindow),
   ).component,
   WorkspaceWindow: deferredUi("SSH 工作区", () =>
-    withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-desktop-windows")).then(
+    withFeatureSkin("sshWorkspace", import("@huhu/plugin-ssh/ui-desktop-windows")).then(
       ({ SshWorkspaceWindow }) => SshWorkspaceWindow,
     ),
   ).component,

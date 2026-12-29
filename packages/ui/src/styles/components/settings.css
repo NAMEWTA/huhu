@@ -1,47 +1,8 @@
-.hu-settings-section-group {
-  min-inline-size: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.hu-settings-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 22px;
-}
-
-.hu-settings-group-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hu-settings-group-heading h2 {
-  font-size: var(--fs-heading);
-  line-height: 1.34;
-  font-weight: 600;
-  margin: 0;
-}
-
 .hu-settings-group-heading p,
 .hu-settings-row-description {
   color: var(--muted);
   font-size: var(--fs-meta);
   margin: 4px 0 0;
-}
-
-.hu-settings-group {
-  container: setting / inline-size;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--panel);
-  min-inline-size: 0;
-}
-
-.hu-settings-group > * + * {
-  border-block-start: 1px solid var(--hairline);
 }
 
 .hu-settings-group > *,
