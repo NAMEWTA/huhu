@@ -134,7 +134,7 @@ test.skipIf(!mode)(
         passes:
           "screening covers identities before ranking, including work outside index.query. executionCheck and returnCheck cover bound visibility checks. Each timer sums synchronous calls, excluding time between visits.",
         subsets:
-          "fileRealpath, rootRealpath and identityLstat cover alias resolution inside identity. nodeIdentityPaths counts the subset delegated to Node. confirmWithDigest includes the full source check with a completed SHA-256. digest measures createHash through digest. weakDigest covers only non-dynamic weak identities.",
+          "fileRealpath, rootRealpath and identityLstat cover alias resolution inside identity. nodeIdentityPaths counts the subset delegated to Node. sourceDirectoryResolutions covers root and parent checks during source reads. confirmWithDigest includes the full source check with a completed SHA-256. digest measures createHash through digest. weakDigest covers only non-dynamic weak identities.",
       }),
       plan: { size: 10000, seedRecords: 498, limit: 5, prefixRps: [8, 24], seconds: 4, warmups: 1, samples: 5 },
     };

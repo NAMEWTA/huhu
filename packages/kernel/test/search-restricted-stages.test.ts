@@ -136,6 +136,7 @@ test("只统计源核验真实计算的摘要，区分弱身份和动态授权�
         expect(pass.identityLstat.calls).toBe(resolutions);
         expect(pass.confirmSource.calls).toBe(1);
         expect(pass.confirmWithDigest.calls).toBe(digests);
+        expect(pass.sourceDirectoryResolutions.calls).toBe(6 * digests);
         expect(pass.digest.calls).toBe(digests);
         expect(pass.weakDigest.calls).toBe(mode === "weak" ? 1 : 0);
         expect(pass.confirmWithDigest.ms).toBeGreaterThanOrEqual(pass.digest.ms);

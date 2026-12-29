@@ -14,6 +14,7 @@ import { KINDS } from "@huhu/contracts";
 import { splitDocument } from "../semantic/frontmatter.js";
 import { decodeFrontmatterData } from "../semantic/frontmatter-codec.js";
 import { normalizeRelPath } from "../paths.js";
+import { resolveSearchIdentityPath } from "../search-identity-path.js";
 import { folderNoteDir } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
 import { SnapshotIncomplete, takeSnapshot } from "../watch/snapshot.js";
@@ -69,9 +70,15 @@ export const regular = (info: BigIntStats) => info.isFile() && info.nlink === 1n
 const sourceDigest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 // 沿用库路径守卫的规范化和真实路径规则。即使链接仍在库内，也不能换到另一个逻辑目录。
-function sameDirectory(root: string, dir: string, binding?: ReadOnlyRoot, requested = path.join(root, dir)) {
-  const actual = realpathSync.native(requested);
-  const expected = binding?.physical ?? realpathSync.native(root);
+function sameDirectory(
+  root: string,
+  dir: string,
+  binding?: ReadOnlyRoot,
+  requested = path.join(root, dir),
+  resolve: (absolute: string) => string = realpathSync.native,
+) {
+  const actual = resolve(requested);
+  const expected = binding?.physical ?? resolve(root);
   if (binding && !binding.current()) return false;
   // Only the requested spelling is reusable. A physically different root
   // still requires its own spelling and the platform's original comparison.
@@ -87,7 +94,9 @@ export function readIndexBytes(root: string, rel: string, expected: BigIntStats,
   const dir = path.posix.dirname(rel);
   if (normalizeRelPath(rel) !== rel) return;
   const requested = path.join(root, dir);
-  if (!sameDirectory(root, dir, binding, requested)) return;
+  // A failed read is never a disappearance proof. Keep Node's ENOENT distinction in statPath.
+  const currentDirectory = () => sameDirectory(root, dir, binding, requested, resolveSearchIdentityPath);
+  if (!currentDirectory()) return;
   const abs = path.join(root, rel);
   const fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
@@ -102,17 +111,11 @@ export function readIndexBytes(root: string, rel: string, expected: BigIntStats,
       mtimeNs: expected.mtimeNs,
       birthtimeNs: expected.birthtimeNs,
     };
-    if (
-      !regular(stat) ||
-      !sameFileSnapshot(stat, key) ||
-      stat.size > MAX_INDEX_BYTES ||
-      !sameDirectory(root, dir, binding, requested)
-    )
-      return;
+    if (!regular(stat) || !sameFileSnapshot(stat, key) || stat.size > MAX_INDEX_BYTES || !currentDirectory()) return;
     const data = readSnapshotBytes(fd, stat.size);
     const after = fstatSync(fd, { bigint: true });
     const current = lstatSync(abs, { bigint: true });
-    if (!sameDirectory(root, dir, binding, requested) || !regular(after) || !regular(current)) return;
+    if (!currentDirectory() || !regular(after) || !regular(current)) return;
     // All physical observations and byte checks stay in their original order.
     // Serialize the exact confirmed file key once, never an old observation.
     if (!sameFileSnapshot(after, current)) return;

@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { isMainThread } from "node:worker_threads";
 import { isCanonicalLocalRoot } from "./paths.js";
 
 // Keep Node's handling of devices, streams, virtual archives and malformed UTF-16.
@@ -42,6 +43,8 @@ let windowsPath: ReturnType<typeof bindWindowsPath> | null | undefined;
 /** Every search identity visit resolves the file and its root separately, including after dynamic callbacks. */
 export function resolveSearchIdentityPath(absolute: string): string {
   if (
+    // A worker can be terminated between native calls, before JS closes the handle.
+    !isMainThread ||
     process.platform !== "win32" ||
     (process.arch !== "x64" && process.arch !== "arm64") ||
     process.permission ||

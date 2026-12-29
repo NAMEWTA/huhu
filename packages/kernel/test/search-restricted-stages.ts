@@ -32,6 +32,7 @@ const pass = () => ({
   identityLstat: timer(),
   nodeIdentityPaths: 0,
   confirmSource: timer(),
+  sourceDirectoryResolutions: timer(),
   confirmWithDigest: timer(),
   digest: timer(),
   weakDigest: timer(),
@@ -102,14 +103,26 @@ export function observeFiles() {
       },
     };
   });
-  vi.doMock("@huhu/vault", async (original) => {
-    const vault = await original<typeof import("@huhu/vault")>();
+  // Observe the resolver at its definition so internal source checks and exported
+  // alias checks are timed once, including when the resolver delegates to Node.
+  let resolvingIdentity = false;
+  vi.doMock("../../vault/src/search-identity-path.js", async (original) => {
+    const vault = await original<Pick<typeof import("@huhu/vault"), "resolveSearchIdentityPath">>();
     return {
       ...vault,
       resolveSearchIdentityPath(absolute: string) {
-        if (!active || aliasRoot === undefined) return vault.resolveSearchIdentityPath(absolute);
-        const part = identity?.[absolute === aliasRoot ? "rootRealpath" : "fileRealpath"];
-        return time(active.realpath, () => vault.resolveSearchIdentityPath(absolute), part);
+        if (!active) return vault.resolveSearchIdentityPath(absolute);
+        const part =
+          aliasRoot === undefined
+            ? source?.pass.sourceDirectoryResolutions
+            : identity?.[absolute === aliasRoot ? "rootRealpath" : "fileRealpath"];
+        const previous = resolvingIdentity;
+        resolvingIdentity = true;
+        try {
+          return time(active.realpath, () => vault.resolveSearchIdentityPath(absolute), part);
+        } finally {
+          resolvingIdentity = previous;
+        }
       },
     };
   });
@@ -150,8 +163,8 @@ export function observeFiles() {
         native: (...args: Parameters<typeof fs.realpathSync.native>) => {
           // The vault resolver already measures the identity path, including its Node implementation.
           if (!active) return fs.realpathSync.native(...args);
-          if (aliasRoot !== undefined) {
-            if (identity) identity.nodeIdentityPaths++;
+          if (resolvingIdentity) {
+            if (aliasRoot !== undefined && identity) identity.nodeIdentityPaths++;
             return fs.realpathSync.native(...args);
           }
           return time(active.realpath, () => fs.realpathSync.native(...args));
@@ -182,7 +195,7 @@ export function observeFiles() {
     },
   }));
   return () => {
-    vi.doUnmock("@huhu/vault");
+    vi.doUnmock("../../vault/src/search-identity-path.js");
     vi.doUnmock("node:fs");
     vi.doUnmock("node:crypto");
     vi.doUnmock("../src/knowledge-path-aliases.js");

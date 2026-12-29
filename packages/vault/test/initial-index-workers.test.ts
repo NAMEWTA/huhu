@@ -1,4 +1,4 @@
-import { mkdtempDisposableSync, mkdirSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, mkdirSync, renameSync, truncateSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -207,6 +207,9 @@ test.each(["cancel", "abort", "withdraw"] as const)(
       if (kind === "withdraw") index.invalidateVisibility(new Set(["Foxtrot/note-1.md"]));
       expect(await pending).toBe(false);
       expect(index.hasContentIndex).toBe(false);
+      const folder = path.join(root, "Foxtrot");
+      renameSync(folder, folder + "-moved");
+      renameSync(folder + "-moved", folder);
       expect(await index.build()).toBe(true);
       expect(index.counts().notes).toBe(kind === "withdraw" ? 82 : 83);
     });

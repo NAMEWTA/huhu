@@ -8,6 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.doUnmock("node:module");
   vi.doUnmock("node:path");
+  vi.doUnmock("node:worker_threads");
   vi.resetModules();
 });
 
@@ -43,7 +44,11 @@ const extended = "\\\\?\\" + file;
 const encode = (value: string) => (_handle: bigint, buffer: Buffer, _capacity: number, _mode: number) =>
   buffer.write(value, "utf16le") / 2;
 
-async function bindings() {
+async function bindings(main = true) {
+  vi.doMock("node:worker_threads", async (original) => ({
+    ...(await original<typeof import("node:worker_threads")>()),
+    isMainThread: main,
+  }));
   const open = vi.fn<(...args: unknown[]) => bigint | null>(() => 42n);
   const query = vi.fn(encode(extended));
   const close = vi.fn((_handle: bigint) => 1);
@@ -74,6 +79,13 @@ async function bindings() {
   const node = vi.spyOn(realpathSync, "native").mockReturnValue("node");
   return { resolve, node, load, open, query, close };
 }
+
+test("可强停的工作线程使用单次 Node 调用，不在 JS 中持有裸目录句柄", async () => {
+  const { resolve, node, load } = await bindings(false);
+  expect(resolve(file)).toBe("node");
+  expect(node).toHaveBeenCalledExactlyOnceWith(file);
+  expect(load).not.toHaveBeenCalled();
+});
 
 test("每次按 libuv 参数打开，直接取名再关闭，映射盘返回 UNC 时保留服务器与共享名", async () => {
   const { resolve, open, query, close, node } = await bindings();
