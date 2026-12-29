@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 键盘交接与分片清单
+
+`24ad070ab`。[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 在 F22 双宿主首败后 1/1，桌面和 375px 触控 2/2。[A23](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 的四片联合与同版普通清单逐项相等，共 275 个文件、1644 个用例。全量执行另验。
+
 ## 2026-12-29 · 工具凭据、跨设备同步与原请求核对
 
 将内置 Tools 的 DeepSeek 凭据接入当前 Vault 的 `ModuleCredentials`。手输可只用一次，保存、替换、删除均须显式操作。桌面和 Web 只读状态与版本。其他设备替换后保留本地输入，确认新版本后才可覆盖。仅存原意图与回执标识以供断线核对，按物理资料库实例隔离。同一 ID 的副本互不占用。结果未知时按原键查询，无回执也不自动重发。受管 Git 同步纳入 `tools.deepseek`。手工暂存边界、SSH 设备指纹与保险箱独立口令不变。付费外部服务由桩代替。

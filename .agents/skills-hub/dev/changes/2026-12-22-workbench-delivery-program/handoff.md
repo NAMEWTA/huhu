@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 18:41 · 受限搜索与笔记属性
+
+`24ad070ab`，见[当前证据](evidence.md)。`wt-tools-credential-29` 已核对无改动、忽略文件或占用后回收，`fix/tools-credential-20261229` 已用 `git branch -d` 清理，保留合并、标签与 stash。验收检出 `temp/skills-hub/worktree/wt-owner-ssh-26` 单独验证 A12，另从整合线同一基点创建 `temp/skills-hub/worktree/wt-editor-ondemand-29`，`perf/editor-ondemand-frontmatter-20261229` 独立处理 A14 纯正文的 YAML 静态依赖。待核对首败、受保护来源、真实 UI 和首屏字节，再合入并登记。远端、版本和归档未动。
+
 ## 2026-12-29 18:34 · 工具凭据复审及合入
 
 整合线 `bdc312bea`。凭据按物理资料库隔离，移动端换钥、桌面保留输入、拒绝时断开和原键核对见[证据](evidence.md)。`q743-pack` 首次三个超时，原时限复跑全部通过，仍待同候选稳定性复查。后续先按 A18 模态面板更新 F22 与复验分片，再核对 A12 受限检索、A14 直达笔记、A18、A19、A23、B 组合和 A24。继续使用 D 盘 Windows 独立桌面。尚未推送、升级、发行或归档。

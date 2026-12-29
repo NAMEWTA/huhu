@@ -1,5 +1,9 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 · 实际分片清单逐项比对
+
+`24ad070ab` 干净检出。Windows D 盘独立桌面依次 `pnpm e2e --list --workers=1 --forbid-only --reporter=json`，再与 `scripts/e2e-shards.mjs` 的 `discoverSpecs`、`planShards` 所列四份 `--test-list` 分别核对。`q749-list-files`、`w749-inventory0` 至 `w749-inventory4`、`q749-compare` 均退出 0。四片文件数 69、69、68、69，用例数 462、321、538、323。`collectReceipt` 核对每片后，联合 275 文件 1644 条按文件及用例 ID 排序，等于完整普通清单，无遗漏或重复。未分片清单 SHA-256 `34a520b952da53b3147d83aa9db67bbe88455b55c5c9467869afb728da9f149b`。这是用例发现，未执行测试，安装包另计。候选变更后仍要核对。
+
 ## 2026-12-29 · 规模、分片和样式校验复核
 
 `c6b02a6fb` 干净检出，Windows x64，D 盘隔离桌面。`q720-build`、`q720-web` 依次运行 `pnpm build` 和 `pnpm --filter @huhu/web run build`，桌面、共图 Web 和独立 Web 产物通过，仍有大分块提示。`w720-noenv` 在未指定构建目录时两项基础控件 CSS 用例均跳过，已交 A14 续验。该结果不计入下表。

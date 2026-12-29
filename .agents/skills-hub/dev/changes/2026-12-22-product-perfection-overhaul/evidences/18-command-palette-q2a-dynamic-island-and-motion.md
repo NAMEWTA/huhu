@@ -1,5 +1,11 @@
 # A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
 
+## 2026-12-29 · F22 面板键盘回归
+
+`24ad070ab`。使用 `bdc312bea` 受测产品，差异仅有整合记录与 `workbench-baseline.spec.ts`。Windows x64 D 盘独立桌面，`HUHU_U0_DESKTOP_APP` 指向本检出，`pnpm e2e tests/e2e/workflows/workbench-baseline.spec.ts -g F22 --workers=1`。`w747-red` 放开本机执行后，桌面和 Web 都在 Shift+Tab 期望回到背景按钮时失败。按 A18 的原生模态约定，`w748-f22` 核实关闭按钮和输入框的反向、正向循环，Esc 回焦，快速新建笔记不被覆盖，组合输入不执行命令，跳转后任务标签回焦，双宿主 1/1。保留 U0 构建目录要求，其余 Linux 专属用例未解禁。
+
+`pnpm e2e tests/e2e/workflows/a18-command-palette.spec.ts --workers=1` 的桌面及 375px 触控 Web 2/2。两轮 0 失败、0 跳过。根测试类型与该文件格式、lint 通过。F22 报告 SHA-256 `1cf34eb3c45eff1ee7b4e6e7ac8f47cf77c573dddd60c38e8988c76bc5b051cd`。命令面板报告 `eebeb5f9a46ea4202f10fcd1cdbeffbfd3603f7693e3434d990000d81a262ad3`。未覆盖完整动效和 E3 性能门槛。
+
 ## 2026-12-29 · 41 个不同场景的回读
 
 同一产品 `f1bb10b0f`，逐一按宿主和用例名匹配。`w616-ux12` 整组 30 过、2 败、9 跳过。`w617-ux12` 补过 5 项，`w618-ux12` 再补过 5 项。H5 390 的版本流程在 `w619-ux12` 等待变更列表失败，`w620-ux12` 原时限复验 1/1，详情及索引实读见 [B03](../../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md)。共 41 个场景都有一次同版通过记录，不能计为单次整组通过。首败仍须纳入稳定性复查。交互动效分位和跨平台实机检查另验。
