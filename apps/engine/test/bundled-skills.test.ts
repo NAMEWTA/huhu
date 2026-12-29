@@ -102,18 +102,32 @@ test("首次安装按技能绑定多级目录，首项中断不影响其他技�
     const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
     const run = operations.run.bind(operations);
     const parents: boolean[] = [];
+    const reserved: number[] = [];
+    const emptyStages: number[] = [];
     vi.spyOn(operations, "run").mockImplementationOnce((id, kind, steps, hooks) =>
       run(id, kind, steps, {
         ...hooks,
+        ...(hooks?.beforeReserve && {
+          beforeReserve(i: number) {
+            hooks.beforeReserve!(i);
+            reserved.push(i);
+          },
+        }),
         beforePublish(i) {
           hooks?.beforePublish?.(i);
-          parents.push(...operations.load(id)!.steps.map((s) => !!s.stageParentIdentity));
+          const snapshot = operations.load(id)!.steps;
+          parents.push(...snapshot.map((s) => !!s.stageParentIdentity));
+          for (const step of snapshot) {
+            if (step.creationStageIdentity) emptyStages.push(readFileSync(path.join(root, step.creationStage!)).length);
+          }
           throw new Error("首次中断");
         },
       }),
     );
     expect(await syncBundledSkills(vault.files, operations)).toEqual([expect.stringMatching(/^demo /u)]);
     if (process.platform === "win32") expect(parents).toEqual([true, true]);
+    expect(reserved).toEqual(process.platform === "win32" ? [0] : []);
+    expect(emptyStages).toEqual(process.platform === "win32" ? [0] : []);
     expect(readFileSync(path.join(target, "extra/references/a.md"), "utf8")).toBe("extra");
     const personal = path.join(target, "demo/personal");
     writeFileSync(personal, "keep", { flag: "wx" });

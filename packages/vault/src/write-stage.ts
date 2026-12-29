@@ -51,6 +51,22 @@ export function confirmedExistingParent(requested: string, expected: string) {
   throw new HuhuError("VERSION_CONFLICT", "已确认的父目录发生变化，请重新核对");
 }
 
+// Bind the exclusive handle to its current name before the journal records it.
+// A reserved stage will be checked again by the writer before receiving bytes.
+export function identifyEmptyStage(fd: number, name: string, parent: string): string {
+  const stat = fstatSync(fd, { bigint: true });
+  const identity = publicationIdentity(stat);
+  if (
+    !identity ||
+    stat.size !== 0n ||
+    !stat.isFile() ||
+    stat.nlink !== 1n ||
+    !matchesStage({ path: name, identity, parent })
+  )
+    throw new Error("无法核验预留的空文件");
+  return identity;
+}
+
 export function matchesStage(stage: Stage, target?: string): boolean {
   if (directoryIdentity(path.dirname(stage.path)) !== stage.parent) return false;
   const info = lstatSync(stage.path, { bigint: true, throwIfNoEntry: false });
