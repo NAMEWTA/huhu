@@ -34,16 +34,15 @@ import {
   bytesObserver,
   type KnowledgePathRule,
   type KnowledgeAccessState,
-  isPublishedSearchPolicy,
+  atOrUnder,
   matchingScope,
-  plainSearchPolicy,
+  searchPathChecks,
   describePaths,
 } from "./knowledge-search-policy.js";
 export type { KnowledgePathRule, KnowledgeAccessState };
 export { publishKnowledgeSearchRules } from "./knowledge-search-policy.js";
 
 const DEFAULT_ROOTS = Object.values(KNOWLEDGE_ROOTS);
-const AT_OR_UNDER = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
 const denied = () => errors.notFound("资料不存在或不可访问");
 /** Kernel consumes authority through this port even when the producing plugin is disabled. */
 export class KnowledgeAccessGate {
@@ -119,56 +118,15 @@ export class KnowledgeAccessGate {
     const reuse = executing && state.available && state.revision !== undefined;
     const value = reuse && this.descriptors?.stamp === stamp ? this.descriptors.value : describePaths(state);
     if (reuse) this.descriptors = { stamp, value };
-    const { roots, sourceDirectories, rules, exact, registered } = value;
-    const folders = new Map<string, typeof rules>();
-    const matching = (candidate: string, subtree: boolean, knownParent?: string) => {
-      if (subtree) return rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || AT_OR_UNDER(key, candidate));
-      const parent = knownParent ?? candidate.slice(0, Math.max(0, candidate.lastIndexOf("/")));
-      let ancestors = folders.get(parent);
-      if (!ancestors) {
-        ancestors = [];
-        for (let key = parent; key;) {
-          const entries = exact.get(key);
-          if (entries) ancestors.push(...entries);
-          const separator = key.lastIndexOf("/");
-          if (separator < 0) break;
-          key = key.slice(0, separator);
-        }
-        ancestors.sort((a, b) => a.order - b.order);
-        folders.set(parent, ancestors);
-      }
-      const direct = exact.get(candidate);
-      if (!direct) return ancestors;
-      return ancestors.length ? [...ancestors, ...direct].sort((a, b) => a.order - b.order) : direct;
-    };
+    const { roots, sourceDirectories, rules, registered } = value;
+    const { matching, deniesLogical, searchParentDenied, canSliceSearch } = searchPathChecks(
+      state,
+      value,
+      selected,
+      active && !owner,
+      allowScope,
+    );
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
-    const deniesLogical = ({ order }: { order: number }, purpose: Purpose) => {
-      const rule = state.paths[order]!;
-      return rule.state !== "admitted" || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose);
-    };
-    // Guard-local structural proofs only. Published rules can still contain dynamic byte callbacks.
-    let staticInputs: boolean | undefined;
-    let plainRules: boolean | undefined;
-    const staticSearchPolicy = (allowPublishedRules: boolean) => {
-      if (!active || owner) return false;
-      try {
-        staticInputs ??= Number.isSafeInteger(state.revision) && plainSearchPolicy(selected);
-        if (!staticInputs) return false;
-        if (allowPublishedRules && isPublishedSearchPolicy(state) && Object.isFrozen(selected)) return true;
-        return (plainRules ??= plainSearchPolicy(state));
-      } catch {
-        return false;
-      }
-    };
-    const searchParentDenied = (relative: string): boolean => {
-      try {
-        if (!staticSearchPolicy(true) || normalizeRelPath(relative) !== relative) return false;
-        // A denied ancestor wins over a narrower grant before any physical or dynamic check.
-        return matching(KEY(relative), false).some((entry) => deniesLogical(entry, "recall"));
-      } catch {
-        return false;
-      }
-    };
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose, check?: SearchCheck) => {
       if (check && (rule.current || rule.externalRestricted || rule.permits)) check.dynamic = true;
       if (
@@ -218,40 +176,36 @@ export class KnowledgeAccessGate {
         const allowed = candidates.every((candidate) => {
           // Restricted readers cannot acquire the workbench's root skill
           // projection through a generic read, a directory alias or a replay.
-          if (!owner && AT_OR_UNDER(candidate, ".agents")) return false;
+          if (!owner && atOrUnder(candidate, ".agents")) return false;
           if (
-            AT_OR_UNDER(candidate, KNOWLEDGE_BASE) &&
-            (!isKnowledgeWikiPath(candidate) || !roots.some((root) => AT_OR_UNDER(candidate, root)))
+            atOrUnder(candidate, KNOWLEDGE_BASE) &&
+            (!isKnowledgeWikiPath(candidate) || !roots.some((root) => atOrUnder(candidate, root)))
           )
             return false;
           if (!state.available) return false;
           const matches = candidate === initial ? logical : matching(candidate, subtree);
           if (matches.length)
             return !subtree && matches.every(({ order }) => visibleRule(state.paths[order]!, purpose, check));
-          const managed = roots.some(
-            (root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)),
-          );
+          const managed = roots.some((root) => atOrUnder(candidate, root) || (subtree && atOrUnder(root, candidate)));
           const governed =
             !owner &&
             (archiveSegments(candidate) !== null || !candidate.split("/").some((segment) => segment.startsWith("."))) &&
             sourceDirectories.some(
               (directory) =>
-                directory === null ||
-                AT_OR_UNDER(candidate, directory) ||
-                (subtree && AT_OR_UNDER(directory, candidate)),
+                directory === null || atOrUnder(candidate, directory) || (subtree && atOrUnder(directory, candidate)),
             );
           if (subtree && (managed || governed)) return false;
           if (
             managed &&
             !rules.some(
-              ({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
+              ({ key, order }) => atOrUnder(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
             )
           )
             return false;
           if (
             governed &&
             !rules.some(
-              ({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
+              ({ key, order }) => atOrUnder(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
             )
           )
             return false;
@@ -312,7 +266,7 @@ export class KnowledgeAccessGate {
         ),
       allowPath,
       searchParentDenied,
-      canSliceSearch: () => staticSearchPolicy(false),
+      canSliceSearch,
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
         const check: SearchCheck = { relative, syntaxMemo, dynamic: false };

@@ -1,6 +1,6 @@
 import { types } from "node:util";
 import { type KnowledgeScope } from "@huhu/contracts";
-import { type SearchAccess } from "@huhu/vault";
+import { normalizeRelPath, type SearchAccess } from "@huhu/vault";
 import { knowledgePathKey as KEY, type SearchPathSyntaxMemo } from "./search-path-syntax.js";
 import { type Purpose } from "./knowledge-binding.js";
 
@@ -90,7 +90,7 @@ export function publishKnowledgeSearchRules(state: KnowledgeAccessState): Knowle
   return snapshot;
 }
 
-export function isPublishedSearchPolicy(state: KnowledgeAccessState) {
+function isPublishedSearchPolicy(state: KnowledgeAccessState) {
   return publishedSearchPolicies.has(state);
 }
 // Compare the current own enumerable fields in both directions; do not cache
@@ -115,11 +115,7 @@ export function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boo
  * shortcut. Shared data leaves are fine; exotic shapes, dynamic callbacks
  * and cyclic structure take the original per-path route.
  */
-export function plainSearchPolicy(
-  value: unknown,
-  active = new WeakSet<object>(),
-  done = new WeakSet<object>(),
-): boolean {
+function plainSearchPolicy(value: unknown, active = new WeakSet<object>(), done = new WeakSet<object>()): boolean {
   if (value === null || value === undefined || ["string", "number", "boolean"].includes(typeof value)) return true;
   if (typeof value !== "object" || types.isProxy(value)) return false;
   if (active.has(value)) return false;
@@ -151,4 +147,68 @@ export function describePaths(state: KnowledgeAccessState) {
     else exact.set(entry.key, [entry]);
   }
   return { roots, sourceDirectories, rules, exact, registered };
+}
+
+export const atOrUnder = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
+
+// The path index can span guards. Permission decisions and ancestor caches cannot.
+export function searchPathChecks(
+  state: KnowledgeAccessState,
+  { roots, rules, exact }: ReturnType<typeof describePaths>,
+  selected: readonly string[],
+  restricted: boolean,
+  allowScope: (scope: KnowledgeScope, purpose: Purpose) => boolean,
+) {
+  const folders = new Map<string, typeof rules>();
+  const matching = (candidate: string, subtree: boolean, knownParent?: string) => {
+    if (subtree) return rules.filter(({ key }) => atOrUnder(candidate, key) || atOrUnder(key, candidate));
+    const parent = knownParent ?? candidate.slice(0, Math.max(0, candidate.lastIndexOf("/")));
+    let ancestors = folders.get(parent);
+    if (!ancestors) {
+      ancestors = [];
+      for (let key = parent; key;) {
+        const entries = exact.get(key);
+        if (entries) ancestors.push(...entries);
+        const separator = key.lastIndexOf("/");
+        if (separator < 0) break;
+        key = key.slice(0, separator);
+      }
+      ancestors.sort((a, b) => a.order - b.order);
+      folders.set(parent, ancestors);
+    }
+    const direct = exact.get(candidate);
+    if (!direct) return ancestors;
+    return ancestors.length ? [...ancestors, ...direct].sort((a, b) => a.order - b.order) : direct;
+  };
+  const deniesLogical = ({ order }: { order: number }, purpose: Purpose) => {
+    const rule = state.paths[order]!;
+    return rule.state !== "admitted" || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose);
+  };
+  // Guard-local structural proofs only. Published rules can still contain dynamic byte callbacks.
+  let staticInputs: boolean | undefined;
+  let plainRules: boolean | undefined;
+  const staticSearchPolicy = (allowPublishedRules: boolean) => {
+    if (!restricted) return false;
+    try {
+      staticInputs ??= Number.isSafeInteger(state.revision) && plainSearchPolicy(selected);
+      if (!staticInputs) return false;
+      if (allowPublishedRules && isPublishedSearchPolicy(state) && Object.isFrozen(selected)) return true;
+      return (plainRules ??= plainSearchPolicy(state));
+    } catch {
+      return false;
+    }
+  };
+  const searchParentDenied = (relative: string): boolean => {
+    try {
+      if (!staticSearchPolicy(true) || normalizeRelPath(relative) !== relative) return false;
+      const key = KEY(relative);
+      // All logical names under a managed root need a rule on the path or in its
+      // subtree. With an empty rule set no alias or descendant can supply one.
+      if (!rules.length) return roots.some((root) => atOrUnder(key, root));
+      return matching(key, false).some((entry) => deniesLogical(entry, "recall"));
+    } catch {
+      return false;
+    }
+  };
+  return { matching, deniesLogical, searchParentDenied, canSliceSearch: () => staticSearchPolicy(false) };
 }
