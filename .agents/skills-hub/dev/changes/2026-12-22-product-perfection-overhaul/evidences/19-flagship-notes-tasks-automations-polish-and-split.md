@@ -1,5 +1,32 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-29 23:46 · 评论交付与计划互斥复验
+
+Windows x64 独立桌面，D 盘。分支 `fix/tasks-http-fixture-20261229`，叶提交 `b326981a5377ba4fc305311d374f5df2a9589485`，双亲合并 `761cc9851da1bba24b55e56a714a29d368310f9c`。验收检出以 `71244fa9f3b7147cf2fc5f6f1b0aa830ba28b1d6` 加该提交 6 份测试文件差异进行复验，与合并树逐文件核对一致。未改变用户请求、调度或评论的业务时限。
+
+- `q806-ack-old` 在原版 `d4b597fe1` 单跑“包验收先阻止接收”通过，7,301 ms。整组首败保留。原实现 ACK 能证明收件，结果评论在后续投递成功后才可观察。复验按 taskId、runId、receiptId 等待 delivered，再检查原评论正文、标识和条数。两次 ACK 与重放仍逐一断言。
+- 重叠策略的闸门在退出时释放。清理在引擎关闭后等待所有测试库删除，失败向外报告。仅 Windows 的真实启动和多次持久化用例使用分组等待时限。
+- `q807a-ack` 筛中 1/1，`q807a-overlap` 筛中 skip 与 coalesce 各 1/1。每次单文件运行 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1 -t <用例>`。格式、lint、tasks 与 automations TypeScript 均通过。合并前另在暂存合并树复查 `q814-ack, q814-overlap, q814-size, q814-f11`。
+- `q807a-automations`、`q807a-tasks` 按首轮同命令逐插件串行。自动化 27/27 文件、213 过、0 败、0 跳过，234.22 秒。任务 35/35 文件、704 过、0 败、2 跳过，868.06 秒。HTTP 组 73 项中执行 72，未见原先的清理 EPERM。TW6 需要 POSIX 的 getuid，本机未验。F11 在默认组跳过。JSON SHA-256 分别为 `8018b5fa1cbaa1d2ff2d0bd837d06ed84a4e2698ffabff0b1b5cae0295e66db0`、`99ce07b2e7d364c34c4e4f5b8e0ff16771ac7199beee247cf8037e45defd7da2`。
+- 合并树另开 HUHU_F11_BENCH=1 与 HUHU_F11_ASSERT_ACTIVITY=1，单独运行 `plugins/tasks/test/activity-reconciliation.test.ts`。1 过、0 败、0 跳过。0 / 1,000 / 10,000 条已终结记录，均保留 2 条活动记录，重启预热后每档实测 5 次，15 次回读正确，读取次数 p95 均为 8，HTTP 响应 p95 分别为 57.26 / 34.27 / 414.31 ms。万条档五次读取数为 8、0、0、0、0。仅确认该样本满足每次少于 25 次读取的断言，不据此认定响应提速。样本 SHA-256 `52edb17e79defeef999dee7de567356ffa134db3649eec77cbe31217781f522f`。
+
+待复验知识库首轮失败、Wiki 执行和抢占时限。后续生产调度改动须再验自动化。
+
+## 2026-12-29 23:19 · 知识库插件完整首轮
+
+Windows x64 独立桌面，D 盘，干净检出 `d4b597fe1be89d48b18c242bd8a845d038b07856`。`q799a-notes` 执行 `node node_modules/vitest/vitest.mjs run plugins/notes/test/ --maxWorkers=1 --reporter=default --reporter=json --outputFile.json=<D 盘报告>`，登记与收集均为 84 个文件，922 过、19 败、2 跳过，3,891.95 秒。JSON SHA-256 `081f7c31a55e54937c6aaf94af779819bb3913094827f9f577469c1a89df5609`。catalog 替换文件链接与 service 移动相对链接因 Windows 文件符号链接权限跳过。
+
+| 文件 | 失败 | 首个观察与复验对象 |
+| --- | ---: | --- |
+| knowledge-wiki.engine | 1 | 混合来源在 1048 行等待第二轮发布。原 occurrenceId 已匹配，提取 5、复用 12、跳过 1，收到 cancelled，额外缺口为构建已取消。原断言要求 partial 且只有 PDF 缺口 |
+| knowledge-ingestion | 6 | 3 种会话历史续读、选中文本与附件、跨重启自动扫入、原生工具回执。整例上限分别为 20、20、60、5 秒 |
+| knowledge-recall.engine | 4 | 原始召回、主体绑定、分页、移除核心条目。20 或 30 秒触顶 |
+| domain-exposure.engine | 2 | 档案重命名及外部草稿路径复用，整例 5 秒 |
+| knowledge-publication | 4 | 在准备、正文、治理和发布指针后中断，恢复与同意图重试各触发 5 秒上限 |
+| knowledge-source-passages.engine、document-events.engine | 2 | 撤回引用权限及 Markdown 外改通知，各触发 5 秒上限 |
+
+18 个整例超时与 1 个内容断言分列。结束后有 3 个临时导入目录只留下 `.huhu/operations/` 下的 needs_attention 记录，不能把测试钩子清理当作所有写入已结束。优先把目录生命周期交还各自的异步用例，保留独立重开、落盘和回滚。Wiki 默认模型预算 36 秒，最高 50 秒。外层调度器原本为执行单独设置 30 秒信号。原始回执没有 signal.reason，尚需受控时限与整例复验，不能从总耗时推定具体取消阶段。
+
 ## 2026-12-29 22:34 · 自动化插件首败
 
 Windows x64 独立桌面，干净检出 `d4b597fe1be89d48b18c242bd8a845d038b07856`。`q799a-automations` 采用任务插件同样的串行命令，目标 `plugins/automations/test/`。27 个登记文件全部收集。212 过、1 败、0 跳过，242.88 秒。JSON SHA-256 `5aeae354705a184c2d0b98c0b72d90c7f053e6248d0e022df30c16738a594c3c`。

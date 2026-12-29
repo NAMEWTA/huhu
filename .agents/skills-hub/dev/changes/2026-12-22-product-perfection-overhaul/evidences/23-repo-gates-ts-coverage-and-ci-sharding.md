@@ -1,5 +1,11 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 23:21 · 本机复查证据目录、上游清单与原生控件
+
+Windows x64 D 盘独立桌面。`d4b597fe1` 干净检出运行 `node scripts/check-development-evidence.mjs`，`q806-ci-old` 失败，检出两个不应进入报告目录的 PNG 和无法匹配原票的 design.md。`5b9e50a6e` 按同名票据重定位报告，保留已核字节的图片和原先提交的链接。`71244fa9f` 干净检出 `q806-ci-docs` 同命令通过，58 项 Change、731 对票据与报告。日志 SHA-256 `fbeed1fb3aa08c14b9e7e0983897aa7f8545ad0fc67e7d8667a6bf077b70ca5d`。
+
+`d4b597fe1` 上 `q806-vendor` 的 `node scripts/ok-patches.mjs --check-vendor-directories` 与 `q806-ui` 的 `node scripts/check-ui-authors.mjs` 分别通过。均限媒体拆分前的源文件。本轮未请求新工作流。
+
 ## 2026-12-29 22:34 · 最新远端整合线的原始失败
 
 只读 [CI 52464691186](https://github.com/NAMEWTA/huhu/actions/runs/52464691186)，提交 `4002c21b5b8d621435808127e4b887ff8950db1f`。未派发或重跑工作流。远端整合线未变，远端主线为 `e39ebed9837c907720598d0b2973623c03ff6b5c`。该主线的 [bench](https://github.com/NAMEWTA/huhu/actions/runs/52288354396) 不能替代普通 CI。

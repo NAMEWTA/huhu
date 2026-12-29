@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 23:46 · 任务预演合入与下一步
+
+`fix/tasks-http-fixture-20261229` 的 `b326981a5377ba4fc305311d374f5df2a9589485` 已双亲合入 `761cc9851da1bba24b55e56a714a29d368310f9c`。D 盘 Windows 独立桌面，唯一验收检出 `wt-owner-ssh-26`。A19 三插件首轮及任务和自动化复验见[原票记录](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。按登记核对和回收 `wt-task-http-29`。下一步在 `fix/knowledge-publication-deadlines-20261229` 核对知识库超时和 Wiki 取消，待验差异保存在 D 盘验收目录 n811。保留 `wt-editor-atom-view-29` 的 A14 媒体、剪贴板和样式改动，重新生成固定来源清单再复验。B03/B04 与 B11 实机用例候选见验收目录 b805 和 b808 前缀文件。未推送、升版、发行或归档。
+
 ## 2026-12-29 22:34 · 证据目录与远端首败清单
 
 整合 `5b9e50a6e`。远端未变。详见 [A23 分片回读](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) 和 [A19 首败](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。`wt-owner-ssh-26` 串行执行 `q799a-notes`，之后在同检出复核证据、编辑器来源、UI 控件和原失败。已审的 `wt-task-http-29` 涉及两插件和测试夹具，`wt-editor-atom-view-29` 补入媒体复制和装饰预览修复，依次在整合提交预演。B03、B04 的只读重开与 Web 纯推送撤权用例在 D 盘验收目录 `b805-versioning-write-receipt.spec.ts` 待入检出。没有推送或发行。

@@ -1,5 +1,9 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-29 23:21 · 编辑器媒体分离的首败
+
+Windows 独立桌面，D 盘 `d4b597fe1` 加三个测试文件，未带入产品改动。`q806-red-css`、`q806-red-gen` 分别执行 `node --test scripts/ok-css-build.test.mjs` 与 `node --test scripts/ui-author-vendor.test.mjs`。前者 4 过 2 败，后者 3 过 1 败。旧生成器缺媒体输出，例外登记尚未跟随。`q806-red-previews` 执行 `node node_modules/vitest/vitest.mjs run packages/editor/test/rich-file-session.test.tsx --maxWorkers=1`，2 过 1 败。普通正文和装饰预览已提前请求独占视图。新产物、原文复制、重试和独立双宿主请求仍需复验。
+
 ## 2026-12-29 22:00 · 首建索引读取门槛对照
 
 D 盘 Windows x64 独立桌面，`d4b597fe1be89d48b18c242bd8a845d038b07856` 的预演树构建，`q797c-build`。沿用 `p775c-boot` 的桌面诊断启动器、入口和计时点，`p798a-boot` 固定为 2,001 篇，每次新建相同分布的测试库。仅在诊断加载器内匹配引擎原有的读取器选择语句，A 为原值 8,192，B 为 2,000。两组均校验实际快照计数和已提供的读取器地址，不改其他读取资格、提交、就绪点或产品文件。核对插件、资料库、数据库与清退。A 3 过、B 3 过，0 败、0 跳过。耗时单位为毫秒。
