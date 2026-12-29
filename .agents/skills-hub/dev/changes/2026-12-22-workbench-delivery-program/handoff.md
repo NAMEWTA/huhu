@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 19:20 · 属性加载时的键盘焦点
+
+`737e5783b`，分支 `perf/editor-ondemand-frontmatter-20261229` 在 `wt-editor-ondemand-29`，源自 `24ad070ab`。`wt-owner-ssh-26` 为分离验收检出，基于 `86e8b7e4b`，同时保存 Lead 的工作台投影、生成器和 E2E 改动。两个检出都保留到合入。见[审查记录](review.md)。D 盘 Windows 独立桌面串行刷新固定上游的来源记录、双端构建和测试，按 `q766`、`q767`、`w767` 实际回执核对后再登记双亲合并。仍需解决直达笔记预算和冷启动。另核 A12 性能、A18 降动效、A19、A23、B 组合和 A24 同版终验。未推送或发行，三份 Change 保留。
+
 ## 2026-12-29 18:41 · 受限搜索与笔记属性
 
 `24ad070ab`，见[当前证据](evidence.md)。`wt-tools-credential-29` 已核对无改动、忽略文件或占用后回收，`fix/tools-credential-20261229` 已用 `git branch -d` 清理，保留合并、标签与 stash。验收检出 `temp/skills-hub/worktree/wt-owner-ssh-26` 单独验证 A12，另从整合线同一基点创建 `temp/skills-hub/worktree/wt-editor-ondemand-29`，`perf/editor-ondemand-frontmatter-20261229` 独立处理 A14 纯正文的 YAML 静态依赖。待核对首败、受保护来源、真实 UI 和首屏字节，再合入并登记。远端、版本和归档未动。
