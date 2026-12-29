@@ -1,5 +1,9 @@
 # 工作台独立审查
 
+## 2026-12-29 21:50 · 光斑须在命中卡片内
+
+`178a8a487`。独立审查发现只数亮卡和检查光心坐标，仍可能漏掉上一卡残留。对照 `elementFromPoint` 增加命中身份断言，另保留滚动和退出编辑的真实事件顺序。见 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md)。
+
 ## 2026-12-29 21:41 · 笔记标签恢复与地址订阅
 
 `ca1ef0b9b`。独立复核指出列表暂停时重放旧直达、显式关闭后丢失空选中、档案类型列表失败连带隐藏其他文件。二审发现仅余类型未核准时索引刷新会抢走 Wiki，以及外删其他附件会激活首项。两轮已补例复验。三审确认以上条件，另提 Wiki 打开后普通列表暂停再恢复需单独验证。见 [B06](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md)。

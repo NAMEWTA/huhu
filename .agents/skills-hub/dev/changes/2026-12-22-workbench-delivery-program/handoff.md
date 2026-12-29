@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 21:50 · 单卡边光已合，重连反例已复现
+
+当前 `178a8a487`。[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 保留首败和帧轨迹结论。D 盘独立桌面验收检出 `wt-owner-ssh-26`。`fix/notes-reconnect-selection-20261229` 从 `d87e2a6e8` 分出，在 `wt-knowledge-reconnect-29` 处理列表重连与历史地址。`q797-red` 证实列表恢复会抢回 Wiki。后续 A14、A12 性能，A18 E3 与原型、A19 三插件、A23、B 同版与 A24。未推送、发行或归档。
+
 ## 2026-12-29 21:41 · 笔记恢复已合，接续单卡与重连
 
 整合线 `ca1ef0b9b`，见[证据](evidence.md)。`wt-owner-ssh-26` 为 D 盘独立桌面验收检出。`wt-card-glint-29` 保留 `fix/single-card-glint-20261229` 的 5 份改动，先跑旧卡片反例再构建新实现。继续复核三审提出的 Wiki 列表重连边界、A18 E3、A14 首建与入口、A12、A19、A23、B 同版矩阵、A24。尚未推送、归档或发行。
