@@ -1,5 +1,10 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 真实目录事务和四种模块样式
+
+- [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) `034ae36e3`。14 个原有场景中 13 通过、0 失败，1 个符号链接权限不足跳过。记录 `q691` 的 9 项超时和 `q693` 的真实刷盘测量。复验最长 19.274 秒，仍需同提交全量复核。
+- [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) `0d6909f7a`。`q699` 共 59 项、三种产物、样式冲突检查、两项类型检查和 `w699-ui` 5 项通过。独立 Web 必须单独构建，确认中断详情样式后可键盘重试。桌面恢复首页 CSS 125524 B、Web 登录到首页 125392 B、直达笔记 396316 B，继续按实际入口取证。
+
 ## 2026-12-29 · 备份回执、模块色表与目录发布
 
 - [B14](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) `f62322e67` 修复同批撤权后接收旧路径及失败提示丢失。40 项定向与 3 项桌面场景通过，权限快速变化用受控查询序列验证。

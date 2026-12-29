@@ -1,5 +1,17 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-29 · 知识目录同实例的 14 个用例
+
+`034ae36e3`。保留测试名称、实际写入与原有 121 条 expect 调用，增加扫描前状态检查。用例独享资料库，在第一个并发请求失败时也等其余原请求结束后才回收。清理期间编辑其他记忆的用例直接等待真实提交与扫描，测试中止时解除等待。11 个实际多文件发布场景复用 `durableWait(5_000)`，本机 Windows 为 20 秒，其他系统保持 5 秒。原有三个非该类用例保留默认上限。对比 `knowledge-maintenance.test.ts` 与 `knowledge-publication.test.ts`。生产事务、超时、轮询和刷盘策略未改。
+
+Windows x64 独立桌面 D 盘，`1c53de833` 加单一测试文件差异。所有整文件均为 `node node_modules/vitest/vitest.mjs run plugins/notes/test/knowledge-catalog.test.ts --maxWorkers=1`。
+
+- `q691-catalog` 4 过、9 失败、1 跳过。8 个超过 20 秒，碰撞与 Wiki 资料库遍历超过原 5 秒。独立审查要求处理并发首拒后的资源释放，补等待后未再延长时间。
+- `q693-sync` 只选 `a pending forget`，1 过、13 未选。诊断探针记录 180 次真实同步写入，用于操作日志的 152 次刷盘合计 9916 ms，其余 28 次合计 2819 ms。时长只到最后一次观测，不能外推到整个文件。
+- `q694-catalog` 去掉探针，13 过、0 失败、1 跳过，文件内 145.10 秒。Windows 文件符号链接创建权限不足，保留替换链接断言待实际验证。最慢的来源身份与改名 19274 ms，四个并发场景按顺序 11989、15468、5819、17090 ms。改动文件格式、lint 与 `plugins/notes/tsconfig.json` 通过。日志 SHA-256 `00829ff8e32b210f5428591b33eed5eb06129b9e48e18a7c1fc7d68b9fecac0b`。
+
+此结果保留机械盘耗时波动和首次失败，不据此宣称提速或全部插件套件通过。
+
 ## 2026-12-29 · 目录持久化与等待上限的独立诊断
 
 Windows x64 D 盘独立桌面，`f62322e67`，`node node_modules/vitest/vitest.mjs run plugins/notes/test/knowledge-catalog.test.ts --maxWorkers=1`。原 5 秒首败继续保留。
