@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { decodeKnowledgeRef } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { collectionId, type DocumentChange } from "../src/engine/knowledge/documents.js";
@@ -269,20 +269,20 @@ const owner = (allowed = true) =>
     }),
   }) as unknown as CapabilityContext;
 
-function pages(f: ReturnType<typeof fixture>) {
+function pages(f: ReturnType<typeof fixture>, signal = AbortSignal.abort()) {
   const api = { vault: { vaultId, files: f.files, index: f.index }, events: { publish() {} } } as unknown as HuhuApi;
   return new KnowledgeMemory(
     api,
     f.catalog,
     () => new Date(),
     () => {},
-    // Exercise the real tombstone and cleanup intent. This fixture has no background cleanup worker.
+    // Exercise the tombstone on every run. Only start background cleanup when the test waits for it.
     new KnowledgeForget(
       api,
       f.catalog,
       () => {},
       async () => {},
-      AbortSignal.abort(),
+      signal,
     ),
   );
 }
@@ -323,6 +323,52 @@ test("a pending forget cannot quarantine an independent edited memory in the sam
   ]);
   expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
   const view = f.catalog.writer.snapshot();
+  expect(memory.get(view, first.id)).toBeUndefined();
+  expect(f.catalog.documents.available(second.id)).toBe(true);
+  expect(memory.get(view, second.id)?.statement).toBe("采用乙线");
+});
+
+test("a queued save cannot edit an identity quarantined by a preceding duplicate scan", async () => {
+  const f = fixture();
+  const memory = pages(f);
+  const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
+  const original = f.catalog.documents.read(owner(), id, revision);
+  const duplicate = path.posix.join(path.posix.dirname(original.path), "duplicate.md");
+  f.put(duplicate, original.text);
+  const scan = f.catalog.documents.reconcile([duplicate]);
+  const save = f.notes.save(original.path, original.text + "\n新编辑\n", original.version);
+  await Promise.all([scan, expect(save).rejects.toMatchObject({ code: "NOT_FOUND" })]);
+  expect(f.catalog.documents.available(id)).toBe(false);
+  expect(f.files.read(original.path)!.bytes.toString()).toBe(original.text);
+});
+
+test("a background cleanup receipt cannot quarantine another memory edited during publication", async () => {
+  const f = fixture();
+  const memory = pages(f, new AbortController().signal);
+  const victim = await memory.remember(owner(), { ...decision, statement: "已撤下的临时通告" }, false);
+  const sibling = await memory.remember(owner(), decision, false);
+  const first = decodeKnowledgeRef(victim.ref);
+  const second = decodeKnowledgeRef(sibling.ref);
+  const other = f.catalog.documents.read(owner(), second.id, second.revision);
+  const scanned = Promise.withResolvers<void>();
+  const writer = f.catalog.writer;
+  const publish = writer.commit.bind(writer);
+  vi.spyOn(writer, "commit").mockImplementation((request, hooks) => {
+    if (request.intentKey.startsWith("cleanup:")) {
+      f.put(other.path, other.text.replace(/\n采用甲线\n$/u, "\n采用乙线\n"));
+      f.catalog.documents.reconcile([other.path]).then(scanned.resolve, scanned.reject);
+    }
+    return publish(request, hooks);
+  });
+  const receipt = await memory.forget(owner(), first.id, {
+    mode: "apply",
+    ref: victim.ref,
+    expectedRevision: first.revision,
+  });
+  expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
+  await scanned.promise;
+  await writer.settled();
+  const view = writer.snapshot();
   expect(memory.get(view, first.id)).toBeUndefined();
   expect(f.catalog.documents.available(second.id)).toBe(true);
   expect(memory.get(view, second.id)?.statement).toBe("采用乙线");
