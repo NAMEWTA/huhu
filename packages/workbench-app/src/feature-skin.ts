@@ -58,6 +58,7 @@ const slots = {
   notifications: [collapsible, [62, style62]],
   plugins: [toggle, resourcePane, systemTools, tables, sorting, fields, resources],
   safe: [rows, toggle, systemTools, tables, collapsible, [74, style74], fields, resources],
+  tools: [pageLayout, rows, toggle, fields],
   mcp: [rows, toggle, tables, collapsible, fields],
   system: [tables, collapsible, resources],
   gateway: [rows, tables, resources],

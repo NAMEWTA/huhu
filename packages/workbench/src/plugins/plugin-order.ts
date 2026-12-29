@@ -54,7 +54,19 @@ export function usePluginOrder(vaultId?: string) {
 }
 
 // Shared by the plugin directory and rail. Registration order follows dependencies.
-const defaultOrder = ["tasks", "notes", "ledger", "mail", "safe", "homecli", "automations", "versioning", "ssh", "mcp"];
+const defaultOrder = [
+  "tasks",
+  "notes",
+  "ledger",
+  "mail",
+  "safe",
+  "homecli",
+  "automations",
+  "versioning",
+  "ssh",
+  "tools",
+  "mcp",
+];
 
 export function sortPlugins<T>(values: readonly T[], order: readonly string[], id: (value: T) => string) {
   const ranks = new Map(order.map((key, index) => [key, index]));

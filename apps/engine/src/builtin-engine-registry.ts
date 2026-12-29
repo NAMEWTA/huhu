@@ -31,6 +31,7 @@ import {
   type TokenTable,
 } from "@huhu/kernel";
 import { machineId, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
+import { createToolsPlugin, toolsDescriptors } from "@huhu/plugin-tools/engine";
 import { createMcpSourcePlugin, mcpSourceDescriptors } from "@huhu/plugin-mcp/engine";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
@@ -465,6 +466,7 @@ export const builtinEngineRegistry = {
   },
   versioning: builtinVersioning,
   ssh: builtinSsh,
+  tools: { meta: meta.tools, capabilities: toolsDescriptors, create: () => createToolsPlugin() },
 } satisfies { [Id in BuiltinPluginId]: BuiltinEnginePluginEntry & { meta: { id: Id } } };
 
 export const builtinEnginePlugins: readonly BuiltinEnginePluginEntry[] = Object.values(builtinEngineRegistry);

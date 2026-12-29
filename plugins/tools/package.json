@@ -1,0 +1,30 @@
+{
+  "name": "@huhu/plugin-tools",
+  "version": "0.0.23",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./engine": "./src/engine/index.ts",
+    "./ui": "./src/ui/index.tsx",
+    "./manifest": "./huhu-plugin.json",
+    "./ui-meta": "./src/ui/contributions.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@huhu/contracts": "workspace:*",
+    "@huhu/kernel": "workspace:*",
+    "@huhu/ui": "workspace:*",
+    "@huhu/workbench": "workspace:*",
+    "lucide-react": "^1.70.0",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.0",
+    "react-dom": "^19.3.1"
+  }
+}

@@ -41,6 +41,10 @@ vi.mock("@huhu/plugin-versioning/ui", async (original) => {
   imports.push("versioning");
   return original();
 });
+vi.mock("@huhu/plugin-tools/ui", async (original) => {
+  imports.push("tools");
+  return original();
+});
 vi.mock("@huhu/plugin-mcp/ui", async (original) => {
   imports.push("mcp");
   return original();
@@ -56,7 +60,18 @@ test("registration and enablement load only metadata, then individual primary re
   expect(registry.pluginIcons().safe).toBeTruthy();
   expect(await registry.load("safe")).toBeUndefined();
   expect(imports).toEqual([]);
-  for (const id of ["mcp", "mail", "notes", "tasks", "ledger", "homecli", "automations", "ssh", "versioning"]) {
+  for (const id of [
+    "mcp",
+    "mail",
+    "notes",
+    "tasks",
+    "ledger",
+    "homecli",
+    "automations",
+    "ssh",
+    "tools",
+    "versioning",
+  ]) {
     const before = imports.length;
     const first = registry.load(id);
     expect(registry.load(id)).toBe(first);
@@ -76,6 +91,7 @@ test("registration and enablement load only metadata, then individual primary re
     "homecli",
     "automations",
     "ssh",
+    "tools",
     "versioning",
     "safe",
   ]);

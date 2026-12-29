@@ -45,6 +45,7 @@ export const builtinPluginMeta = {
   automations: builtin("automations", true, "lru", ["tasks", "homecli"]),
   versioning: builtin("versioning", false, "lru", ["automations", "safe"], "version-"),
   ssh: builtin("ssh", false, "while-tab-open"),
+  tools: builtin("tools", false, "while-tab-open"),
   mcp: builtin("mcp", true, "lru"),
 } as const;
 

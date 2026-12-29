@@ -14,6 +14,7 @@ import * as homecli from "@huhu/plugin-homecli/ui-meta";
 import * as automations from "@huhu/plugin-automations/ui-meta";
 import * as ssh from "@huhu/plugin-ssh/ui-meta";
 import * as versioning from "@huhu/plugin-versioning/ui-meta";
+import * as tools from "@huhu/plugin-tools/ui-meta";
 import * as mcp from "@huhu/plugin-mcp/ui-meta";
 import { ContributionRegistry, type EngineClient, type ModuleProps, type createUiStore } from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
@@ -364,6 +365,9 @@ export function builtinUiModules(
         withCommitGraph(() => import("@huhu/plugin-versioning/ui")),
       ).then(({ VersioningModule }) => VersioningModule),
     ),
+    tools: deferredUi("工具", () =>
+      withFeatureSkin("tools", import("@huhu/plugin-tools/ui")).then(({ ToolsModule }) => ToolsModule),
+    ),
     mcp: deferredUi("MCP 管理", () =>
       withFeatureSkin("mcp", import("@huhu/plugin-mcp/ui")).then(({ McpModule }) => McpModule),
     ),
@@ -494,6 +498,7 @@ export function builtinUiModules(
         ).component,
       }),
     ),
+    register("tools", tools.createToolsContributions(main.tools.component)),
     register("mcp", mcp.createMcpContributions(registry, main.mcp.component)),
   ] satisfies BuiltinUiManifestEntry[];
 }

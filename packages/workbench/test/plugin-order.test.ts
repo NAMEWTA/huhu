@@ -2,11 +2,35 @@ import { expect, test } from "vitest";
 import type { ModuleContribution } from "../src/contributions.js";
 import { mergePluginOrder, railGroups, sortPlugins } from "../src/plugins/plugin-order.js";
 
-const builtins = ["tasks", "notes", "ledger", "mail", "safe", "homecli", "automations", "versioning", "ssh", "mcp"];
+const builtins = [
+  "tasks",
+  "notes",
+  "ledger",
+  "mail",
+  "safe",
+  "homecli",
+  "automations",
+  "versioning",
+  "ssh",
+  "tools",
+  "mcp",
+];
 const byId = (id: string) => id;
 
 test("the directory and rail follow the same defaults independently of engine registration", () => {
-  const loaded = ["mcp", "ssh", "tasks", "homecli", "notes", "automations", "mail", "safe", "ledger", "versioning"];
+  const loaded = [
+    "mcp",
+    "tools",
+    "ssh",
+    "tasks",
+    "homecli",
+    "notes",
+    "automations",
+    "mail",
+    "safe",
+    "ledger",
+    "versioning",
+  ];
   expect(sortPlugins(loaded, [], byId)).toEqual(builtins);
   const modules = loaded.map((plugin): ModuleContribution => ({
     id: plugin,

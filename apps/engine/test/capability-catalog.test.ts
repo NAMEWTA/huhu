@@ -399,7 +399,19 @@ test("全内置模块启动与首次写入不占用用户根目录", async () =>
     mkdirSync(desktopUserData);
     const custom = ["Tasks", "Archives", "Wiki", "Inbox"];
     for (const name of custom) mkdirSync(path.join(vaultPath, name));
-    const ids = ["automations", "notes", "tasks", "mcp", "homecli", "ledger", "mail", "safe", "ssh", "versioning"];
+    const ids = [
+      "automations",
+      "notes",
+      "tasks",
+      "mcp",
+      "homecli",
+      "ledger",
+      "mail",
+      "safe",
+      "ssh",
+      "versioning",
+      "tools",
+    ];
     seedPluginPreferences(vaultPath, Object.fromEntries(ids.map((id) => [id, true])));
     engine = await boot({ vaultPath, desktopUserData, create: true });
     const listed = await call(engine, "plugins.list");

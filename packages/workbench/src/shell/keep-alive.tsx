@@ -27,7 +27,7 @@ interface Settlement {
 
 function policy(module: ModuleContribution) {
   if (module.id === "safe") return "on-demand";
-  if (module.id === "homecli" || module.id === "ssh") return "while-tab-open";
+  if (module.id === "homecli" || module.id === "ssh" || module.id === "tools") return "while-tab-open";
   return module.keepAlive === "on-demand" ? "on-demand" : "lru";
 }
 
