@@ -1,5 +1,20 @@
 # B07 · B07 在插件设置维护逐行忽略规则 · 验证进展（未签收）
 
+## 2026-12-29 · 只读菜单与公开类型
+
+`95004cada`。`q715-access-red` 在 `2b55852c5` 加两份测试后，4 项失败，58 项未选。读取能力撤回、写入能力撤回、只读资料库、显示规则尚未返回时，旧回调的写请求已被拦截，但界面仍收到回调。改为树在不可写时不提供隐藏操作。宿主参数类型与包的公开声明同步调整。独立复审未发现新阻断。
+
+同一 Windows x64 D 盘独立验收树，`2b55852c5` 加本次 5 文件。`q715` 逐文件 Vitest 资源树 62/62、真实菜单 22/22。键盘触发禁用项不会派发，重授后重新打开可以隐藏。范围格式与 lint、notes 类型、编辑器正式类型和 `pnpm build` 通过。`w715-hide` 沿用下列 `w714-hide` 的两个场景，2 过、0 失败、0 跳过。JSON SHA-256 `5e015218489956719e018c38c318ca4d8a197cfd06d11bf53d27b673e7b0f8c8`。
+
+## 2026-12-29 · 规则保存与菜单授权
+
+`2b55852c5`。Windows x64 D 盘独立桌面，`5a015cf68` 加本次 13 文件，提交前主检出仅增文档。设置和树复用同一条版本化写入路径。发起、写入返回和取消读取后分别核对授权。仅替换预期版本的缓存，不覆盖并发更新。文件树直接接收所属宿主的隐藏回调，菜单只使用打开时的回调。撤权重授后旧菜单禁用，重新打开才可操作。
+
+- `q709-access-red` 三项失败，写入或取消读取期间撤权又重授，旧操作仍可更新状态。独立复审补出 `q712-menu-red` 真实菜单一次、`q712-editor-red` 过期成功和失败两次、`q712-read-red` 缺少读取能力一次。修复后独立复审未发现新的 P1/P2，提示新开菜单在不可写时仍可点击，另行跟进。
+- `q714`，Vitest 单 worker 逐文件验证。file-tree-feedback 22、display-ignore-settings 6、resource-tree-events 59、display-literal-actions 5、explorer-deps 18，共 110 过、0 失败、0 跳过。改动范围格式和 lint、notes 类型、`pnpm --filter @huhu/editor run typecheck`、`pnpm build` 通过。额外探测 `tsc -p packages/editor/tsconfig.host.json --noEmit` 退出 2，676 条均在 vendor。该命令把导入的上游依赖按宿主设置一起检查。正式脚本独立检查 vendor 工程，再用 `build/check-host-types.mjs` 对宿主输入按实际依赖做严格检查。保留该额外探测结果。
+- `q714-refresh` 同步已提交的树与属性面板修改及本次回调变更，共 5 个文件内容哈希变化。其他差异为说明行号重定位。`node scripts/ok-patches.mjs --replay` 固定上游 `44a2e0a6acce5952da0764746e3693fded5025b4` 的 1598 文件集合和字节全等，`--check` 登记 692 项、未登记 0、多余 0。
+- `w714-hide`，`pnpm e2e tests/e2e/knowledge/journey.spec.ts -g 'B07 右键隐藏|B07 显示规则反选' --workers=1 --forbid-only --trace off --reporter=list,json`，2 过、0 失败、0 跳过。覆盖冲突保原件并显式重试、设置保存和取消、反选、暂显与清空。JSON SHA-256 `3a28da1b4cebc91c0bbd59c92d2f3fa7c14a88a8ffe9a424f47d364dd08289e4`。仅计该范围，仍需与 F、P、U 同版本核对。
+
 ## 2026-12-29 · 右键隐藏、并发保存和五页目录
 
 `76fdda92d` 删除资源树提交后立即给出的成功提示，保留宿主按真实规则回执反馈。复核基线为 `85bce091e` 加该提交 11 个文件的差异。Windows D 盘独立桌面，`q656-tree` 54/54，notes 和 editor 类型、宿主声明、变更范围格式和 lint 通过。`q657-build` 的 `pnpm build` 包含桌面编辑器样式检查，通过。仍有构建目标和大分块提示，不能替代入口预算。独立静态审查未发现新增阻断。
