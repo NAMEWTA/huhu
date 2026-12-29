@@ -16,11 +16,12 @@ export function useDirectNoteEntry(
   selected: string | null,
   every: ReturnType<typeof useNotesExplorerLists>["every"],
   dispatch: Dispatch<ShellAction>,
+  inSecondaryView: boolean,
 ) {
   const navigation = useContext(BrowserNavigation);
   type Owner = { engine: EngineClient; navigation: NonNullable<typeof navigation> };
   const pendingTab = useRef<(Owner & { address: string | undefined }) | null>(null);
-  const localView = useRef<Owner | null>(null);
+  const localView = useRef<(Owner & { address: string | null }) | null>(null);
   const [entry, setEntry] = useState(() => {
     const path = navigation?.currentTarget("notes");
     if (!active || !navigation || !path || !/\.md$/i.test(path) || hasProtectedSegment(path) || archiveNoteRoute(path))
@@ -44,7 +45,7 @@ export function useDirectNoteEntry(
       intent.address === navigation.currentTarget("notes")
     ) {
       navigation.push("notes", selected ?? undefined);
-      localView.current = selected === null ? intent : null;
+      localView.current = selected === null ? { engine, navigation, address: null } : null;
     }
     if (!active || localView.current?.engine !== engine || localView.current.navigation !== navigation)
       localView.current = null;
@@ -71,7 +72,7 @@ export function useDirectNoteEntry(
     if (!active || !navigation || ready(listsReady)) return;
     // A secondary view may still be loading. Its click supersedes the address now.
     pendingTab.current = null;
-    localView.current = { engine, navigation };
+    localView.current = { engine, navigation, address: null };
     dispatch({ type: "leave-files" });
     navigation.push("notes");
     setEntry(null);
@@ -80,6 +81,11 @@ export function useDirectNoteEntry(
   return {
     indexEnabled: !current || every.isError || cancelled || (current.stage !== "list" && !reading),
     ready,
+    suspend() {
+      // The browser may already show the list while a file tab is still selected.
+      if (active && navigation && inSecondaryView)
+        localView.current ??= { engine, navigation, address: navigation.currentTarget("notes") ?? null };
+    },
     leaveFiles,
     browse(listsReady: boolean, setBrowse: (open: boolean) => void) {
       leaveFiles(listsReady);
@@ -102,8 +108,9 @@ export function useDirectNoteEntry(
     accept(path: string | null, listsReady: boolean) {
       // Don't open the narrow file drawer over a view the user has just chosen.
       if (localView.current) {
+        const { address } = localView.current;
         localView.current = null;
-        if (path === null) return false;
+        if (path === address && (path === null || inSecondaryView)) return false;
       }
       if (!current) return listsReady;
       if (path !== current.path) {
@@ -117,4 +124,19 @@ export function useDirectNoteEntry(
       return true;
     },
   };
+}
+
+/** Losing the subscription can also mean an ordinary query reset without a pause or error. */
+export function useNoteAddressReady(
+  direct: ReturnType<typeof useDirectNoteEntry>,
+  active: boolean,
+  listsReady: boolean,
+) {
+  const ready = active && direct.ready(listsReady);
+  const subscribed = useRef(false);
+  useLayoutEffect(() => {
+    if (subscribed.current && !ready) direct.suspend();
+    subscribed.current = ready;
+  });
+  return ready;
 }

@@ -61,7 +61,7 @@ import {
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { dailyNotePath } from "../shared/daily.js";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
-import { useDirectNoteEntry } from "./useDirectNoteEntry.js";
+import { useDirectNoteEntry, useNoteAddressReady } from "./useDirectNoteEntry.js";
 import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
 import { NotesArchiveGate } from "./NotesArchiveGate.js";
 
@@ -258,7 +258,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const updateSourceSelection = () => setHasSourceSelection(!!editorPort?.getSourceSelection()?.quote.trim());
   const rememberFromEditor = () =>
     secondaryViews.rememberFromEditor({ editorPort, flushForComments, activeTabRef, vaultRef });
-  const direct = useDirectNoteEntry(engine, active, selected, every, dispatch);
+  const direct = useDirectNoteEntry(engine, active, selected, every, dispatch, knowledgeView !== "files");
   const { context } = shell.sidebar;
   const explorerSearch = useNotesExplorerSearch(explorerFilters, explorerLists, context, direct.indexEnabled);
   const { indexEntries, fileRefs, folderOptions } = explorerSearch;
@@ -456,14 +456,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setCreatingDaily(false);
     }
   }
-
+  const addressReady = useNoteAddressReady(direct, active, listsReady);
   useWebSelection(
     "notes",
     browse ? null : selected,
     (path) => {
       if (direct.accept(path, listsReady)) restoreWebSelection(path, fileRefs, viewerOpenIntent);
     },
-    active && direct.ready(listsReady),
+    addressReady,
   );
   const openKnowledgePath = (path: string, quote?: string) => {
     if (quote && /\.md$/i.test(path)) {
