@@ -374,12 +374,16 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
 
   await press(lock);
   await expect(password).toBeFocused();
-  // Same invalid value in the disposable Vault. Observe the real timer without advancing the clock.
+  await expect(password).toHaveValue("");
+  // A05 keeps the value on failure. Retry without filling it again and observe the real cooldown.
+  const incorrect = "incorrect fixture value";
+  await password.fill(incorrect);
   for (let i = 0; i < 5; i++) {
-    await password.fill("incorrect fixture value");
     await press(unlock);
-    await expect(password).toHaveValue("");
-    await expect(surface.getByTestId("safe-locked")).toContainText("主密码不正确");
+    await expect(password).toHaveAccessibleDescription("主密码不正确", { timeout: 15_000 });
+    await expect(password).toBeEditable();
+    await expect(password).toBeFocused();
+    await expect(password).toHaveValue(incorrect);
   }
   const cooldown = surface.getByTestId("safe-unlock-cooldown");
   await expect(cooldown).toContainText(/\d+ 秒/);
@@ -589,7 +593,8 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
   const plan = await call<Plan>(owner, "automations.plans.read", { planId });
   expect(plan).toMatchObject({ intent: "enabled", state: "scheduled" });
   expect(plan.policy.fieldValues["params.text"]?.safeValue).toBe(text);
-  await expect(page.getByTestId("rule-detail")).toContainText(plan.title);
+  const pane = page.getByTestId("plan-pane");
+  await expect(pane.getByTestId("rule-detail")).toContainText(plan.title);
   await capture("从模板预览后创建计划，核对通知及启用状态", {
     planId,
     title: plan.title,
@@ -598,6 +603,8 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
     text,
     revision: plan.revision,
   });
+  await press(button(pane, "关闭详情"));
+  await expect(pane).toBeHidden();
 }
 
 async function versioning(walk: Walk) {
