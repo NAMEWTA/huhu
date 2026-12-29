@@ -1,5 +1,25 @@
 # 工作台开发交接
 
+## 2026-12-29 13:42 · 当前整合提交和验收缺口
+
+整合分支 `integrate/workbench-completion-20261226` 和独立验收工作树 `temp/skills-hub/worktree/wt-owner-ssh-26` 均在 `f1bb10b0f` 完成这一轮定向复验。后续进度提交只更改证据。干净验收树保留供继续原版复现，有依赖、构建和测试输出。`hc ls --all` 未见本项目的在用终端，进程复查未见遗留的本批测试、Electron 或开发服务器。共享提交、31 个本地标签和原 stash 不动。13:42 `fetch --atomic --tags` 和远端回读一致。整合线 836/836，两个 main 仍各 396/836。
+
+- 原票勾选仍为 105/128，A 73/81，B 32/47。[证据](evidence.md)逐票关联原票和首败。新改动的独立审查未做，尚无通过全量终验的产品提交。
+- 同一版本的根构建、样式、Web 构建、源码行数检查及操作日志和本机重连等 131 个用例通过。首轮 `w616-ux12` 30 过、2 败、9 跳过。`w617-ux12`、`w618-ux12` 各补过 5 项，`w619-ux12` 仍未到达取消暂存，`w620-ux12` 核对空索引、提交差异和唯一命名版本。分别保留 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 和 [B03](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) 的报告。
+
+### 接下来从这里继续
+
+1. 先核对 C、D 以及缓存和测试目录的实际卷，核实 `git status --short --branch`、两个检出、其他会话和最新远端。13:42 可用内存 34.1 GiB，C 盘剩 27.33 GiB、已用 88.5%，D 盘剩 208.21 GiB、已用 77.6%。按根指令，写入 C 盘的审查会话和打包仍无法启动。恢复时每个写入卷都要同时满足空余 ≥ 40 GiB、使用率 ≤ 85%，再给实际写入留余量。NTFS 未提供 inode 用量。不要终止其他任务或清除他人的文件。
+2. 在满足资源要求的 Windows 环境，先独立只读复核 `6cb4f6684` 的目录预留、失锁及崩溃恢复，`c3ccbadd1` 的查询刷新范围，`a975fcf89`、`6fc0730d2` 的唯一写入和 Git 模板隔离，`bc18ff470` 的重连等待，`f1bb10b0f` 的依赖闭包和清理状态。对多轮未过的性能、历史和宿主问题先提交首败、两次尝试与反例做独立诊断，再决定下一轮修改。保留所有者授权、持久化、原限时与失败结果。
+3. 优先在达到门槛的 SSD 上按原时限串行复验 `plugins/notes/test/knowledge-catalog.test.ts`、`plugins/notes/test/knowledge-forget.engine.test.ts` 和 `plugins/versioning/test/history.test.ts`。回执读取用例已过，但整文件分别有 11、1、1 项超时。详细分段见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 和 [A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md)。同版单项复验不能抵扣 41 项连跑首败。继续复查受限检索、首页恢复与笔记实取字节、冷启动和交互分位，完成五组组合与同一产品提交的完整验收。
+4. 仍未进入合回 main、两轮推送、反思知识、核准升版与发行。三份 Change 保留，编排的 source 和 reproduction 仍已删除。只回收本批可确认的资源，不改共享历史、旧标签、stash、其他会话的 README 或 12 月 27、28 日其他项目。各分支证明和版本入口见[分项证据](evidence.md)及[分支登记](branches.tsv)。
+
+## 2026-12-29 12:04 · 三种宽度通过，第四种单跑复验
+
+`c3ccbadd1` 根构建、独立 Web 和编辑器 CSS 检查均通过。`a975fcf89` 补充命名保存的唯一写入与所有者回读。`w598-ux12` 桌面、320、390 过，820 失败。`w600-ux12` 820 单跑复验通过。`p600-boot` 两次核对 11/11 个技能文件。`w598-cold-d` 冷启动 19203 ms、停用 758 ms、启用 455 ms 均超标，197 MiB 通过。原始失败保留。继续复验 Git 模板隔离、D 盘多文件崩溃恢复与同版入口。
+
+12:01 按系统 TLS 后端成功执行全分支和标签 `fetch --atomic --tags`，随后回读两条远端分支和 23 个标签均一致。两个 `main` 仍为 `e39ebed98`，远端整合线 `546575934`。836 条登记中直接第二亲 778、第二亲历史 57、基点 1。两个整合头均包含 836 条，两个 `main` 仍各含 396 条。普通 [CI](https://github.com/NAMEWTA/huhu/actions/runs/51878149489) 仍失败，未推送或触发工作流。C 卷不足 40 GiB，恢复余量后再做需写该盘的独立审查和打包。主检出其他会话正在更新 12 月 27 日架构编排、相关子项和会计项目，分开保留。
+
 ## 2026-12-29 11:45 · 检查点定向复验
 
 整合线本地 `6cb4f6684` 为技能目录日志写入，`c3ccbadd1` 为历史刷新。定向 104 + 9 个 UI 与读模型用例全部通过，两个插件类型检查通过。[A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md) 记录了夹具首败和真实回归。干净验收树已移动到 `c3ccbadd1`，接着核对根构建、Web 构建、空库技能、版本历史四个宿主与 2000 篇真实冷启。多文件操作七项待低负载复验。未推送、未改版本或发行。

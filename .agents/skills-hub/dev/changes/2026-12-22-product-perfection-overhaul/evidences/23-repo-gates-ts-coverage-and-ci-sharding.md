@@ -1,5 +1,20 @@
 # A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
 
+## 2026-12-29 · 用本次主线推送的起点核对行数
+
+上次全仓检查只覆盖 `c9c7952d4`。`6fc0730d2` 干净检出中运行 `p606-sizes`，复用 `scripts/check-source-size.mjs` 的 `audit`，读取 Git 对象，A11 不可变基线加上 `e39ebed98` 和 `a975fcf89`。共 2030 份文件、363747 个 LF。下表两项失败，其他文件通过。`p606-ver` 运行 `node scripts/sync-version.mjs --check`，各处仍为 `0.0.23`。未改检查脚本或版本。
+
+| 原文件 | 首次行数 | 本次上限 | 复核行数 |
+| --- | ---: | ---: | ---: |
+| `packages/workbench-app/src/builtin-ui-registry.ts` | 503 | 500 | 499 |
+| `plugins/notes/src/engine/knowledge/forget.ts` | 617 | 614 | 593 |
+
+`f1bb10b0f`。注册表按依赖闭包的大小决定是否继续扫描。每轮只加入新成员，保留原注册顺序和请求生效的时机。插件页、卡片及设置仍按需加载。知识库清理记录直接扩展 `memory.cleanup.read` 的输出契约，去掉第二套操作、状态及字段定义。失败原因仍可选，提供时遵守公开契约的非空限制。用户原件、外部同步提示、失败重试和提交队列的规则不变。
+
+`p611-sizes` 在干净的 Windows x64 独立验收树，基线仍为 `66549c7b0`，对照 `e39ebed98` 与 `bc18ff470`，口径 S 为 2030 份文件、363719 个 LF，违规为零。此轮直接取 Git 对象，工作区模式仍留到终验。
+
+`bc18ff470` 加相应测试差异，在修改实现前后单文件运行 `packages/workbench-app/test/builtin-ui-lifecycle.test.tsx`，`u608-registry` 和 `u609-registry` 均为 15 过、0 败、0 跳。覆盖倒序注册、多路径依赖、停用重启后旧意图仍无效、无关意图不受影响。测试收集分别用时 220.08 和 11.16 秒，断言各用 69 和 40 毫秒。机器负载有变化，不据此推导性能提升。受影响的五个文件分三批完成格式和 lint，工作台、知识库项目分别通过 `tsc --noEmit`。清理回执的行为与超时见 [A19](19-flagship-notes-tasks-automations-polish-and-split.md)。
+
 ## 2026-12-29 · 文件树修正后的全仓检查
 
 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2`，Windows x64，独立桌面，干净检出。按下节 14 条命令及相同口径执行 final488、web-488 与 size488，逐项核对原始日志和提交，全部退出 0。回执合并 SHA-256 为 `5077966880e25e0c96e8e39e7f149fa21acf3fcca1c3cfc3923fe7b07ca9b91b`。4032/4032 自有类型根，10 个内置插件 684 项能力无漂移。口径 S 为 2029 文件、363472 LF。对照 `e39ebed98` 的 28 个文件最大 947 LF。行数和分片 28/28。本地解包与上游测试见 [A24](24-docs-skills-sync-and-final-acceptance.md)，Linux 专项保留。

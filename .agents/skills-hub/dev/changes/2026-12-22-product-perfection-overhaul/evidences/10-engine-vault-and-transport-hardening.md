@@ -1,5 +1,35 @@
 # 10 内核、Vault 与传输底座等价加固 — 交付证据
 
+## 2026-12-29 · 同一干净检出的三份定向套件
+
+`f1bb10b0f`，Windows x64 独立桌面 D 盘，每次一个文件、一个 Vitest worker，均使用原时限。
+
+| 批次 | 完整文件 | 通过 | 失败 | 跳过 |
+| --- | --- | ---: | ---: | ---: |
+| p611-operation | `packages/vault/test/operations.test.ts` | 98 | 0 | 0 |
+| p614-journal | `packages/vault/test/creation-journal.test.ts` | 29 | 0 | 0 |
+| p615-attach | `apps/engine/test/local-control.test.ts` | 4 | 0 | 0 |
+
+`p614-attach` 在等待磁盘队列下降期间未启动测试。命名管道用例不做真实多文件写回，`p615-attach` 在相同资源门槛下直接单跑。三项合计 131/131，不能代替真实 CLI 端点发现和独立审查。
+
+## 2026-12-29 · 多文件操作原时限复验
+
+`f1bb10b0f` 干净 Windows x64 验收树，`p611-operation` 完整执行 `packages/vault/test/operations.test.ts`。D 卷队列连续六次满足启动条件后，用本地 Vitest `run` 指定单文件、`--maxWorkers=1`，不改默认 5000 ms。98 过、0 败、0 跳过，未出现 worker 通信错误。包括同路径中间版本、崩溃子进程与逐步恢复。收集 2.57 秒，执行 62.13 秒。先前超时保留在下文。`creation-journal.test.ts` 的单独 29/29 来自 `a975fcf89`。独立审查仍待完成。
+
+## 2026-12-29 · 本机重连在技能同步完成后才发放令牌
+
+`bc18ff470` 只改 `apps/engine/test/local-control.test.ts`。Windows x64 独立桌面，`6fc0730d2` 加该测试差异。`u606-attach` 通过 4/4，0 失败、0 跳过。`u606-format`、`u606-lint` 和 `u606-types-engine` 通过。
+
+复用本机控制测试已有的套接字定位替身，在随机 Windows 命名管道启动实际服务。阻塞技能同步期间，在同一服务完成独立状态请求，确认 `/attach` 的响应仍未发出。放行后成功路径收到渲染令牌。同步失败或同步中关停返回 503，均无令牌或状态内容。关停后拒绝再次重连，不重复触发同步。原 400 和 409 标准信封用例也通过。此项没有使用正式 CLI 的端点发现，不能据此认定 Windows 上的发现及跨进程复用已验收。
+
+## 2026-12-29 · 复查崩溃子进程入口
+
+`a975fcf89`，隔离 D 卷，`u601-ops` 用真实进程退出和原 5 秒上限，试验把子进程对 Vault 总入口的导入收窄为直接导入相同两个类。`operations.test.ts` 选中 11 例，3 过、8 超时、87 未选，另有 `onTaskUpdate` 通信超时。同路径中间版本通过，程序退出后恢复仍超时。新导入未解决问题，已恢复原夹具。保持正式超时和持久化要求，等可用 SSD 写入卷满足阈值或 D 卷持续低负载后以原文件复验。
+
+## 2026-12-29 · 日志整文件重跑
+
+`a975fcf89`。两次读取 Windows D 卷当前磁盘队列均 ≤ 4 后按原五秒时限启动，运行中外部负载仍有变化。`u600-journal` 的 29/29 例均通过，含拒绝预留、硬链接、失锁与进程退出。`u600-ops` 重跑上轮七个超时项，5 过 2 超时、91 未选。同路径中间版本 5350 ms，第一步之后的崩溃恢复 5501 ms（步骤下标 1）。不据此签整个操作套件。
+
 ## 2026-12-29 · Windows 技能空文件与落盘顺序
 
 `6cb4f6684`。本次在 `ba45e6479` 加上 `packages/vault` 的日志、写入、操作层和 `apps/engine/src/bundled-skills.ts` 的工作区差异。Windows x64，独立桌面，D 卷隔离临时目录与缓存。命令按单文件 `pnpm exec vitest run <文件> --maxWorkers=1` 的本地 Vitest 入口执行，除定向选取外均沿用 5000 ms 上限。
