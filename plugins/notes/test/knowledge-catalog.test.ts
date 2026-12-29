@@ -306,6 +306,28 @@ test("deletion reconciliation and one immediate forget publish in order without 
   expect(() => f.catalog.documents.read(owner(), id, revision)).toThrow();
 });
 
+test("a pending forget cannot quarantine an independent edited memory in the same file scan", async () => {
+  const f = fixture();
+  const memory = pages(f);
+  const victim = await memory.remember(owner(), { ...decision, statement: "已撤下的临时通告" }, false);
+  const sibling = await memory.remember(owner(), decision, false);
+  const first = decodeKnowledgeRef(victim.ref);
+  const second = decodeKnowledgeRef(sibling.ref);
+  const gone = f.catalog.documents.read(owner(), first.id, first.revision);
+  const other = f.catalog.documents.read(owner(), second.id, second.revision);
+  rmSync(f.files.abs(gone.path));
+  f.put(other.path, other.text.replace(/\n采用甲线\n$/u, "\n采用乙线\n"));
+  const [receipt] = await Promise.all([
+    memory.forget(owner(), first.id, { mode: "apply", ref: victim.ref, expectedRevision: first.revision }),
+    f.catalog.documents.reconcile([gone.path, other.path]),
+  ]);
+  expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
+  const view = f.catalog.writer.snapshot();
+  expect(memory.get(view, first.id)).toBeUndefined();
+  expect(f.catalog.documents.available(second.id)).toBe(true);
+  expect(memory.get(view, second.id)?.statement).toBe("采用乙线");
+});
+
 test("one managed collection per vault and full scope, with isolated pending and historical Markdown", async () => {
   const f = fixture();
   const memory = pages(f);
