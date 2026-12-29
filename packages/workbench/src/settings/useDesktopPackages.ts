@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEngine, useDiscoveredCapabilities } from "../engine-client/react.js";
 import { host } from "./host.js";
 import { randomUuidV4 } from "../engine-client/client.js";
@@ -6,12 +6,13 @@ import { usePackageReceipts, uncertainPackage, type Exported, type Imported } fr
 import { usePackageTransferProgress, type PackageTransferOperation } from "./PackageTransferProgress.js";
 type PackageRun = { operation: PackageTransferOperation; controller: AbortController };
 interface Options {
+  readOnly: boolean;
   busy: "export" | "import" | "clear" | "reindex" | null;
   setBusy(value: "export" | "import" | null): void;
   setMsg(msg: { kind: "error"; testid: string; text: string } | null): void;
   fail(e: unknown, testid: string): void;
 }
-export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
+export function useDesktopPackages({ readOnly, busy, setBusy, setMsg, fail }: Options) {
   const engine = useEngine();
   const receipts = usePackageReceipts(engine);
   const discovered = useDiscoveredCapabilities();
@@ -28,8 +29,14 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
   const [zipPath, setZipPath] = useState("");
   const [targetDir, setTargetDir] = useState("");
   const mounted = useRef(true);
-  const viewEngine = useRef(engine);
-  viewEngine.current = engine;
+  // An outstanding native picker belongs to one continuous writable session.
+  // A submitted operation keeps its original receipt even after access changes.
+  const access = useMemo(() => ({ engine, readOnly }), [engine, readOnly]);
+  const view = useRef(access);
+  useLayoutEffect(() => {
+    view.current = access;
+  }, [access]);
+  const writable = () => mounted.current && view.current === access && !readOnly;
   useLayoutEffect(() => {
     mounted.current = true;
     exporting.current = false;
@@ -60,7 +67,7 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
     return run;
   }
   const currentPackage = (run: PackageRun) =>
-    mounted.current && viewEngine.current === engine && packageRun.current === run;
+    mounted.current && view.current.engine === engine && packageRun.current === run;
   function finishPackage(run: PackageRun) {
     if (!currentPackage(run)) return;
     packageRun.current = null;
@@ -88,7 +95,8 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
     });
   }
   async function doExport() {
-    if (busy || exporting.current || packageRun.current || receipts.pending.export || !h?.pickSavePath) return;
+    if (!writable() || busy || exporting.current || packageRun.current || receipts.pending.export || !h?.pickSavePath)
+      return;
     exporting.current = true;
     setBusy("export");
     setMsg(null);
@@ -96,7 +104,7 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
     let run: PackageRun | undefined;
     try {
       const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
-      if (!dest || !mounted.current || viewEngine.current !== engine) return;
+      if (!dest || !writable()) return;
       run = beginPackage("export");
       const result = await receipts.submit(
         {
@@ -109,9 +117,9 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
       if (currentPackage(run) && "path" in result) setExported(result);
     } catch (e) {
       if (run) packageFailure(e, run, "storage-export-msg");
-      else if (mounted.current && viewEngine.current === engine) fail(e, "storage-export-msg");
+      else if (writable()) fail(e, "storage-export-msg");
     } finally {
-      if (mounted.current && viewEngine.current === engine) {
+      if (mounted.current && view.current.engine === engine) {
         exporting.current = false;
         if (run) finishPackage(run);
         else setBusy(null);
@@ -119,7 +127,8 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
     }
   }
   async function doImport() {
-    if (busy || packageRun.current || receipts.pending.import || !zipPath.trim() || !targetDir.trim()) return;
+    if (!writable() || busy || packageRun.current || receipts.pending.import || !zipPath.trim() || !targetDir.trim())
+      return;
     setBusy("import");
     setMsg(null);
     setImported(null);
@@ -165,15 +174,24 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
     }
   }
   function changePath(field: "zip" | "directory", path: string) {
-    if (!mounted.current || viewEngine.current !== engine || packageRun.current?.operation.kind === "import") return;
+    if (!writable() || importLocked || packageRun.current?.operation.kind === "import") return;
     setImported(null);
     if (field === "zip") setZipPath(path);
     else setTargetDir(path);
   }
   const h = host();
 
-  const exportLocked = busy === "export" || !!receipts.pending.export;
-  const importLocked = busy === "import" || !!receipts.pending.import;
+  const exportLocked = readOnly || busy === "export" || !!receipts.pending.export;
+  const importLocked = readOnly || busy === "import" || !!receipts.pending.import;
+  async function pickPath(field: "zip" | "directory") {
+    if (!writable() || importLocked || !h?.pickOpenPath) return;
+    try {
+      const path = await h.pickOpenPath(field);
+      if (path) changePath(field, path);
+    } catch (error) {
+      if (writable()) fail(error, "storage-import-msg");
+    }
+  }
   function changePurpose(next: "share" | "backup") {
     if (exportLocked) return;
     setExported(null);
@@ -205,7 +223,9 @@ export function useDesktopPackages({ busy, setBusy, setMsg, fail }: Options) {
     packageOperation,
     progressSupported,
     pkgProgress,
-    h,
+    canPickSave: !!h?.pickSavePath,
+    canPickOpen: !!h?.pickOpenPath,
+    pickPath,
     exportLocked,
     importLocked,
     previousExport: !!originalExport,

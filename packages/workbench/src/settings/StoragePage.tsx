@@ -72,7 +72,8 @@ export function StoragePage() {
   }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
   const canManageIndex = !info.isError && info.data?.indexScopeAllowed === true;
-  const canClear = canManageIndex && !info.data?.readOnly;
+  const readOnly = info.isError || info.data?.readOnly !== false;
+  const canClear = canManageIndex && !readOnly;
   useLayoutEffect(() => {
     if (!canClear) setConfirmClear(false);
   }, [canClear]);
@@ -98,14 +99,16 @@ export function StoragePage() {
     packageOperation,
     progressSupported,
     pkgProgress,
-    h,
+    canPickSave,
+    canPickOpen,
+    pickPath,
     exportLocked,
     importLocked,
     previousExport,
     previousImport,
-  } = useDesktopPackages({ busy, setBusy, setMsg, fail });
+  } = useDesktopPackages({ readOnly, busy, setBusy, setMsg, fail });
   async function setPrompt(v: boolean) {
-    if (promptRun.current?.engine === engine) return;
+    if (readOnly || promptRun.current?.engine === engine) return;
     const run = { engine };
     promptRun.current = run;
     setPromptSaving(run);
@@ -332,6 +335,9 @@ export function StoragePage() {
                   ) : (
                     <div className="hu-settings-stack">
                       <SettingsGroup title={c.exportTitle}>
+                        {readOnly && (
+                          <p className="hu-hint-text">资料库为只读。请以可写方式打开后再导入或导出数据包。</p>
+                        )}
                         <p>{c.exportNote}</p>
                         <p className="hu-hint-text">{c.packageBoundary}</p>
                         <div className="shell-storage-export-grid">
@@ -400,7 +406,7 @@ export function StoragePage() {
                         >
                           <ChoiceSwitch
                             checked={settings.storage.promptBackupBeforeClose}
-                            disabled={promptSaving?.engine === engine}
+                            disabled={readOnly || promptSaving?.engine === engine}
                             onChange={(v) => void setPrompt(v)}
                             label="关闭前提示导出数据包"
                           />
@@ -409,7 +415,7 @@ export function StoragePage() {
                           variant="primary"
                           icon={Download}
                           onClick={() => void doExport()}
-                          disabled={busy !== null || previousExport || !h?.pickSavePath}
+                          disabled={busy !== null || exportLocked || !canPickSave}
                           loading={busy === "export"}
                           data-testid="storage-export"
                         >
@@ -418,7 +424,7 @@ export function StoragePage() {
                         {previousExport && !busy && (
                           <Button onClick={() => void checkPackage("export")}>核对原导出</Button>
                         )}
-                        {!h?.pickSavePath && <p className="hu-hint-text">当前宿主不支持选择导出位置。</p>}
+                        {!canPickSave && <p className="hu-hint-text">当前宿主不支持选择导出位置。</p>}
                         {packageOperation?.engine === engine && packageOperation.kind === "export" && (
                           <>
                             {progressSupported && <PackageTransferProgress value={pkgProgress} kind="export" />}
@@ -458,15 +464,8 @@ export function StoragePage() {
                               disabled={importLocked}
                               onChange={(e) => changePath("zip", e.target.value)}
                             />
-                            {h?.pickOpenPath ? (
-                              <Button
-                                disabled={importLocked}
-                                onClick={() =>
-                                  void h.pickOpenPath("zip").then((p) => {
-                                    if (p) changePath("zip", p);
-                                  })
-                                }
-                              >
+                            {canPickOpen ? (
+                              <Button disabled={importLocked} onClick={() => void pickPath("zip")}>
                                 {c.choose}
                               </Button>
                             ) : null}
@@ -481,22 +480,15 @@ export function StoragePage() {
                               disabled={importLocked}
                               onChange={(e) => changePath("directory", e.target.value)}
                             />
-                            {h?.pickOpenPath ? (
-                              <Button
-                                disabled={importLocked}
-                                onClick={() =>
-                                  void h.pickOpenPath("directory").then((p) => {
-                                    if (p) changePath("directory", p);
-                                  })
-                                }
-                              >
+                            {canPickOpen ? (
+                              <Button disabled={importLocked} onClick={() => void pickPath("directory")}>
                                 {c.choose}
                               </Button>
                             ) : null}
                             <Button
                               icon={Upload}
                               onClick={() => void doImport()}
-                              disabled={busy !== null || previousImport || !zipPath.trim() || !targetDir.trim()}
+                              disabled={busy !== null || importLocked || !zipPath.trim() || !targetDir.trim()}
                               loading={busy === "import"}
                               data-testid="storage-import"
                             >

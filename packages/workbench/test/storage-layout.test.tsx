@@ -323,6 +323,51 @@ test("B14 前一 Vault 的迟到失败不改变新 Vault 的提示开关、保�
   expect(fixture.persisted.get("b")?.storage.promptBackupBeforeClose).toBe(true);
 });
 
+test("B14 只读库不打开导入导出选择器，权限恢复后也不接收撤权前的路径", async () => {
+  const save = deferred<string>();
+  const open = deferred<string>();
+  const pickSavePath = vi.fn(() => save.promise);
+  const pickOpenPath = vi.fn(() => open.promise);
+  vi.stubGlobal("huhuHost", { pickSavePath, pickOpenPath });
+  await openPrompt();
+  const key = queryKey("a", "vault.info", {});
+  const initial = queries.getQueryData<object>(key)!;
+  const access = (readOnly: boolean) =>
+    act(async () => {
+      queries.setQueryData(key, { ...initial, readOnly });
+    });
+  const choose = () =>
+    [...container.querySelectorAll<HTMLButtonElement>("button")].filter((item) => item.textContent?.trim() === "选择…");
+  const zip = () => container.querySelector<HTMLInputElement>("[data-testid=storage-import-zip]")!;
+  await click(choose()[0]!);
+  await click(actionButton("storage-export"));
+  expect(pickOpenPath).toHaveBeenCalledExactlyOnceWith("zip");
+  expect(pickSavePath).toHaveBeenCalledOnce();
+  await access(true);
+  expect(choose().map((button) => button.disabled)).toEqual([true, true]);
+  expect(prompt().disabled).toBe(true);
+  expect(zip().disabled).toBe(true);
+  expect(actionButton("storage-import-target").disabled).toBe(true);
+  await access(false);
+  await act(async () => {
+    open.resolve("/synthetic/stale.zip");
+    save.resolve("/synthetic/revoked.zip");
+  });
+  expect(zip().value).toBe("");
+  expect(fixture.action).not.toHaveBeenCalled();
+  expect(actionButton("storage-export").disabled).toBe(false);
+  expect(prompt().disabled).toBe(false);
+  await access(true);
+  expect(actionButton("storage-export").disabled).toBe(true);
+  expect(actionButton("storage-import").disabled).toBe(true);
+  for (const button of [...choose(), actionButton("storage-export"), actionButton("storage-import"), prompt()])
+    await click(button);
+  expect(pickOpenPath).toHaveBeenCalledOnce();
+  expect(pickSavePath).toHaveBeenCalledOnce();
+  expect(fixture.action).not.toHaveBeenCalled();
+  expect(fixture.write).not.toHaveBeenCalled();
+});
+
 test("B14 资料库统计未返回时仍可选分区，但不能按未知权限导入、重建或清除", async () => {
   const pending = deferred<unknown>();
   const read = fixture.read.getMockImplementation()!;

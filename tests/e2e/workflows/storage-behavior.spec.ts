@@ -13,6 +13,65 @@ const term = "b14ordinarywitness";
 const original = "# B14 实际存储回读\n\n" + term + "\n";
 const fixtureNoteCount = 800;
 
+test("B14 只读资料库可浏览存储设置，不打开路径选择器或提交导入导出", async () => {
+  const { app, page, vault, close } = await openOwnedApp({}, (root) => writeFileSync(path.join(root, note), original));
+  try {
+    await engineReady(page);
+    expect(
+      await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault),
+    ).toMatchObject({ ok: true });
+    await page.reload();
+    await engineReady(page);
+    expect(await call(page, "vault.info", {})).toMatchObject({ readOnly: true });
+    const pickers = await app.evaluateHandle(({ dialog }) => {
+      const calls: string[] = [];
+      dialog.showSaveDialog = async () => {
+        calls.push("save");
+        return { canceled: true, filePath: "" };
+      };
+      dialog.showOpenDialog = async () => {
+        calls.push("open");
+        return { canceled: true, filePaths: [] };
+      };
+      return calls;
+    });
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+      const capability = request.postDataJSON()?.capability;
+      if (["vault.importPackage", "vault.exportPackage", "settings.update"].includes(capability))
+        writes.push(capability);
+    });
+    await page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByTestId("settings-nav-data").click();
+    const storage = page.getByTestId("settings-storage");
+    await storage.getByRole("tab", { name: "导出与迁移", exact: true }).click();
+    await expect(storage.getByText(/资料库为只读/)).toBeVisible();
+    const choose = storage.getByRole("button", { name: "选择…", exact: true });
+    await expect(choose).toHaveCount(2);
+    for (const action of [
+      storage.getByTestId("storage-export"),
+      storage.getByTestId("storage-import"),
+      storage.getByRole("switch", { name: "关闭前提示导出数据包" }),
+      choose.first(),
+      choose.last(),
+    ]) {
+      await expect(action).toBeDisabled();
+      await action.evaluate((node: HTMLElement) => node.click());
+    }
+    await expect(storage.getByTestId("storage-import-zip")).toBeDisabled();
+    await expect(storage.getByTestId("storage-import-target")).toBeDisabled();
+    await storage.getByRole("tab", { name: "索引与恢复" }).click();
+    await expect(storage.getByTestId("storage-counts")).toBeVisible();
+    expect(await pickers.jsonValue()).toEqual([]);
+    await pickers.dispose();
+    expect(writes).toEqual([]);
+    expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
+  } finally {
+    await close();
+  }
+});
+
 test("B14 关闭前备份开关在两次独立进程重开后控制切库确认", async () => {
   test.setTimeout(120_000);
   const fixture = await openRestartableOwnedApp({}, (root) => writeFileSync(path.join(root, note), original));
