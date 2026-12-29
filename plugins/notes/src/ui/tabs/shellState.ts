@@ -1,4 +1,4 @@
-import { ARCHIVE_ROOT, archiveSegments, type DocTab } from "@huhu/contracts";
+import { ARCHIVE_ROOT, archiveSegments, type DocTab, type WorkbenchEndpoint } from "@huhu/contracts";
 import { activeTab, createDocTabsState, docTabsReducer, type DocTabsAction, type DocTabsState } from "./docTabs.js";
 import { initialSidebarState, sidebarReducer, type SidebarAction, type SidebarState } from "./sidebarContext.js";
 
@@ -67,7 +67,14 @@ export function archiveSelectionOf(tab: DocTab | null): string | null {
 }
 
 // ---- 随 Vault 记录 / 恢复（localStorage；不可用时静默回退为空）----
-const STORE_PREFIX = "huhu.notes.tabs.v1:";
+type TabOwner = { vaultId: string; endpoint: Pick<WorkbenchEndpoint, "host"> };
+// Browser workbenches remount on session change. Use the same authenticated
+// vault/subject boundary as browser drafts, without storing session credentials.
+function tabStorageKey({ vaultId, endpoint: { host } }: TabOwner): string {
+  return host.kind === "browser"
+    ? "huhu.notes.tabs.browser:" + JSON.stringify([vaultId, host.draftScopeId])
+    : "huhu.notes.tabs.v1:" + vaultId;
+}
 export interface PersistedTabs {
   tabs: DocTab[];
   activeKey: string | null;
@@ -110,17 +117,18 @@ export function parseTabs(raw: unknown, vaultId: string): PersistedTabs | null {
   }
   return { tabs, activeKey: typeof r.activeKey === "string" ? r.activeKey : null };
 }
-export function loadTabs(vaultId: string): PersistedTabs | null {
+export function loadTabs(owner: TabOwner): PersistedTabs | null {
   try {
-    const raw = globalThis.localStorage?.getItem(STORE_PREFIX + vaultId);
-    return raw ? parseTabs(JSON.parse(raw), vaultId) : null;
+    const raw = globalThis.localStorage?.getItem(tabStorageKey(owner));
+    return raw ? parseTabs(JSON.parse(raw), owner.vaultId) : null;
   } catch {
     return null;
   }
 }
-export function saveTabs(vaultId: string, state: DocTabsState): void {
+export function saveTabs(owner: TabOwner, state: DocTabsState): void {
+  if (state.vaultId !== owner.vaultId) return;
   try {
-    globalThis.localStorage?.setItem(STORE_PREFIX + vaultId, JSON.stringify(serializeTabs(state)));
+    globalThis.localStorage?.setItem(tabStorageKey(owner), JSON.stringify(serializeTabs(state)));
   } catch {
     /* 隐私模式 / 配额：标签只是便利，不影响数据 */
   }

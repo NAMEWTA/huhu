@@ -1,11 +1,14 @@
-import { expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DisplayRulePreferences } from "../../../packages/contracts/src/index.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { verifyMcpRead, type ToolResult } from "../../perf/mixed-protocol.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
-import { treeSettled } from "../helpers/tree.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { treeItem, treeSettled } from "../helpers/tree.js";
+import { graphSession, interruptibleGraphEvents } from "../helpers/versioning-graph-events.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 test.use({ trace: "off", video: "off", screenshot: "off" });
@@ -67,6 +70,294 @@ async function observeAccess(page: Page) {
     return { names, index };
   };
 }
+
+// The active knowledge policy protects .agents from both Web subjects. Hold the
+// first subject's real notes.read result until a different subject has logged in.
+const priorFile = "首位访客.md";
+const priorText = "只有先前会话拥有的笔记正文";
+async function holdNoteRead(web: Page, saved: string, draft: string, treeHost: string) {
+  return web.evaluateHandle(
+    ({ path, text, saved, draft, treeHost, allowed }) => {
+      const decode = Response.prototype.json;
+      const gate = Promise.withResolvers<void>();
+      let held = false;
+      let delivered = false;
+      let flashed = false;
+      let observedControl = false;
+      const forbidden = [saved, draft, ".agents/", "SKILL.md"];
+      const stale = (value: string | null) => forbidden.some((token) => value?.includes(token));
+      const attributes = ["title", "aria-label", "data-item-path"];
+      const options = {
+        subtree: true,
+        childList: true,
+        characterDataOldValue: true,
+        attributeOldValue: true,
+        attributeFilter: attributes,
+      };
+      const check = () => {
+        // FileTree stamps both title and data-item-path inside a new shadow root after login.
+        const roots: (HTMLElement | ShadowRoot)[] = [document.body];
+        for (const host of document.querySelectorAll(treeHost)) {
+          if (!host.shadowRoot) continue;
+          observer.observe(host.shadowRoot, options);
+          roots.push(host.shadowRoot);
+        }
+        for (const root of roots) {
+          if (stale(root.textContent)) flashed = true;
+          for (const node of root.querySelectorAll("[title],[aria-label],[data-item-path]")) {
+            if (attributes.some((attr) => stale(node.getAttribute(attr)))) flashed = true;
+            if (
+              root instanceof ShadowRoot &&
+              forbidden.includes(path) &&
+              node.getAttribute("data-item-path") === allowed
+            )
+              observedControl = true;
+          }
+        }
+      };
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (!record.target.isConnected) continue;
+          if (stale(record.oldValue)) flashed = true;
+          for (const node of record.addedNodes) {
+            if (stale(node.textContent)) flashed = true;
+            if (node instanceof Element && attributes.some((attr) => stale(node.getAttribute(attr)))) flashed = true;
+          }
+        }
+        check();
+      });
+      Response.prototype.json = async function (this: Response) {
+        const result = await decode.call(this);
+        if (
+          !held &&
+          this.url.endsWith("/api/v1/call") &&
+          result?.ok &&
+          result.data?.path === path &&
+          result.data.text === text
+        ) {
+          held = true;
+          await gate.promise;
+          delivered = true;
+        }
+        return result;
+      };
+      return {
+        held: () => held,
+        monitor(afterLogout: boolean) {
+          observer.disconnect();
+          // The first reader may see its own title and summary until logout.
+          if (afterLogout) forbidden.push(path, path.slice(0, -3), text);
+          check();
+          observer.observe(document.body, options);
+        },
+        async finish() {
+          Response.prototype.json = decode;
+          gate.resolve();
+          await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+          check();
+          observer.disconnect();
+          return { delivered, flashed, observedControl };
+        },
+      };
+    },
+    { path: priorFile, text: priorText, saved, draft, treeHost, allowed },
+  );
+}
+
+test("B06 组合 2 受邀端不能查看技能，撤权后迟到的笔记不串给新主体，桌面草稿仍在", async () => {
+  test.setTimeout(120_000);
+  const { page, vault, close } = await openOwnedApp(
+    {},
+    withPluginChoices({ notes: true }, (root) => {
+      writeFileSync(join(root, allowed), "公开对照正文");
+      writeFileSync(join(root, priorFile), priorText);
+    }),
+  );
+  let browser: Browser | undefined;
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { editor: { autosave: false } } });
+    const listener = await startLocalHost(page);
+    const first = await createWebAccess(page, listener, "第一位笔记读者");
+    const next = await createWebAccess(page, listener, "仅普通笔记");
+    const personal = ".agents/skills/自建/SKILL.md";
+    const saved = "技能已存私有文本";
+    const draft = "仅桌面未提交的修订";
+    const tree = (host: Page) => host.getByTestId("notes-resource-tree");
+    const row = (host: Page, path: string) => tree(host).locator('[role="treeitem"][data-item-path="' + path + '"]');
+    const openSkills = async (host: Page) => {
+      await host.getByRole("button", { name: "知识库", exact: true }).first().click();
+      await treeSettled(host);
+      for (const path of [".agents/", ".agents/skills/"]) {
+        const folder = row(host, path);
+        await expect(folder).toHaveAttribute("aria-expanded", /^(true|false)$/);
+        if ((await folder.getAttribute("aria-expanded")) === "false") await folder.click();
+        await expect(folder).toHaveAttribute("aria-expanded", "true");
+      }
+    };
+    await openSkills(page);
+    await tree(page).getByTestId("agents-create-skill").click();
+    const dialog = page.getByRole("dialog", { name: "新建个人技能" });
+    await expect(dialog.getByRole("textbox", { name: "目录名" })).toHaveValue("自建");
+    await dialog.getByRole("button", { name: "创建", exact: true }).click();
+    const local = page.getByTestId("agents-text-view");
+    const editor = local.locator(".cm-content[contenteditable=true]");
+    await editor.click();
+    await page.keyboard.insertText(saved);
+    await editor.press("ControlOrMeta+s");
+    await expect(local.getByTestId("save-state")).toHaveText("已保存");
+    await expect.poll(() => readFileSync(join(vault, personal), "utf8")).toBe(saved);
+    await editor.press("ControlOrMeta+End");
+    await page.keyboard.insertText(draft);
+    const checkLocal = async () => {
+      await expect(editor).toBeVisible();
+      await expect(editor).toHaveText(saved + draft);
+      await expect(local.getByTestId("save-state")).toHaveText("未保存");
+      await expect(local.getByTestId("note-save")).toBeEnabled();
+      expect(readFileSync(join(vault, personal), "utf8")).toBe(saved);
+    };
+    await checkLocal();
+
+    const scope = { scopeId: "scope-skillreader" };
+    await call(
+      page,
+      "knowledge.sources.configure",
+      {
+        registration: { kind: "vault", path: priorFile },
+        expectedRevision: "r0",
+        scope,
+        permissions: { recall: true, evidence: true },
+      },
+      "b06-skill-control",
+    );
+    const { revision } = await call<{ revision: string }>(page, "knowledge.policy.read", {});
+    await call(page, "knowledge.policy.update", {
+      expectedRevision: revision,
+      grants: [{ subject: first.id, scope, purposes: ["recall", "evidence"] }],
+    });
+    const resources = { "knowledge.scopes": [scope.scopeId] };
+    const policy = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      resources,
+    });
+    await call(page, "gateway.policy.update", {
+      resources,
+      expectedRevision: policy.revision,
+      catalogRevision: policy.catalogRevision,
+    });
+    // Policy changes remount Notes. Restored skill tabs are metadata only.
+    // Reacquire the path through the owner's tree before continuing to edit.
+    await expect(page.getByTestId("file-card")).toHaveAttribute("data-viewer", "protected");
+    await expect(page.getByTestId("file-card")).not.toContainText(draft);
+    await expect(page.getByTestId("file-card")).not.toContainText(saved);
+    await expect
+      .poll(() => call(page, "vault.agents.draft.get", { path: personal }))
+      .toMatchObject({ text: saved + draft });
+    await openSkills(page);
+    const personalFolder = row(page, ".agents/skills/自建/");
+    await expect(personalFolder).toHaveAttribute("aria-expanded", /^(true|false)$/);
+    if ((await personalFolder.getAttribute("aria-expanded")) === "false") await personalFolder.click();
+    await row(page, personal).click();
+    await expect(editor).toHaveText(saved);
+    await local.getByTestId("note-draft-restore").click();
+    await checkLocal();
+    browser = await chromium.launch({ headless: true });
+    const web = await browser.newPage({ viewport: { width: 1360, height: 900 }, locale: "zh-CN" });
+    const stream = await interruptibleGraphEvents(web);
+    await connectWebWorkbench(web, first.link);
+    const previous = await graphSession(web, first.origin);
+    const deniedSkill = async () => {
+      await expect(treeItem(web, allowed)).toBeVisible();
+      await expect(
+        tree(web).locator('[data-item-path^=".agents/"], [title*=".agents/"], [title=".agents"]'),
+      ).toHaveCount(0);
+      await expect(web.locator("body")).not.toContainText(saved);
+      await expect(web.locator("body")).not.toContainText(draft);
+      await deniedRead("vault.agents.readText", personal);
+    };
+    const deniedRead = async (capability: string, path: string) => {
+      const denied = await web.request.post(first.origin + "/api/v1/call", {
+        headers: { origin: first.origin },
+        data: {
+          capability,
+          input: { path },
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        },
+      });
+      try {
+        expect(denied.ok()).toBe(true);
+        const reply = await denied.json();
+        expect(reply).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+        expect(reply).not.toHaveProperty("data");
+        for (const token of [personal, saved, draft, priorFile, priorText])
+          expect(JSON.stringify(reply)).not.toContain(token);
+      } finally {
+        await denied.dispose();
+      }
+    };
+    await web.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(web);
+    await deniedSkill();
+    const entry = treeItem(web, priorFile);
+    await expect(entry).toBeVisible();
+    await stream.reconnect();
+    await expect(entry).toBeVisible();
+    expect(await graphSession(web, first.origin)).toEqual(previous);
+    const treeHost = await entry.evaluate((node) => {
+      const root = node.getRootNode();
+      if (!(root instanceof ShadowRoot)) throw new Error("未找到文件树");
+      return root.host.localName;
+    });
+    const pending = await holdNoteRead(web, saved, draft, treeHost);
+    let observed;
+    try {
+      await entry.click();
+      await expect.poll(() => pending.evaluate((probe) => probe.held())).toBe(true);
+      await stream.interrupt(async () => {
+        await pending.evaluate((probe) => probe.monitor(false));
+        expect(await call(page, "access.keys.revoke", { id: first.id })).toEqual({ revoked: true });
+        await checkLocal();
+      });
+      await expect(web.getByRole("alert").filter({ hasText: "浏览器会话已失效" })).toBeVisible({ timeout: 12_000 });
+      await pending.evaluate((probe) => probe.monitor(true));
+      const expired = await web.request.get(first.origin + "/api/v1/bootstrap");
+      try {
+        expect(expired.status()).toBe(401);
+      } finally {
+        await expired.dispose();
+      }
+      const key = new URLSearchParams(new URL(next.link).hash.slice(1)).get("key");
+      if (!key) throw new Error("缺少新测试会话的访问密钥");
+      const login = web.getByLabel("网页访问密钥", { exact: true });
+      await login.fill(key);
+      await login.press("Enter");
+      await engineReady(web);
+      const current = await graphSession(web, next.origin);
+      expect(current.vaultInstance === previous.vaultInstance).toBe(true);
+      expect(current.sessionId !== previous.sessionId && current.draftScopeId !== previous.draftScopeId).toBe(true);
+      await web.getByRole("button", { name: "知识库", exact: true }).first().click();
+      await treeItem(web, allowed).click();
+      await expect(web.getByTestId("markdown-editor")).toContainText("公开对照正文");
+      await deniedSkill();
+      await expect(entry).toHaveCount(0);
+    } finally {
+      observed = await pending.evaluate((probe) => probe.finish());
+      await pending.dispose();
+    }
+    await deniedRead("notes.read", priorFile);
+    await expect(web.locator("body")).not.toContainText(priorFile.slice(0, -3));
+    await expect(web.locator("body")).not.toContainText(priorText);
+    expect(observed).toEqual({ delivered: true, flashed: false, observedControl: true });
+    await expect(entry).toHaveCount(0);
+    await expect(web.getByTestId("agents-text-view")).toHaveCount(0);
+    await expect(web.getByTestId("note-draft-restore")).toHaveCount(0);
+    await expect(web.getByTestId("markdown-editor")).toContainText("公开对照正文");
+    await checkLocal();
+  } finally {
+    await browser?.close();
+    await close();
+  }
+});
 
 test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿，受管来源及受限检索和工具集合不变", async () => {
   test.setTimeout(120_000);

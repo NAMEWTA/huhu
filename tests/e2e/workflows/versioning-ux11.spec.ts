@@ -387,6 +387,128 @@ async function openPushHead(page: Page, remote: string) {
   await page.getByTestId("sync-push-head").click();
 }
 
+test("B04 组合 1 纯推送确认在途换目标，旧批准拒绝，重新预览只发往新仓库", async () => {
+  test.setTimeout(120_000);
+  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, prepare));
+  const root = mkdtempSync(path.join(path.dirname(vault), "huhu-push-targets-"));
+  const release = Promise.withResolvers<void>();
+  try {
+    const first = path.join(root, "first.git");
+    const second = path.join(root, "second.git");
+    for (const remote of [first, second]) {
+      mkdirSync(remote);
+      git(remote, "init", "--bare", "-q", "--initial-branch=main", "--template=");
+      git(remote, "config", "core.logAllRefUpdates", "true");
+    }
+    const file = path.join(vault, note);
+    writeFileSync(file, "仅暂存的内容\n");
+    git(vault, "add", "--", note);
+    writeFileSync(file, "仅工作区的内容\n");
+    const local = () => ({
+      head: git(vault, "rev-parse", "HEAD"),
+      index: readFileSync(path.join(vault, ".git", "index")),
+      staged: git(vault, "show", ":" + note),
+      work: readFileSync(file, "utf8"),
+    });
+    const before = local();
+    const refs = (remote: string) => git(remote, "for-each-ref", "--format=%(objectname) %(refname)");
+    const approvals: unknown[] = [];
+    const syncRuns: unknown[] = [];
+    const reply = (capability: string) =>
+      page.waitForResponse((response) => {
+        const req = response.request();
+        return (
+          req.method() === "POST" && req.url().endsWith("/api/v1/call") && req.postDataJSON().capability === capability
+        );
+      });
+    const preview = page.getByTestId("push-head-preview");
+    const confirm = preview.getByTestId("push-head-confirm");
+    const review = async (remote: string, open: () => Promise<void>) => {
+      const [response] = await Promise.all([reply("sync.pushHead.preview"), open()]);
+      const result = await response.json();
+      const config = await call<{ revision: string }>(page, "sync.get", {});
+      expect(config).toMatchObject({ remote, branch: "main", revision: expect.any(String) });
+      expect(result.ok).toBe(true);
+      const approval = result.data.approval;
+      expect(approval).toEqual({
+        id: expect.any(String),
+        revision: config.revision,
+        repositoryId: expect.any(String),
+        remote,
+        branch: "main",
+        localBranch: "main",
+        authRevision: null,
+        head: before.head,
+        upstream: null,
+      });
+      await expect(preview).toContainText(remote);
+      await expect(preview).toContainText("只发送 HEAD " + before.head.slice(0, 12));
+      await expect(confirm).toBeEnabled();
+      expect([refs(first), refs(second)]).toEqual(["", ""]);
+      return approval;
+    };
+    await page.route("**/api/v1/call", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const { capability, input } = route.request().postDataJSON();
+      if (capability === "sync.run") syncRuns.push(input);
+      if (capability === "sync.pushHead") {
+        approvals.push(input.approval);
+        await release.promise;
+      }
+      await route.continue();
+    });
+    const original = await review(first, () => openPushHead(page, first));
+    expect(approvals).toEqual([]);
+    await confirm.click();
+    await expect.poll(() => approvals).toEqual([original]);
+    await expect(confirm).toBeDisabled();
+    await expect(page.getByTestId("push-head-cancel")).toBeDisabled();
+
+    // Only hold delivery of the real confirmation. The engine must recheck its original approval.
+    await call(page, "sync.update", { remote: second, branch: "main" });
+    expect(await call(page, "sync.get", {})).toMatchObject({ remote: second, branch: "main" });
+    // The target change replaces the scoped view before the old send has a response.
+    await expect(preview).toHaveCount(0);
+    await expect(page.getByTestId("sync-push-head")).toBeVisible();
+    expect(syncRuns).toEqual([]);
+    expect([refs(first), refs(second)]).toEqual(["", ""]);
+    const refused = reply("sync.pushHead");
+    release.resolve();
+    expect(await (await refused).json()).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT", details: { outcome: "not-sent", previewId: original.id } },
+    });
+    await expect(preview).toHaveCount(0);
+    expect(approvals).toHaveLength(1);
+    expect([refs(first), refs(second)]).toEqual(["", ""]);
+    expect(local()).toEqual(before);
+
+    const replacement = await review(second, () =>
+      clickGitAction(page.getByTestId("sync-push-head"), "sync.pushHead.preview"),
+    );
+    expect(replacement.id).not.toBe(original.id);
+    expect(replacement.revision).not.toBe(original.revision);
+    expect(replacement.repositoryId).toBe(original.repositoryId);
+    await expect(preview).not.toContainText(first);
+    expect(approvals).toEqual([original]);
+    await clickGitAction(confirm, "sync.pushHead");
+    await expect(page.getByTestId("sync-message")).toContainText("远端已回读");
+    expect(approvals).toEqual([original, replacement]);
+    expect(syncRuns).toEqual([]);
+    expect([refs(first), refs(second)]).toEqual(["", before.head + " refs/heads/main"]);
+    expect(git(second, "reflog", "show", "--format=%H", "main")).toBe(before.head);
+    expect(git(second, "show", "main:" + note)).toBe(editedText.trim());
+    expect(local()).toEqual(before);
+  } finally {
+    release.resolve();
+    try {
+      await close();
+    } finally {
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  }
+});
+
 for (const refused of [true, false]) {
   test("B04 纯推送" + (refused ? "远端拒收后只查原意图" : "远端已写入后丢失回执只查原意图"), async () => {
     test.setTimeout(120_000);
