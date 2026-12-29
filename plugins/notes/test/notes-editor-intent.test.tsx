@@ -447,7 +447,7 @@ test("档案类型列表失败时普通笔记和附件仍能恢复，重挂后�
   }
 });
 
-test("只剩档案类型待核准时，后台刷新索引不会重播附件地址抢回 Wiki", async () => {
+test("只剩档案类型待核准时，后台刷新索引和列表重连不会重播附件地址抢回 Wiki", async () => {
   const host = fixture.engine.endpoint.host;
   const image = "cover.png";
   const folder = ARCHIVE_ROOT + "/待核准/";
@@ -473,11 +473,66 @@ test("只剩档案类型待核准时，后台刷新索引不会重播附件地�
     fixture.snapshot = { data };
     view.update();
     expect(fixture.view).toBe("wiki");
+    for (const state of [{ isPaused: true }, { isError: true }, { isEnabled: false }]) {
+      fixture.every = { data: [], ...state };
+      view.update();
+      fixture.every = { data: [] };
+      view.update();
+      expect(fixture.view).toBe("wiki");
+    }
+    fixture.every = { isFetching: true };
+    fixture.snapshot = { isFetching: true };
+    view.update();
+    fixture.every = { data: [] };
+    fixture.snapshot = { data };
+    view.update();
+    expect(fixture.view).toBe("wiki");
     fixture.types = { data: [{ path: folder }] };
     view.update();
     expect(fixture.view).toBe("wiki");
     await act(async () => close(image));
     expect(fixture.navigation!.activeTabRef.current).toMatchObject({ kind: "archive-type", type: "待核准" });
+  } finally {
+    stopWeb(view);
+    clearReader(host);
+  }
+});
+
+test.each([false, true])("列表暂停时从记忆转到另一地址，重连后采用新地址，后台同名 %s", async (sameTab) => {
+  const host = fixture.engine.endpoint.host;
+  fixture.engine.endpoint.host = browser("history-after-pause", "one");
+  const view = webEntry("cover.png");
+  try {
+    fixture.commitView = true;
+    fixture.every = { data: [] };
+    fixture.snapshot = {
+      data: { entries: ["cover.png", "other.png"].map((path) => ({ type: "file" as const, path })) },
+    };
+    view.update();
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "cover.png" });
+    if (sameTab) {
+      await act(async () => {
+        window.history.replaceState({ huhuPosition: 0 }, "", "/notes");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(window.location.pathname).toBe("/notes");
+      expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: "cover.png" });
+    }
+    const target = sameTab ? "cover.png" : "other.png";
+    await act(async () => view.getByText("记忆").click());
+    view.update();
+    fixture.every = { data: [], isPaused: true };
+    view.update();
+    await act(async () => {
+      window.history.replaceState({ huhuPosition: 1 }, "", "/notes/" + target);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(fixture.view).toBe("memory");
+    fixture.every = { data: [] };
+    view.update();
+    expect(fixture.view).toBe("files");
+    expect(fixture.navigation!.activeTabRef.current).toMatchObject({ path: target });
+    expect(window.location.pathname).toBe("/notes/" + target);
   } finally {
     stopWeb(view);
     clearReader(host);
