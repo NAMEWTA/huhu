@@ -598,7 +598,7 @@ export class NotesService {
     }
     const folderList = this.folders().map((f) => (f === from || under(f) ? to + f.slice(from.length) : f));
     steps.push(this.jsonStep(IDENTITIES, ids), this.jsonStep(FOLDERS, folderList));
-    const hiddenStep = this.displayRules.moveStep(from, to);
+    const hiddenStep = this.displayRules.moveStep(from, to, isDir);
     if (hiddenStep) steps.push(hiddenStep);
     // 改写旧路径的双链并保留备份，再通过一次物理移动保留目录内的所有条目。
     steps.push({ action: "rename", from, path: to, ...(caseOnly ? { caseOnly: true as const } : {}) });

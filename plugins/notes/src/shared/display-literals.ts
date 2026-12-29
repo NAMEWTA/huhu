@@ -32,14 +32,15 @@ export function parseDisplayLiteral(line: string, first = false): ParsedLiteral 
 }
 
 /** Replace only the decoded path prefix, retaining the original suffix bytes and line order. */
-export function relocateDisplayIgnoreLiterals(text: string, from: string, to: string): string {
+export function relocateDisplayIgnoreLiterals(text: string, from: string, to: string, isDir: boolean): string {
   literalDisplayIgnoreRule(from, "file");
   const target = literalDisplayIgnoreRule(to, "file");
   const lines = text.split("\n");
   const result = lines
     .map((line, index) => {
       const item = parseDisplayLiteral(line, index === 0);
-      if (!item || (item.path !== from && !item.path.startsWith(from + "/"))) return line;
+      if (!item || (!isDir && item.directory)) return line;
+      if (item.path !== from && !(isDir && item.path.startsWith(from + "/"))) return line;
       return item.prefix + target + line.slice(item.ends[from.length]);
     })
     .join("\n");

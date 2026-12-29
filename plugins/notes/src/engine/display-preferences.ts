@@ -97,9 +97,9 @@ export class NotesDisplayPreferences {
   ) {
     return this.update(expected, (text) => changeDisplayIgnoreLiterals(text, add, remove), beforeCommit, true);
   }
-  moveStep(from: string, to: string): OpStep | null {
+  moveStep(from: string, to: string, isDir: boolean): OpStep | null {
     const cur = this.source();
-    const next = relocateDisplayIgnoreLiterals(cur.displayIgnore, from, to);
+    const next = relocateDisplayIgnoreLiterals(cur.displayIgnore, from, to, isDir);
     if (next === cur.displayIgnore) return null;
     return { action: "write", path: this.rel, bytes: encode(next), expectedVersion: cur.diskVersion };
   }

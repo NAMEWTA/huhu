@@ -20,7 +20,7 @@ test("移动精确锚定字面前缀，保留目录、反选含义、原后缀�
     "",
     "",
   ].join("\n");
-  const next = relocateDisplayIgnoreLiterals(before, "old", "新 [集]");
+  const next = relocateDisplayIgnoreLiterals(before, "old", "新 [集]", true);
   expect(next.split("\n")).toEqual([
     "\uFEFF/新\\ \\[集\\]/a b",
     "!/新\\ \\[集\\]/keep.md",
@@ -39,11 +39,19 @@ test("移动精确锚定字面前缀，保留目录、反选含义、原后缀�
   expect(matches.isHidden("新 [集]/ab", "file")).toBe(false);
   expect(matches.isHidden("old/x.tmp", "file")).toBe(true);
   expect(
-    compileDisplayIgnore("/new/*\n" + relocateDisplayIgnoreLiterals("!/old/keep.md", "old", "new")).isHidden(
+    compileDisplayIgnore("/new/*\n" + relocateDisplayIgnoreLiterals("!/old/keep.md", "old", "new", true)).isHidden(
       "new/keep.md",
       "file",
     ),
   ).toBe(false);
+});
+
+test("B07 移动文件与目录时区分目录限定、否定规则和转义后的后代", () => {
+  const text = "/a\\ b/\n!/a\\ b/\n/a\\ b/c\n!/a\\ b/c\n/a\\ b\n!/a\\ b";
+  expect(relocateDisplayIgnoreLiterals(text, "a b", "d", false)).toBe(
+    "/a\\ b/\n!/a\\ b/\n/a\\ b/c\n!/a\\ b/c\n/d\n!/d",
+  );
+  expect(relocateDisplayIgnoreLiterals(text, "a b", "d", true)).toBe("/d/\n!/d/\n/d/c\n!/d/c\n/d\n!/d");
 });
 
 test("B07 目录字面项按实际类型移除，不误删文件同名的目录限定规则", () => {

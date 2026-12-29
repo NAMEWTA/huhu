@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { listDir, OperationLog, SystemDeletion, VaultFiles, VaultIndex, versionOf } from "@huhu/vault";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { NotesService } from "../src/engine/service.js";
 import { todayInZone } from "@huhu/contracts";
 import { tryFileSymlink } from "./fixtures/file-symlink.js";
@@ -604,24 +604,51 @@ describe("B07（仅文件树显示）有序原文、真实版本和内部操作"
     expect(svc.displayPreferences()).toEqual(saved);
     expect(svc.list("all").map((n) => n.path)).toContain("external/a.md");
   });
-  test("内部改名、单文件、子树与空目录移动只重定位有序字面规则；通配不改", async () => {
-    const { svc, rebuild } = await setup({ "d/a.md": "x", "d/sub/b.md": "y", "keep/c.md": "z", "solo.md": "s" });
-    await svc.setDisplayRules(
-      "# keep\n/d/\n/d/sub/b.md\n/keep/\n/solo.md\n/d/*.tmp\n",
-      svc.displayPreferences().version,
-    );
-    await svc.moveEntry("d", "e");
-    expect(svc.displayPreferences().displayIgnore).toBe("# keep\n/e/\n/e/sub/b.md\n/keep/\n/solo.md\n/d/*.tmp\n");
+  test("B07 文件移动只带走自身字面规则，同名目录和后代的规则留在原位", async () => {
+    const { svc, rebuild, root } = await setup({ "a.md": "original" });
+    const fixed = "/a.md/\n/a.md/keep.md\n!/a.md/extra.md\n/a.md/*.tmp\n# /a.md\n";
+    const original = fixed + "/a.md\n!/a.md\n";
+    await svc.setDisplayRules(original, svc.displayPreferences().version);
+    await svc.moveEntry("a.md", "b.md");
+    expect(svc.displayPreferences().displayIgnore).toBe(fixed + "/b.md\n!/b.md\n");
+    expect(rd(root, "b.md")).toBe("original");
     await rebuild();
-    await svc.rename("solo.md", "alone");
-    await rebuild();
-    await svc.move("alone.md", "keep");
-    expect(svc.displayPreferences().displayIgnore).toBe("# keep\n/e/\n/e/sub/b.md\n/keep/\n/keep/alone.md\n/d/*.tmp\n");
-    await svc.createFolder("empty");
-    const cur = svc.displayPreferences();
-    await svc.setDisplayRules(cur.displayIgnore + "/empty/", cur.version);
-    await svc.moveEntry("empty", "renamed");
-    expect(svc.displayPreferences().displayIgnore.endsWith("/renamed/")).toBe(true);
+    await svc.moveEntry("b.md", "a.md");
+    expect(svc.displayPreferences().displayIgnore).toBe(original);
+    expect(rd(root, "a.md")).toBe("original");
+  });
+  describe("在已移动的子树旁继续移动，只重定位有序字面规则", () => {
+    let state: Awaited<ReturnType<typeof setup>>;
+    const moved = "# keep\n/e/\n/e/sub/b.md\n/keep/\n/solo.md\n/d/*.tmp\n";
+    beforeEach(async () => {
+      state = await setup({ "d/a.md": "x", "d/sub/b.md": "y", "keep/c.md": "z", "solo.md": "s" });
+      const { svc, root, rebuild } = state;
+      await svc.setDisplayRules(
+        "# keep\n/d/\n/d/sub/b.md\n/keep/\n/solo.md\n/d/*.tmp\n",
+        svc.displayPreferences().version,
+      );
+      await svc.moveEntry("d", "e");
+      expect(svc.displayPreferences().displayIgnore).toBe(moved);
+      expect(rd(root, "e/sub/b.md")).toBe("y");
+      await rebuild();
+    });
+    test("内部改名后移动单文件，保留无关行和通配", async () => {
+      const { svc, root, rebuild } = state;
+      await svc.rename("solo.md", "alone");
+      expect(svc.displayPreferences().displayIgnore).toBe(moved.replace("/solo.md", "/alone.md"));
+      await rebuild();
+      await svc.move("alone.md", "keep");
+      expect(svc.displayPreferences().displayIgnore).toBe(moved.replace("/solo.md", "/keep/alone.md"));
+      expect(rd(root, "keep/alone.md")).toBe("s");
+    });
+    test("移动空目录只改末行，保留尾斜线", async () => {
+      const { svc, root } = state;
+      await svc.createFolder("empty");
+      await svc.setDisplayRules(moved + "/empty/", svc.displayPreferences().version);
+      await svc.moveEntry("empty", "renamed");
+      expect(svc.displayPreferences().displayIgnore).toBe(moved + "/renamed/");
+      expect(readdirSync(path.join(root, "renamed"))).toEqual([]);
+    });
   });
   test("两份实际读取的第一份成功，旧版和坏文本不改已存原件；正常笔记可被搜索", async () => {
     const { svc, root } = await setup({ "a.md": "# A\n稳定内容" });
