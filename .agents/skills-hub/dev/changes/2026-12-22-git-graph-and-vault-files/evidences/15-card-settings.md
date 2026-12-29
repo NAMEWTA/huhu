@@ -1,5 +1,18 @@
 # B15 · B15 卡片设置分组和草稿回读 · 验证进展（未签收）
 
+## 2026-12-29 · Windows 候选包的浏览器卡片读写权限
+
+`73989d0eb`，Windows x64 独立桌面启动同版解包应用与无头 Chromium。先验运行程序、资源目录、宿主、架构、版本和打包提交。`HUHU_PACKAGED_EXE` 指向本轮 `win-unpacked/HUHU.exe`，`HUHU_CANDIDATE_GIT_SHA` 为完整提交，`HUHU_WEB_TERMINAL_WIDGET_ACCEPTANCE=1 pnpm e2e:packaged -g W05-W06 --workers=1`。只在本地 Windows 解包任务注册两例，与原候选 Web 套件共用邀请、观察、清理和业务断言。首次列举 `u560-widget-list` 在 describe 内配置 trace 等被拒绝。改在文件作用域按该任务关闭录制。`u561` 根 TypeScript 项目、定向格式和 lint 通过。复核三份清单分别是候选 Web 3、常规打包 9、额外选择 2，来源文件保持不变。
+
+- 读能力。在真实邀请的能力发现响应中过滤 `home.notes.recent`。笔记卡片显示无权且未请求该能力。另一张卡片可完成，撤销窗口结束后恰好一次 `tasks.setStatus`，桌面回读 completed。1/1，20.936 s。
+- 写能力。先核可完成，重载后过滤 `tasks.setStatus`，任务可读且完成按钮禁用。强制点击未发送写请求，能打开任务详情，桌面回读原状态和版本。1/1，12.062 s。
+- 未伪造业务响应。覆盖前端按能力目录退化，服务端主体撤权需独立验证。常规打包 9/9，含双卡取消与整板保存。无跳过或重试。构建信息见 [A24](../../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。Linux 候选、安装后、跨平台同版仍未验。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w562-widgets | 2 | 0 | 0 | `11c37d8774f7253235b92d705407462371e07b56106f1a32e750b68932771e7b` |
+| final562-packaged | 9 | 0 | 0 | `9469cba9000669ff48237f36b023ae6d2745437aedb020f8be897f20081e274a` |
+
 ## 2026-12-28 · Windows 解包目录双卡回读
 
 `5aa8f86bc`，Windows x64 独立桌面。`pnpm e2e:packaged --forbid-only --workers=1 --reporter=list,json`，同批 9/9，无跳过和重试。其中 `packaged.spec.ts` 的看板双卡移除取消、整板保存和回读 1/1，11.6 s。构建身份与摘要见 [A24](../../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。前次 W05–W06 两个浏览器权限案例仍须在指定包装器执行。

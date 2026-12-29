@@ -1,5 +1,11 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 解包版权限回读和分支复核
+
+`73989d0eb` 本机 Windows 非发布目录包通过 ASAR 投影核对。常规打包 9/9，额外 W05–W06 浏览器卡片读写退化 2/2。详见 [B15](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md) 和 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。
+
+09:26 全量刷新远端分支与标签，23 个远端标签逐个一致。两端整合线 836/836，第二亲直接 778、第二亲历史 57、基点 1，异常 0。两端 main 同为 `e39ebed98`，396/836，尚缺 440。远端整合线仍为 `546575934`。普通 [CI](https://github.com/NAMEWTA/huhu/actions/runs/51878149489) 未重跑，[定时运行](https://github.com/NAMEWTA/huhu/actions/runs/52288354396) 不用于抵扣。
+
 ## 2026-12-29 · Web 差异样式、终端、邮件与图谱复验
 
 Windows x64，干净验收检出串行运行，每例单 worker、无重试、无跳过。各表对应各自的提交。详见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)、[A20](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) 和 [A21](../2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md)。
@@ -201,4 +207,4 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [B12 让贴边提醒浮层完整可用](../2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md) | 2/3 | 分项。13602d6f4 补 390×568 受邀 Web 末行触控和取消回焦，原失败已复验通过。待同版矩阵。 |
 | [B13 一次拖动覆盖全天](../2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md) | 4/5 | c9c7952d4 首次 4.5 ms，热拖动首帧 30/30，预览 p95 14.2 ms。受邀 Web 实际指针和触控通过。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/13-time-arc.md) |
 | [B14 修正数据与存储四个分区](../2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md) | 2/3 | b261ed80c 受邀 Web 授权变更与重建 2/2，首页保留完整首次授权，交付再取四篇。待同版组合及故障验收。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md) |
-| [B15 卡片设置分组和草稿回读](../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 2/3 | 5aa8f86bc 的 Windows 实包双卡移除取消与保存回读通过。前次 W05–W06 跳过，仍需候选包包装器与同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md) |
+| [B15 卡片设置分组和草稿回读](../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 2/3 | 73989d0eb Windows 解包版双卡取消与整板回读通过，W05–W06 2/2。待同版安装后与跨平台矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md) |

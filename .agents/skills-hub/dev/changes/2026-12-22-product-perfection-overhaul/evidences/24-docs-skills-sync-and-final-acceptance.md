@@ -1,5 +1,16 @@
 # A24 · 24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收 · 验证进展（未签收）
 
+## 2026-12-29 · Windows 非发布目录包与 Web 权限
+
+`73989d0ebce4d11e6550042aecd947d10be68013`，版本 0.0.23。隔离验收检出串行 `pnpm build`、`pnpm check:ok-css`、Web 构建、`pnpm --filter @huhu/desktop exec electron-builder --win --x64 --dir --publish never`、`node scripts/check-asar-contents.mjs apps/desktop/release/win-unpacked/resources/app.asar --projections apps/desktop/out/renderer apps/web/dist`。构建和内容检查通过，1047 项，共享 893。未签名、未生成正式安装程序。
+
+| 本地文件 | SHA-256 |
+| --- | --- |
+| HUHU.exe | `078e5ee6cd037cde2cd7de1b840da488b138b9685f5192c8b561243376b5fd35` |
+| resources/app.asar | `fadf91317d76d32bf0a4c3ac93ca32c650ceeb6d369d3de8361b8ceeefd3695c` |
+
+`pnpm e2e:packaged --forbid-only --workers=1 --reporter=list,json`，独立桌面 9/9。另选 W05–W06 2/2，均无跳过与重试。含 SSH 回环、CLI/HTTP MCP、保险箱锁定时读邮件与备份还原。见 [B15](../../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md)。不替代正式发行或版本化候选。
+
 ## 2026-12-29 · 07:53 Windows 自有测试首败
 
 `c9c7952d414e9198f74b49ed0788e6fa7110d9e2`，独立桌面，干净的验收检出。`final488-test` 执行 `pnpm test --maxWorkers=1 --minWorkers=1`，退出 1。Node 210/210。Vitest 用时 5109.15 s，746 个文件中 720 过、3 败、23 跳。7,560 例中 7,422 过、2 断言失败、2 超时、134 跳。另有 1 次工作进程 `onTaskUpdate` 通知超时，无法据此断定具体用例，仍须同版全验。最低可用内存 31.953 GiB，C、D 卷最低可用 40.393、219.082 GiB，NTFS 无 inode 数。日志 SHA-256 `bfeefaa3c97eb03ccde224f092cbe08ad0965fd47cdf2ad517a819a756f8cf69`，错误流 `deeefdeebfa20850635eaf2688e7bb0e0749053ec3152a0952e47178cd1d93c7`。
