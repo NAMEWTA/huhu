@@ -1,4 +1,4 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium, expect, test, type Browser } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import postcss from "postcss";
@@ -7,6 +7,7 @@ import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
+test.use({ trace: "off", screenshot: "off", video: "off" });
 const artifact = process.env["HUHU_U0_DESKTOP_APP"];
 test.skip(!artifact, "需要同一产品的桌面与 Web 真实构建");
 
@@ -65,8 +66,9 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
       ),
       artifact!,
     );
-    const browser = await chromium.launch();
+    let browser: Browser | undefined;
     try {
+      browser = await chromium.launch({ headless: true });
       await engineReady(desktop.page);
       await call(desktop.page, "settings.update", { patch: { editor: { autosave: false } } });
       const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "真实差异按需");
@@ -158,7 +160,7 @@ for (const first of ["", "版本历史", "HomeCLI"]) {
       });
     } finally {
       try {
-        await browser.close();
+        await browser?.close();
       } finally {
         await desktop.close();
       }
