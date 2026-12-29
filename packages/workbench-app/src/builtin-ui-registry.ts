@@ -18,7 +18,7 @@ import * as mcp from "@huhu/plugin-mcp/ui-meta";
 import { ContributionRegistry, type EngineClient, type ModuleProps, type createUiStore } from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
-import { withReview } from "@huhu/ui/review-loader";
+import { withCommitGraph } from "@huhu/ui/review-loader";
 import { createElement, type ComponentType, type ReactNode } from "react";
 
 import type { BuiltinUiManifestEntry, BuiltinUiManifestRegistry } from "./builtin-ui-manifest-contract.js";
@@ -351,7 +351,7 @@ export function builtinUiModules(
     homecli: deferredUi("智能体", () =>
       withFeatureSkin(
         "homecli",
-        withReview(() => import("@huhu/plugin-homecli/ui")),
+        withCommitGraph(() => import("@huhu/plugin-homecli/ui")),
       ).then(({ HomecliModule }) => HomecliModule),
     ),
     automations: deferredUi("自动化", () =>
@@ -365,7 +365,7 @@ export function builtinUiModules(
     versioning: deferredUi("版本", () =>
       withFeatureSkin(
         "versioning",
-        withReview(() => import("@huhu/plugin-versioning/ui")),
+        withCommitGraph(() => import("@huhu/plugin-versioning/ui")),
       ).then(({ VersioningModule }) => VersioningModule),
     ),
     mcp: deferredUi("MCP 管理", () =>

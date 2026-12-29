@@ -4,7 +4,11 @@ import { withViewStyles } from "./view-styles.js";
 // the three views. All owners then wait on the same request or retry.
 export const loadReview = withViewStyles(() => import("./components/ReviewDiff.js"), "差异样式加载失败").load;
 
-export async function withReview<T>(load: () => Promise<T>) {
-  const [, view] = await Promise.all([loadReview(), load()]);
+// File comparisons in the graph use ReviewDiff too. Start the narrower
+// dependency first so a graph retry never owns the notes stylesheet.
+const loadGraph = withViewStyles(() => import("./commit-graph-view.js"), "提交图样式加载失败").load;
+
+export async function withCommitGraph<T>(load: () => Promise<T>) {
+  const [, , view] = await Promise.all([loadReview(), loadGraph(), load()]);
   return view;
 }
