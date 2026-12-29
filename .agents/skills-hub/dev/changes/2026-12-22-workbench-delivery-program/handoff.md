@@ -1,5 +1,11 @@
 # 工作台开发交接
 
+## 2026-12-29 08:44 · 遗忘并发与首败复验
+
+`c08600fc1` 干净检出重建通过。Embed、引擎就绪立即退出、D 卷导览和手动同步已过。三个遗忘并发反例均先失败，修正收于 `4c4699246`。详见[复验清单](evidence.md)与[独立复核](review.md)。`5183edb57` 重建后继续核对遗忘记录画面、任务 CLI 和首次启动。另保留原有 README 改动、会计账簿项目和 stash。
+
+08:39 刷新 origin 全部分支及标签。两端整合线均含 836/836，直接第二亲 778、第二亲历史 57、基点 1。两端 main 仍为 `e39ebed98`，396/836。23 个远端标签一致。普通 [CI](https://github.com/NAMEWTA/huhu/actions/runs/51878149489) 失败，[定时运行](https://github.com/NAMEWTA/huhu/actions/runs/52288354396) 成功。未推送或触发工作流。
+
 ## 2026-12-29 08:17 · 删除、自动同步与快速退出
 
 `cb967e201` 开始在唯一验收检出重建。主检出保留用户的 README 一行及会计账簿项目未跟踪目录。`547f5278e` 保全首败。Windows 定向结果见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) 和 [A22](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md)。删除与遗忘并发反例已由失败转为通过。受控自动同步确认原预览陈旧时应拒绝，首败两次确认等待均跨过整分钟，未取得原自动发生记录。`00f90f694` 另外在合成库按实际发出顺序观察首页晚挂载、退出留窗和再次退出。下一步逐组核对 51 个界面首败与额外条件用例。

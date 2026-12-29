@@ -1,5 +1,29 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 首轮 51 项失败的定向复验
+
+Windows，独立桌面，每组 `pnpm e2e` 指定文件及用例，单 worker，无重试。以下两份补录在 `cb967e201` 完成。前者覆盖 HomeCLI 协议重连、A17、U03、跨宿主专注结算、A15 和阅读表。后者新建档案并从 Web 回读正文、目录及同类原件。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w541-workflow | 6 | 0 | 0 | `4749d88ffaa308a6fa343238c9e878ebfe0c9677008cfe21dd85d1013c971214` |
+| w541-archives | 1 | 0 | 0 | `0d828c847d1d4c7368f7e16c2dc3dd35d9821b2403c87e5379e9e35cc3241b74` |
+
+`c08600fc1` 的 `final544-build`、`final544-check-ok-css` 和 `web-544` 均通过。在同一干净检出复验如下。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w544-embed | 1 | 0 | 0 | `e454180381417c56aeef1b82a6d32b850cd442c0a81398476201b8d5496dab39` |
+| w544a-audit | 0 | 1 | 0 | `a0de8e5caa7bff651f2ccd8363af50cd3c82e4c778a2574898903b3c286f8559` |
+| w544-close-d | 1 | 0 | 0 | `0de6876928ed408265a30e97eeb7cc8ee20a6c5a3503e0b69e3123fcc7d31617` |
+| w544-shell-d | 2 | 0 | 0 | `34bb51064dd262b91c8b991d12348dfe33349bd1c6eadab7121f959fe003c472` |
+| w544-stage1 | 4 | 0 | 0 | `3947ba5ea71ce63a44db3a1f424bd841f7009e3766556e3a66ce054f9746a879` |
+| w544-audit | 20 | 1 | 0 | `5aa460e3bd810268c5572d524b831cc0e2a8b12501d1031e3c83fd3aeb8a6231` |
+
+- Embed 重开、失焦关闭、重载仍阻止外链。快速退出检查保留窗口、释放交互，再次退出并结束子进程。D 卷导览、同步双副本、四项动效截图通过。
+- 截图复验一项仍在等「返回文档」，当时已在文档视图。删除、还原、两次拒读、清理及重建都已通过。另一项工作目录切换后仍在等 CLI 核对受理能力，5 秒时控件尚未启用。其余 20 项含 HomeCLI、SSH、网关、Wiki、时区和自动化通过。
+- 仍有冷启动超标。各提交的局部结果不能替代同一候选的整套验收。
+
 ## 2026-12-29 · 第一轮针对界面失败的复验
 
 Windows 干净的验收检出 `cb967e201`，`final541-build` 根构建、`final541-check-ok-css`、`web-541` 独立 Web 构建均过。独立桌面单 worker，无重试。只列本轮实际选中项。
@@ -107,8 +131,8 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 4d18fef49 两端键盘、几何与缩放 11/11，模式名空间 6→34 px，需 26 px。c9c7952d4 断点样式和文稿滚动、焦点 2/2。待整批复核。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/16-css-architecture-cleanup-and-outer-scroll.md) |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。bc65aa2a9 窄窗工作室和十二标签 2/2。cffaf924d 修复设置无目标切库，切库、启动、Web 导览及路由 13/13。待同版。 |
 | [A18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核](../2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md) | 2/3 | c9c7952d4 动效 400/400，系统降动效 20/20。a61ed78b0 整轮 INP 桌面 112、Web 72 ms，未过 35 ms。待 E3 与实机对照。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) |
-| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | 1d35ca794 三插件 1798 过，4 跳过，F11 单独通过。a1a000255 验证 Windows 双库不虚报设备占用。两项文件链接和 POSIX 名额正向未验。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) |
-| [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 1b6138f57 首屏 p95 35.4 ms，11/11。c9c7952d4 的 SSH 回滚查找被滚动条遮挡。a9657cbf8 待重建复验。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) |
+| [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 2/3 | c08600fc1 Embed 复验通过。4c4699246 对应的目录、遗忘和 Wiki 31 过、1 跳。遗忘画面与任务 CLI 仍待复验。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md) |
+| [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 3/3 | 1b6138f57 首屏 p95 35.4 ms，11/11。cb967e201 复验 SSH 搜索及收起后拖动、HomeCLI 协议重连通过。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md) |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 3/3 | d6dcebef4 卸载绑定安装实例。68b364e8d 开关、到期交付等 6/6，粗指针及邮件 2/2。首次邮件进程超时，二次 216/218，77e05923d 修复回调端口及取消。47780cfab 八个入口均低于 950 LF，三插件 549/549，中心 23/23。 |
 | [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 3/3 | 显式范围双库 2/2，撤权与图谱 5/5。5aa8f86bc Windows 深目录两项失败，858794000 命令级长路径修正后定向 2/2。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md) |
 | [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 2/3 | c9c7952d4 全仓类型 4032/4032，双构建和主线行数复核通过，行数与分片 28/28。Windows ASAR 已核，Linux 服务端待验。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md) |
@@ -118,7 +142,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [B03 在图和右栏暂存并提交](../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | 3bc938296 过期确认拒绝、只提交索引版本。c9c7952d4 放弃、取消和迟到保存保护邻项通过。待最终同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) |
 | [B04 分清纯推送和受控同步](../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | 3bc938296 临时目标区分纯推送和同步，拒收、写后丢回复与认证失败均走各自的核对路径。待最终同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md) |
 | [B05 在原编辑器比较当前文件](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | 分项。82be8685b 时间线权限四例 4/4，含桌面在途遗忘、禁止旧检查点恢复与受邀 Web 在途撤权换主体。9416cb6ac 组合 3 的同页比较、相关资源保稿与隐藏清除 1/1。待同版矩阵。 |
-| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | c9c7952d4 八组触控通过。组合 2 隐藏后草稿和原件正确，编辑面板丢失。69548e226 待验。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
+| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | c9c7952d4 八组触控通过。组合 2 丢失编辑面板，修正后 cb967e201 重验工作稿、受限检索与工具边界通过。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
 | [B07 在插件设置维护逐行忽略规则](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | c9c7952d4 实库暂存、搜索及导出和回执等待均过。万项保存与清空 64/64 成功，热轮 p95 为 678.1、710.8 ms。待同版授权与组合核对。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) |
 | [B08 标签按需上浮并精简工具栏](../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 分项。89b593d64 八组触控通过，含长标签滚动、精确筛选与回焦。待同版组合。 |
 | [B09 复制整个选区并定位原件](../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | c9c7952d4 跨视口父子五项、Web 相对路径和中途撤权、真实中段点击诊断均过。完整 F/P/U 和同版验收另核。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) |
