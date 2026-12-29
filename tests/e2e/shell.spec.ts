@@ -392,6 +392,7 @@ test("新库退出检查期间首页刚挂载时保留窗口并释放交互，�
   mkdirSync(empty);
   const app = await launchBare("--user-data-dir=" + path.join(base, "profile"));
   const flush = Promise.withResolvers<void>();
+  let closed = false;
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
@@ -463,9 +464,10 @@ test("新库退出检查期间首页刚挂载时保留窗口并释放交互，�
     expect(await call(page, "vault.info", {})).toMatchObject({ name: path.basename(empty) });
     await expect(page.getByTestId("home-module")).toBeVisible();
     await Promise.all([app.waitForEvent("close"), app.evaluate(({ app }) => app.quit())]);
+    closed = true;
   } finally {
     flush.resolve();
-    if (app.process().exitCode === null) await app.close();
+    if (!closed) await app.close();
     rmTree(base);
   }
 });

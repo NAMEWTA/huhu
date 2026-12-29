@@ -1532,7 +1532,9 @@ test.describe("#18 知识库", () => {
             const snapshot = await call<{ entries: { path: string }[] }>(page, "vault.indexSnapshot");
             return snapshot.entries.map((entry) => entry.path);
           };
-          await expect.poll(indexedPaths).toContain(item.path);
+          // Managed Wiki pages are readable through their authorized path, outside the ordinary file tree.
+          expect(await indexedPaths()).not.toContain(item.path);
+          expect((await call<{ text: string }>(page, "notes.read", { path: item.path })).text).toContain(memoryText);
           const original = readFileSync(file);
           expect(original.toString("utf8")).toContain(memoryText);
           const trash =
@@ -1554,11 +1556,26 @@ test.describe("#18 知识库", () => {
           expect(receipt).toMatchObject({ mode: "apply", deletionEpoch: 1 });
           renameSync(saved, file);
           expect(readFileSync(file)).toEqual(original);
-          // A collapsed virtual folder alone cannot prove an entry disappeared from the index.
+          const denied = async () => {
+            await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
+            await expect(call(page, "knowledge.read", { ref: item.ref })).rejects.toThrow("NOT_FOUND");
+          };
+          await denied();
+          if (receipt.mode !== "apply") throw new Error("缺少清理回执");
+          await expect
+            .poll(
+              async () =>
+                (
+                  await call<KnowledgeCapabilityOutput<"memory.cleanup.read">>(page, "memory.cleanup.read", {
+                    cleanupId: receipt.cleanupId,
+                  })
+                ).cleanup,
+              { timeout: 15_000 },
+            )
+            .toContainEqual(expect.objectContaining({ kind: "index", state: "cleared" }));
           expect(await call(page, "vault.reindex")).toMatchObject({ completed: true });
           expect(await indexedPaths()).not.toContain(item.path);
-          await expect(call(page, "notes.read", { path: item.path })).rejects.toThrow("NOT_FOUND");
-          await expect(call(page, "knowledge.read", { ref: item.ref })).rejects.toThrow("NOT_FOUND");
+          await denied();
           await button(notes(page), "返回文档").click();
           await treeSettled(page);
           await expect(treeItem(page, path.basename(item.path))).toHaveCount(0);
