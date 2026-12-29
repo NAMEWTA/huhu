@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 21:56 · 断订后恢复
+
+`fix/notes-reconnect-selection-20261229` 起点 `d87e2a6e8dc89a5d4e8cfcc4d55b23dec51e9cf3`。第一亲 `728339d308ff8f00d7aad2a83d24eca892942028`，第二亲 `1b084e4b48ca3b049bc4a04cd3714fe182d684a4`，合并 `d4b597fe1be89d48b18c242bd8a845d038b07856`，树 `ca276f7e5642a7eae370c26140e6eb81cb028d4e`。88 项定向通过，预演树另验 66 项，实机 2/2。见 [B06](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md)。[登记](branches.tsv)的最终提交整合线含 844 条，主线两端各 396 条，远端整合线含 836 条。
+
 ## 2026-12-29 21:50 · 看板与目录
 
 `fix/single-card-glint-20261229` 由 `5b2cf0d8a39f362486b25504bc256bb100d3781f` 分出。第一亲 `d87e2a6e8dc89a5d4e8cfcc4d55b23dec51e9cf3`，第二亲 `d912956f78deaeed0976392fdc892e3b064e7fe8`，合并 `178a8a487be7ab0d0c09b60f0eb94b8536dd07cc`，树 `cbe2c3c3788987bb1a071252a329bfcd3d09f0f2`。37 过、实机 2 过、轨迹 1 过，预演树另验 19 过和 5 过。首败与测量边界见 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md)。[登记](branches.tsv)的最终提交整合线含 843 条，主线两端各 396 条，远端整合线含 836 条。
@@ -345,7 +349,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [B03 在图和右栏暂存并提交](../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 2/3 | e502fb93c 四窗口版本操作随整组一次通过，历史 390 像素超时保留。W、D、P 待验。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md) |
 | [B04 分清纯推送和受控同步](../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 2/3 | b933a4e0a 确认在途换目标后旧批准拒绝，重验只推新目标。另有 3bc938296 的拒收与写后核对。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md) |
 | [B05 在原编辑器比较当前文件](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 2/3 | b933a4e0a 从任务比较笔记时外改，返回恢复反向选区并显式核对版本。f1bb10b0f 四窗口回读。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/05-note-timeline.md) |
-| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | ca1ef0b9b 同凭证撤权与换主体、草稿和自建技能 3/3，预演重验 1/1。待后续重连边界和同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
+| [B06 在文件树访问根 .agents](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 2/3 | d4b597fe1 同址重连及浏览器前进、后退 88 项单测通过，单项撤权和换主体实机 2/2。待同版矩阵。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md) |
 | [B07 在插件设置维护逐行忽略规则](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 2/3 | c9c7952d4 万项保存与清空 64/64，热轮 p95 为 678.1、710.8 ms。95004cada 只读菜单和授权单测 84/84、实机 2/2。待同版组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md) |
 | [B08 标签按需上浮并精简工具栏](../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 2/3 | 分项。89b593d64 八组触控通过，含长标签滚动、精确筛选与回焦。待同版组合。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/08-tree-tools.md) |
 | [B09 复制整个选区并定位原件](../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 2/3 | cc94288d2 五选、长名称、两种路径和定位通过，两种尺寸加 A06 菜单共 3/3。另见 c9c7952d4 Web 和撤权。待同版 F/P/U。 [逐项记录](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) |

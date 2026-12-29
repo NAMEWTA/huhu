@@ -1,5 +1,9 @@
 # 工作台独立审查
 
+## 2026-12-29 21:56 · 浏览器地址以实际接纳值为准
+
+`d4b597fe1`。独立审查给出后台停用恢复、重置后无数据再读取、目录下仍有后台选中三种情形。首轮修正仍有两例失败。再次核对断订前实际地址与用户后来选择，三种均有反例和正向用例。详见 [B06](../2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md)。
+
 ## 2026-12-29 21:50 · 光斑须在命中卡片内
 
 `178a8a487`。独立审查发现只数亮卡和检查光心坐标，仍可能漏掉上一卡残留。对照 `elementFromPoint` 增加命中身份断言，另保留滚动和退出编辑的真实事件顺序。见 [A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md)。

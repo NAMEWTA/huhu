@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-29 21:56 · 地址重连已合，接续性能与三插件
+
+整合线 `d4b597fe1`，见[证据](evidence.md)。`wt-owner-ssh-26` 继续作 Windows D 盘独立桌面验收检出。复核 A14 2,001 篇索引双读对照和首屏字节，A19 逐插件验证，保留 A12 时延、A18 E3 与原型、A23、B 同版矩阵、A24 等缺口。未推送、升版、发行或归档。
+
 ## 2026-12-29 21:50 · 单卡边光已合，重连反例已复现
 
 当前 `178a8a487`。[A18](../2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md) 保留首败和帧轨迹结论。D 盘独立桌面验收检出 `wt-owner-ssh-26`。`fix/notes-reconnect-selection-20261229` 从 `d87e2a6e8` 分出，在 `wt-knowledge-reconnect-29` 处理列表重连与历史地址。`q797-red` 证实列表恢复会抢回 Wiki。后续 A14、A12 性能，A18 E3 与原型、A19 三插件、A23、B 同版与 A24。未推送、发行或归档。
