@@ -45,3 +45,7 @@
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run plugins/tasks/test/hub-bridge.test.ts`、`plugins/tasks/test/inbox-engine.test.ts`、`plugins/tasks/test/snooze.test.ts`。
+
+## 收件去重
+
+按[事件表](../spec.md#一次业务运行关联一个协作主题)验证 worker 多次返工、退出、报告和 Lead 决定均不产生业务交付。仅正式问题、正式结果与根运行失败进入原收件策略。同一问题重连仍一条，旧回执不结清下一问。无明确交付或回复仍在核对中时不能靠 `actedAt` 或读过提醒结清。

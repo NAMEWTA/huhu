@@ -19,3 +19,7 @@
 
 - `pnpm exec vitest run plugins/remote-access/test/ingress.test.ts`
 - `pnpm exec vitest run packages/kernel/test/gateway-tokens.test.ts`
+
+## 设备和网页主体分开核验
+
+现有 `plugins/homecli/src/engine/public-terminal-access.ts` 的 `ownerOf` 核查发起网页会话的主体、信号与原终端代际。设备授权不伪装为 `web:`，也不沿用其他网页所有者。为获准的设备会话建立可撤销的资源范围，复用原终端桥的观察与单写者检查。未授予设备访问权的既有终端即使知道 ID 也要拒绝。T03 用固定会话样本验证，T07 再联调 C1。

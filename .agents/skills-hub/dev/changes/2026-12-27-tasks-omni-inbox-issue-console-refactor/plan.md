@@ -12,11 +12,13 @@
 | [02 派发、追问与对账](tasks/02-four-dim-homecli-dispatch-and-unified-respond.md) | [C4.01](../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/01-schema-v4-sqlite-store-and-legacy-deletion.md)、[C1.05](../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md) | 行为回归 | `plugins/tasks/test/run-coordinator.test.ts`（拟增） |
 | [03 双向动作与收件结清](tasks/03-omni-ingress-and-multica-inbox-engine.md) | [C4.02](../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/02-four-dim-homecli-dispatch-and-unified-respond.md) | 行为回归 | `plugins/tasks/test/inbox-engine.test.ts`（拟增） |
 | [04 收件台、控制台与看板](tasks/04-omni-console-ui-target-picker-and-board.md) | [C4.03](../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/03-omni-ingress-and-multica-inbox-engine.md)、[C0.11](../2026-12-25-issue-2026-12-23-fixes/tasks/11-unified-secondary-nav-collapse.md) | 待确认 | `plugins/tasks/test/inbox-workbench.test.tsx`（拟增） |
-| [05 插件接入、通知深链与对外工具](tasks/05-workbench-deeplink-badges-channels-and-cli-surface.md) | [C4.04](../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/04-omni-console-ui-target-picker-and-board.md)、[C2.05](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/05-agent-first-cli-verbs-and-gateway-ui-refactor.md)、[C3.04](../2026-12-27-standalone-long-term-memory-plugin/tasks/04-biological-sleep-consolidation-and-wiki-synthesis.md) | 待确认 | `apps/cli/test/tasks-cli.test.ts`（拟增） |
+| [05 插件接入、通知深链与对外工具](tasks/05-workbench-deeplink-badges-channels-and-cli-surface.md) | [C4.04](../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/04-omni-console-ui-target-picker-and-board.md)、[C2.05](../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/05-agent-first-cli-verbs-and-gateway-ui-refactor.md)、[C3.04](../2026-12-27-standalone-long-term-memory-plugin/tasks/04-biological-sleep-consolidation-and-wiki-synthesis.md)、[C1.07](../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/07-mode-launch-and-skill-selection.md) | 待确认 | `apps/cli/test/tasks-cli.test.ts`（拟增） |
 
 ## 交接与整合
 
-01 文件模型可独立着手，02 取 C1.05，03 提供可执行动作与通知，04 接入 C0.11 侧栏，05 接 C2.05 和 C3.04。T01 至 T05 统一替换旧消费者，不能单独交付中断状态。核对 tasks-and-automations.md、docs/workbench.md、CLI 与技能。
+01 文件模型可独立着手，02 取 C1.05，03 提供可执行动作与通知，04 接入 C0.11 侧栏，05 接 C2.05、C3.04 与 C1.07。T01 至 T05 统一替换旧消费者，不能单独交付中断状态。核对 tasks-and-automations.md、docs/workbench.md、CLI 与技能。
+
+[根运行关联](spec.md#一次业务运行关联一个协作主题)由 02 保留原运行和问题标识，03 合并收件，04 验运行卡和返回路径。05 取得 C1.07 的受控能力后验证人工显式选择模式与真实订阅。单人派发不需要等待协作界面。
 
 ## 规格覆盖
 | 规格要求或明确产物 | 实现归属 | 验证归属与入口 |

@@ -1,6 +1,7 @@
+;(() => {
 const tools='vault_info notes_search notes_read memory_search notes_write memory_add tasks_list tasks_upsert memory_grep memory_context tasks_dispatch automations_list sessions_list sessions_interact automations_run tasks_respond memory_forget'.split(' ')
 const presets=['只读知识库','个人助理','开发工作台','高级自定义']
-let enabled=false,mode=0,limit=16,preset=1,custom=new Set(tools.slice(0,4)),external=false,granted=false,revoked=false,host=false,sources=[],log=[],port=39801,allow=true
+let engine=true,reply=null,reference=false,enabled=false,mode=0,limit=16,preset=1,custom=new Set(tools.slice(0,4)),external=false,granted=false,revoked=false,host=false,sources=[],log=[],port=39801,allow=true
 const chosen=()=>preset===3?[...custom]:tools.slice(0,[4,8,14][preset])
 const count=()=>allow?chosen().length+(external?sources.filter(x=>x.published&&x.auth).length*12:0):0
 const progressive=()=>mode===2||mode===0&&count()>limit
@@ -13,16 +14,16 @@ function gatewayView(){
  `<div class="bar">${btn('add','添加服务','primary')}${btn('import','导入 JSON')}${btn('export','脱敏导出')}</div>
  ${sources.length?box(sources.map((s,i)=>row(`<span class="ell" title="${esc(s.name)}">${esc(s.name)}</span>`,`<span class="ell" title="${esc(s.url)}">${esc(s.url)}</span>`,badge(s.auth?s.published?'已发布 12 项':'已连接':'等待许可',s.auth?'ok':'warn')+btn('detail:'+i,'详情'))).join('')):'<div class="box">暂无来源，请先添加服务或导入配置。</div>'}
  <p class="note">每个示例上游提供 12 项工具。只有完成认证并明确发布才会进入授权目录。</p>`)
- if(page===3)return head('CLI 与审计')+card('按需读取技能','<pre>huhu skills list\nhuhu skills get huhu-cli --references</pre>'+btn('copy','模拟复制命令'))+box(row('最近操作','模拟记录，仅本页可见')+log.slice().reverse().map(x=>row(esc(x),'本地 CLI · 山海笔记')).join(''))
+ if(page===3)return cliPanel()
  return head('AI 网关',btn('enable',enabled?'关闭 MCP':'开启 MCP',enabled?'':'primary'))+
  box(row('本机 MCP 服务','127.0.0.1:'+port+' /mcp',badge(enabled?'运行中':'未开启',enabled?'ok':'')+btn('config','设置'))+row('发现方式',['自动切换 · 超过 '+limit+' 项启用渐进发现','直接列出','渐进发现'][mode],badge(count()+' 项授权工具')+btn('test','测试目录','',!enabled)))+
  '<h2>工具开放范围</h2>'+`<div class="cols">${presets.map((p,i)=>btn('preset:'+i,`<div class="flex"><strong>${p}</strong><small>${['查看资料库、搜索笔记和记忆','新增与编辑笔记、记忆和任务','派发任务、查看计划和控制会话','逐项选择与授权'][i]}</small></div>${badge(([4,8,14,custom.size][i])+' 项')}`,'pick '+(preset===i?'active':''))).join('')}</div>
  ${preset===3?card('选择允许开放的工具',`<div class="cols">${tools.map((t,i)=>label(t,`<input type="checkbox" data-tool="${i}" ${custom.has(t)?'checked':''}>`)).join('')}</div>`):''}
  ${card('当前主体可发现的工具',`<p class="muted">示例资料库已启用记忆、任务、自动化与 HomeCLI。外部来源独立授权。</p><pre>${!enabled?'请先开启 MCP':!count()?'没有可用工具':progressive()?'huhu_tools_search\nhuhu_tools_invoke':chosen().join('  ')+(count()>chosen().length?'\n另有 '+(count()-chosen().length)+' 项外部工具':'')}</pre>`)}`
 }
-document.addEventListener('change',e=>{const i=e.target.dataset.tool;if(i!==undefined){const name=tools[+i];e.target.checked?custom.add(name):custom.delete(name);refresh();document.querySelector('[data-tool="'+i+'"]').focus()}})
+document.addEventListener('change',e=>{if(active!==2)return;const i=e.target.dataset.tool;if(i!==undefined){const name=tools[+i];e.target.checked?custom.add(name):custom.delete(name);reply=null;refresh();document.querySelector('[data-tool="'+i+'"]').focus()}})
 function gatewayAction(cmd,a){
- const record=t=>{log.push(t);feedback(t)}
+ const record=t=>{reply=null;log.push(t);feedback(t)}
  switch(cmd){
  case 'allow':allow=!allow;record(allow?'主体授权已恢复':'主体授权已暂停');break
  case 'preset':preset=+a;record('已选择'+presets[preset]);break
@@ -50,6 +51,43 @@ function gatewayAction(cmd,a){
  case 'saveHost':host=$('hosts').checked;record('主机授权已保存');break
  case 'grant':case 'restore':if(granted){revoked=true;granted=false;record('管理权已撤销');break}
  confirmAction('授予配置管理权？','仅为本地 CLI 开放本次会话的 SSH 配置管理。','授予',()=>{granted=true;revoked=false;record('管理权已授予')});return false
- case 'copy':record('复制演示完成，未写入系统剪贴板');break
+ case 'read':readProgress();break
+ case 'copy':copyPreview();return false
+ case 'localEngine':engine=!engine;reply=null;break
+ case 'skill':reference=!reference;break
  }}
-start([['工具开放','Waypoints'],['资源授权','ShieldCheck'],['外部 MCP','Plug'],['CLI 与审计','SquareTerminal']],gatewayView,gatewayAction,location.hash==='#grants'?1:0)
+
+function allowed(){return allow&&chosen().includes('sessions_list')}
+function readProgress(){
+ if(!engine||!order.available){reply='unavailable';log.push('查询未完成 · 服务不可用');return}
+ if(!allowed()){reply='denied';log.push('访问被拒绝 · 未返回主题内容');return}
+ reply=order.projection;log.push('sessions_list · progress · '+reply.revision)
+}
+function copyPreview(){
+ const b=locate('copy')
+ if(b.getAttribute('aria-busy')==='true')return
+ b.setAttribute('aria-busy','true');b.textContent='复制中'
+ // 只写入原型内的可选中文本，离开页面即丢弃这次反馈。
+ setTimeout(()=>{
+ if(!b.isConnected)return
+ $('copyText').hidden=false;$('copyText').value=cliRead
+ b.setAttribute('aria-busy','false');b.innerHTML='<span>'+icon('Check')+' 已复制</span>';b.classList.add('copied')
+ feedback('已放入页内复制区，未改系统剪贴板')
+ },220)
+}
+function cliPanel(){
+ const stale=reply?.revision&&(!order.available||order.version!==reply.revision)
+ return head('CLI 与审计',btn('localEngine',engine?'模拟 Engine 离线':'恢复 Engine'))+
+ `<div class="bar">${badge('个人助手')}${badge(presets[preset])}${dot(engine?'ok':'warn',engine?'Engine 在线':'Engine 离线')}${badge(enabled?'MCP 已开启':'MCP 已关闭')}</div>`+
+ box(row('读取随包说明','<code>huhu skills get huhu-homecli --reference collaboration</code>',btn('skill',reference?'收起说明':'读取说明'))+
+ (reference?'<div class="item"><b>协作进度</b><p>从 Lead 所在宿主查询。离线时只可读取获准的 topic.md、manifest.tsv 和同号交回，无法确认实时进度。</p></div>':'')+
+ row('查询主题进度','通过 sessions_list 读取 · 本地 CLI 与 MCP 独立启停',btn('section:0','工具开放')+btn('section:1','资源授权'))) +
+ card('命令预览',`<pre>${cliRead}</pre><div class="bar">${dot(allowed()?'ok':'warn',!allow?'当前主体已暂停':allowed()?'可读取主题':'未开放 sessions_list')}<span class="flex"></span>${btn('copy',icon('Copy')+'模拟复制','roll')}${btn('read','查询进度','primary')}</div>
+ <textarea hidden readonly id="copyText" aria-label="页内复制区"></textarea>
+ ${reply==='denied'?'<p class="callout">访问被拒绝。需同时开放会话列表和当前主体授权。</p>':
+ reply==='unavailable'?'<p class="callout">服务不可用，请核对连接后重查。未切换宿主。</p>':
+ reply&&allowed()?`<div class="bar">${dot(stale?'warn':'ok',stale?'旧快照，请重新查询':'读取成功')}${badge(reply.revision)}${jump(1,'对照看板','order')}</div><pre>${esc(JSON.stringify(reply,null,2))}</pre>`:'<small>仅对演示数据执行只读查询。默认助理预设未开放会话列表，可到工具开放选择开发工作台。</small>'}`)+
+ box(row('最近操作','当前资料库 · 不记录原始输出')+log.slice().reverse().map(x=>row(esc(x),'本地 CLI · 山海笔记')).join(''))
+}
+modules[2]={links:[['工具开放','Waypoints'],['资源授权','ShieldCheck'],['外部 MCP','Plug'],['CLI 与审计','SquareTerminal']],draw:gatewayView,act:gatewayAction,enter(key){if(key==='progress')page=3}}
+})()

@@ -1,6 +1,6 @@
 # 05 Agent-First CLI 高频动词与 AI 网关 UI 重构
 
-直接依赖为 [C2.03](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/03-progressive-discovery-mcp-and-external-mcp-rename.md)、[C2.04](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/04-orca-style-cli-skills-and-remove-vault-skill-sync.md)、[C0.03](../../2026-12-25-issue-2026-12-23-fixes/tasks/03-mcp-management-ui.md)、[C1.05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md)。界面对应[走查记录](../prototype-review.md)中的 C2，确认后再实现可见变化。
+直接依赖为 [C2.03](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/03-progressive-discovery-mcp-and-external-mcp-rename.md)、[C2.04](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/04-orca-style-cli-skills-and-remove-vault-skill-sync.md)、[C0.03](../../2026-12-25-issue-2026-12-23-fixes/tasks/03-mcp-management-ui.md)、[C1.05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md)、[C1.06](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/06-shared-topic-and-progress.md)。界面对应[走查记录](../prototype-review.md)中的 C2，确认后再实现可见变化。
 
 合入 C0.03 的权限和来源控件，接 C1.05 会话服务。main.ts 与 commands/call.ts 中的高级调用须维持原主体边界，不能靠输入左轨名绕过授权。
 
@@ -33,3 +33,7 @@
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run apps/cli/test/cli-help-contract.test.ts`、`apps/cli/test/connect-diagnostics.test.ts`、`apps/cli/test/cli.test.ts`、`packages/workbench/test/gateway-module.test.tsx`。
+
+## 进度读取
+
+在 `packages/agent-surface/src/tools/sessions.ts` 与 `apps/cli/src/commands/agent/sessions.ts` 接入 [C1.06](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/06-shared-topic-and-progress.md) 的授权投影。保持 `sessions list/output` 能力，增加 `sessions progress --topic`，复用 `sessions_list`。使用同一主体、参数校验、可见性与输出预算，禁止客户端读共享目录。按[协作进度查询](../spec.md#协作进度查询)逐项正反验证。扩展 `apps/cli/test/cli.test.ts` 和拟增 `packages/agent-surface/test/sessions.test.ts`，验证分页期间撤权、预设数不变、私有路径和隐藏数量无泄露。

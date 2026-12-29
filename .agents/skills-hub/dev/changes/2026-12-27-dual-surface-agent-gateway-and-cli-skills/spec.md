@@ -85,6 +85,19 @@
   2. 高频动词直接调用服务端右轨 `AgentToolRegistry`（1 次往返完成编排），写命令支持 `--stdin`、`--file` 与 `--intent-key`，输出支持 `--json` 且受预算保护；本机磁盘分块编排（`ssh upload/download`）与 Engine 启停留在 CLI 本地；
   3. 遇到 `EPERM` / `EACCES` 时明确告知调用者“当前处于操作系统/沙箱网络拦截环境，Engine 可能正常运行，勿盲目重启”，与 `ECONNREFUSED`（提示具体 `huhu engine start --vault ...` 命令）严格区分。
 
+## 协作进度查询
+
+一个 worker 要核对谁已交回，另一个人在同一工作区内看板核查。两者读取 [C1 的同一份派发与进度](../2026-12-27-homecli-unified-ai-herdr-substrate/collaboration.md#cli-与看板读取同一进度)。以下为拟议 CLI，不改变预设工具总数或授权默认值。
+
+| 调用 | 输入和结果 | 拒绝与边界 |
+| --- | --- | --- |
+| `huhu skills get huhu-homecli --reference collaboration` | 离线说明模式、共享根、清单、同号回执和核对顺序。通过已有 `--references` 可发现 | 无运行态。无主机时只看文档，显式选择主机时遵守 host gate。不能代替用户编辑模式或安装外部 Skill |
+| `huhu sessions list --json` | 已授权根会话可带 `topicId`。模式启动上下文也可告知这个不含秘密的 ID | 先按插件、主体、库、机器、工作区与可见会话过滤。ID、标签和文件名不授予权限 |
+| `huhu sessions progress --topic <topicId> [--cursor <cursor>] --json` | 在 `sessions_list` 内使用只读 progress 查询。返回 C1 版本、读取时间、新鲜度、可见节点、当前派发、报告与阶段。CLI 与 MCP 同主体同投影 | 拒绝不属于当前授权范围的主题和任意路径，过期游标明确要求重查。不可用不返回空成功。只返回预算内完整条目，给续页指针，不能裁断 JSON 或暴露隐藏计数 |
+| `sessions_interact` 与任务答复 | 只接受原工具允许、当前独立授权且能按意图回读的动作。已关联任务的问题回到 C4 | 查进度不授权运行、回复、审批、原始按键、接管、kill 或改清单。无权者不能从搜索结果、错误和日志获得路径、提示词或未授权节点 |
+
+**验收**。离线读主题时不连 Engine，在线进度不走本机文件兜底。用同一份跨机器样本比较 CLI、直接 MCP 和渐进发现后的调用。验证换库、停用、撤权、同名主题、超预算分页和跨主体旧游标。确认只读查询后无 PTY 连接、无文件或已读变更，原有 4 / 8 / 14 工具上限和 16 / 17 发现切换仍成立。
+
 ## 验收
 
 - [ ] 全仓源码中不再存在 `exposable`、`defaultExposed`、`individualExposure`、`tool-access.json`、`plugins/mcp/`、`syncBundledSkills` 与旧 5 步 `KNOWLEDGE_GUIDE`。

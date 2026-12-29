@@ -15,7 +15,7 @@ C1.02 提供授权历史，C1.04 提供结构化执行。回执和来源游标�
 - 拟新增：`plugins/memory/src/engine/{formation,language-lock,extract-health}.ts`
 
 ## 实施要点
-- **多源增量采集**：统一读取 HomeCLI 原生会话增量轮次（基于 `memory_extract_cursors` 的 `last_offset` + 256B 指纹）、Tasks 结案交付摘要以及 `huhu memory ingest` 显式输入；默认截取最近 4 条有效消息（至少 2 条，剔除 compaction summary 假用户消息）。
+- **多源增量采集**：统一读取 HomeCLI 原生会话增量轮次（基于 `memory_extract_cursors` 的 `last_offset` + 256B 指纹）、Tasks 结案交付摘要以及 `huhu memory ingest` 显式输入；按[来源规则](../spec.md#协作来源与人工结案)在截取、语言判断与模型调用前过滤，再对会话默认截取最近 4 条有效消息（至少 2 条，剔除 compaction summary 假用户消息）。
 - **语种锁定（`language-lock.ts`）**：剥离三重反引号代码块与含 `/ \ . _ ~ = $ @ { } < > [ ] | #` 的路径/URL/标识符后按 `cjk >= 4 && cjk * 4 >= latin` 判定；本轮无自然语言词时三级回退「整段会话用户消息 → 存量记忆多数语种」，在 Prompt 末尾用明确语种名硬锁定。
 - **提取、分流、去重与审核**：
   - 全部 AI 推理调用 `homecli.ai.completeStructured(..., { workingDirectory: "<vault>/.huhu/memory", targetOverride: settings.defaultAiCli, profile: "utility", fallbackToPrimary: true })`（严格走 AI CLI / `herdr-core`，工作目录隔离在 `.huhu/memory/`）；
@@ -34,3 +34,8 @@ C1.02 提供授权历史，C1.04 提供结构化执行。回执和来源游标�
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run plugins/memory/test/formation.test.ts`、`plugins/memory/test/language-lock.test.ts`、`plugins/memory/test/extract-health.test.ts`。
+
+## 协作污染反例
+
+- [ ] 用 AGY 把回告记作 `USER_INPUT`、Codex 把派发记作 user 的样本，以及旧摘要、自动注入 Skill、审批内容、内置提取会话和真实用户同句对照。核对 AI 请求、落库、索引和导出，不能靠生成后清理。
+- [ ] 自建事件样本覆盖 worker 完成、Lead 验收、人工完成后 7 秒撤销、同事件重放、重启后过窗再读及提取失败补跑。只有最终仍有效且授权的结案摘要消费一次。真实订阅由 C4.05 验收。扩展拟增的 `plugins/memory/test/formation.test.ts`。

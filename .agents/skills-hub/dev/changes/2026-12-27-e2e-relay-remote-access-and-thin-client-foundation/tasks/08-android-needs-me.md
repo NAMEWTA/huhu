@@ -19,3 +19,7 @@
 
 - `./gradlew :app:testDebugUnitTest --tests "*.TaskViewModelTest"`
 - `./gradlew :app:testDebugUnitTest --tests "*.ReceiptReconcileTest"`
+
+## 同一问题在两端出现
+
+按[设备操作矩阵](../spec.md#r4-协作现场和同题答复)将已关联问题从会话页与待处理页定位到同一事件。`TaskViewModelTest` 验证只有受控业务追问能答，普通权限与登录不生成任务。`ReceiptReconcileTest` 验桌面先答、手机断线、下一问同文、更换设备和撤权。新问题不得继承旧答复，worker 报告不触发完成或确认。

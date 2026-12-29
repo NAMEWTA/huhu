@@ -160,6 +160,12 @@ apps/cli/src/
 
 ## 实施交接
 
-01 先冻结注册和主体边界，02 提供预设与领域注册，03 接入渐进发现并切换外部插件。04 的技能目录可以独立推进。05 接回 04、C0.03 与 C1.05，组合 CLI、授权和来源界面。领域命令由 C3.05 和 C4.05 分别接入。
+01 先冻结注册和主体边界，02 提供预设与领域注册，03 接入渐进发现并切换外部插件。04 的技能目录可以独立推进。05 接回 04、C0.03、C1.05 与 C1.06，组合 CLI、授权和来源界面。领域命令由 C3.05 和 C4.05 分别接入。
 
 [本模块计划](plan.md)与[总编排](../2026-12-27-huhu-next-architecture-program/plan.md)给出直接依赖和验证选项。[原型](prototype/index.html)对应的[走查记录](prototype-review.md)列出候选范围。本轮只准备这些材料。
+
+## 按用途区分三种 Skill 和一份现场
+
+[协作进度查询](spec.md#协作进度查询)只增补 `huhu-homecli` 现有主题的 reference 和 `sessions_list` 参数。`hc --skill` 来自目标机，介绍其可用命令。C1 的模式 Markdown 由用户选择并按版本绑定到启动。C2 的离线指南只说明如何用。实际进度由 C1 从获权的终端与文件组装，网关不得解析共享根，也不支持借 `--reference` 读取任意本机文档。
+
+本轮复核 `apps/cli/src/main.ts` 和 `apps/engine/src/bundled-skills.ts`。保留 CLI 离线延迟读取和轻量启动。撤掉开库技能同步时同步核对 `boot-vault.ts`、健康诊断、`install-bundled-skill` 在途记录和共享 Vault 操作日志。不得把旧安装重新接管、任意清除已准备的操作或连带删除通用创建与恢复机制。

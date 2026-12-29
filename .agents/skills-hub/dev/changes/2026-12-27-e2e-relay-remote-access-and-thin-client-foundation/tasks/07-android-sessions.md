@@ -2,7 +2,7 @@
 
 [行为规格](../spec.md) · [接入与复用](../design.md) · [顺序与测试口径](../plan.md)
 
-范围为 R4，#6、9。直接依赖为 [C5.06](06-android-tunnel-state.md)、[C1.05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md)。界面按[原型走查记录](../prototype-review.md)中对应场景确认后落地。
+范围为 R4，#6、9。直接依赖为 [C5.06](06-android-tunnel-state.md)、[C1.05](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/05-multi-machine-mesh-worktrees-and-delta-sync.md)、[C1.06](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/06-shared-topic-and-progress.md)。界面按[原型走查记录](../prototype-review.md)中对应场景确认后落地。
 
 ## 文件与职责
 
@@ -19,3 +19,7 @@
 
 - `./gradlew :app:testDebugUnitTest --tests "*.SessionViewModelTest"`
 - `./gradlew :app:testDebugUnitTest --tests "*.PendingSendsTest"`
+
+## 协作摘要
+
+按[设备操作矩阵](../spec.md#r4-协作现场和同题答复)验证 C1.06 样本。只读用户不能借用尺寸、接管、编辑模式、查看未获权节点或审批。控制者离线、切后台和进程换代时释放租约。`SessionViewModelTest` 检查同名跨机与权限，`PendingSendsTest` 检查旧代未知输入不会重放。

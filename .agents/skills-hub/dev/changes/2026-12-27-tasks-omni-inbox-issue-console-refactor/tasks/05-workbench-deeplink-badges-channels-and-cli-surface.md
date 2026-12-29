@@ -2,7 +2,7 @@
 
 [现有 65 项能力与渠道切换](../capabilities.md)明确本票的保留行为、调用方和定向验收范围。
 
-直接依赖为 [C4.04](../../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/04-omni-console-ui-target-picker-and-board.md)、[C2.05](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/05-agent-first-cli-verbs-and-gateway-ui-refactor.md)、[C3.04](../../2026-12-27-standalone-long-term-memory-plugin/tasks/04-biological-sleep-consolidation-and-wiki-synthesis.md)。界面对应[走查记录](../prototype-review.md)中的 C4，确认后再实现可见变化。
+直接依赖为 [C4.04](../../2026-12-27-tasks-omni-inbox-issue-console-refactor/tasks/04-omni-console-ui-target-picker-and-board.md)、[C2.05](../../2026-12-27-dual-surface-agent-gateway-and-cli-skills/tasks/05-agent-first-cli-verbs-and-gateway-ui-refactor.md)、[C3.04](../../2026-12-27-standalone-long-term-memory-plugin/tasks/04-biological-sleep-consolidation-and-wiki-synthesis.md)、[C1.07](../../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/07-mode-launch-and-skill-selection.md)。界面对应[走查记录](../prototype-review.md)中的 C4，确认后再实现可见变化。
 
 workbench.tsx 的 openNotification 与 ModuleRail 对接原事件。mail、notes、memory 首批接入，消费 C3.03 采集接口，睡眠恢复动作另需 C3.04。真实 tasks 工具和指南仅本票写。
 
@@ -39,3 +39,9 @@ workbench.tsx 的 openNotification 与 ModuleRail 对接原事件。mail、notes
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run packages/workbench-app/test/tasks-notification-deeplink.test.tsx`、`plugins/tasks/test/task-hub-plugins-bridge.test.ts`、`apps/cli/test/tasks-cli.test.ts`；全链路 Playwright E2E 由 Lead 串行执行。
+
+## 可选模式和结案订阅
+
+消费 C1.07 声明的受控模式能力。补接 `TargetPicker` 的人工新会话选项与运行卡的主题定位，按[业务运行关联](../spec.md#一次业务运行关联一个协作主题)核对目标、修订、拒绝、撤权和原键回读。此处不增加第五级必填项。入口待确认。现有或恢复会话、外来请求和 Agent 预设不自动开模式。保持现有 `TaskEditorCreate / TaskExecutionFields / detail-draft` 的建单回读及未完成编辑保护。
+
+- [ ] 在 `target-picker.test.tsx`、`task-hub-plugins-bridge.test.ts` 分开验证能力缺失、两轮返工零子工单、原问题唯一、交付后人工完成、8 秒内撤销不采集、跨窗重放后 C3 只消费一次。核对 CLI 未额外获得派遣权限。

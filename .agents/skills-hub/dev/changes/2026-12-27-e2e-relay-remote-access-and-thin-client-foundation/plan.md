@@ -12,7 +12,7 @@
 | [04 桌面常驻、配对管理与健康诊断](tasks/04-desktop-pairing-and-diagnostics.md) | 03 的配对服务与设备状态 | R1/R3，宿主操作 |
 | [05 Android 工程、扫码与按库配对](tasks/05-android-pairing.md) | 01 的邀请与互通样本，批准可用固定样本 | R1/R4，手机建连 |
 | [06 Android 隧道、前后台恢复与状态合并](tasks/06-android-tunnel-state.md) | 05 的绑定、02 的恢复语义，共用 01 样本 | R2/R4，#1–5、7–9 |
-| [07 Android 主机与 HomeCLI 会话控制](tasks/07-android-sessions.md) | 06 的连接与账本、C1.05 的会话查询与受控投递 | R4，#6、9 |
+| [07 Android 主机与 HomeCLI 会话控制](tasks/07-android-sessions.md) | 06 的连接与账本、C1.05 的会话与受控投递、[C1.06](../2026-12-27-homecli-unified-ai-herdr-substrate/tasks/06-shared-topic-and-progress.md) 的可见进度 | R4，#6、9 |
 | [08 Android 待处理、答复与交付确认](tasks/08-android-needs-me.md) | 07 的待确认模型、C4.03 的任务与动作契约 | R4，#6、9 |
 | [09 局域网、Mesh 与 WebRTC 选路](tasks/09-direct-routing.md) | 03 的认证入口、06 的传输端口 | R2，#10 |
 

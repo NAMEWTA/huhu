@@ -1,5 +1,21 @@
 # 分支事实与复用决策
 
+## 2026-12-29 重新核对
+
+主检出 `integrate/workbench-completion-20261226`。起点 `ba45e6479e74d5213895e63fb54f1e7808dcd821` 相对原产品锚点 `8a90cb28be62fd5de1846eeccea5b4af8ce78df1` 执行 `git diff --shortstat`（限定 apps、plugins、packages、tests）有 595 个文件变化。其他工作继续写入。复核到 `db94c82c099f5eab11a25876d7d3e957686adb6a`，追加检查技能安装和知识库历史相关变更。10 份内置插件描述符仍合计 684 项，HomeCLI 113、Tasks 65、MCP 27。以下只记录对此次规划有影响的变化。
+
+| 入口 | 核对到的实现 | 对此次规划的影响 |
+| --- | --- | --- |
+| C1 工作区与终端 | `engine/workbench-agents.ts` 已有 `project`、`ownsTerminal`、外部归属和受限接管。`shared/workbench-agents.ts` 已有树与未读完成。`launch-binding.ts`、`target-workspaces.ts` 和 `terminal-bridge.ts` 已校验保留结果与远端代际 | [工作区、协议与输入](../2026-12-27-homecli-unified-ai-herdr-substrate/design.md#影响与复用)接在现有基础上。继续区分布局已保存与保留状态待核对。宿主 `hc-host-runtime.ts` 已有显式准备、安装及更新逻辑，单纯查询不触发这些操作 |
+| C1 事件和模式 | 本机 `hc 0.1.23` 的[手册和 OpenRPC 摘要](../2026-12-27-homecli-unified-ai-herdr-substrate/design.md#本机协议核对)。[文件协作](../2026-12-27-homecli-unified-ai-herdr-substrate/collaboration.md)对照用户指定的 skills-hub `183cd3a15`，仓库技能与外部技能正文及四份资产的 SHA-256 分别相同 | 保留已有订阅、原生历史与 HC 模板。新增模式和进度均为设计，未启动真实任务或创建主题。Orca 与 Alma 的固定来源见 C1 设计 |
+| C1 定时提示词 | `workbench-plans.ts` 按 Space 和 `occurrence.operationRef` 发起启动，再经 `index.ts` 的 `inspectPromptLaunch` 返回 `homecli-session` | T05 负责原工作区交互行为，T04 只做有界单轮。403 不切换目标，保护 C3 的失败游标 |
+| C2 CLI 与技能 | `apps/cli/src/main.ts` 的离线指南已延迟导入。`apps/engine/src/bundled-skills.ts` 的 `syncBundledSkills` 使用 `install-bundled-skill` 操作记录，Windows 新目录有创建优化 | 停止自动写入时保留离线轻量启动、未决写入的诊断和其他调用方依赖的通用 Vault 事务。用户目录和本机自定义模式不清理 |
+| C3 来源 | `plugins/notes/src/engine/knowledge/{documents,forget,jobs,memory,publication}.ts` 较原锚点有变化。现有原生转录可能把回告归入 user | 清旧依当前文件和调用方重核。新形成仅消费过滤后的授权来源，不能抓取主题目录或读屏当用户事实 |
+| C4 任务 | `TaskEditorCreate.tsx`、`TaskExecutionFields.tsx`、`detail-draft.ts` 以及派发、过期完成与前置回执测试已更新。已有 `graph-layout.ts`、`graph-scene.ts` 和 `TaskGraphView.tsx` | 保留时间输入完成再提交、过期拒绝后刷新和建单回读。C1 复用图布局方法，C4 只记录根运行里程碑 |
+| C5 手机 | `packages/kernel/src/server/ws-workbench.ts` 已区分事件和终端授权，`plugins/homecli/src/engine/terminal-bridge.ts` 有降级旁观与控制者释放 | 通过受限设备入口复用现有鉴权和租约。手机额外只取主题摘要及原问题，不新增终端或凭据通道 |
+
+以下为 12 月 27 日的原观察，保留以追溯原票。后续切换以最新检出和差异复核为准。
+
 ## 观察范围
 
 2026-12-27 在主检出开始时为 `integrate/workbench-completion-20261226`，HEAD `8a90cb28be62fd5de1846eeccea5b4af8ce78df1`。已有上一批交付文档改动，未纳入本轮。旧规划引用的 `ea1aabcba` 到本次产品基线有 471 个文件变化，包含知识库文件树、授权、共享样式和回归用例。

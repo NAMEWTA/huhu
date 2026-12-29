@@ -34,3 +34,7 @@
 
 ## 验证入口
 - 拟新增与运行单测：`pnpm exec vitest run plugins/tasks/test/run-coordinator.test.ts`、`plugins/tasks/test/respond-service.test.ts`。
+
+## 同题答复和停止
+
+按[运行关联](../spec.md#一次业务运行关联一个协作主题)复用 `dispatchId`。多个未答问题不能自动选错。以原问题身份串行受理并持久保存每个入口的意图，不能只按设备自己的键去重。`actedAt` 只作截点，写前记录或用户草稿均不代表已交。先前结果未知时先查原回执，不转新会话。停止同样按原运行和代际核对。用投影样本测试不同意图的双端并发、失联和同文第二问，无需等待 07 的模式入口。

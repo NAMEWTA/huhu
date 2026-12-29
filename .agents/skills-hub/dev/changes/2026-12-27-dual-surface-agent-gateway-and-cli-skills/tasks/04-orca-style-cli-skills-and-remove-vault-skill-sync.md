@@ -33,3 +33,7 @@ boot-vault.ts 当前调用 syncBundledSkills。移除自动写入与过时测试
 - 拟新增与运行单测：`pnpm exec vitest run apps/cli/test/cli-skills.test.ts`、`pnpm exec vitest run packages/vault/test/bundled-skills.test.ts`。
 
 - [ ] 分别验证内置技能与用户个人技能同名、个人目录已有文件和无权限三种输入。`agents-owned-files.ts` 去除仅为随包下发预留的约束时，保留个人目录写权限、路径边界、冲突与失败恢复。离线获取只读版本匹配的内置内容，不从用户目录覆盖。
+
+## HomeCLI 参考
+
+在 `skills/huhu-homecli/references/collaboration.md` 交付未来的[同组文件核对说明](../../2026-12-27-homecli-unified-ai-herdr-substrate/collaboration.md)，保持 6 个主题。离线样本不引用真实绝对路径或凭据。开库无副本、无主题写入、用户模式不覆盖内置指南。分别核对 `apps/cli/test/startup-dependencies.test.ts`、`apps/engine/test/bundled-skills.test.ts` 和中断安装的只读诊断。实际运行态查询交 05。
