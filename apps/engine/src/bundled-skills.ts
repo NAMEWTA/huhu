@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
 import { checkSkillPath, readSkillBundle } from "@huhu/vault/bundled-skills";
 
+const installKind = "install-bundled-skill";
+const installPrefix = "skills-";
+
 export async function syncBundledSkills(
   files: VaultFiles,
   operations: OperationLog,
@@ -11,6 +14,11 @@ export async function syncBundledSkills(
   if (files.readOnly) return problems;
   signal?.throwIfAborted();
   try {
+    // Recovery can leave an interrupted installation for manual review. A fresh
+    // repair must not adopt its disputed bytes as the expected version.
+    const pending = operations
+      .list(installPrefix)
+      .filter((op) => op.kind === installKind && (op.state === "needs_attention" || op.state === "prepared"));
     for (const skill of readSkillBundle()) {
       signal?.throwIfAborted();
       try {
@@ -27,8 +35,12 @@ export async function syncBundledSkills(
             expectedVersion: current?.version ?? null,
           });
         }
+        if (pending.some((op) => op.steps.some((step) => step.path.startsWith(skill.directory + "/")))) {
+          problems.push(skill.name + " · 上次安装仍待恢复，请先核对恢复详情");
+          continue;
+        }
         if (steps.length)
-          await operations.run(`skills-${randomUUID()}`, "install-bundled-skill", steps, {
+          await operations.run(installPrefix + randomUUID(), installKind, steps, {
             beforeCommit: () => {
               signal?.throwIfAborted();
               steps.forEach((step) => checkSkillPath(files.root, step.path));
