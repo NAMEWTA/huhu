@@ -132,7 +132,7 @@ export class GitSyncPlans {
       });
       for (const mode of modes) host.registerBuiltin(definition(mode));
       if (!this.api.vault.files.readOnly)
-        for (const mode of modes) await host.ensureBuiltin(definitions[mode], object(mode));
+        await host.ensureBuiltins(modes.map((mode) => ({ definitionId: definitions[mode], object: object(mode) })));
       binding.assertActive();
       this.host = host;
       return () => {

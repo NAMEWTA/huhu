@@ -255,6 +255,8 @@ export interface AutomationRegistration {
 
 export interface AutomationPlanHost extends AutomationRegistration {
   ensureBuiltin(definitionId: string, object: AutomationObjectRef): Promise<PlanRef>;
+  /** Validate one source's independent registrations before committing them together. Results follow input order. */
+  ensureBuiltins(targets: readonly { definitionId: string; object: AutomationObjectRef }[]): Promise<PlanRef[]>;
   retireBuiltin(definitionId: string, object: AutomationObjectRef): PlanRef | null;
   runNow(input: PlanOperationInput, params?: PlanParams): z.infer<typeof PlanMutationResultSchema>;
   builtins(definitionId: string): OwnedAutomationPlan[];

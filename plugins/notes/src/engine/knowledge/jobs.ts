@@ -117,9 +117,13 @@ export function registerKnowledgeJobs(
   const running = new Map<string, { planId: string; controller: AbortController; assertAdmissible(): void }>();
   let queue: Promise<unknown> = Promise.resolve();
   const stageTarget = (name: Stage) =>
-    name === "compile" ? { kind: "wiki", id: api.vault.vaultId } : { kind: "knowledge-stage", id: name };
-  const stagePlan = (name: Stage) =>
-    scheduler?.builtin(name === "compile" ? wikiDefinition : stageDefinition, stageTarget(name));
+    name === "compile"
+      ? { definitionId: wikiDefinition, object: { kind: "wiki", id: api.vault.vaultId } }
+      : { definitionId: stageDefinition, object: { kind: "knowledge-stage", id: name } };
+  const stagePlan = (name: Stage) => {
+    const { definitionId, object } = stageTarget(name);
+    return scheduler?.builtin(definitionId, object);
+  };
   const wakeStage = (name: Stage) => {
     const plan = stagePlan(name)?.detail;
     if (!lifetime.aborted && plan?.intent === "enabled") scheduler?.wake(plan);
@@ -139,9 +143,7 @@ export function registerKnowledgeJobs(
         wakeStage(name);
     }
   };
-  const model = registerKnowledgeModel(api, host, lifetime, async () => {
-    wakeDirty();
-  });
+  const model = registerKnowledgeModel(api, host, lifetime, async () => wakeDirty());
 
   const archive = new KnowledgeArchive(catalog, ingestion, api.vault.vaultId);
   const enabled = () =>
@@ -710,10 +712,7 @@ export function registerKnowledgeJobs(
     };
     register(knowledgeAction, false);
     register(wikiAction, true);
-    if (!api.vault.files.readOnly) {
-      for (const name of stage.options)
-        await service.ensureBuiltin(name === "compile" ? wikiDefinition : stageDefinition, stageTarget(name));
-    }
+    if (!api.vault.files.readOnly) await service.ensureBuiltins(stage.options.map(stageTarget));
     binding.assertActive();
     scheduler = service;
     armArchive();

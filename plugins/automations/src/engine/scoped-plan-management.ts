@@ -6,6 +6,7 @@ import {
   errors,
   type Plan,
   type PlanOwner,
+  type PlanRef,
   type PlanAvailability,
   type PlanDefaults,
   type PlanDetailSchema,
@@ -90,7 +91,7 @@ export class ScopedPlanManagement {
     };
   }
 
-  sourceBuiltins(binding: ScopedServiceBinding, definitionId: string): OwnedAutomationPlan[] {
+  private sourceBuiltins(binding: ScopedServiceBinding, definitionId: string): OwnedAutomationPlan[] {
     const { definition } = this.d.registry.builtinFor(binding, definitionId);
     const { owner, scopeKey } = this.builtinOwner(definition);
     return (
@@ -111,7 +112,7 @@ export class ScopedPlanManagement {
     );
   }
 
-  readBuiltin(
+  private readBuiltin(
     binding: ScopedServiceBinding,
     definitionId: string,
     object: AutomationObjectRef,
@@ -263,83 +264,126 @@ export class ScopedPlanManagement {
     });
   }
 
-  async ensureBuiltin(binding: ScopedServiceBinding, id: string, rawObject: AutomationObjectRef) {
+  builtinOperations(
+    binding: ScopedServiceBinding,
+  ): Pick<AutomationPlanHost, "ensureBuiltin" | "ensureBuiltins" | "retireBuiltin" | "builtins" | "builtin"> {
+    return {
+      ensureBuiltin: async (definitionId, object) =>
+        (await this.ensureBuiltins(binding, [{ definitionId, object }]))[0]!,
+      ensureBuiltins: (targets) => this.ensureBuiltins(binding, targets),
+      retireBuiltin: (id, object) => this.retireBuiltin(binding, id, object),
+      builtins: (id) => this.sourceBuiltins(binding, id),
+      builtin: (id, object) => this.readBuiltin(binding, id, object),
+    };
+  }
+
+  private async ensureBuiltins(
+    binding: ScopedServiceBinding,
+    inputs: Parameters<AutomationPlanHost["ensureBuiltins"]>[0],
+  ) {
     if (this.d.database.readOnly) throw errors.readOnlyVault();
-    const object = AutomationObjectRefSchema.parse(rawObject);
-    const { definition, action, assertCurrent } = this.d.registry.builtinFor(binding, id);
+    if (!inputs.length) throw errors.invalidInput("内置计划不能为空");
+    const seen = new Set<string>();
+    const targets = inputs.map(({ definitionId: id, object: raw }) => {
+      const object = AutomationObjectRefSchema.parse(raw);
+      const key = JSON.stringify([id, object.kind, object.id]);
+      if (seen.has(key)) throw errors.invalidInput("同一内置计划对象不能重复登记");
+      seen.add(key);
+      const registration = this.d.registry.builtinFor(binding, id);
+      return { id, object, ...registration, ...this.builtinOwner(registration.definition) };
+    });
     const principal = this.d.sourcePrincipal(binding);
-    const selector = action.definition.selectors.find(
-      ({ selectorId }) => selectorId === action.definition.targetSelectorId,
-    )!;
-    const verdict = await action.verifyObject(selector, object, principal);
-    if (verdict !== "allowed") throw errors.permissionDenied(id);
-    const { owner, scopeKey } = this.builtinOwner(definition);
+    for (const { id, action, object, assertCurrent } of targets) {
+      assertCurrent();
+      const selector = action.definition.selectors.find(
+        ({ selectorId }) => selectorId === action.definition.targetSelectorId,
+      )!;
+      if ((await action.verifyObject(selector, object, principal)) !== "allowed") throw errors.permissionDenied(id);
+    }
+    // All object checks may await. Never keep a database transaction open across them.
     for (;;) {
-      assertCurrent();
-      const stored = this.d.database.read((database) =>
-        getBuiltinPlan(database, definition.definitionId, scopeKey, object),
-      );
-      const old = stored?.plan as BuiltinPlan | undefined;
-      if (old && old.actionId !== action.definition.actionId) throw errors.permissionDenied(id);
-      if (old && !isDeepStrictEqual(old.owner, owner)) {
-        if (
-          definition.deviceOwner &&
-          old.owner.scope === "device" &&
-          old.owner.vaultId === owner.vaultId &&
-          !old.retiredAt
-        )
-          return { planId: old.planId, revision: old.revision };
-        throw errors.permissionDenied(id);
-      }
-      const sameDefinition = old?.definitionVersion === definition.version;
-      if (old && sameDefinition && !isDeepStrictEqual(old.definitionSnapshot, definition))
-        throw errors.invalidInput("同一版本的内置定义内容发生变化");
-      if (old && !old.retiredAt && sameDefinition && old.actionSnapshot.version === action.definition.version) {
-        return { planId: old.planId, revision: old.revision };
-      }
-      const stamp = this.d.now().toISOString();
-      const plan: BuiltinPlan = {
-        managementKind: "builtin",
-        planId: old?.planId ?? randomUUID(),
-        revision: randomUUID(),
-        owner,
-        scopeKey,
-        source: { plugin: action.pluginId, object },
-        actionId: action.definition.actionId,
-        target: object,
-        actionSnapshot: this.d.snapshot(action, old),
-        intent: old?.intent ?? definition.initialIntent ?? "enabled",
-        overrides: old?.overrides ?? {},
-        createdVia: "builtin-ensure",
-        createdBy: old?.createdBy ?? [...principal.identity],
-        createdAt: old?.createdAt ?? stamp,
-        updatedAt: stamp,
-        retiredAt: null,
-        definitionId: definition.definitionId,
-        definitionVersion: definition.version,
-        definitionSnapshot: definition,
-      };
-      let configuration = resolvePlanConfiguration(plan, action.definition);
-      if (configuration && !(await this.d.objectParametersValid(action, configuration.params, principal))) {
-        if (!old) throw errors.permissionDenied(id);
-        configuration = null;
-      }
-      assertCurrent();
-      const saved = this.d.database.write((database) => {
+      for (const target of targets) target.assertCurrent();
+      const prior =
+        this.d.database.read((db) =>
+          targets.map(
+            ({ id, scopeKey, object }) => getBuiltinPlan(db, id, scopeKey, object)?.plan as BuiltinPlan | undefined,
+          ),
+        ) ?? [];
+      const refs: PlanRef[] = [];
+      const writes: ((db: DatabaseSync) => void)[] = [];
+      for (const [index, { id, action, definition, object, owner, scopeKey, assertCurrent }] of targets.entries()) {
         assertCurrent();
-        const current = getBuiltinPlan(database, definition.definitionId, scopeKey, object);
-        if (current?.plan.revision !== old?.revision) return false;
-        const record = this.d.schedule(plan, configuration, this.d.now());
-        if (old) replacePlan(database, old.revision, record);
-        else insertPlan(database, record);
+        const old = prior[index];
+        if (old && old.actionId !== action.definition.actionId) throw errors.permissionDenied(id);
+        if (old && !isDeepStrictEqual(old.owner, owner)) {
+          if (
+            definition.deviceOwner &&
+            old.owner.scope === "device" &&
+            old.owner.vaultId === owner.vaultId &&
+            !old.retiredAt
+          ) {
+            refs.push({ planId: old.planId, revision: old.revision });
+            continue;
+          }
+          throw errors.permissionDenied(id);
+        }
+        const sameDefinition = old?.definitionVersion === definition.version;
+        if (old && sameDefinition && !isDeepStrictEqual(old.definitionSnapshot, definition))
+          throw errors.invalidInput("同一版本的内置定义内容发生变化");
+        if (old && !old.retiredAt && sameDefinition && old.actionSnapshot.version === action.definition.version) {
+          refs.push({ planId: old.planId, revision: old.revision });
+          continue;
+        }
+        const stamp = this.d.now().toISOString();
+        const plan: BuiltinPlan = {
+          managementKind: "builtin",
+          planId: old?.planId ?? randomUUID(),
+          revision: randomUUID(),
+          owner,
+          scopeKey,
+          source: { plugin: action.pluginId, object },
+          actionId: action.definition.actionId,
+          target: object,
+          actionSnapshot: this.d.snapshot(action, old),
+          intent: old?.intent ?? definition.initialIntent ?? "enabled",
+          overrides: old?.overrides ?? {},
+          createdVia: "builtin-ensure",
+          createdBy: old?.createdBy ?? [...principal.identity],
+          createdAt: old?.createdAt ?? stamp,
+          updatedAt: stamp,
+          retiredAt: null,
+          definitionId: definition.definitionId,
+          definitionVersion: definition.version,
+          definitionSnapshot: definition,
+        };
+        let configuration = resolvePlanConfiguration(plan, action.definition);
+        if (configuration && !(await this.d.objectParametersValid(action, configuration.params, principal))) {
+          if (!old) throw errors.permissionDenied(id);
+          configuration = null;
+        }
+        refs.push({ planId: plan.planId, revision: plan.revision });
+        writes.push((db) => {
+          const record = this.d.schedule(plan, configuration, this.d.now());
+          if (old) replacePlan(db, old.revision, record);
+          else insertPlan(db, record);
+        });
+      }
+      if (!writes.length) return refs;
+      for (const target of targets) target.assertCurrent();
+      const saved = this.d.database.write((db) => {
+        // Verify the whole snapshot, including unchanged members, before the first write.
+        for (const [index, { id, scopeKey, object, assertCurrent }] of targets.entries()) {
+          assertCurrent();
+          if (getBuiltinPlan(db, id, scopeKey, object)?.plan.revision !== prior[index]?.revision) return false;
+        }
+        for (const write of writes) write(db);
         return true;
       });
-      // A competing ensure or user edit changed the snapshot during the object check.
-      if (saved) return { planId: plan.planId, revision: plan.revision };
+      if (saved) return refs;
     }
   }
 
-  retireBuiltin(binding: ScopedServiceBinding, id: string, rawObject: AutomationObjectRef) {
+  private retireBuiltin(binding: ScopedServiceBinding, id: string, rawObject: AutomationObjectRef) {
     if (this.d.database.readOnly) throw errors.readOnlyVault();
     const object = AutomationObjectRefSchema.parse(rawObject);
     const { definition, action, assertCurrent } = this.d.registry.builtinFor(binding, id);

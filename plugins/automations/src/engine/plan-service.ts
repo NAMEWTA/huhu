@@ -178,11 +178,8 @@ export class PlanService {
 
   provide(api: HuhuApi, wake?: (ref: { planId: string; revision: string }) => void): () => void | Promise<void> {
     return this.registry.provide(api, (binding) => ({
-      ensureBuiltin: (id, object) => this.scoped.ensureBuiltin(binding, id, object),
-      retireBuiltin: (id, object) => this.scoped.retireBuiltin(binding, id, object),
+      ...this.scoped.builtinOperations(binding),
       runNow: (input, params) => this.runFromSource(binding, input, params),
-      builtins: (id) => this.scoped.sourceBuiltins(binding, id),
-      builtin: (id, object) => this.scoped.readBuiltin(binding, id, object),
       userPlan: (id, object) => this.scoped.readSourceUser(binding, id, object),
       createUser: (input, caller) => {
         this.scoped.assertSourceAction(binding, input.actionId);
