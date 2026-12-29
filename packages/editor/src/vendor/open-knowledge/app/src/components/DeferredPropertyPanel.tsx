@@ -1,8 +1,9 @@
+import { detectOpenFencePrefix, FRONTMATTER_RE, touchesFmRegion } from '@inkeep/open-knowledge-core/extensions/frontmatter';
 import { Trans } from '@lingui/react/macro';
-import { type ComponentType, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentType, createContext, use, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { YTextEvent } from 'yjs';
 import { PropertyPanelController, type PropertyPanelProps } from '@/components/PropertyPanelController';
-import { ReadonlyPropertyPanelController, type ReadonlyPropertyPanelProps } from '@/components/ReadonlyPropertyPanelController';
-import { PropertyAddFooter } from '@/components/PropertyAddFooter';
+import type { ReadonlyPropertyPanelProps } from '@/components/ReadonlyPropertyPanelController';
 import type { PropertyRowsProps, ReadonlyPropertyRowsProps } from '@/components/property-rows-contract';
 import { Button } from '@/components/ui/button';
 
@@ -23,24 +24,51 @@ function createDemand<T>(load: () => Promise<T>) {
     }
     return pending;
   }
-  return function useDemand() {
+  return function useDemand(provider?: PropertyPanelProps['provider']) {
     const [state, setState] = useState<DemandState<T>>(() =>
       loaded === undefined ? { status: 'loading' } : { status: 'ready', value: loaded },
     );
-    const [attempt, setAttempt] = useState(0);
+    const [requested, setRequested] = useState(false);
+    const fenced = useHasFence(state.status === 'ready' ? undefined : provider);
+    const enabled = !provider || requested || fenced;
     useLayoutEffect(() => {
+      if (!enabled || state.status !== 'loading') return;
       let live = true;
       void request().then(
         (value) => { if (live) setState({ status: 'ready', value }); },
         () => { if (live) setState({ status: 'failed' }); },
       );
       return () => { live = false; };
-    }, [attempt]);
+    }, [enabled, state.status]);
     return {
       state,
-      retry: () => { setState({ status: 'loading' }); setAttempt((current) => current + 1); },
+      fenced,
+      retry: () => setState({ status: 'loading' }),
+      requestDocument: () => {
+        if (state.status === 'failed') setState({ status: 'loading' });
+        setRequested(true);
+      },
     };
   };
+}
+
+// Before the binding is available, source edits can still introduce or remove
+// a fence. Once bound, let the existing Y.Text observer own all subsequent edits.
+function useHasFence(provider?: PropertyPanelProps['provider']) {
+  const text = provider?.document.getText('source');
+  const subscribe = useCallback((notify: () => void) => {
+    if (!text) return () => {};
+    let opening = detectOpenFencePrefix(text.toString());
+    const changed = (event: YTextEvent) => {
+      if (!touchesFmRegion(event, 0, opening)) return;
+      opening = detectOpenFencePrefix(text.toString());
+      notify();
+    };
+    text.observe(changed);
+    return () => text.unobserve(changed);
+  }, [text]);
+  const snapshot = useCallback(() => !!text && FRONTMATTER_RE.test(text.toString()), [text]);
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
 function LoadingRows({ failed, retry }: { failed: boolean; retry: () => void }) {
@@ -90,21 +118,30 @@ function useDraftFocusLease(focusRowId: string | null, origin: Element | null, p
 
 // Injection seams use the actual synchronous controller and actual row props;
 // tests can stop a demand before arrival, rather than mocking the panel.
-export function createDeferredPropertyPanel(load: () => Promise<ComponentType<PropertyRowsProps>>) {
-  const useDemand = createDemand(load);
+export function createDeferredPropertyPanel(
+  load: () => Promise<ComponentType<PropertyRowsProps>>,
+  documentLoader = () => import('@/components/property-document'),
+) {
+  const useDocument = createDemand(documentLoader);
+  const useRows = createDemand(load);
+  const DocumentDemand = createContext<ReturnType<typeof useDocument> | null>(null);
   function DemandRows(props: PropertyRowsProps) {
-    const { state, retry } = useDemand();
+    const binding = use(DocumentDemand)!;
+    const rows = useRows();
+    const Content = binding.state.status === 'ready' && rows.state.status === 'ready' ? rows.state.value : null;
+    const failed = binding.state.status === 'failed' || rows.state.status === 'failed';
+    const retry = () => {
+      if (binding.state.status === 'failed') binding.retry();
+      if (rows.state.status === 'failed') rows.retry();
+    };
     const { pendingRef, canAutoFocus } = useDraftFocusLease(props.focusRowId, props.focusOrigin, props.panelRef);
     const cancelRef = useRef<HTMLButtonElement>(null);
     useLayoutEffect(() => {
       const button = cancelRef.current;
-      if (state.status !== 'ready' && props.focusRowId !== null && button &&
+      if (!Content && props.focusRowId !== null && button &&
         button.ownerDocument.activeElement === button.ownerDocument.body && canAutoFocus()) button.focus();
-    }, [state.status, props.focusRowId, canAutoFocus]);
-    if (state.status === 'ready') {
-      const Rows = state.value;
-      return <Rows {...props} canAutoFocus={canAutoFocus} />;
-    }
+    }, [Content, props.focusRowId, canAutoFocus]);
+    if (Content) return <Content {...props} canAutoFocus={canAutoFocus} />;
     return (
       <div ref={pendingRef} onKeyDown={(event) => {
         if (event.key !== 'Escape' || (event.nativeEvent.isComposing || event.keyCode === 229) || props.drafts.length === 0) return;
@@ -112,38 +149,60 @@ export function createDeferredPropertyPanel(load: () => Promise<ComponentType<Pr
         event.stopPropagation();
         props.cancelPendingDrafts(event.currentTarget.ownerDocument.activeElement);
       }}>
-        <LoadingRows failed={state.status === 'failed'} retry={retry} />
+        <LoadingRows failed={failed} retry={retry} />
         {props.drafts.length > 0 ? (
           <div className="ml-(--prop-drag-gutter)">
             <Button ref={cancelRef} type="button" variant="ghost" size="sm" onClick={(event) => props.cancelPendingDrafts(event.currentTarget)}>
               <Trans>Cancel</Trans>
             </Button>
           </div>
-        ) : (
-          <PropertyAddFooter>{props.addButton}</PropertyAddFooter>
-        )}
+        ) : null}
       </div>
     );
   }
   function Rows(props: PropertyRowsProps) {
-    if (props.rows.length === 0 && props.drafts.length === 0) return <PropertyAddFooter>{props.addButton}</PropertyAddFooter>;
+    if (props.rows.length === 0 && props.drafts.length === 0) return null;
     return <DemandRows {...props} />;
   }
+  function DocumentPanel(props: PropertyPanelProps) {
+    const demand = useDocument(props.provider);
+    const { state, retry, fenced, requestDocument } = demand;
+    return (
+      <DocumentDemand value={demand}>
+        <PropertyPanelController
+          {...props}
+          Rows={Rows}
+          bridge={state.status === 'ready' ? state.value : null}
+          requestDocument={requestDocument}
+          pendingDocument={fenced && state.status !== 'ready' ? (
+            <LoadingRows failed={state.status === 'failed'} retry={retry} />
+          ) : null}
+        />
+      </DocumentDemand>
+    );
+  }
   return function DeferredPropertyPanel(props: PropertyPanelProps) {
-    return <PropertyPanelController {...props} Rows={Rows} />;
+    return <DocumentPanel key={props.provider.document.guid} {...props} />;
   };
 }
 
 export function createDeferredReadonlyPropertyPanel(load: () => Promise<ComponentType<ReadonlyPropertyRowsProps>>) {
-  const useDemand = createDemand(load);
+  const useDocument = createDemand(() => import('@/components/ReadonlyPropertyPanelController'));
+  const useRows = createDemand(load);
   function Rows(props: ReadonlyPropertyRowsProps) {
-    const { state, retry } = useDemand();
+    const { state, retry } = useRows();
     if (state.status !== 'ready') return <LoadingRows failed={state.status === 'failed'} retry={retry} />;
     const Content = state.value;
     return <Content {...props} />;
   }
-  return function DeferredReadonlyPropertyPanel(props: ReadonlyPropertyPanelProps) {
+  function DocumentPanel(props: ReadonlyPropertyPanelProps) {
+    const { state, retry } = useDocument();
+    if (state.status !== 'ready') return <LoadingRows failed={state.status === 'failed'} retry={retry} />;
+    const { ReadonlyPropertyPanelController } = state.value;
     return <ReadonlyPropertyPanelController {...props} Rows={Rows} />;
+  }
+  return function DeferredReadonlyPropertyPanel(props: ReadonlyPropertyPanelProps) {
+    return FRONTMATTER_RE.test(props.text) ? <DocumentPanel {...props} /> : null;
   };
 }
 

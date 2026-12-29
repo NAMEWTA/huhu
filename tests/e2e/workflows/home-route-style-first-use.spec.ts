@@ -7,15 +7,16 @@ import {
   type ElectronApplication,
   type Page,
 } from "@playwright/test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { electronEnvironment, rmTree, root, stopVaultCore, testEnv } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { observeRendererNetwork, type RendererNetwork } from "../helpers/renderer-network-ledger.js";
 import { assertSkinTransfer, observeAccessSkin } from "../helpers/access-skin-receipt.js";
-import { entryReceipt, installAssetTiming } from "../helpers/renderer-entry-receipt.js";
+import { entryReceipt, installAssetTiming, webEntryAssets } from "../helpers/renderer-entry-receipt.js";
 import { call } from "../knowledge/session-slow-bridge.js";
+import { openNoteProperties, treeItem } from "../helpers/tree.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -242,6 +243,47 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
       expect(switched.assets.some((a) => a.dashboard)).toBe(true);
       const skin = await observeAccessSkin(direct, "web", "notes-to-home", true);
       assertSkinTransfer(skin, switched);
+    });
+    await measure(async () => {
+      // Keep the measured routes unchanged. Only an actual property operation
+      // should need the codec or its parser for this body-only document.
+      const assets = webEntryAssets([
+        "packages/vault/src/semantic/frontmatter-codec.ts",
+        /\/node_modules\/yaml\/(?:browser\/)?dist\/parse\/parser\.js$/u,
+      ]);
+      const fetched = async () => {
+        const { responses } = await directNetwork.snapshot();
+        return assets.map((name) => responses.get(name) ?? 0);
+      };
+      await direct.getByTestId("rail-module-notes").click();
+      await treeItem(direct, note).click();
+      await expect(editor).toHaveText("首屏编辑器正文");
+      const panel = await openNoteProperties(direct);
+      const add = panel.getByTestId("add-property-trigger");
+      await expect(add).toBeVisible();
+      const before = await fetched();
+      expect.soft(before, "plain note fetched YAML").toEqual(assets.map(() => 0));
+      await add.press("Enter");
+      const name = panel.getByTestId("add-property-name-input");
+      await expect(name).toBeFocused();
+      await name.fill("category");
+      const value = panel.getByTestId("text-widget");
+      await value.fill("fieldvalue");
+      await value.press("Enter");
+      await expect
+        .poll(() => readFile(path.join(vault, note), "utf8"))
+        .toMatch(/category: fieldvalue[\s\S]*首屏编辑器正文/u);
+      const after = await fetched();
+      expect(after).toEqual(assets.map(() => 1));
+      await info.attach("a14-yaml-activation", {
+        contentType: "application/json",
+        body: JSON.stringify({ assets, before, after }),
+      });
+      await page.getByTestId("rail-module-notes").click();
+      await treeItem(page, note).click();
+      const reopened = await openNoteProperties(page);
+      await expect(reopened.getByTestId("text-widget")).toHaveValue("fieldvalue");
+      await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toHaveText("首屏编辑器正文");
     });
     await measure(async () => {
       if (!sshStartup) throw new Error("未能识别 SSH 恢复入口");

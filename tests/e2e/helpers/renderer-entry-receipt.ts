@@ -35,23 +35,23 @@ function entryOwnership() {
     if (asset.endsWith(".css") && owner && users.every((name) => exclusive.get(name) === owner))
       exclusive.set(asset, owner);
   }
+  function chunkFor(source: string | RegExp) {
+    const names = Object.keys(graph).filter((name) =>
+      graph[name]!.modules.some((id) => (typeof source === "string" ? id === source : source.test(id))),
+    );
+    expect(names, String(source)).toHaveLength(1);
+    return names[0]!;
+  }
   const preferences = ["plugins/ssh/src/ui/startup-preferences.ts", "plugins/ssh/src/ui/device-preferences.ts"].map(
-    (source) => {
-      const names = Object.keys(graph).filter((name) => graph[name]!.modules.includes(source));
-      expect(names, source).toHaveLength(1);
-      return names[0]!;
-    },
+    chunkFor,
   );
-  const startup = Object.keys(graph).filter((name) =>
-    graph[name]!.modules.includes("plugins/ssh/src/ui/SshStartup.tsx"),
-  );
-  expect(startup).toHaveLength(1);
-  const ssh = startup[0]!;
+  const ssh = chunkFor("plugins/ssh/src/ui/SshStartup.tsx");
   expect(loadRendererManifest(entryBuildRoot("desktop"), "desktop").files[ssh]?.required).toBe(false);
   expect(loadRendererManifest(entryBuildRoot("web"), "web").files[ssh]).toBeUndefined();
   return {
     ssh,
     preferences,
+    chunkFor,
     owner(name: string, digest: string) {
       // The independent Web build must not supply a graph for the desktop build's web projection.
       expect(graph[name], name + " is missing from the measured build").toBeDefined();
@@ -59,6 +59,21 @@ function entryOwnership() {
       return exclusive.get(name) ?? null;
     },
   };
+}
+
+// Match the served projection to the dual-entry graph, including the actual bytes.
+export function webEntryAssets(sources: (string | RegExp)[]) {
+  const graph = entryOwnership();
+  const web = entryBuildRoot("web");
+  const { files } = loadRendererManifest(web, "web");
+  const names = new Set(sources.map(graph.chunkFor));
+  for (const name of names) {
+    const meta = files[name];
+    if (!meta) throw new Error("Missing Web asset " + name);
+    graph.owner(name, meta.sha256);
+    expect(rendererDigest(readFileSync(rendererAssetFile(web, name, meta)))).toBe(meta.sha256);
+  }
+  return [...names];
 }
 
 type ProbeWindow = Window & { huhuE1AssetProbe?: { overflow: boolean; late: boolean } };

@@ -1,78 +1,64 @@
 // 生成文件（scripts/ok-barrel-gen.mjs）——不要手改。上游 core 根入口的精确子集（只含 server-bridge 实际用到的符号）。
+export { type BridgeComposition, composeWithDerivedBody } from "../vendor/open-knowledge/core/src/bridge/compose.ts";
 export {
-  AGENT_ICON_COLORS,
-  colorFromSeed,
-  iconFromClientName,
-} from "../vendor/open-knowledge/core/src/utils/identity.ts";
-export {
-  type BridgeComposition,
   type BridgeInvariantSite,
   type BridgeInvariantViolation,
   BridgeInvariantViolationError,
+  toBridgeInvariantLog,
+} from "../vendor/open-knowledge/core/src/bridge/bridge-invariant.ts";
+export {
   BridgeMergeContentLossError,
-  type BridgeToleranceSignal,
-  DUPLICATION_GATE_MIN_LINE_LENGTH,
-  type LfProjection,
-  type LineEnding,
-  PARSE_EQUIVALENCE_TOLERANCE,
-  type PmStructuralNode,
-  type StructuralDivergenceReason,
-  addsBlankLines,
-  applyFastDiff,
-  applyIncrementalDiff,
-  comparePmStructural,
-  composeWithDerivedBody,
-  createMergeBoundarySpace,
-  detectAppliedToleranceClasses,
-  docEdgeRunsDiffer,
-  documentBodyLineEnding,
-  emitToleranceFire,
   findDroppedContent,
   findDroppedSourceContentInRange,
-  fnv1aDigest,
-  fragmentHoldsPendingContent,
-  isParseEquivalentBridge,
-  locateBridgeDivergence,
   mergeThreeWay,
-  normalizeBridge,
-  overMultipliedBodyLines,
-  pendingContentLines,
-  projectToLf,
-  spellLineEndings,
-  splitFmBoundarySlot,
-  toBridgeInvariantLog,
-} from "../vendor/open-knowledge/core/src/bridge/index.ts";
+} from "../vendor/open-knowledge/core/src/bridge/merge-three-way.ts";
 export {
-  CC1BranchSwitchedPayloadSchema,
-  CC1ConfigIgnoreNestedErrorPayloadSchema,
-  CC1ConfigValidationRejectedPayloadSchema,
-  CC1DerivedViewPayloadSchema,
-  CC1DiskAckPayloadSchema,
-  CC1ServerInfoPayloadSchema,
-  CC1_CHANNEL_BRANCH_SWITCHED,
-  CC1_CHANNEL_CONFIG_IGNORE_NESTED_ERROR,
-  CC1_CHANNEL_CONFIG_VALIDATION_REJECTED,
-  CC1_CHANNEL_DISK_ACK,
-  CC1_CHANNEL_SERVER_INFO,
-  type DerivedViewChannel,
-} from "../vendor/open-knowledge/core/src/schemas/cc1.ts";
-export {
-  CC1_CONTRACT_VERSION,
-  CONFIG_DOC_NAMES,
-  SYSTEM_DOC_NAME,
-  isManagedArtifactDocName,
-} from "../vendor/open-knowledge/core/src/constants/cc1.ts";
-export { type ConfigValidationError } from "../vendor/open-knowledge/core/src/config/errors.ts";
+  type BridgeToleranceSignal,
+  PARSE_EQUIVALENCE_TOLERANCE,
+  isParseEquivalentBridge,
+} from "../vendor/open-knowledge/core/src/bridge/parse-equivalence.ts";
 export {
   DEFAULT_DOC_EXTENSION,
   type DocExtension,
   SUPPORTED_DOC_EXTENSIONS,
 } from "../vendor/open-knowledge/core/src/constants/doc-extensions.ts";
-export { type FrontmatterDelta, diffFrontmatter } from "../vendor/open-knowledge/core/src/frontmatter-diff.ts";
+export {
+  DUPLICATION_GATE_MIN_LINE_LENGTH,
+  overMultipliedBodyLines,
+} from "../vendor/open-knowledge/core/src/bridge/growth-detect.ts";
+export {
+  type LfProjection,
+  type LineEnding,
+  documentBodyLineEnding,
+  projectToLf,
+  spellLineEndings,
+} from "../vendor/open-knowledge/core/src/bridge/line-endings.ts";
 export { MarkdownManager, type SerializeCallOptions } from "../vendor/open-knowledge/core/src/markdown/index.ts";
+export {
+  type PmStructuralNode,
+  type StructuralDivergenceReason,
+  comparePmStructural,
+} from "../vendor/open-knowledge/core/src/bridge/pm-structural-equivalence.ts";
+export {
+  addsBlankLines,
+  detectAppliedToleranceClasses,
+  normalizeBridge,
+} from "../vendor/open-knowledge/core/src/bridge/normalize.ts";
+export { applyFastDiff, applyIncrementalDiff } from "../vendor/open-knowledge/core/src/bridge/apply-diff.ts";
+export {
+  createMergeBoundarySpace,
+  docEdgeRunsDiffer,
+  splitFmBoundarySlot,
+} from "../vendor/open-knowledge/core/src/bridge/doc-boundary-space.ts";
+export { emitToleranceFire } from "../vendor/open-knowledge/core/src/bridge/tolerance-telemetry.ts";
+export { fnv1aDigest } from "../vendor/open-knowledge/core/src/bridge/hash-util.ts";
+export {
+  fragmentHoldsPendingContent,
+  pendingContentLines,
+} from "../vendor/open-knowledge/core/src/bridge/intraline-predicate.ts";
 export { isEditableTextDocFile } from "../vendor/open-knowledge/core/src/constants/code-languages.ts";
 export { isExcalidrawDocFile, isMermaidDocFile } from "../vendor/open-knowledge/core/src/constants/upload.ts";
-export { isProjectSkillBundlePath } from "../vendor/open-knowledge/core/src/util/doc-name.ts";
+export { locateBridgeDivergence } from "../vendor/open-knowledge/core/src/bridge/divergence-locate.ts";
 export { prependFrontmatter, stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter.ts";
 export { resolveAssetProjectPath } from "../vendor/open-knowledge/core/src/utils/link-targets.ts";
 export { sharedExtensions } from "../vendor/open-knowledge/core/src/extensions/shared.ts";

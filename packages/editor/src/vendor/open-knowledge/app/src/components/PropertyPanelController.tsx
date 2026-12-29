@@ -1,12 +1,6 @@
 import type { DragEndEvent } from '@dnd-kit/core';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
-import {
-  bindFrontmatterDoc,
-  type FrontmatterBinding,
-  type FrontmatterSnapshot,
-  readFmKeys,
-  readFmRegionWithError,
-} from '@inkeep/open-knowledge-core/bridge';
+import type { FrontmatterBinding, FrontmatterSnapshot } from '@inkeep/open-knowledge-core/bridge';
 import { fieldErrorsFromError } from '@inkeep/open-knowledge-core/frontmatter/errors';
 import {
   type FrontmatterPatch,
@@ -18,13 +12,14 @@ import {
 } from '@inkeep/open-knowledge-core/frontmatter/schema';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { AlertTriangle, Plus } from 'lucide-react';
-import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CommentedDocProvider } from '@/comments/CommentedDocContext';
 import { usePropertyAnchorClick } from '@/comments/property-anchor-click';
 import type { AddPropertyFieldSuggestion } from '@/components/AddPropertyNameField';
 import { FrontmatterBindingProvider } from '@/components/FrontmatterBindingContext';
 import type { AddDraft, RenameDraft } from '@/components/FrontmatterRow';
-import type { PropertyRowsProps } from '@/components/property-rows-contract';
+import type { PropertyKeys, PropertyRowsProps } from '@/components/property-rows-contract';
+import { PropertyAddFooter } from '@/components/PropertyAddFooter';
 import { useProperties } from '@/components/PropertyContext';
 import { PropertyDisclosure } from '@/components/PropertyDisclosure';
 import {
@@ -52,32 +47,54 @@ interface StagedDraft extends AddDraft {
 export interface PropertyPanelProps {
   provider: HocuspocusProvider;
   reservedKeys?: readonly string[];
-  readOnlyKeys?: readonly string[];
+  readOnlyKeys?: PropertyKeys;
   readOnlyHint?: string;
   heading?: ReactNode;
   addLabel?: string;
   identitySlot?: ReactNode;
 }
 
-function readInitialSnapshot(provider: PropertyPanelProps['provider']): FrontmatterSnapshot {
+interface ControllerProps extends PropertyPanelProps {
+  Rows: ComponentType<PropertyRowsProps>;
+  bridge: typeof import('./property-document') | null;
+  requestDocument?: () => void;
+  pendingDocument?: ReactNode;
+}
+
+// Mount the listener with the actual disclosure. The empty action and the
+// pending document have no property container to receive delegated clicks.
+function PropertyAnchor({ panelRef, docName }: Pick<PropertyRowsProps, 'panelRef'> & { docName: string }) {
+  usePropertyAnchorClick(panelRef, docName);
+  return null;
+}
+
+function readInitialSnapshot(provider: PropertyPanelProps['provider'], bridge: ControllerProps['bridge']): FrontmatterSnapshot {
+  if (!bridge) return { map: {}, keys: [], parseError: undefined };
   const ytext = provider.document.getText('source').toString();
-  const { map, parseError } = readFmRegionWithError(ytext);
-  const keys = readFmKeys(ytext);
+  const { map, parseError } = bridge.readFmRegionWithError(ytext);
+  const keys = bridge.readFmKeys(ytext);
   return { map, keys, parseError };
 }
 
-export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, readOnlyHint, heading, addLabel, identitySlot, Rows }: PropertyPanelProps & { Rows: ComponentType<PropertyRowsProps> }) {
+export function PropertyPanelController({
+  provider, reservedKeys, readOnlyKeys, readOnlyHint, heading, addLabel, identitySlot, Rows,
+  bridge, requestDocument, pendingDocument,
+}: ControllerProps) {
   const { t } = useLingui();
   const reserved = new Set(reservedKeys ?? []);
-  const readOnly = new Set(readOnlyKeys ?? []);
+  const readOnly = useMemo(() => {
+    if (typeof readOnlyKeys !== 'function') return new Set(readOnlyKeys);
+    return new Set(bridge ? readOnlyKeys(bridge.readFmRegionWithError) : []);
+  }, [readOnlyKeys, bridge]);
   const [binding, setBinding] = useState<FrontmatterBinding | null>(null);
   const [snapshot, setSnapshot] = useState<FrontmatterSnapshot>(() =>
-    readInitialSnapshot(provider),
+    readInitialSnapshot(provider, bridge),
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!bridge) return;
     const next = withPreviewTabPromotion(
-      bindFrontmatterDoc(provider),
+      bridge.bindFrontmatterDoc(provider),
       provider.configuration.name ?? '',
     );
     setBinding(next);
@@ -90,7 +107,7 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
       next.dispose();
       setBinding((prev) => (prev === next ? null : prev));
     };
-  }, [provider]);
+  }, [provider, bridge]);
 
   const map = snapshot.map;
   const orderedKeys = snapshot.keys;
@@ -107,10 +124,21 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
   useLayoutEffect(() => {
     const pending = returnAddFocus.current;
     if (!pending || adding.length !== 0) return;
+    // An external fence can replace Add with a loader. Wait for the binding's
+    // first snapshot, since that may also replace the empty panel's button.
+    if (pendingDocument || (bridge && !binding)) {
+      const revoke = () => { returnAddFocus.current = null; };
+      pending.document.addEventListener('focusin', revoke, true);
+      pending.document.addEventListener('pointerdown', revoke, true);
+      return () => {
+        pending.document.removeEventListener('focusin', revoke, true);
+        pending.document.removeEventListener('pointerdown', revoke, true);
+      };
+    }
     returnAddFocus.current = null;
     const active = pending.document.activeElement;
     if (active === pending.document.body || active === pending.origin) addButtonRef.current?.focus();
-  }, [adding.length]);
+  }, [adding.length, pendingDocument, bridge, binding]);
   const [renaming, setRenaming] = useState<RenameDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [resetCounters, setResetCounters] = useState<Record<string, number>>({});
@@ -126,7 +154,6 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
 
   const panelRef = useRef<HTMLDivElement>(null);
   usePublishFrontmatterSelection(panelRef, docName);
-  usePropertyAnchorClick(panelRef, docName);
 
   function commitPatch(patch: FrontmatterPatch): PatchResult {
     if (!binding) {
@@ -284,6 +311,7 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
   }
 
   function openDrafts(drafts: StagedDraft[]) {
+    requestDocument?.();
     focusOrigin.current = panelRef.current?.ownerDocument.activeElement ??
       (typeof document === 'undefined' ? null : document.activeElement);
     setAdding(drafts);
@@ -437,6 +465,7 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
     !parseError &&
     !identitySlot &&
     invalidProperties.length === 0;
+  if (pendingDocument && adding.length === 0) return pendingDocument;
   if (empty && !heading) return null;
 
   const offerableFields: AddPropertyFieldSuggestion[] = [...schemaFields]
@@ -537,6 +566,7 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
           open={!collapsed}
           onOpenChange={(open) => setCollapsed(!open)}
         >
+          <PropertyAnchor panelRef={panelRef} docName={docName} />
           {parseError ? (
             <div
               role="alert"
@@ -562,13 +592,13 @@ export function PropertyPanelController({ provider, reservedKeys, readOnlyKeys, 
             onDragEnd={handleDragEnd}
             rows={rows}
             drafts={draftRows}
-            addButton={addButton}
             cancelPendingDrafts={(origin) => {
               if (origin) returnAddFocus.current = { document: origin.ownerDocument, origin };
               setAdding([]);
               setFocusRowId(null);
             }}
           />
+          {draftRows.length === 0 ? <PropertyAddFooter>{addButton}</PropertyAddFooter> : null}
         </PropertyDisclosure>
       </CommentedDocProvider>
     </FrontmatterBindingProvider>

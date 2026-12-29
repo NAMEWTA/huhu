@@ -6,10 +6,9 @@ import { PropertyCommentButton } from '@/comments/PropertyCommentButton';
 import { AddPropertyRow, FrontmatterRow } from '@/components/FrontmatterRow';
 import { ReadonlyRow } from '@/components/ReadonlyPropertyRows';
 import type { PropertyRowsProps } from '@/components/property-rows-contract';
-import { PropertyAddFooter } from '@/components/PropertyAddFooter';
 
 export function PropertyPanelRows({
-  rows, drafts, sortableIds, onDragEnd, addButton, canAutoFocus,
+  rows, drafts, sortableIds, onDragEnd, canAutoFocus,
 }: PropertyRowsProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -28,9 +27,7 @@ export function PropertyPanelRows({
         <div className="ml-(--prop-drag-gutter)">
           {drafts.map(({ id, props }) => <AddPropertyRow key={id} {...props} canAutoFocus={canAutoFocus} />)}
         </div>
-      ) : (
-        <PropertyAddFooter>{addButton}</PropertyAddFooter>
-      )}
+      ) : null}
     </>
   );
 }

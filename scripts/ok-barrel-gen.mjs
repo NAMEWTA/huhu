@@ -24,19 +24,32 @@ for (const dir of ["server-bridge"]) {
   }
 }
 const idx = readFileSync(join(OK, "packages/core/src/index.ts"), "utf8");
-const map = new Map();
-for (const m of idx.matchAll(/export\s*(?:type\s*)?\{([^}]*)\}\s*from\s*'([^']+)'/gs))
-  for (let n of m[1].split(",")) {
-    n = n.trim();
-    if (!n) continue;
-    const isType = /^type\s/.test(n);
-    const parts = n.replace(/^type\s+/, "").split(/\s+as\s+/);
-    map.set((parts[1] ?? parts[0]).trim(), { mod: m[2], orig: parts[0].trim(), isType });
+function reexports(source) {
+  const map = new Map();
+  for (const match of source.matchAll(/export\s*(type\s*)?\{([^}]*)\}\s*from\s*'([^']+)'/gs)) {
+    for (const name of match[2].split(",")) {
+      const n = name.trim();
+      if (!n) continue;
+      const isType = !!match[1] || /^type\s/.test(n);
+      const parts = n.replace(/^type\s+/, "").split(/\s+as\s+/);
+      map.set((parts[1] ?? parts[0]).trim(), { mod: match[3], orig: parts[0].trim(), isType });
+    }
   }
+  return map;
+}
+// The bridge barrel also exports the full property model. Project only the
+// modules the live server-bridge imports, leaving YAML for actual properties.
+const map = reexports(idx);
+const bridge = reexports(readFileSync(join(V, "core/src/bridge/index.ts"), "utf8"));
 const byMod = new Map();
 const missing = [];
 for (const n of [...used].sort()) {
-  const e = map.get(n);
+  let e = map.get(n);
+  if (e?.mod === "./bridge/index.ts") {
+    const leaf = bridge.get(e.orig);
+    if (!leaf || !leaf.mod.startsWith("./")) throw new Error("Unresolved bridge export " + n);
+    e = { mod: "./bridge/" + leaf.mod.slice(2), orig: leaf.orig, isType: e.isType || leaf.isType };
+  }
   if (!e) {
     missing.push(n);
     continue;
@@ -46,6 +59,7 @@ for (const n of [...used].sort()) {
     .get(e.mod)
     .push(e.orig === n ? `${e.isType ? "type " : ""}${n}` : `${e.isType ? "type " : ""}${e.orig} as ${n}`);
 }
+if (missing.length) throw new Error("Missing upstream exports: " + missing.join(", "));
 let out = `// 生成文件（scripts/ok-barrel-gen.mjs）——不要手改。上游 core 根入口的精确子集（只含 server-bridge 实际用到的符号）。\n`;
 for (const [mod, names] of byMod)
   out += `export {\n  ${names.join(",\n  ")},\n} from '${mod.replace(/^\.\//, "../vendor/open-knowledge/core/src/")}';\n`;
