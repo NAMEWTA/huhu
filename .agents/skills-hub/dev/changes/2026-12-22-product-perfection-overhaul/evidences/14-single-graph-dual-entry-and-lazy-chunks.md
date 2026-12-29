@@ -1,5 +1,22 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-29 · 提交图样式恢复
+
+`fb5693efb` 只在 `73989d0eb` 上增加验收用例，复用后者的产物。Windows 独立桌面、无头 Web、测试仓库，`HUHU_U0_DESKTOP_APP` 指向桌面目录，`pnpm e2e tests/e2e/workflows/feature-css-ownership.spec.ts -g '图谱样式首次失败后' --workers=1`。HomeCLI 到版本历史、版本历史到 HomeCLI、版本历史原地重试均仅请求 1 次，未取回失败的图谱 CSS。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w563-a14 | 0 | 3 | 0 | `3a77b85cda01ed36815aa9b0c7f8283b0eba40c6807306e7d9823a665729553d` |
+
+`7841d85b0` 先登记差异视图，再登记共享图谱，最后加载对应插件。笔记仍只请求差异视图。定向样式归属与模块加载 5/5，格式和 lint 通过。重建桌面和 Web、编辑器 CSS 检查通过。`w565-a14` 复跑上述三项及原三项差异视图、两个 JSON 与字体，共 9/9。六个故障场景各取回原路径两次，第二次放行前不挂载。核对真实 Git 图 flex 与行内容器，另查笔记保存。`w565-route` 复核七路径、笔记比较、记忆和 Wiki 共 3/3。无跳过或重试。
+
+| 批次 | 通过 | 失败 | 超时 | JSON 的 SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| w565-a14 | 9 | 0 | 0 | `6f156537245358bfb7f0080ea16ba07631a12fe03d2bbdd1c55ef0a568d994e9` |
+| w565-route | 3 | 0 | 0 | `fb3557c5cb284bd8164ede58e7b437fbbe95521f47d6232c3430ca1cea410142` |
+
+加载策略七条均过，仍需解决字节预算。恢复首页 JS 426173 B gzip、CSS 140054 B。直达笔记 JS 1296514 B gzip、CSS 395771 B。源码中按需加载不等于实际字节达标。
+
 ## 2026-12-29 · 三个入口的差异样式恢复与实际预算
 
 Windows 独立桌面与无头 Web，按批次串行执行 `pnpm e2e`，单 worker，无重试。`63db1f752` 的 `w554-a14` 首次故障是笔记点重试后，组件已出现而外框仍为 `none`。`869752210` 复用 `withViewStyles` 追踪该次导入的样式。`w556-a14` 的 `feature-css-ownership`、`json-format`、`noto-font-registration` 4/4，另有 `note-saved-comparison`、`notes-knowledge-css-retry` 2/2。单文件 Vitest 编辑意图、样式重试和归属 12/12。

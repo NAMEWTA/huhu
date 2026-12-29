@@ -1,5 +1,9 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 图谱首次加载失败
+
+`fb5693efb` 三例均缺少第二次请求。`7841d85b0` 独立桌面和无头 Web 实跑 12/12，0 跳过与重试。详见 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md)。冷启动与字节超标仍单列。
+
 ## 2026-12-29 · 解包版权限回读和分支复核
 
 `73989d0eb` 本机 Windows 非发布目录包通过 ASAR 投影核对。常规打包 9/9，额外 W05–W06 浏览器卡片读写退化 2/2。详见 [B15](../2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md) 和 [A24](../2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md)。
@@ -182,7 +186,7 @@ Windows x64，2026-12-28。`75c7f1b82ce89ab5556118a6a5d7843ef8788080` 干净检�
 | [A11 应用层内置插件统一登记契约、离线清单校验与 120 列格式基线](../2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md) | 4/4 | 部分。注册、清单和启动 108/108。10 插件 684 能力无漂移。待全量门禁。 |
 | [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 4/4 | 0f092cc79 路径与受限检索 70/70，真实权限拒绝通过。L3 同驱动 255/255、索引 51/51。四个非空档热调度 p95 为 63.76、550.72、2033.91、3753.27 ms，超 25 ms。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) |
 | [A13 首连 WS 订阅先行去重、细粒度订阅与 4 槽安全保活 LRU](../2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md) | 3/3 | 定向通过。d3ba3add8 四槽、SSH 与 HomeCLI 和保险箱快返 11/11，e22cac033 清敏、换身份等单测 13/13。六态桌面工作集仍超限，归入 E3 继续处理。 |
-| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 2/4 | b6131249f 三入口恢复、七路径 CSP 与字体核对通过。首页 CSS 140054 B，直达笔记 JS 1295844 B gzip、CSS 395771 B 超标。新库冷启动仍失败。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) |
+| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 2/4 | 7841d85b0 图谱与文档差异共六种失败恢复均过。恢复首页 CSS 140054 B，直达笔记 JS 1296514 B gzip、CSS 395771 B 和新库启动超标。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) |
 | [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 3/3 | Windows 定向通过。c516846b8 主题 79/79、生成一致、250 份 CSS 审计、两端三字号与 SSH 回环，桌面与 Web 构建和样式检查通过。 |
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 3/3 | 4d18fef49 两端键盘、几何与缩放 11/11，模式名空间 6→34 px，需 26 px。c9c7952d4 断点样式和文稿滚动、焦点 2/2。待整批复核。 [逐项记录](../2026-12-22-product-perfection-overhaul/evidences/16-css-architecture-cleanup-and-outer-scroll.md) |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 4/4 | 定向。桌面标题栏、受管示例、Web 登录与身份隔离、恢复和工作室按分项回查。93e78b192 恢复 6/6、示例与浏览器草稿 24/24。bc65aa2a9 窄窗工作室和十二标签 2/2。cffaf924d 修复设置无目标切库，切库、启动、Web 导览及路由 13/13。待同版。 |
