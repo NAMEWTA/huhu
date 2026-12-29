@@ -547,9 +547,35 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
       const gitPage = web.getByTestId("git-page");
       const graph = gitPage.getByTestId("commit-graph");
       const detail = graph.locator(".hu-graph-layout");
+      const checkHeader = async () => {
+        const module = web.getByTestId("versioning-module");
+        const title = module.getByRole("heading", { level: 1, name: "版本、同步与备份", exact: true });
+        await expect(title).toBeVisible();
+        const nav = module.getByRole("navigation", { name: "版本功能" });
+        await expect(nav.getByRole("button")).toHaveCount(4);
+        const metrics = await title.evaluate((heading) => {
+          const range = document.createRange();
+          range.selectNodeContents(heading);
+          const rects = Array.from(range.getClientRects());
+          const bounds = heading.getBoundingClientRect();
+          return {
+            lines: new Set(rects.map((box) => Math.round(box.top))).size,
+            fits: rects.every((box) => box.left >= bounds.left - 1 && box.right <= bounds.right + 1),
+          };
+        });
+        expect(metrics).toEqual({ lines: 1, fits: true });
+        const targets = await nav.getByRole("button").evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const { width, height, left, right } = button.getBoundingClientRect();
+            return width >= 44 && height >= 44 && left >= 0 && right <= innerWidth;
+          }),
+        );
+        expect(targets).toEqual([true, true, true, true]);
+      };
       const firstDiff = graph.getByRole("region", { name: `差异 ${note}`, exact: true });
       await expect(detail).toHaveAttribute("data-layout", "stack");
       await expect(firstDiff).toContainText("第一版正文");
+      await checkHeader();
       await expect(graph.getByRole("heading", { name: "议程初稿" })).toBeVisible();
       await expect(graph).toContainText("列出开场议题\n安排讨论时间");
       await expect(graph.getByRole("button", { name: "复制完整 OID", exact: true })).toBeVisible();
@@ -568,10 +594,12 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
 
       await web.setViewportSize({ width: 1200, height: 844 });
       await expect(detail).toHaveAttribute("data-layout", "split");
+      await checkHeader();
       await expect(firstRow).toHaveAttribute("aria-pressed", "true");
       await web.setViewportSize({ width: 320, height: 760 });
       await expect(detail).toHaveAttribute("data-layout", "stack");
       await expect(firstDiff).toBeVisible();
+      await checkHeader();
       const width = await detail.evaluate((node) => {
         const diff = node.querySelector<HTMLElement>(".hu-review-diff")!;
         const aside = node.querySelector<HTMLElement>(".hu-graph-details")!;
