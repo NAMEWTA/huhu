@@ -15,7 +15,7 @@ import {
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { renameNoReplace } from "./rename.js";
-import { confirmedExistingParent, matchesStage, replacementPath, type TransactionWrite } from "./write-stage.js";
+import { confirmedExistingParent, identifyEmptyStage, replacementPath, type TransactionWrite } from "./write-stage.js";
 import { normalizeRelPath } from "./paths.js";
 import { type OperationScope, directoryIdentity, publicationIdentity, VaultFiles, versionOf } from "./write.js";
 
@@ -79,7 +79,8 @@ export interface OperationHooks {
   /** Authorize preparing an absent subtree under the same lease, before
    * opening any file. Every publication still needs beforePublish. */
   newTree?: string;
-  /** Authorize reserving the next empty stage. Writing bytes still requires beforePublish. */
+  /** Authorize each empty stage before opening it, including index 0 with
+   * the new tree's parents. Writing bytes still requires beforePublish. */
   beforeReserve?: (index: number) => void;
   beforeCommit?: () => void;
   afterPrepare?: () => void;
@@ -106,6 +107,8 @@ export interface OpRecord {
   /** 全量清理完成后，该操作不再拥有任何暂存名字。 */
   stagingCleared?: true;
 }
+
+type RecordChange = (next: OpRecord) => void;
 
 // A lease failure must escape the best-effort handlers for conflicting
 // entries and deferred cleanup. The next writer must see the last durable log.
@@ -303,9 +306,11 @@ export class Journal {
       else if (replacementPath(dir) !== dir) return;
       directories.set(rel, directoryIdentity(dir));
     }
-    // A single durable record binds all exact parents. stageWrite must still
-    // verify each identity before and after authorization, without mkdir.
-    this.save((next) => {
+    // Bind the parents and, if authorized, the first empty stage in one
+    // prepared record. stageWrite still rechecks the parents around authorization.
+    if (process.platform === "win32" && hooks.beforeReserve) this.reserve = hooks.beforeReserve;
+    const firstParent = directories.get(path.posix.dirname(steps[0]!.path));
+    this.saveWithReservation(files, 0, firstParent, (next) => {
       for (const step of next.steps) {
         const parent = path.posix.dirname(step.path);
         const identity = directories.get(parent);
@@ -313,7 +318,6 @@ export class Journal {
         step.stageParentIdentity = identity;
       }
     });
-    if (process.platform === "win32" && hooks.beforeReserve) this.reserve = hooks.beforeReserve;
   }
 
   writeStage(files: VaultFiles, index: number, hooks: OperationHooks): Omit<TransactionWrite, "accept" | "replace"> {
@@ -342,13 +346,18 @@ export class Journal {
   // handle proof in this acceptance, before any bytes or public name for it.
   acceptCreation(files: VaultFiles, index: number) {
     const next = index + 1;
-    const step = this.record.steps[next];
+    this.saveWithReservation(files, next, this.record.steps[next]?.stageParentIdentity, (record) => {
+      record.steps[index]!.phase = "accepted";
+    });
+  }
+
+  private saveWithReservation(files: VaultFiles, index: number, parent: string | undefined, change: RecordChange) {
+    const step = this.record.steps[index];
     const authorize = this.reserve;
-    if (!authorize || !step) return this.step(index, { phase: "accepted" });
-    const stage = step.creationStage,
-      parent = step.stageParentIdentity;
+    if (!authorize || !step) return this.save(change);
+    const stage = step.creationStage;
     requireEvidence(!this.reserved && stage && parent && !step.creationStageIdentity, "缺少新建目录的预留依据");
-    this.hook(() => authorize(next));
+    this.hook(() => authorize(index));
     const target = files.abs(step.path);
     if (present(target)) throw errors.nameConflict(step.path);
     const { directory } = confirmedExistingParent(path.dirname(target), parent);
@@ -358,21 +367,13 @@ export class Journal {
     const fd = openSync(name, "wx");
     try {
       this.check();
-      const stat = fstatSync(fd, { bigint: true });
-      const identity = publicationIdentity(stat);
-      requireEvidence(
-        identity &&
-          stat.size === 0n &&
-          stat.isFile() &&
-          stat.nlink === 1n &&
-          matchesStage({ path: name, identity, parent }),
-        "无法核验预留的空文件",
-      );
+      const identity = identifyEmptyStage(fd, name, parent);
       this.save((record) => {
-        record.steps[index]!.phase = "accepted";
-        record.steps[next]!.creationStageIdentity = identity;
+        change(record);
+        requireEvidence(record.steps[index]!.stageParentIdentity === parent, "暂存文件的父目录与预留依据不符");
+        record.steps[index]!.creationStageIdentity = identity;
       });
-      this.reserved = { index: next, fd, identity, path: name };
+      this.reserved = { index, fd, identity, path: name };
     } finally {
       if (!this.reserved) this.discardReservation(fd);
     }
@@ -422,7 +423,7 @@ export class Journal {
     this.save((next) => Object.assign(next.steps[index]!, patch));
   }
 
-  save(change?: (next: OpRecord) => void) {
+  save(change?: RecordChange) {
     const next = structuredClone(this.record);
     if (this.publishedCreation !== undefined) {
       const published = next.steps[this.publishedCreation]!;
