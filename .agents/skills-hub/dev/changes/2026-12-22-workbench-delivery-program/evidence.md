@@ -1,5 +1,19 @@
 # 工作台整批交付证据
 
+## 2026-12-29 · 工具凭据、跨设备同步与原请求核对
+
+将内置 Tools 的 DeepSeek 凭据接入当前 Vault 的 `ModuleCredentials`。手输可只用一次，保存、替换、删除均须显式操作。桌面和 Web 只读状态与版本。其他设备替换后保留本地输入，确认新版本后才可覆盖。仅存原意图与回执标识以供断线核对，按物理资料库实例隔离。同一 ID 的副本互不占用。结果未知时按原键查询，无回执也不自动重发。受管 Git 同步纳入 `tools.deepseek`。手工暂存边界、SSH 设备指纹与保险箱独立口令不变。付费外部服务由桩代替。
+
+Windows x64，D 盘独立桌面。`q730` 首轮工作区 1 过 5 败，刷新和同步各 4 过 1 败。`q732-catalog` 两个真实启动超 5 秒，按同文件其他启动场景给这两项 60 秒，`q734-catalog` 5/5。`q735` 发现只读夹具预期错误和克隆深路径过长。修订只读期望，克隆沿用产品的 `core.longpaths`。`q736` 只读使用仍返回输入错误，修复后 `q737-boot` 4/4。
+
+独立审查追加三组反例。`q739-workspace` 10 过 3 败，`q739-boot` 4 败，`q739-race` 2 败。补齐物理实例隔离、明确受理前拒绝、读密钥期间及收到答复前发生外部替换的版本复查。`q740` 工作区 13、工具 5、真实引擎 4、Git 同步和拉取时序 7 全过。`q741` 只再扩展 E2E，桌面构建和独立 Web 构建通过，390×568 触控 Web 替换与桌面草稿确认 1/1。根测试 TypeScript 和受影响包分次通过，未计全仓 typecheck。
+
+`q743` 首次合并预检按文件执行 `node node_modules/vitest/vitest.mjs run <文件> --maxWorkers=1`。工作区 13、查询刷新 5、同步权限提示 1（`-t` 未选 103）、工具 5、清单 75、真实引擎 4、版本同步 7 通过。另测 `module-credential-host`，设备目录恢复 1 过，ZIP 重新分配 ID、无设备目录、密钥不可用 3 项超时。`q745-pack` 保持用例和时限不变，4/4，四项 20314、3280、6889、3492 ms。首败仍列入全量稳定性复查。
+
+复审发现明确拒绝后等待刷新时卸载工具页会留下永远没有回执的意图。`q745-reopen` 三个场景全部复现。改为收到确定结论先清理该意图，再刷新读态。停用场景在重新启用后以已完成操作做阳性对照，再查被拒请求。`q746` 工具页 16/16、真实引擎 4/4、受影响格式、lint、工具及根测试类型、`pnpm build`、独立 Web 构建通过。`pnpm e2e tests/e2e/workflows/tools-credential.spec.ts --workers=1` 1/1，报告 SHA-256 `f7853bbfbc4f6defbba427a72271ce8bbf3970e8079a25246f0b8fe064dbe958`。各轮实测范围不累加。
+
+`fix/tools-credential-20261229` 从 `c6b02a6fb` 分出，先前 `457762060` 保留在父链。最终 `6cc0b5d2a4195a78ae374c4d055078927415961c` 在 `bdc312bea7df9f32a3ad4cca6b283f9ba0dc7b23` 作为第二亲合入 `integrate/workbench-completion-20261226`，第一亲 `bdf8bc66258405ca037c379f2d40eb18f2f06dda`。合并树与 `q746` 的 28 份受测文件逐一相同。详见[分支登记](branches.tsv)。整合线包含全部 837 条，按本地和跟踪引用分别计入 `main` 396 条、`origin/main` 396 条、`origin/integrate/workbench-completion-20261226` 836 条。未推送，仍需两端主线终验。
+
 ## 2026-12-29 · 首用样式、词典和 B09 矮窗
 
 [A14](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) `6949b9dc6` 常规构建根 14/14。`7a0fc76b7` 词典首败 3 项，复验 20/20，重建后 5/5。直达笔记仍超预算。[B09](../2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md) `cc94288d2` 的菜单与长文件名实机 3/3。上述均为本地定向验收，未使用远端工作流。
