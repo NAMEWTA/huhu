@@ -1,24 +1,37 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { VaultFiles } from "@huhu/vault";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { GitRunner } from "../src/engine/git.js";
 import { FileHistory } from "../src/engine/history.js";
+import { guardRestoredContent } from "../src/engine/index.js";
 import { MANAGED_VERSIONS } from "../src/engine/managed-history.js";
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-});
 function setup() {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-h-"));
-  dirs.push(root);
   mkdirSync(path.join(root, ".huhu"), { recursive: true });
   let t = 0;
   const files = new VaultFiles(root);
-  return { root, files, h: new FileHistory(files, () => new Date(Date.UTC(2026, 10, 10, 0, 0, ++t))) };
+  const h = new FileHistory(files, () => new Date(Date.UTC(2026, 10, 10, 0, 0, ++t)));
+  return {
+    root,
+    files,
+    h,
+    [Symbol.dispose]() {
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    },
+  };
 }
 const put = (root: string, rel: string, text: string) => {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -27,9 +40,10 @@ const put = (root: string, rel: string, text: string) => {
 
 describe("文件历史", () => {
   test("首次命名版本不复制用户项目模板，也不改写项目 Git 与换行", async () => {
-    const { root, files, h } = setup();
-    const template = mkdtempSync(path.join(tmpdir(), "huhu-template-"));
-    dirs.push(template);
+    using vault = setup();
+    const { root, files, h } = vault;
+    using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-template-"));
+    const template = temp.path;
     const marker = "项目专属模板";
     put(template, "description", marker);
     put(template, "info/exclude", "仅限项目.md\n");
@@ -56,7 +70,8 @@ describe("文件历史", () => {
   });
 
   test("受管历史同一时间按标识选择最新版本，且仍核验其余历史对象", async () => {
-    const { root, files } = setup();
+    using vault = setup();
+    const { root, files } = vault;
     const rel = "Memories/记录.md";
     const entityId = "mem-history01";
     const history = new FileHistory(
@@ -85,7 +100,8 @@ describe("文件历史", () => {
   });
 
   test("记录版本；内容未变不产生新版本；时间线最新在前；读取历史内容", async () => {
-    const { root, h } = setup();
+    using vault = setup();
+    const { root, h } = vault;
     put(root, "n.md", "v1");
     const e1 = await h.record("n.md", "edit");
     expect(await h.record("n.md", "edit")).toBeNull();
@@ -100,7 +116,8 @@ describe("文件历史", () => {
     expect(e1?.id).toBe(tl[2]?.id);
   });
   test("命名版本：内容未变也保留；标题与来源出现在时间线", async () => {
-    const { root, h } = setup();
+    using vault = setup();
+    const { root, h } = vault;
     put(root, "n.md", "v1");
     await h.record("n.md", "edit");
     await h.record("n.md", "checkpoint", "定稿前");
@@ -111,7 +128,8 @@ describe("文件历史", () => {
     ]);
   });
   test("ACC-VS-01 修改 3 次后改名：新路径的历史包含改名前的全部版本", async () => {
-    const { root, h } = setup();
+    using vault = setup();
+    const { root, h } = vault;
     for (const v of [
       "第一版内容很长很长很长",
       "第一版内容很长很长很长\n第二版新增",
@@ -127,40 +145,63 @@ describe("文件历史", () => {
     expect(tl.map((e) => e.path)).toContain("N.md");
     expect(await h.read(tl[tl.length - 1]!)).toBe("第一版内容很长很长很长");
   });
-  test("改名后的时间线和遗忘清理不会追溯到正文相同的另一篇笔记", async () => {
-    const { root, h } = setup();
+  describe("两篇笔记有相同初稿和独立修订", () => {
+    let fixture: ReturnType<typeof setup>;
+    let active: Promise<void>;
     const shared = "两份笔记最初的正文完全相同。";
-    for (const [name, text] of [
-      ["保留.md", shared],
-      ["旧名.md", shared],
-      ["旧名.md", shared + "\n待遗忘修订"],
-      ["保留.md", "独立笔记的新版本"],
-    ] as const) {
-      put(root, name, text);
-      await h.record(name, "edit");
+    async function prepare() {
+      fixture = setup();
+      const { root, h } = fixture;
+      for (const [name, text] of [
+        ["保留.md", shared],
+        ["旧名.md", shared],
+        ["旧名.md", shared + "\n待遗忘修订"],
+        ["保留.md", "独立笔记的新版本"],
+      ] as const) {
+        put(root, name, text);
+        expect(await h.record(name, "edit")).toMatchObject({ path: name });
+      }
     }
-    renameSync(path.join(root, "旧名.md"), path.join(root, "新名.md"));
-    await h.recordMove("旧名.md", "新名.md");
-
-    const timeline = await h.timeline("新名.md");
-    expect(timeline.map(({ path }) => path)).toEqual(["新名.md", "旧名.md", "旧名.md"]);
-    expect(await h.read(timeline.at(-1)!)).toBe(shared);
-
-    const result = await h.purge({
-      ids: new Set(),
-      paths: new Set(["新名.md"]),
-      sources: new Set(),
-      sensitive: () => false,
+    beforeEach(() => {
+      active = prepare();
+      return active;
     });
-    expect(result.paths).toEqual(new Set(["旧名.md", "新名.md"]));
-    expect(await h.timeline("新名.md")).toEqual([]);
-    expect(await Promise.all((await h.timeline("保留.md")).map((entry) => h.read(entry)))).toEqual([
-      "独立笔记的新版本",
-      shared,
-    ]);
+    afterEach(async () => {
+      // A runner timeout does not cancel Git reads or the rest of the async callback.
+      const owned = fixture;
+      await Promise.allSettled([active]);
+      owned[Symbol.dispose]();
+    });
+    test("改名后的时间线和遗忘清理不会追溯到正文相同的另一篇笔记", () => {
+      active = verifyRenamedHistory();
+      return active;
+    });
+    async function verifyRenamedHistory() {
+      const { root, h } = fixture;
+      renameSync(path.join(root, "旧名.md"), path.join(root, "新名.md"));
+      await h.recordMove("旧名.md", "新名.md");
+
+      const timeline = await h.timeline("新名.md");
+      expect(timeline.map(({ path }) => path)).toEqual(["新名.md", "旧名.md", "旧名.md"]);
+      expect(await h.read(timeline.at(-1)!)).toBe(shared);
+
+      const result = await h.purge({
+        ids: new Set(),
+        paths: new Set(["新名.md"]),
+        sources: new Set(),
+        sensitive: () => false,
+      });
+      expect(result.paths).toEqual(new Set(["旧名.md", "新名.md"]));
+      expect(await h.timeline("新名.md")).toEqual([]);
+      expect(await Promise.all((await h.timeline("保留.md")).map((entry) => h.read(entry)))).toEqual([
+        "独立笔记的新版本",
+        shared,
+      ]);
+    }
   });
   test("ACC-VS-02 恢复：先留下「恢复前」版本，内容等于所选旧版本；当前版本过期被拒", async () => {
-    const { root, files, h } = setup();
+    using vault = setup();
+    const { root, files, h } = vault;
     put(root, "n.md", "old");
     await h.record("n.md", "edit");
     put(root, "n.md", "new");
@@ -180,7 +221,8 @@ describe("文件历史", () => {
     expect(tl[0]?.source).toBe("restore");
   });
   test("只记录文本文件；≥10 MiB 与 .huhu/ 下的不记录；不创建也不影响用户自己的 .git", async () => {
-    const { root, h } = setup();
+    using vault = setup();
+    const { root, h } = vault;
     put(root, "img.png", "binary");
     put(root, ".huhu/x.json", "{}");
     put(root, "big.md", "x".repeat(10 * 1024 * 1024 + 1));
@@ -196,15 +238,15 @@ describe("文件历史", () => {
     expect(execFileSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf8" })).toContain("n.md");
   });
   test("没有历史的文件时间线为空；越界路径被拒", async () => {
-    const { h } = setup();
+    using vault = setup();
+    const { h } = vault;
     expect(await h.timeline("nope.md")).toEqual([]);
     await expect(h.timeline("../x.md")).rejects.toMatchObject({ code: "PATH_OUTSIDE_VAULT" });
   });
 });
 
 describe("恢复保护（ACC-VS-04）", () => {
-  test("恢复拒绝越界路径并核对任务的数据版本", async () => {
-    const { guardRestoredContent } = await import("../src/engine/index.js");
+  test("恢复拒绝越界路径并核对任务的数据版本", () => {
     expect(() => guardRestoredContent("../x.md", "test")).toThrow();
     const task = "---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\n---\n";
     expect(guardRestoredContent(".huhu/tasks/items/t.md", task)).toBe(task);
@@ -213,7 +255,8 @@ describe("恢复保护（ACC-VS-04）", () => {
     );
   });
   test("restore 钩子：先 transform 再写入，写入后触发 afterWrite", async () => {
-    const { root, files, h } = setup();
+    using vault = setup();
+    const { root, files, h } = vault;
     put(root, "Automations/r.md", "---\nenabled: true\n---\nx\n");
     await h.record("Automations/r.md", "edit");
     put(root, "Automations/r.md", "---\nenabled: false\n---\ny\n");
@@ -231,7 +274,8 @@ describe("恢复保护（ACC-VS-04）", () => {
   });
 
   test("中文文件名：时间线路径不被转义，历史内容可读", async () => {
-    const { root, h } = setup();
+    using vault = setup();
+    const { root, h } = vault;
     put(root, "知识库/周报.md", "第一周");
     await h.record("知识库/周报.md", "edit");
     put(root, "知识库/周报.md", "第二周");
@@ -244,14 +288,14 @@ describe("恢复保护（ACC-VS-04）", () => {
 
 describe("审计回归", () => {
   test("history.read 拒绝以 -- 开头的 id（git 选项注入）", async () => {
-    const { root, h } = setup();
+    using vault = setup();
+    const { root, h } = vault;
     put(root, "n.md", "x");
     await h.record("n.md", "edit");
     await expect(h.read({ id: "--output=/tmp/pwned", path: "n.md" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(existsSync("/tmp/pwned:n.md")).toBe(false);
   });
-  test("ACC-VS-03：任务恢复旧输入，但 status / completedAt / origin / <comments> 保持当前值", async () => {
-    const { guardRestoredContent } = await import("../src/engine/index.js");
+  test("ACC-VS-03：任务恢复旧输入，但 status / completedAt / origin / <comments> 保持当前值", () => {
     const head = (title: string, status: string, done: string, origin: string) =>
       `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: ${title}\ntype: human\nstatus: ${status}\ncompletedAt: ${done}\norigin: {kind: ${origin}}\n---\n`;
     const old = `${head("旧标题", "open", "null", "desktop")}\n<task>\n\n旧正文\n\n</task>\n`;
@@ -265,13 +309,11 @@ describe("审计回归", () => {
     expect(out).toContain("kind: desktop");
     expect(out).toContain("保留我"); // 评论区段整体保留
   });
-  test("恢复到旧版（schema 1）任务文件被拒绝", async () => {
-    const { guardRestoredContent } = await import("../src/engine/index.js");
+  test("恢复到旧版（schema 1）任务文件被拒绝", () => {
     const v1 = "---\nhuhu: {kind: task, id: task-1, schema: 1}\ntitle: 旧\ncompleted: false\n---\n正文\n";
     expect(() => guardRestoredContent(".huhu/tasks/items/t--task-1.md", v1, "")).toThrow(/schema 3/);
   });
-  test("恢复任务历史保留当前依赖，新恢复的文件不写入历史边", async () => {
-    const { guardRestoredContent } = await import("../src/engine/index.js");
+  test("恢复任务历史保留当前依赖，新恢复的文件不写入历史边", () => {
     const task = (before: string) =>
       `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: t\nstatus: open\nprerequisiteIds: [${before}]\n---\n`;
     const history = task("task-old");
@@ -290,7 +332,8 @@ describe("审计回归", () => {
 });
 
 test.each(["tombstone", "owner", "content"])("已读取历史后 %s 边界变化，不允许把旧正文写回", async (reason) => {
-  const { root, files } = setup();
+  using vault = setup();
+  const { root, files } = vault;
   const rel = "Memories/历史恢复.md";
   let changed = false;
   const history = new FileHistory(
