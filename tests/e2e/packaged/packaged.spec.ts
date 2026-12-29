@@ -33,7 +33,9 @@ import {
   disposeCandidate,
   expectNoVectorResources,
 } from "../helpers/candidate-package.js";
-import { candidateCoreEndpoint } from "../helpers/candidate-desktop.js";
+import { candidateCoreEndpoint, withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { stopLocalHost } from "../helpers/public-workbench.js";
+import { webFixtureTest, widgetTests } from "../helpers/web-widget-fixture.js";
 import { coreSockets, stopScopedCore } from "../helpers/core-cleanup.js";
 import {
   OwnedDesktopProcesses,
@@ -109,7 +111,7 @@ function assertReleaseCredentialEnvironment(plan?: OwnedPackagedPlan) {
   if (process.platform === "darwin") expect(statSync(root).mode & 0o077).toBe(0);
 }
 
-async function confirmReleaseCredentialApplication(app: ElectronApplication, page: Page) {
+async function confirmPackagedApplication(app: ElectronApplication, page: Page) {
   const running = await app.evaluate(({ app }) => ({
     packaged: app.isPackaged,
     executable: process.execPath,
@@ -353,7 +355,7 @@ async function start(
     page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     if (candidateAcceptance) await confirmCandidate(app, page);
-    if (releaseCredentialAcceptance) await confirmReleaseCredentialApplication(app, page);
+    if (releaseCredentialAcceptance) await confirmPackagedApplication(app, page);
     if (plan) {
       const running = await app.evaluate(({ app }) => ({
         packaged: app.isPackaged,
@@ -473,6 +475,46 @@ async function start(
       }
     },
   };
+}
+
+// The hosted stock and credential selections keep their own inventory.
+if (
+  process.platform === "win32" &&
+  !strictOwned &&
+  !releaseCredentialAcceptance &&
+  !candidateAcceptance &&
+  process.env["HUHU_WEB_TERMINAL_WIDGET_ACCEPTANCE"] === "1"
+) {
+  const webTest = webFixtureTest(async (identity, plugins) => {
+    const commit = process.env["HUHU_CANDIDATE_GIT_SHA"];
+    expect(commit).toMatch(/^[a-f0-9]{40}$/u);
+    expect(realpathSync(EXE!)).toBe(realpathSync("apps/desktop/release/win-unpacked/HUHU.exe"));
+    const desktop = await start(undefined, { plugins: { tasks: true, notes: true, ...plugins } });
+    let verified = false;
+    return withFixtureCleanup(async () => {
+      await confirmPackagedApplication(desktop.app, desktop.page);
+      await test.info().attach(identity, {
+        contentType: "application/json",
+        body: JSON.stringify({ commit, platform: process.platform, arch: process.arch, presentation: "win-unpacked" }),
+      });
+      verified = true;
+      return {
+        page: desktop.page,
+        env: desktop.env,
+        close: () =>
+          withFixtureCleanup(() => stopLocalHost(desktop.page), [["关闭 Windows 解包版并核对引擎退出", desktop.stop]]),
+      };
+    }, [
+      [
+        "回收未通过身份检查的解包版",
+        async () => {
+          if (!verified) await desktop.stop();
+        },
+      ],
+    ]);
+  });
+  webTest.use({ trace: "off", screenshot: "off", video: "off" });
+  for (const { title, run } of widgetTests) webTest(title, run);
 }
 
 test("打包后：通知从顶部中央展开，关闭回焦并读回已读状态", async () => {
