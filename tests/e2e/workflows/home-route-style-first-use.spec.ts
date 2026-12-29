@@ -156,7 +156,8 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     });
     const { origin, link } = await createWebAccess(page, await startLocalHost(page), "入口样式探针");
     browser = await chromium.launch();
-    const login = await browser.newPage();
+    const sessionBrowser = browser;
+    const login = await sessionBrowser.newPage();
     const loginNetwork = observeRendererNetwork(login.context(), "web", origin);
     await loginNetwork.seed(login);
     await login.addInitScript(installAssetTiming);
@@ -186,7 +187,28 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
       expect(transition.assets.some((a) => a.dashboard)).toBe(true);
       assertSkinTransfer(await observeAccessSkin(login, "web", "home", true), transition);
     });
+    // A new context keeps the session in memory and starts with no page cache or prior performance entries.
+    const cookies = await login.context().cookies(origin);
     await login.close();
+    await measure(async () => {
+      const home = await sessionBrowser.newPage({ storageState: { cookies, origins: [] } });
+      try {
+        const network = observeRendererNetwork(home.context(), "web", origin);
+        await network.seed(home);
+        await home.addInitScript(installAssetTiming);
+        await home.goto(origin);
+        await visibleHome(home, true);
+        const restored = await entryReceipt(home, "web", "web-restored-home", info, network);
+        expect(restored.observedPages).toBe(1);
+        expect(restored.networkDocuments).toBe(1);
+        checkPlugins(restored, await activePlugins());
+        expect(restored.assets.some((a) => a.dashboard)).toBe(true);
+        expect(restored.assets.some((a) => a.editorScope)).toBe(false);
+        assertSkinTransfer(await observeAccessSkin(home, "web", "home", false), restored);
+      } finally {
+        await home.close();
+      }
+    });
     const direct = await browser.newPage();
     const directNetwork = observeRendererNetwork(direct.context(), "web", origin);
     await directNetwork.seed(direct);

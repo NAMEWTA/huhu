@@ -389,3 +389,26 @@ test("首次打开模块时再准备行内编辑、检索、设置组和纵向�
     await ready;
   }
 });
+
+test.each([28, 29, 30, 37, 57, 63, 71, 83])("SSH 首开时样式槽 %i 的失败只重取失败项并等待其就绪", async (rank) => {
+  const doc = frame();
+  enableFeatureSkin(doc);
+  const first = prepareFeatureSkin("sshModule", doc);
+  const original = links(doc);
+  const failed = slot(doc, rank);
+  for (const item of original) item.dispatchEvent(new Event(item === failed ? "error" : "load"));
+  await expect(first).rejects.toThrow("工作台样式暂不可用");
+  expect(links(doc)).toEqual(original.filter((item) => item !== failed));
+  let mounted = false;
+  const retry = prepareFeatureSkin("sshModule", doc).then(() => {
+    mounted = true;
+  });
+  const next = slot(doc, rank);
+  expect(next).not.toBe(failed);
+  expect(links(doc)).toEqual(original.map((item) => (item === failed ? next : item)));
+  await Promise.resolve();
+  expect(mounted).toBe(false);
+  next.dispatchEvent(new Event("load"));
+  await retry;
+  expect(mounted).toBe(true);
+});
