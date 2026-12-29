@@ -3,7 +3,6 @@ import {
   stripFrontmatter,
   unwrapFrontmatterFences,
 } from '@inkeep/open-knowledge-core/extensions/frontmatter';
-import { extractFrontmatterTags } from '@inkeep/open-knowledge-core/frontmatter/tags';
 import {
   BacklinkCountsSuccessSchema,
   DocumentReadSuccessSchema,
@@ -30,20 +29,22 @@ export function deriveFolderPath(docName: string): string | null {
   return slashIndex > 0 ? docName.slice(0, slashIndex) : null;
 }
 
-export function extractDocTags(content: string): string[] {
+export async function extractDocTags(content: string): Promise<string[]> {
   const { frontmatter } = stripFrontmatter(content);
   if (!frontmatter) return [];
+  const { extractFrontmatterTags } = await import('@inkeep/open-knowledge-core/frontmatter/tags');
   return extractFrontmatterTags(unwrapFrontmatterFences(frontmatter));
 }
 
-export function deriveContentFields(
+export async function deriveContentFields(
   content: string,
   anchor: string | null,
-): InternalDocContentFields {
-  return {
-    tags: extractDocTags(content),
-    excerpt: extractDocExcerpt(content, { anchor }),
-  };
+): Promise<InternalDocContentFields | null> {
+  const currentScopes = scopes;
+  // Keep the excerpt usable after a failed chunk request. A new hover can retry the tags.
+  const tags = await extractDocTags(content).catch(() => []);
+  if (currentScopes !== scopes) return null;
+  return { tags, excerpt: extractDocExcerpt(content, { anchor }) };
 }
 
 export const CONTENT_CACHE_MAX_ENTRIES = 128;

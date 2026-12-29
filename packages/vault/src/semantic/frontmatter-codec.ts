@@ -10,6 +10,7 @@ import {
   type ToStringOptions,
 } from "yaml";
 import { type StringifyContext, stringifyString } from "yaml/util";
+import { FRONTMATTER_RE } from "./frontmatter-fence.js";
 
 /**
  * HUHU P-S3-04（spec C02）：带前导零的数字样文本（`007`、`0123`）按**文本**读写并原样保留。
@@ -106,9 +107,6 @@ export function encodePatchedFrontmatterYaml(
   }
   return result;
 }
-
-// Capture the exact delimiters so an update does not respell either fence.
-export const FRONTMATTER_RE = /^(\uFEFF?---[ \t]*\r?\n)((?:[\s\S]*?\r?\n)?)(---[ \t]*(?:\r?\n|$))/;
 
 export function replaceFencedYaml(yaml: string, previous: string, eol: string): string {
   const match = FRONTMATTER_RE.exec(previous);

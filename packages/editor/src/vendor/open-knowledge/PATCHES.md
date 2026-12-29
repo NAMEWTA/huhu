@@ -493,7 +493,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/interaction-layer.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/landing-controller.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/link-preview/external-link-preview.test.ts`：固定上游测试原样迁入。
-- `app/src/editor/link-preview/internal-doc-preview.test.ts`：固定上游测试原样迁入。
+- `app/src/editor/link-preview/internal-doc-preview.test.ts` 保留上游标签、摘要和缓存用例，等待按需读取的标签，并覆盖资料库切换。
 - `app/src/editor/mode-switch-landing.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/mount-id-registry.test.ts`：固定上游测试原样迁入。
 - `app/src/editor/observers.test.ts`：固定上游测试原样迁入。
@@ -932,3 +932,15 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 属性占位符的焦点交接
 
 - `app/src/editor/extensions/JsxComponentView.tsx` 的属性占位符复用当前节点选择。键盘和指针打开时由属性面板接收焦点，避免下一帧编辑器再次聚焦。保留节点身份检查与 Escape 回焦。
+
+## 普通正文按需读取 YAML
+
+沿用[固定上游的属性绑定](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/core/src/bridge/bind-frontmatter-doc.ts)和[文档预览](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/editor/link-preview/internal-doc-preview.ts)。
+
+- `core/src/extensions/frontmatter.ts` 与 `core/src/bridge/bind-frontmatter-doc.ts` 共用围栏与 Y.Text 改动判断。宿主保留 Vault 的 BOM、换行和分隔符规则。
+- `app/src/components/property-document.ts` 汇集属性绑定与读取入口。`app/src/components/PropertyPanel.tsx` 保留上游同步入口。`app/src/components/DeferredPropertyPanel.tsx` 在已有围栏、源文本新增围栏或请求添加属性时加载绑定。可见的真实行和草稿单独请求行组件，加载失败时可以分别重试。
+- `app/src/components/PropertyPanelController.tsx`、`app/src/components/ReadonlyPropertyPanelController.tsx` 与 `app/src/components/property-rows-contract.ts` 在属性控件可用之前按持久化原文确定受管字段。属性展开后绑定批注定位，正文与属性继续共用同一份 Y.Text。
+- `app/src/components/PropertyPanelController.tsx` 在 `app/src/components/PropertyPanelRows.tsx` 旁渲染 `app/src/components/PropertyAddFooter.tsx`，使加载占位切换为属性行时保留同一添加按钮。
+- `app/src/components/hosted-property-row-demand.dom.test.tsx` 验证外部文本改动、加载中换文档、受管字段、批注定位、坏 YAML、空围栏与折叠。取消草稿时若外部新增围栏，等待首份快照再回焦添加按钮，期间用户移开焦点则放弃回焦。文档与行先后加载时也验证按钮身份和焦点。
+- `app/src/editor/link-preview/internal-doc-preview.ts` 与 `app/src/editor/link-preview/use-internal-doc-preview.ts` 仅在预览文本含围栏时加载标签解析器。切换资料库或目标后不采用迟到的预览。
+- `core/src/theme/base16.ts` 保留色板、对比度和序列化工具。`core/src/theme/base16-yaml.ts` 从[固定上游色板模块](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/core/src/theme/base16.ts)分出 YAML 解析和结果类型，复用原有色值校验。`core/src/theme/base16.test.ts` 从独立入口读取解析器，保留所有原断言。

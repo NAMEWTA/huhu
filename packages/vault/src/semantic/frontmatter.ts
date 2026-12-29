@@ -4,10 +4,10 @@ import {
   decodeFrontmatterYaml,
   encodeFrontmatterYaml,
   encodePatchedFrontmatterYaml,
-  FRONTMATTER_RE,
   replaceFencedYaml,
   setFrontmatterValue,
 } from "./frontmatter-codec.js";
+import { FRONTMATTER_RE } from "./frontmatter-fence.js";
 
 export interface SplitDoc {
   bom: string;

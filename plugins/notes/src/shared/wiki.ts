@@ -7,7 +7,7 @@ import {
   KnowledgeRevisionId,
   KnowledgeVaultPath,
 } from "@huhu/contracts";
-import { FRONTMATTER_RE } from "@huhu/vault/frontmatter-codec";
+import { FRONTMATTER_RE } from "@huhu/vault/frontmatter-fence";
 import { z } from "zod";
 
 export const wikiPages = {

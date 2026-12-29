@@ -6,10 +6,23 @@ import { emittedOwnershipChunks } from "./fixtures/vite-ownership-output.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const app = path.join(root, "src/vendor/open-knowledge/app/src");
+const core = path.join(root, "src/vendor/open-knowledge/core/src");
+const vault = path.join(root, "../vault/src/semantic");
+const codec = path.join(vault, "frontmatter-codec.ts");
+const fence = path.join(vault, "frontmatter-fence.ts");
+const aliases = new Map([
+  ["@huhu/vault/frontmatter-codec", codec],
+  ["@huhu/vault/frontmatter-fence", fence],
+  ["@inkeep/open-knowledge-core/bridge", path.join(core, "bridge/index.ts")],
+  ["@inkeep/open-knowledge-core/extensions/frontmatter", path.join(core, "extensions/frontmatter.ts")],
+  ["@inkeep/open-knowledge-core/frontmatter/tags", path.join(core, "frontmatter/tags.ts")],
+]);
 const component = (file: string) => path.join(app, "components", file);
 const inputs = {
   host: path.join(root, "src/rich/index.ts"),
   rich: path.join(root, "src/rich/RichMarkdownEditor.tsx"),
+  preview: path.join(app, "editor/link-preview/internal-doc-preview.ts"),
+  wiki: path.join(root, "../../plugins/notes/src/shared/wiki.ts"),
   eager: component("PropertyPanel.tsx"),
   eagerReadonly: component("ReadonlyPropertyPanel.tsx"),
 };
@@ -23,6 +36,11 @@ const model = component("property-value-model.ts");
 const selected = new Set(
   [
     ...Object.values(inputs),
+    ...aliases.values(),
+    path.join(core, "bridge/bind-frontmatter-doc.ts"),
+    path.join(core, "bridge/frontmatter-region.ts"),
+    path.join(core, "frontmatter/yaml-codec.ts"),
+    component("property-document.ts"),
     widget,
     row,
     body,
@@ -43,6 +61,9 @@ function normalized(id: string) {
 }
 function owner(id: string, importer?: string): string | null {
   if (selected.has(normalized(id))) return id;
+  const aliased = aliases.get(id);
+  if (aliased) return aliased;
+  if (id === "./frontmatter-fence.js" && importer && normalized(importer) === normalized(codec)) return fence;
   const candidate = id.startsWith("@/")
     ? path.resolve(app, id.slice(2))
     : id.startsWith(".") && importer
@@ -117,6 +138,11 @@ test("hosted rich entry leaves actual property rows for property use, including 
   expect(closure("eager", false).has(normalized(row))).toBe(true);
   expect(closure("eagerReadonly", false).has(normalized(widget))).toBe(true);
   expect(closure("rich", false).has(normalized(properties))).toBe(true);
+  for (const name of ["host", "rich", "preview", "wiki"] as const) {
+    expect(closure(name, false).has(normalized(codec)), name + " loads YAML for plain text").toBe(false);
+    expect(closure(name, false).has(normalized(fence)), name + " needs the exact delimiter grammar").toBe(true);
+    if (name !== "wiki") expect(closure(name, true).has(normalized(codec))).toBe(true);
+  }
   // The old graph fails here because both rendered row families are real static
   // imports, not because an implementation file is absent.
   for (const name of ["host", "rich"] as const) {

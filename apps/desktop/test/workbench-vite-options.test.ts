@@ -12,9 +12,14 @@ const webRoot = resolve(desktopRoot, "../web");
 const production: ConfigEnv = { command: "build", mode: "production" };
 
 async function expectSharedOptions(config: ReturnType<typeof workbenchViteOptions>) {
+  const aliases = okAliases(editorRoot);
+  const api = aliases.find(({ find }) => find.test("@inkeep/open-knowledge-core/schemas/api"));
+  if (!api) throw new Error("缺少编辑器 API 入口");
+  expect(api.replacement).toBe(resolve(editorRoot, "src/vendor/open-knowledge/core/src/schemas/api/index.ts"));
+  api.replacement = resolve(editorRoot, "src/host/hosted-api-schemas.ts");
   expect(config.resolve?.alias).toEqual([
     { find: /^#huhu-editor-locale$/u, replacement: resolve(editorRoot, "src/host/hosted-editor-locale.ts") },
-    ...okAliases(editorRoot),
+    ...aliases,
   ]);
   expect(config.css?.postcss).toMatchObject({
     plugins: [

@@ -6,6 +6,7 @@ import {
   extractDocTags,
   loadBacklinkCount,
   loadDocContent,
+  resetInternalDocPreviewCache,
 } from './internal-doc-preview.ts';
 
 describe('deriveFolderPath', () => {
@@ -21,39 +22,45 @@ describe('deriveFolderPath', () => {
 });
 
 describe('extractDocTags', () => {
-  test('parses a frontmatter tags array', () => {
+  test('parses a frontmatter tags array', async () => {
     const md = '---\ntitle: Doc\ntags: [alpha, beta]\n---\nBody text.';
-    expect(extractDocTags(md)).toEqual(['alpha', 'beta']);
+    expect(await extractDocTags(md)).toEqual(['alpha', 'beta']);
   });
 
-  test('accepts a single scalar tag', () => {
+  test('accepts a single scalar tag', async () => {
     const md = '---\ntags: showcase\n---\nBody.';
-    expect(extractDocTags(md)).toEqual(['showcase']);
+    expect(await extractDocTags(md)).toEqual(['showcase']);
   });
 
-  test('returns an empty array when there is no frontmatter', () => {
-    expect(extractDocTags('Just body text, no frontmatter.')).toEqual([]);
+  test('returns an empty array when there is no frontmatter', async () => {
+    expect(await extractDocTags('Just body text, no frontmatter.')).toEqual([]);
   });
 
-  test('returns an empty array when frontmatter has no tags key', () => {
-    expect(extractDocTags('---\ntitle: Doc\n---\nBody.')).toEqual([]);
+  test('returns an empty array when frontmatter has no tags key', async () => {
+    expect(await extractDocTags('---\ntitle: Doc\n---\nBody.')).toEqual([]);
   });
 });
 
 describe('deriveContentFields', () => {
-  test('derives tags and an excerpt that excludes frontmatter', () => {
-    const md = '---\ntitle: Hidden\ntags: [x]\n---\n# Title\n\nThe body prose to preview.';
-    const fields = deriveContentFields(md, null);
-    expect(fields.tags).toEqual(['x']);
-    expect(fields.excerpt).toBe('The body prose to preview.');
-    expect(fields.excerpt).not.toContain('Hidden');
+  test('a Vault switch during tag loading discards the previous excerpt and tags', async () => {
+    const pending = deriveContentFields('---\ntags: [old]\n---\nOld body', null);
+    resetInternalDocPreviewCache();
+    expect(await pending).toBeNull();
   });
 
-  test('scopes the excerpt to the anchored section', () => {
+  test('derives tags and an excerpt that excludes frontmatter', async () => {
+    const md = '---\ntitle: Hidden\ntags: [x]\n---\n# Title\n\nThe body prose to preview.';
+    const fields = await deriveContentFields(md, null);
+    expect(fields?.tags).toEqual(['x']);
+    expect(fields?.excerpt).toBe('The body prose to preview.');
+    expect(fields?.excerpt).not.toContain('Hidden');
+  });
+
+  test('scopes the excerpt to the anchored section', async () => {
     const md = '## Overview\n\nOverview text.\n\n## Details\n\nDetails text.';
-    const fields = deriveContentFields(md, 'details');
-    expect(fields.excerpt).toContain('Details text.');
-    expect(fields.excerpt).not.toContain('Overview text.');
+    const fields = await deriveContentFields(md, 'details');
+    expect(fields?.excerpt).toContain('Details text.');
+    expect(fields?.excerpt).not.toContain('Overview text.');
   });
 });
 

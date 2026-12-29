@@ -21,6 +21,12 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
   const configPath = resolve(editorRoot, "lingui.config.ts");
   const catalogs = editorCatalogKeyspace(editorRoot);
   process.env.LINGUI_CONFIG ??= configPath;
+  const aliases = okAliases(editorRoot);
+  // Only the workbench projection uses the hosted API surface. Independent
+  // editor integrations and the upstream test suite still use the full API.
+  const api = aliases.find(({ find }) => find.test("@inkeep/open-knowledge-core/schemas/api"));
+  if (!api) throw new Error("Missing Open Knowledge API schema entry");
+  api.replacement = resolve(editorRoot, "src/host/hosted-api-schemas.ts");
   return {
     // OK 的 Tailwind 产出由 okScopePlugin 限定到 .ok-root 和 vendor.ok-* 子层。
     plugins: [
@@ -49,7 +55,7 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
     resolve: {
       alias: [
         { find: /^#huhu-editor-locale$/u, replacement: resolve(editorRoot, "src/host/hosted-editor-locale.ts") },
-        ...okAliases(editorRoot),
+        ...aliases,
       ],
     },
   };

@@ -10,7 +10,8 @@ import {
   restoreMarkdownFileEnvelope,
 } from "../host/markdown-file-envelope";
 import { managedKnowledgePropertyKeys, type EditorPort, type KnowledgePassage } from "@huhu/contracts";
-import { readFmRegionWithError } from "@inkeep/open-knowledge-core/bridge";
+import { FRONTMATTER_RE } from "@inkeep/open-knowledge-core/extensions/frontmatter";
+import type { PropertyKeys } from "@/components/property-rows-contract";
 import { useLingui } from "@lingui/react/macro";
 import {
   Component,
@@ -209,10 +210,11 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     return () => window.removeEventListener("keydown", selectCurrentLink, true);
   }, [docName, linkShortcut]);
   const showProperties = (properties ?? variant === "document") && mode !== "source";
-  const propertyKeys = useMemo(() => {
+  const propertyKeys = useMemo<PropertyKeys>(() => {
     if (props.readOnlyPropertyKeys) return props.readOnlyPropertyKeys;
-    if (props.persistedPropertySource === undefined) return [];
-    return managedKnowledgePropertyKeys(readFmRegionWithError(props.persistedPropertySource).map);
+    const saved = props.persistedPropertySource;
+    if (saved === undefined || !FRONTMATTER_RE.test(saved)) return [];
+    return (read) => managedKnowledgePropertyKeys(read(saved).map);
   }, [props.readOnlyPropertyKeys, props.persistedPropertySource]);
   const isChinese = i18n.locale.startsWith("zh");
   const propertiesReadOnly = readOnly || mode === "read";

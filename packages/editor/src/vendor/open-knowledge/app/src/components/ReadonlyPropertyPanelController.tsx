@@ -2,12 +2,12 @@ import { readFmKeys, readFmRegionWithError } from '@inkeep/open-knowledge-core/b
 import { Trans } from '@lingui/react/macro';
 import type { ComponentType, ReactNode } from 'react';
 import { PropertyDisclosure } from '@/components/PropertyDisclosure';
-import type { ReadonlyPropertyRowsProps } from '@/components/property-rows-contract';
+import type { PropertyKeys, ReadonlyPropertyRowsProps } from '@/components/property-rows-contract';
 
 export interface ReadonlyPropertyPanelProps {
   text: string;
   heading?: ReactNode;
-  managedKeys?: readonly string[];
+  managedKeys?: PropertyKeys;
   managedHint?: string;
 }
 
@@ -18,11 +18,12 @@ export function ReadonlyPropertyPanelController({
   const orderedKeys = readFmKeys(text);
   const renderKeys = orderedKeys.length > 0 ? orderedKeys : Object.keys(map);
   if (renderKeys.length === 0) return null;
+  const locked = typeof managedKeys === 'function' ? managedKeys(readFmRegionWithError) : managedKeys;
   const rows: ReadonlyPropertyRowsProps['rows'] = renderKeys.flatMap((key, idx) => {
     const value = map[key];
     return value === undefined ? [] : [{
       id: `${key}-${idx}`, keyName: key, value,
-      hint: managedKeys?.includes(key) ? managedHint : undefined,
+      hint: locked?.includes(key) ? managedHint : undefined,
     }];
   });
   return (

@@ -9,7 +9,8 @@
     "./bundled-skills": "./src/bundled-skills.ts",
     "./markdown": "./src/markdown/index.ts",
     "./frontmatter": "./src/semantic/frontmatter.ts",
-    "./frontmatter-codec": "./src/semantic/frontmatter-codec.ts"
+    "./frontmatter-codec": "./src/semantic/frontmatter-codec.ts",
+    "./frontmatter-fence": "./src/semantic/frontmatter-fence.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

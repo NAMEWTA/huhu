@@ -7,9 +7,9 @@ import {
   base16ToYaml,
   isBase16Hex,
   mixHex,
-  parseBase16Scheme,
   relativeLuminance,
 } from './base16.ts';
+import { parseBase16Scheme } from './base16-yaml.ts';
 
 const HEX = /^#[0-9a-f]{6}$/;
 

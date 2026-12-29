@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "282a40f86c4ebad27fe78ae64f6044667b9a23552b7d996d090733d7a8788f70",
+      "sha256": "751178606532d8a2ae3e9fcc41383eaef1c73b425bdd6fe53be4913bfadfcf52",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -583,7 +583,7 @@
       "target": "app/src/components/DeferredPropertyPanel.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "282334d298c5a1314210f99b0a9c0a5bcdcc3159c77fb8d620da22734d1c7705",
+      "sha256": "c0dab3c6d5c5b2d4f6cf95f3b5d9cc1148aa10f3ad0ff8f1ce7ccd6fe28ec796",
       "method": "local",
       "description": "PATCHES.md:842 - `app/src/components/DeferredPropertyPanel.tsx`"
     },
@@ -865,7 +865,7 @@
       "target": "app/src/components/PropertyPanel.tsx",
       "upstream": "packages/app/src/components/PropertyPanel.tsx",
       "blob": "3fa97714cb55d3f52319132e5433ce9dd61cf013",
-      "sha256": "f49fa30d8a2e53588b1b7d6574c4b8f33415620446949642f7774fa99ceb923d",
+      "sha256": "8fb2827f78684fe78c8db69000f9e1f18e7a4dbf86b7206df03bebfd907b9c02",
       "method": "patch",
       "description": "PATCHES.md:596 - `app/src/components/PropertyPanel.tsx`：按存在的 YAML 键渲染，包括宿主指定的只读属性。新增按钮接受宿主标签，无属性时显示独立的新增按钮。"
     },
@@ -873,7 +873,7 @@
       "target": "app/src/components/PropertyPanelController.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "a7993dca0bf8b1cd7c653f17c6297987419a101dff28dbcc8c42d12555d2e9b1",
+      "sha256": "247d80c71b166e3d9ac2d6c49a32f144edb734abdbc164af6455be28112b2c5b",
       "method": "local",
       "description": "PATCHES.md:846 - `app/src/components/PropertyPanelController.tsx`"
     },
@@ -881,7 +881,7 @@
       "target": "app/src/components/PropertyPanelRows.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "8bd1973936de8b38c60d43a27a8be27f4cc5250e3e61f96f4c6c81d1096e6f89",
+      "sha256": "3fb40c1332201eb2d70272e252f5988ce004ecafe34e3fad164bd591514fca6a",
       "method": "local",
       "description": "PATCHES.md:847 - `app/src/components/PropertyPanelRows.tsx`"
     },
@@ -928,7 +928,7 @@
       "target": "app/src/components/ReadonlyPropertyPanelController.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "073e7f462630ba208e0582aa7f5ee803360bdf15f9973d5c4f5fa1ce0c8afcf9",
+      "sha256": "8abfaa63b1b76a5da4f7dbb41a51d5c868c48f6cec1742cb3bdb2e9fa2cb0ebb",
       "method": "local",
       "description": "PATCHES.md:850 - `app/src/components/ReadonlyPropertyPanelController.tsx`"
     },
@@ -1535,7 +1535,7 @@
       "target": "app/src/components/hosted-property-row-demand.dom.test.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "b253452e3bc405801b33ec2710fbec447b6528c4f4b319e751d5eacc0dcda676",
+      "sha256": "e860e23a01eaad1f55fae6236567662027a4247de107dd933c78505ce91bbe10",
       "method": "local",
       "description": "PATCHES.md:852 - `app/src/components/hosted-property-row-demand.dom.test.tsx`"
     },
@@ -1761,6 +1761,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/components/property-document.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "15c5550aa04af455bf86eb3791d9e3240de10b79f69a3bcc2c0dc3b076e36e95",
+      "method": "local",
+      "description": "PATCHES.md:941 - `app/src/components/property-document.ts` 汇集属性绑定与读取入口。`app/src/components/PropertyPanel.tsx` 保留上游同步入口。`app/src/components/DeferredPropertyPanel.tsx` 在已有围栏、源文本新增围栏或请求添加属性时加载绑定。可见的真实行和草稿单独请求行组件，加载失败时可以分别重试。"
+    },
+    {
       "target": "app/src/components/property-inline-link-tokens.test.ts",
       "upstream": "packages/app/src/components/property-inline-link-tokens.test.ts",
       "blob": "f2b65fc74c911d4aa2119f7338c14a917fefe796",
@@ -1778,7 +1786,7 @@
       "target": "app/src/components/property-rows-contract.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "fd6d03649880e1cbe796364c12d524ba2130f9e18c10d94c9204216094ee872e",
+      "sha256": "2d520b907765a2a47f61899b61d61dfc34c17a46c80c86dc70659f6d6ff1cfe1",
       "method": "local",
       "description": "PATCHES.md:853 - `app/src/components/property-rows-contract.ts`"
     },
@@ -5210,14 +5218,15 @@
       "target": "app/src/editor/link-preview/internal-doc-preview.test.ts",
       "upstream": "packages/app/src/editor/link-preview/internal-doc-preview.test.ts",
       "blob": "edd1792908f39dc20eeadb7abf9fad362af601c1",
-      "sha256": "8398ecd17c2674ce447a9e6847718045474be9e7ff4a37c3adc1ebd72baab70f",
-      "method": "copy"
+      "sha256": "80c384f4a83f3ad50ceb21c4c1b9ac01a486987ba203b5aac2c3413379b2490a",
+      "method": "patch",
+      "description": "PATCHES.md:496 - `app/src/editor/link-preview/internal-doc-preview.test.ts` 保留上游标签、摘要和缓存用例，等待按需读取的标签，并覆盖资料库切换。"
     },
     {
       "target": "app/src/editor/link-preview/internal-doc-preview.ts",
       "upstream": "packages/app/src/editor/link-preview/internal-doc-preview.ts",
       "blob": "480d80209a56977fe4a988db5a630425d1e21d86",
-      "sha256": "d48fa9efc62b9e2533e4d2e2145092e24b4f4578e685d4411ccb4c142ae98902",
+      "sha256": "5a86eee84cc43308879b8f5e532cd99f5bc778c75a300cdb90e8e3a22f2b07fd",
       "method": "patch",
       "description": "PATCHES.md:354 - `app/src/editor/link-preview/internal-doc-preview.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
@@ -5240,7 +5249,7 @@
       "target": "app/src/editor/link-preview/use-internal-doc-preview.ts",
       "upstream": "packages/app/src/editor/link-preview/use-internal-doc-preview.ts",
       "blob": "ea2c789337f213e944f05dbc9275d1a8aeb322f0",
-      "sha256": "23c43512684ef68aa2ac256ee5fcba45f773efed9a27351d144b58359a1df3f4",
+      "sha256": "a87de0933870d78cd1cb303ff9684dfe55b60325fa66925e73f09e26d78cd67b",
       "method": "patch",
       "description": "PATCHES.md:649 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
@@ -8074,7 +8083,7 @@
       "target": "core/src/bridge/bind-frontmatter-doc.ts",
       "upstream": "packages/core/src/bridge/bind-frontmatter-doc.ts",
       "blob": "29a0e5675f7b7ed7e0aff65f21a84d972533d24b",
-      "sha256": "6288913bb6d97a21918fdcbd37a6dc95c446b5a50dd4e1b8a1f3b561af653ae9",
+      "sha256": "03d873f906b7af913d155e61516a4e3d3c35b9885fe742baca0b8b6b29d19b0d",
       "method": "patch",
       "description": "PATCHES.md:590 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。"
     },
@@ -8843,7 +8852,7 @@
       "target": "core/src/extensions/frontmatter.ts",
       "upstream": "packages/core/src/extensions/frontmatter.ts",
       "blob": "275b1a245271341d8a95fb497c91cb2752e31c30",
-      "sha256": "58de0e5f9fefaa9e086d99d071bd08b62465d148a46bddeae67d89eb9b6bd845",
+      "sha256": "0e7579588526ed5f68313ec2a28e5320f9c94057957f5f082eb6aa2e6144d1a4",
       "method": "patch",
       "description": "PATCHES.md:590 - `core/src/extensions/frontmatter.ts`、`core/src/bridge/bind-frontmatter-doc.ts`：复用可识别 BOM 的围栏识别，从原围栏继承换行符，属性表单写入留住文档开头的 BOM。"
     },
@@ -10975,18 +10984,28 @@
       "method": "copy"
     },
     {
+      "target": "core/src/theme/base16-yaml.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "3db687c678c7ae109656382e48481f86605ec2ecffdeb1e6ce5f55bda3e44a51",
+      "method": "local",
+      "description": "PATCHES.md:946 - `core/src/theme/base16.ts` 保留色板、对比度和序列化工具。`core/src/theme/base16-yaml.ts` 从[固定上游色板模块](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/core/src/theme/base16.ts)分出 YAML 解析和结果类型，复用原有色值校验。`core/src/theme/base16.test.ts` 从独立入口读取解析器，保留所有原断言。"
+    },
+    {
       "target": "core/src/theme/base16.test.ts",
       "upstream": "packages/core/src/theme/base16.test.ts",
       "blob": "1799e65a4105db4ea9aa81bd381c8704ec05653a",
-      "sha256": "53e68bd4b060f9b71f54cbb461f99e48b97898d4e94e52800f3ed449dc05af82",
-      "method": "copy"
+      "sha256": "265fcd1c03ec1a50f8b9d67ccd3c673eac20fcbb6e4eb4ff2226dede60f82e51",
+      "method": "patch",
+      "description": "PATCHES.md:946 - `core/src/theme/base16.ts` 保留色板、对比度和序列化工具。`core/src/theme/base16-yaml.ts` 从[固定上游色板模块](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/core/src/theme/base16.ts)分出 YAML 解析和结果类型，复用原有色值校验。`core/src/theme/base16.test.ts` 从独立入口读取解析器，保留所有原断言。"
     },
     {
       "target": "core/src/theme/base16.ts",
       "upstream": "packages/core/src/theme/base16.ts",
       "blob": "5864f0570d377064272e49adcafaef5ee1a2f897",
-      "sha256": "8de9f859d021f94c61ce803b841d969f64c077d12015a7cf41ec3ba6b591d438",
-      "method": "copy"
+      "sha256": "df97bb0d117bc1e8184101b775eb5cced5257f65975e1c02609a34127b3adb65",
+      "method": "patch",
+      "description": "PATCHES.md:946 - `core/src/theme/base16.ts` 保留色板、对比度和序列化工具。`core/src/theme/base16-yaml.ts` 从[固定上游色板模块](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/core/src/theme/base16.ts)分出 YAML 解析和结果类型，复用原有色值校验。`core/src/theme/base16.test.ts` 从独立入口读取解析器，保留所有原断言。"
     },
     {
       "target": "core/src/theme/theme-plugins.test.ts",

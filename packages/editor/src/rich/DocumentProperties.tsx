@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore, type RefObject } from "react";
 import { DeferredPropertyPanel, DeferredReadonlyPropertyPanel } from "@/components/DeferredPropertyPanel";
+import type { PropertyKeys } from "@/components/property-rows-contract";
 import { stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
 import type { LocalDocProvider } from "../host/hocuspocus-provider";
 
@@ -13,7 +14,7 @@ export function DocumentProperties({
   provider: LocalDocProvider;
   readOnly: boolean;
   chinese: boolean;
-  managedKeys: readonly string[];
+  managedKeys: PropertyKeys;
   composing: RefObject<boolean>;
 }) {
   const heading = chinese ? "笔记属性" : "Note properties";
@@ -54,7 +55,7 @@ function ReadonlyProperties({
 }: {
   provider: LocalDocProvider;
   heading: string;
-  managedKeys: readonly string[];
+  managedKeys: PropertyKeys;
   managedHint: string;
 }) {
   const ytext = provider.document.getText("source");

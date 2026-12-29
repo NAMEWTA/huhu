@@ -39,9 +39,10 @@ export function useInternalDocPreview({
     if (!enabled || !docName) return;
 
     let cancelled = false;
-    void loadDocContent(docName, request).then((content) => {
+    void loadDocContent(docName, request).then(async (content) => {
       if (cancelled || content === null) return;
-      setContentEntry({ request, docName, anchor, fields: deriveContentFields(content, anchor) });
+      const fields = await deriveContentFields(content, anchor);
+      if (!cancelled && fields) setContentEntry({ request, docName, anchor, fields });
     });
     void loadBacklinkCount(docName, request).then((count) => {
       if (cancelled || count === null) return;
