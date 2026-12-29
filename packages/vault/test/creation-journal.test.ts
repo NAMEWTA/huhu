@@ -11,7 +11,7 @@ import { Journal } from "../src/operation-journal.js";
 
 vi.mock("node:fs", async (original) => {
   const actual = await original<typeof fs>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+  return { ...actual, renameSync: vi.fn(actual.renameSync), closeSync: vi.fn(actual.closeSync) };
 });
 
 const dirs: string[] = [];
@@ -116,6 +116,50 @@ test.runIf(process.platform === "win32")("拒绝预留时不打开后一项，�
     expect(existsSync(path.join(root, step.creationStage!))).toBe(false);
   }
 });
+
+test.runIf(process.platform === "win32").each([false, true])(
+  "撤权时关闭预留句柄失败不能跳过回滚或覆盖失锁原因，失锁 %s",
+  async (lost) => {
+    const { root, ops } = setup();
+    const files = new VaultFiles(root);
+    const log = new OperationLog(files, ops);
+    const probe = vi.spyOn(files, "assertWritable");
+    const actual = await vi.importActual<typeof fs>("node:fs");
+    const cause = new Error("lease");
+    const failure = new Error("close failed");
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    let stage = "";
+    await expect(
+      log.run("withdraw", "test", groupedCreates, {
+        newTree: "bundle",
+        beforeReserve() {},
+        beforePublish(i) {
+          if (i !== 1) return;
+          stage = path.join(root, log.load("withdraw")!.steps[i]!.creationStage!);
+          expect(readFileSync(stage)).toHaveLength(0);
+          vi.mocked(fs.closeSync).mockImplementationOnce((fd) => {
+            actual.closeSync(fd);
+            throw failure;
+          });
+          if (lost)
+            probe.mockImplementationOnce(() => {
+              throw cause;
+            });
+          throw new Error("withdrawn");
+        },
+      }),
+    ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { opId: "withdraw" }, ...(lost && { cause }) });
+    expect(report).toHaveBeenCalledWith(expect.any(String), "withdraw", failure);
+    const reopened = new OperationLog(new VaultFiles(root), ops);
+    expect(reopened.load("withdraw")!.state).toBe(lost ? "prepared" : "rolled_back");
+    expect(existsSync(stage)).toBe(lost);
+    expect(existsSync(path.join(root, groupedCreates[0]!.path))).toBe(lost);
+    expect(reopened.recover().map((op) => op.state)).toEqual(lost ? ["rolled_back"] : []);
+    expect(reopened.recover()).toEqual([]);
+    expect(existsSync(stage)).toBe(false);
+    for (const step of groupedCreates) expect(existsSync(path.join(root, step.path))).toBe(false);
+  },
+);
 
 test.runIf(process.platform === "win32").each(["replace", "edit", "deny", "collision", "link"])(
   "下一项预留后再遇到 %s 时保护外部文件并撤回前一项",

@@ -232,10 +232,18 @@ export class Journal {
     for (const name of names)
       if (!this.tracked.has(name)) this.tracked.set(name, files.receipts.trackTemporaryFile(name));
   }
+  private discardReservation(fd: number) {
+    // A failed close must not prevent rollback or replace the original lease failure.
+    try {
+      closeSync(fd);
+    } catch (error) {
+      console.error("[huhu] failed to close reserved stage", this.record.opId, error);
+    }
+  }
   closeReserved() {
     const file = this.reserved;
     delete this.reserved;
-    if (file) closeSync(file.fd);
+    if (file) this.discardReservation(file.fd);
   }
   release() {
     try {
@@ -366,7 +374,7 @@ export class Journal {
       });
       this.reserved = { index: next, fd, identity, path: name };
     } finally {
-      if (!this.reserved) closeSync(fd);
+      if (!this.reserved) this.discardReservation(fd);
     }
   }
 
