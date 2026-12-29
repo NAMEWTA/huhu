@@ -23,11 +23,12 @@ const memory = [
   "knowledge.describe",
   "memory.timeline",
 ];
+const timelines = ["history.timeline", "history.timelinePage"];
 const models = {
-  files: [...fileLists, ...archiveLists, "history.timeline", "git.history"],
+  files: [...fileLists, ...archiveLists, ...timelines, "git.history"],
   archives: [...fileLists, ...archiveLists],
   favorites: ["notes.list", "home.notes.recent", "home.summary"],
-  history: ["history.timeline", "history.read", "git.history"],
+  history: [...timelines, "history.read"],
   memory,
   restore: [
     ...memory,

@@ -444,6 +444,83 @@ const { QueryClient: RealQueryClient, QueryObserver } = createRequire(
   ) => { refetch(): Promise<unknown>; subscribe(listener: () => void): () => void; destroy(): void };
 };
 
+test.each(["saved", "conflict", "empty"])(
+  "保存命名版本不排队等待项目 Git 状态，仍校准历史和当前版本 %s",
+  async (result) => {
+    const path = "会议/今天.md";
+    const entry = { id: "saved", path, title: "会后", at: "2026-12-10", source: "checkpoint" };
+    data.set("notes.list", [{ path }]);
+    data.set("notes.read", { text: "讨论", version: "v1" });
+    data.set("history.timelinePage", []);
+    data.set("history.read:saved", { text: "讨论" });
+    const client = new RealQueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    reviewFixture.client = client;
+    const { status } = commitApprovedFixture();
+    const key = queryKey(connection.engine.vaultId, "git.status");
+    client.setQueryData(key, status);
+    const related = [
+      queryKey("fixture", "history.timelinePage", { path }),
+      queryKey("fixture", "history.timelinePage", { path: "别页.md", anchor: "old" }),
+      queryKey("fixture", "history.timeline", { path }),
+      queryKey("fixture", "history.read", { path, entryId: "old" }),
+      queryKey("fixture", "notes.read", { path }),
+      queryKey("fixture", "notes.list", { filter: "all" }),
+    ];
+    const untouched = [key, queryKey("fixture", "tasks.list"), queryKey("other", "history.timelinePage", { path })];
+    for (const read of [...related, ...untouched.slice(1)]) client.setQueryData(read, {});
+    const delay = deferred<GitStatus>();
+    const queryFn = vi.fn(() => delay.promise);
+    const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: true, staleTime: Infinity });
+    const unsubscribe = observer.subscribe(() => {});
+    disposeReviewFixture = () => {
+      unsubscribe();
+      observer.destroy();
+      client.clear();
+    };
+    await mount("history/file/" + path);
+    const name = container.querySelector<HTMLInputElement>('[aria-label="版本名称"]')!;
+    expect(name).toBeTruthy();
+    await fill(name, entry.title);
+    call.mockImplementationOnce(async () => {
+      if (result === "conflict") throw new CapabilityError("VERSION_CONFLICT", "conflict");
+      if (result === "empty") return null;
+      data.set("history.timelinePage", [entry]);
+      return entry;
+    });
+    try {
+      await clickButton(button("保存当前版本"));
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(queryFn).not.toHaveBeenCalled();
+      for (const read of related) expect(client.getQueryState(read)?.isInvalidated).toBe(true);
+      for (const read of untouched) expect(client.getQueryState(read)?.isInvalidated).toBe(false);
+      expect(name.value).toBe(result === "saved" ? "" : entry.title);
+      expect(container.querySelector('[data-testid="history-entry"][aria-current=true]') !== null).toBe(
+        result === "saved",
+      );
+      if (result !== "saved") expect(button("保存当前版本").disabled).toBe(false);
+      if (result === "conflict") {
+        data.set("notes.read", { text: "修订讨论", version: "v2" });
+        await mount("history/file/" + path);
+        call.mockImplementationOnce(async () => {
+          data.set("history.timelinePage", [entry]);
+          return entry;
+        });
+        await clickButton(button("保存当前版本"));
+        expect(call).toHaveBeenCalledTimes(2);
+        expect(call).toHaveBeenLastCalledWith(
+          "history.checkpoint",
+          { path, title: entry.title, expectedVersion: "v2" },
+          { write: true },
+        );
+        expect(name.value).toBe("");
+        expect(queryFn).not.toHaveBeenCalled();
+      }
+    } finally {
+      await act(async () => delay.resolve(status));
+    }
+  },
+);
+
 async function beginCommitRead(onPresentation = false) {
   const { expected, status } = commitApprovedFixture();
   const client = new RealQueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });

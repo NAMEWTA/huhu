@@ -7,6 +7,16 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAct } from "./useVersioningAction.js";
 import { useHistoryPages, type HistoryEntry as Entry } from "./useHistoryPages.js";
 
+// A checkpoint advances the private history HEAD shared by all file pages.
+// The project Git index, other plugins and other Vaults are independent.
+const checkpointReads = new Set([
+  "history.timelinePage",
+  "history.timeline",
+  "history.read",
+  "notes.list",
+  "notes.read",
+]);
+
 interface NoteRef {
   path: string;
   title: string;
@@ -16,7 +26,7 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
   const settings = useCapability<Settings>("settings.get");
   const zone = settings.isError || settings.isFetching ? null : settings.data?.dateTime?.zone;
   const entryName = (entry: Entry) => entry.title || formatVaultInstant(entry.at, zone);
-  const { act, error, pending, clearError } = useAct();
+  const { engine, qc, act, error, pending, clearError } = useAct();
   const active = useCrossfadePaneActive();
   const narrow = useNarrowNavigation();
   const [returnedFrom, setReturnedFrom] = useState<string | null>(null);
@@ -138,7 +148,14 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
     const entry = await act<Entry | null>(
       "history.checkpoint",
       { path: file, title: name.trim(), expectedVersion: current.data.version },
-      { success: "版本已保存" },
+      {
+        success: "版本已保存",
+        refresh: () =>
+          qc.invalidateQueries({
+            predicate: ({ queryKey: [id, cap] }) =>
+              id === engine.vaultId && typeof cap === "string" && checkpointReads.has(cap),
+          }),
+      },
     );
     const now = selection.current;
     if (!entry || !entry.id || before.file !== now.file || before.pathTarget !== now.pathTarget) return;

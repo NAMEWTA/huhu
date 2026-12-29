@@ -5,6 +5,8 @@ test.each([
   ["files", "vault.indexSnapshot", "knowledge.jobs.list"],
   ["archives", "archives.types.list", "knowledge.search"],
   ["history", "history.timeline", "vault.indexSnapshot"],
+  ["history", "history.timelinePage", "git.history"],
+  ["files", "history.timelinePage", "git.status"],
   ["favorites", "notes.list", "history.timeline"],
   ["memory", "knowledge.context.get", "vault.list"],
   ["model", "knowledge.jobs.plan", "notes.backlinks"],
