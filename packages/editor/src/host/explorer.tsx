@@ -1,5 +1,5 @@
 // OkExplorer：上游 FileTree（OK 文件树 + 右键菜单）的 Huhu 宿主封装（S5，design §8）。
-// 数据与写操作由宿主经 FilesRouteDeps 注入；本组件只负责提供者栈与 hostFetch / 隐藏钩子的生命周期。
+// 各树的文件操作和隐藏回调由宿主传入。此处组装提供者与 hostFetch。
 // 经 `@huhu/editor/ok-explorer` 懒加载，notes 模块入口不静态引用 vendor（design §12）。
 import "../rich/token-map.css";
 import "../ok/ok-globals.css";
@@ -33,9 +33,9 @@ export interface OkExplorerProps {
   folderCount(path: string): { text: string; description: string } | undefined;
   /** 用户在树里点开一个条目（文件 / 目录 / 非 Markdown 资源）。path 为 Vault 相对路径。 */
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
-  /** “隐藏”菜单：写显示规则偏好（仅树视图）。 */
   onDelete(paths: string[]): void;
-  onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
+  /** 仅可写时提供。菜单打开后若权限变化，须重新打开。 */
+  onHide: ((path: string, kind: "file" | "folder") => void | Promise<void>) | undefined;
   locale?: "en" | "zh-Hans" | null;
   /** 宿主数据变化（外部 / 内部写入、隐藏规则变化）后递增，树据此重新列举。 */
   refreshToken?: number;

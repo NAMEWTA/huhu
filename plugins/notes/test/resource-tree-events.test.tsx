@@ -28,6 +28,7 @@ const feedback = vi.fn();
 const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 let rules = initialRules;
 let rulesPending = false;
+let readOnly = false;
 const lookup = vi.fn();
 const queries = {
   getQueryCache: () => ({ find: lookup }),
@@ -51,7 +52,7 @@ vi.mock("@huhu/workbench", () => ({
     emit = handler;
   },
   useCapability: (name: string) => ({
-    data: name === "notes.hidden.get" ? (rulesPending ? undefined : rules) : { root: "vault", readOnly: false },
+    data: name === "notes.hidden.get" ? (rulesPending ? undefined : rules) : { root: "vault", readOnly },
   }),
 }));
 vi.mock("../src/ui/useKnowledgeLocale.js", () => ({ useKnowledgeEditorLocale: () => "zh-Hans" }));
@@ -143,6 +144,7 @@ beforeEach(async () => {
   menus.length = 0;
   feedback.mockClear();
   withheld = undefined;
+  readOnly = false;
   desktop = undefined;
   engine = { vaultId: "notes-test", call: vi.fn() };
   lookup.mockReset();
@@ -859,17 +861,22 @@ test("B07 取消读取期间另一份更新已到达，已写回执不能替换�
   });
 });
 
-test("B07 读权限撤回后保留的显示规则缓存不能授权写入", async () => {
-  withheld = "notes.hidden.get";
+test.each(["read", "write", "readOnly", "pending"])("B07 显示规则不可写时新菜单禁用隐藏 %s", async (reason) => {
+  const old = tree.explorer.onHide!;
+  if (reason === "read") withheld = "notes.hidden.get";
+  if (reason === "write") canSetRules = false;
+  readOnly = reason === "readOnly";
+  rulesPending = reason === "pending";
   await act(() => root.render(<Harness />));
   engine.call.mockClear();
   expect(tree.writeAllowed).toBe(false);
-  await act(async () => tree.explorer.onHide("普通.md", "file"));
+  await act(async () => old("普通.md", "file"));
   expect(engine.call).not.toHaveBeenCalled();
+  expect(tree.explorer.onHide).toBeUndefined();
 });
 
 test("B07 已打开的右键菜单不能借用重新授予的隐藏权限", async () => {
-  const old = tree.explorer.onHide;
+  const old = tree.explorer.onHide!;
   engine.call.mockClear();
   canSetRules = false;
   await act(() => root.render(<Harness />));
@@ -880,7 +887,7 @@ test("B07 已打开的右键菜单不能借用重新授予的隐藏权限", asyn
 });
 
 test("B07 规则写能力独立撤权时，旧菜单的隐藏动作不能继续发送", async () => {
-  const old = tree.explorer.onHide;
+  const old = tree.explorer.onHide!;
   engine.call.mockClear();
   canSetRules = false;
   await act(() => root.render(<Harness />));

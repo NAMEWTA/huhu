@@ -456,7 +456,7 @@ export function useResourceTree(
     folderCount,
     hostPathActions,
     onOpen,
-    onHide,
+    onHide: writeAllowed ? onHide : undefined,
     menuItems,
     locale: chosenLocale,
     refreshToken: token,

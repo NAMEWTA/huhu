@@ -734,8 +734,12 @@ test("B07 真实文件树菜单不能把隐藏操作交给重授后的写入方"
   const row = () => root()?.querySelector(`[data-item-path="${path}"]`);
   const action = () => screen.findByRole("menuitem", { name: /Hide this file|隐藏此文件|隐藏此文档|隐藏该文件/i });
   try {
-    showHide(old);
     await waitFor(() => expect(row()).toBeInstanceOf(HTMLElement));
+    fireEvent.contextMenu(row()!, { composed: true });
+    expect((await action()).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.keyDown(await action(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    showHide(old);
     fireEvent.contextMenu(row()!, { composed: true });
     await action();
     showHide();

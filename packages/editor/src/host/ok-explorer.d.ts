@@ -54,7 +54,8 @@ export interface OkExplorerProps {
   folderCount(path: string): { text: string; description: string } | undefined;
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
   onDelete(paths: string[]): void;
-  onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
+  /** 仅可写时提供。菜单打开后若权限变化，须重新打开。 */
+  onHide: ((path: string, kind: "file" | "folder") => void | Promise<void>) | undefined;
   locale?: "en" | "zh-Hans" | null;
   refreshToken?: number;
   watchDirectories?: import("./tree-refresh.js").WatchDirectories;
