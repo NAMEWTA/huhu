@@ -43,9 +43,15 @@
 .hu-copy-feedback :is(.hu-copy-idle, .hu-copy-done, .hu-copy-pending),
 .hu-copy-caption > span {
   transform-box: fill-box;
-  transition:
-    opacity var(--motion-opacity-fast) var(--ease-out),
-    translate var(--motion-spatial-fast) var(--ease-out);
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .hu-copy-feedback :is(.hu-copy-idle, .hu-copy-done, .hu-copy-pending),
+  :root:not([data-motion="reduced"]) .hu-copy-caption > span {
+    transition:
+      opacity var(--motion-opacity-fast) var(--ease-out),
+      translate var(--motion-spatial-fast) var(--ease-out);
+  }
 }
 .hu-copy-feedback:is([data-status="success"], [data-status="pending"]) .hu-copy-idle,
 .hu-copy-feedback[data-status="success"] .hu-copy-caption > :first-child:not(:only-child) {

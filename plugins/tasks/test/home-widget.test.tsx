@@ -117,6 +117,29 @@ test("跨卡预览和撤销只改变显示数量，保留独立标题与筛选�
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });
 
+test("勾选中途切到减少动效，恢复标准时不重放离场，五秒内仍能撤销", async () => {
+  await render();
+  await act(() => done()[0]!.click());
+  expect(container.querySelectorAll("[data-checking]")).toHaveLength(1);
+  await render(true);
+  expect(container.querySelector("[data-checking]")).toBeNull();
+  await render();
+  expect(container.querySelector("[data-checking]")).toBeNull();
+  expect(reportCount).toHaveBeenLastCalledWith(1);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(4999);
+  });
+  const undo = fixture.feedback.mock.calls.find(([message]) => String(message).includes("5 秒内可撤销"));
+  await act(() => {
+    undo![2].action.onClick();
+  });
+  expect(done()).toHaveLength(2);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+  });
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
 test("减少动效直接移出列表，到期只按原版本提交一次，两卡共用重读结果", async () => {
   await render(true);
   await act(() => done()[0]!.click());

@@ -1,6 +1,7 @@
 import { DialogPresence, Banner, controlMotion, Dialog } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { browserSessionLifetime } from "@huhu/workbench";
+import { Save, Send } from "lucide-react";
 import { Fragment } from "react";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { settleUpload } from "./attachment-receipt.js";
@@ -227,6 +228,7 @@ export function renderMailComposer(model: MailComposerModel) {
               recovery?.state === "unknown" ||
               (!dirty && revision !== null)
             }
+            icon={Save}
             loading={busy === "save"}
             onClick={() => void run("save")}
           >
@@ -243,6 +245,7 @@ export function renderMailComposer(model: MailComposerModel) {
             type="submit"
             variant="primary"
             disabled={readOnly || busy !== null || !!blocked}
+            icon={Send}
             loading={busy === "send"}
           >
             发送邮件

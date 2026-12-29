@@ -87,6 +87,21 @@ async function checkControls(page: Page) {
     await page.mouse.move(1, 1);
     await page.mouse.up();
 
+    await page.getByTestId("settings-nav-vault").click();
+    const copy = page.getByTestId("svault-copy");
+    await expect(copy).toBeVisible();
+    expect
+      .soft(await copy.locator(".hu-copy-done").evaluate((node) => getComputedStyle(node).transitionProperty))
+      .toBe("none");
+    expect
+      .soft(
+        await copy
+          .locator(".hu-copy-caption > span")
+          .first()
+          .evaluate((node) => getComputedStyle(node).transitionProperty),
+      )
+      .toBe("none");
+
     await page.getByTestId("settings-nav-data").click();
     await page.getByRole("tab", { name: "索引与恢复" }).click();
     const hold = Promise.withResolvers<void>();
@@ -113,13 +128,10 @@ async function checkControls(page: Page) {
       await expect.poll(() => intercepted).toBe(true);
       const spinner = reindex.locator(".hu-spin");
       await expect(reindex).toHaveAttribute("aria-busy", "true");
-      await expect(spinner).toHaveCSS("animation-name", "hu-spinner-pulse");
-      const pulse = await spinner.evaluate((element) => {
-        const frames = (element.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes() ?? [];
-        return frames.map(({ opacity, transform }) => ({ opacity, transform }));
-      });
-      expect(pulse.some(({ opacity }) => opacity === "0.65")).toBe(true);
-      expect(pulse.every(({ transform }) => transform === undefined)).toBe(true);
+      await expect(spinner).toBeVisible();
+      await expect(spinner).toHaveCSS("animation-name", "none");
+      expect(await spinner.evaluate((node) => node.getAnimations().length)).toBe(0);
+      await expect(reindex).toBeDisabled();
     } finally {
       hold.resolve();
       if (intercepted) await continued.promise;
@@ -130,6 +142,44 @@ async function checkControls(page: Page) {
     await skeleton.evaluate((element) => element.remove());
     await skeleton.dispose();
   }
+}
+
+async function interruptCopyFeedback(web: Page) {
+  await web.getByTestId("settings-nav-appearance").click();
+  await web.getByRole("tab", { name: "标准", exact: true }).click();
+  await expect(web.locator("html")).toHaveAttribute("data-motion", "full");
+  await web.getByTestId("settings-nav-vault").click();
+  const copy = web.getByTestId("svault-copy");
+  const done = copy.locator(".hu-copy-done");
+  await expect(done).toHaveCSS("transition-property", /translate/);
+  // Keep the synthetic id out of the system clipboard. Hold only the real
+  // incoming check transition so a slow test host cannot miss the interruption.
+  await done.evaluate((node) => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          if (value !== document.querySelector('[data-testid="svault-id"]')?.textContent?.trim())
+            throw new Error("unexpected value");
+        },
+      },
+    });
+    node.addEventListener("transitionrun", (event) => {
+      if ((event as TransitionEvent).propertyName !== "translate") return;
+      node
+        .getAnimations()
+        .find((animation) => (animation as CSSTransition).transitionProperty === "translate")
+        ?.pause();
+    });
+  });
+  await copy.getByRole("button").click();
+  await expect
+    .poll(() => done.evaluate((node) => node.getAnimations().some((animation) => animation.playState === "paused")))
+    .toBe(true);
+  await web.emulateMedia({ reducedMotion: "reduce" });
+  await expect(web.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await expect(done).toHaveCSS("transition-property", "none");
+  expect(await done.evaluate((node) => node.getAnimations().length)).toBe(0);
 }
 
 test("UX02 桌面保留减动色值和加载反馈，分段首帧直接落位", async () => {
@@ -153,6 +203,7 @@ test("UX02 公开 Web 保留减动色值和加载反馈，分段首帧直接落�
       const web = await browser.newPage();
       await connectWebWorkbench(web, access.link);
       await checkControls(web);
+      await interruptCopyFeedback(web);
     } finally {
       await browser.close();
     }

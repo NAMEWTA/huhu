@@ -237,17 +237,29 @@ test("邮件高级设置与失败发送保留输入", async () => {
         await form.getByRole("textbox", { name: "正文" }).fill(body);
         const send = form.getByRole("button", { name: "发送邮件", exact: true });
         const confirm = page.getByRole("dialog", { name: "发送这封邮件？" }).getByRole("button", { name: "确认发送" });
+        const release = Promise.withResolvers<void>();
         let reject = true;
         await page.route("**/api/v1/call", async (route) => {
           if (!reject || route.request().postDataJSON()?.capability !== "mail.outbox.submit") return route.fallback();
           reject = false;
+          await release.promise;
           await route.fulfill({
             json: { ok: false, error: { code: "INTERNAL", message: "离线提交失败", retryable: true } },
           });
         });
-        await send.click();
-        await confirm.click();
+        const idleWidth = await send.evaluate((button) => button.getBoundingClientRect().width);
+        try {
+          await send.click();
+          await confirm.click();
+          await expect.poll(() => reject).toBe(false);
+          await expect(send).toHaveAttribute("aria-busy", "true");
+          await expect(send).toBeDisabled();
+          expect(await send.evaluate((button) => button.getBoundingClientRect().width)).toBe(idleWidth);
+        } finally {
+          release.resolve();
+        }
         await expect(form).toContainText("离线提交失败");
+        expect(await send.evaluate((button) => button.getBoundingClientRect().width)).toBe(idleWidth);
         await expect(to).toHaveValue(recipient);
         await expect(form.getByLabel("主题", { exact: true })).toHaveValue(subject);
         await expect(form.getByRole("textbox", { name: "正文" })).toContainText(body);

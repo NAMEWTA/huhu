@@ -104,7 +104,7 @@
   --motion-soft-enter: var(--motion-reduced-fade);
   --motion-soft-exit: var(--motion-reduced-fade);
   --motion-stagger-delay: var(--motion-instant);
-  --motion-spinner: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
+  --motion-spinner: none;
   --motion-skeleton: none;
 }
 @media (prefers-reduced-motion: no-preference) {

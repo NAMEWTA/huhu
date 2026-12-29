@@ -13,7 +13,7 @@ import {
   type HomeWidgetContribution,
 } from "@huhu/workbench";
 import { ArrowRight, Check, ChevronRight, ListTodo, Plus, Square } from "lucide-react";
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
 import { useTaskStatusChanges } from "./useTaskStatusChanges.js";
@@ -73,11 +73,15 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
     }
   }, [changes]);
   const readFailed = [...changes.values()].some((change) => change.readFailed);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mark) return;
+    if (reduced) {
+      setMark(null);
+      return;
+    }
     const timer = setTimeout(() => setMark(null), MOTION_TOKENS.settle);
     return () => clearTimeout(timer);
-  }, [mark]);
+  }, [mark, reduced]);
 
   const datePending = filter === "today" && today === null;
   const matching = open.filter((task) => filter === "all" || (today !== null && inCategory(task, filter, today)));

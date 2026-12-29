@@ -1,6 +1,7 @@
-import { ActionMenu, Button, controlMotion, IconButton } from "@huhu/ui";
+import { ActionMenu, Button, controlMotion, IconButton, useMotionPolicy } from "@huhu/ui";
 import { Mail, MoreHorizontal, RefreshCw, type LucideProps } from "lucide-react";
-import { forwardRef, useId, useRef, useState } from "react";
+import { forwardRef, useId, useLayoutEffect, useRef, useState } from "react";
+import { useMailReadsActive } from "./mail-observation.js";
 
 export type MailAccountAction = "repair" | "rename" | "remove";
 export type MailAccountStatus = { text: string; warning?: boolean };
@@ -14,7 +15,23 @@ const RefreshSpinner = forwardRef<SVGSVGElement, LucideProps>(function RefreshSp
   { className = "", ...props },
   ref,
 ) {
-  return <RefreshCw ref={ref} {...props} className={`hu-spin ${className}`.trim()} />;
+  const active = useMailReadsActive();
+  const { reduced } = useMotionPolicy();
+  // The icon lives for one refresh. Returning to the tab must not restart its budget.
+  const [until] = useState(() => performance.now() + 10_000);
+  const [expired, setExpired] = useState(false);
+  const spinning = active && !reduced && !expired;
+  useLayoutEffect(() => {
+    if (!spinning) return;
+    const remaining = until - performance.now();
+    if (remaining <= 0) {
+      setExpired(true);
+      return;
+    }
+    const timeout = setTimeout(() => setExpired(true), remaining);
+    return () => clearTimeout(timeout);
+  }, [spinning, until]);
+  return <RefreshCw ref={ref} {...props} className={spinning ? `hu-spin ${className}`.trim() : className} />;
 });
 
 export function MailAccountRow({
@@ -100,6 +117,7 @@ export function MailAccountRow({
               <IconButton
                 icon={busy ? RefreshSpinner : RefreshCw}
                 label={`刷新 ${title}`}
+                aria-busy={busy || undefined}
                 aria-disabled={busy || !onRefresh}
                 tabIndex={onRefresh ? undefined : -1}
                 onClick={() => {

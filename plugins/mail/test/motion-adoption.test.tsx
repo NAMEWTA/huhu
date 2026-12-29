@@ -51,6 +51,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
 });
 
 const { Mailbox } = await import("../src/ui/MailModule.js");
+const { MailAccountRow } = await import("../src/ui/MailAccountRow.js");
 const { MailAccountRemovalDialog } = await import("../src/ui/MailAccountRemovalDialog.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -281,4 +282,74 @@ test("删除邮箱确认的初始焦点在取消上", async () => {
       .find((entry) => entry.textContent?.trim() === "删除此邮箱")
       ?.hasAttribute("disabled"),
   ).toBe(true);
+});
+
+test("刷新中隐藏或减动立即停转，恢复后仍按本次起点计时，超十秒保留忙态", async () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const refresh = vi.fn();
+  const render = async (busy: boolean, reduced = false) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference={reduced ? "reduced" : "full"}>
+          <MailAccountRow
+            accountId="acct"
+            title="示例邮箱"
+            selected
+            busy={busy}
+            unread={1}
+            onSelect={vi.fn()}
+            onRefresh={refresh}
+          />
+        </MotionProvider>,
+      ),
+    );
+  const spinning = () => !!host.querySelector(".hu-mail-account-refresh .hu-spin");
+  const button = () => host.querySelector<HTMLButtonElement>('button[aria-label="刷新 示例邮箱"]')!;
+  const visible = async (state: DocumentVisibilityState) => {
+    visibility.mockReturnValue(state);
+    await act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+  try {
+    await render(true);
+    expect(spinning()).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    await visible("hidden");
+    expect(spinning()).toBe(false);
+    await visible("visible");
+    expect(spinning()).toBe(true);
+    await render(true, true);
+    expect(spinning()).toBe(false);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6999);
+    });
+    await render(true);
+    expect(spinning()).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(spinning()).toBe(false);
+    expect(button().getAttribute("aria-busy")).toBe("true");
+    await click(button());
+    expect(refresh).not.toHaveBeenCalled();
+    await render(false);
+    expect(spinning()).toBe(false);
+    expect(button().getAttribute("aria-busy")).not.toBe("true");
+    await click(button());
+    expect(refresh).toHaveBeenCalledOnce();
+    await render(true);
+    expect(spinning()).toBe(true);
+    await visible("hidden");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_001);
+    });
+    await visible("visible");
+    expect(spinning()).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
