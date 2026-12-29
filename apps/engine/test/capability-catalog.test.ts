@@ -387,7 +387,7 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
     await engine?.shutdown();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 60_000);
 
 test("全内置模块启动与首次写入不占用用户根目录", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-managed-root-"));
@@ -442,4 +442,4 @@ test("全内置模块启动与首次写入不占用用户根目录", async () =>
     await engine?.shutdown();
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 60_000);

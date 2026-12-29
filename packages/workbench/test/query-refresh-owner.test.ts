@@ -119,3 +119,30 @@ test("B07 规则写入只刷新同库的显示偏好，真实笔记事件仍刷�
     qc.clear();
   }
 });
+
+test("工具密钥变更只刷新同资料库的状态，不触发计费请求", async () => {
+  const qc = cache();
+  const here = queryKey("vault-a", "tools.deepseek.read");
+  const other = queryKey("vault-b", "tools.deepseek.read");
+  const search = queryKey("vault-a", "tools.webSearch.query");
+  try {
+    for (const key of [here, other, search]) qc.setQueryData(key, 1);
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "tools-deepseek", id: "default", op: "updated" },
+    });
+    expect(qc.getQueryState(here)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(other)?.isInvalidated).toBe(false);
+    expect(qc.getQueryState(search)?.isInvalidated).toBe(false);
+    qc.setQueryData(here, 2);
+    await invalidateForEvent(qc, "vault-a", {
+      type: "sync.statusChanged",
+      payload: { status: "idle", ahead: 0, behind: 0, conflicts: 0 },
+    });
+    expect(qc.getQueryState(here)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(other)?.isInvalidated).toBe(false);
+    expect(qc.getQueryState(search)?.isInvalidated).toBe(false);
+  } finally {
+    qc.clear();
+  }
+});

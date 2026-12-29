@@ -1,5 +1,5 @@
 import { randomUuidV4, type EngineClient } from "@huhu/workbench";
-import type { Recognition } from "../engine/descriptors.js";
+import type { Recognition, ToolCredential } from "../engine/descriptors.js";
 import { BLOCK_SIZE, type Purpose } from "../shared.js";
 
 function encode(blob: Blob) {
@@ -15,7 +15,7 @@ export async function upload(
   engine: EngineClient,
   file: File,
   purpose: Purpose,
-  apiKey: string,
+  credential: ToolCredential,
   signal: AbortSignal,
   progress: (sent: number) => void,
   submitted: () => void,
@@ -44,7 +44,7 @@ export async function upload(
         fileName: file.name,
         size: file.size,
         purpose,
-        apiKey,
+        credential,
       },
       options,
     );

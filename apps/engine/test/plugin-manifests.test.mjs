@@ -97,6 +97,8 @@ test("the real desktop, engine, UI and CSS registrations agree with all builtin 
   expect(require.cache[nativeDictionary]?.exports).toBeTypeOf("function");
   expect(declarations.engine.map(({ id }) => id).sort()).toEqual(Object.keys(declarations.manifests).sort());
   expect(contributions(declarations, "tools").capabilities).toEqual([
+    "tools.deepseek.read",
+    "tools.deepseek.configure",
     "tools.ocr.stage",
     "tools.ocr.discard",
     "tools.ocr.recognize",

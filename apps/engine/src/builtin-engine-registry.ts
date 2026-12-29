@@ -466,7 +466,12 @@ export const builtinEngineRegistry = {
   },
   versioning: builtinVersioning,
   ssh: builtinSsh,
-  tools: { meta: meta.tools, capabilities: toolsDescriptors, create: () => createToolsPlugin() },
+  tools: {
+    meta: meta.tools,
+    capabilities: toolsDescriptors,
+    create: ({ moduleCredentialHost, vault, mcpVaultInstance }) =>
+      createToolsPlugin({ ...moduleCredentialHost, vault, vaultInstance: mcpVaultInstance }),
+  },
 } satisfies { [Id in BuiltinPluginId]: BuiltinEnginePluginEntry & { meta: { id: Id } } };
 
 export const builtinEnginePlugins: readonly BuiltinEnginePluginEntry[] = Object.values(builtinEngineRegistry);

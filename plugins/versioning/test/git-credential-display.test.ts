@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { credentialSnapshot, ModuleCredentials } from "@huhu/kernel";
+import { credentialDefinitionFile, credentialSnapshot, ModuleCredentials } from "@huhu/kernel";
 import { Vault, VaultFiles } from "@huhu/vault";
 import { afterEach, assert, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createModuleCredentialHost } from "../../../apps/engine/src/module-credential-host.js";
+import { deepSeekCredentials } from "../../tools/src/engine/credentials.js";
 import { NotesDisplayPreferences } from "../../notes/src/engine/display-preferences.js";
 import { SyncConflicts } from "../src/engine/conflicts/conflicts.js";
 import { GitRunner } from "../src/engine/git.js";
@@ -190,6 +191,14 @@ test("先保存认证、工作台全部暂存并提交普通文件，再同步�
     mkdirSync(device);
     const host = createModuleCredentialHost(vault, device);
     assert(host);
+    const signal = new AbortController().signal;
+    const providerKey = randomUUID();
+    const context = { signal, caller: "desktop", requestId: randomUUID(), intentKey: randomUUID() };
+    const saved = await deepSeekCredentials({ ...host, vault }, signal).configure(context, {
+      expectedRevision: null,
+      key: { action: "replace", value: providerKey },
+    });
+    assert(saved.revision);
     for (const pluginId of ["mail", "versioning"]) {
       const credentials = new ModuleCredentials({
         ...host,
@@ -206,16 +215,17 @@ test("先保存认证、工作台全部暂存并提交普通文件，再同步�
       });
     }
     const mail = [...credentialSnapshot(vault.files, ["mail"]).keys()];
+    const tools = [...credentialSnapshot(vault.files, ["tools.deepseek"]).keys()];
     const login = [...credentialSnapshot(vault.files, ["versioning"]).keys()];
     const untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0");
-    for (const files of [mail, login]) {
+    for (const files of [mail, tools, login]) {
       expect(files.some((file) => file.endsWith(".key"))).toBe(true);
       expect(untracked).toEqual(expect.arrayContaining(files));
     }
     put(root, "ordinary.md", "工作台内容\n");
     const chosen = (await repo.workbenchStatus()).files.map((file) => file.path);
     expect(chosen).toContain("ordinary.md");
-    for (const file of [...mail, ...login]) expect(chosen).not.toContain(file);
+    for (const file of [...mail, ...tools, ...login]) expect(chosen).not.toContain(file);
     await repo.stage(chosen);
     const staged = await repo.workbenchStatus();
     const paths = staged.files.map((file) => file.path);
@@ -223,14 +233,43 @@ test("先保存认证、工作台全部暂存并提交普通文件，再同步�
     const tree = (ref: string, location = root) => git(location, "ls-tree", "-rz", "--name-only", ref).split("\0");
     const submitted = tree(id);
     expect(submitted).toContain("ordinary.md");
-    for (const file of [...mail, ...login]) expect(submitted).not.toContain(file);
+    for (const file of [...mail, ...tools, ...login]) expect(submitted).not.toContain(file);
     const sync = new VaultSync(root, undefined, {}, undefined, false);
     sync.update({ remote, branch: "main", mode: "full" });
     await sync.run("sync");
     const sent = tree("main", remote);
-    expect(sent).toEqual(expect.arrayContaining(["ordinary.md", ...mail]));
+    expect(sent).toEqual(expect.arrayContaining(["ordinary.md", ...mail, ...tools]));
     for (const file of login) expect(sent).not.toContain(file);
     expect(git(remote, "show", "main:ordinary.md")).toBe("工作台内容");
+    const copy = path.join(base, "other-device");
+    git(
+      base,
+      ...(process.platform === "win32" ? ["-c", "core.longpaths=true"] : []),
+      "clone",
+      "-q",
+      "--no-local",
+      remote,
+      copy,
+    );
+    const restored = await Vault.open(copy, { create: true });
+    try {
+      const other = deepSeekCredentials(
+        { ...createModuleCredentialHost(restored, undefined), vault: restored },
+        signal,
+      );
+      expect(await other.read()).toEqual(saved);
+      const provider = vi.fn(async (value: string) => value === providerKey);
+      expect(
+        await other.use(
+          { ...context, requestId: randomUUID() },
+          { source: "vault", revision: saved.revision },
+          provider,
+        ),
+      ).toBe(true);
+      expect(provider).toHaveBeenCalledOnce();
+    } finally {
+      await restored.close();
+    }
   } finally {
     await vault.close();
   }
@@ -273,3 +312,42 @@ test("密钥的三方文本冲突与双新增冲突只显示文件状态，普�
   expect(JSON.stringify(ordinary)).toContain("theirs note");
   expect(readFileSync(path.join(root, ssh), "utf8")).toBe("fixture-secret-ours\n");
 }, 30_000);
+
+test.each(["unlock", "response"])("外部同步在 %s 期间更换密钥版本时，旧版本不再出库或显示结果", async (phase) => {
+  const { root } = fixture();
+  const vault = await Vault.open(root, { create: true });
+  try {
+    const signal = new AbortController().signal;
+    const host = createModuleCredentialHost(vault, undefined);
+    const tools = deepSeekCredentials({ ...host, vault }, signal);
+    const context = { signal, caller: "desktop", requestId: randomUUID(), intentKey: randomUUID() };
+    const { revision } = await tools.configure(context, {
+      expectedRevision: null,
+      key: { action: "replace", value: "synthetic-in-flight" },
+    });
+    assert(revision);
+    const file = vault.files.abs(credentialDefinitionFile("tools.deepseek"));
+    const before = readFileSync(file, "utf8");
+    expect(before).toContain(revision);
+    const external = () => writeFileSync(file, before.replace(revision, randomUUID()));
+    if (phase === "unlock") {
+      const read = host.protection.read.bind(host.protection);
+      vi.spyOn(host.protection, "read").mockImplementationOnce(async (id) => {
+        const key = await read(id);
+        external();
+        return key;
+      });
+    }
+    const send = vi.fn(async () => {
+      if (phase === "response") external();
+      return "obsolete";
+    });
+    await expect(tools.use(context, { source: "vault", revision }, send)).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    expect(send).toHaveBeenCalledTimes(phase === "unlock" ? 0 : 1);
+  } finally {
+    vi.restoreAllMocks();
+    await vault.close();
+  }
+});

@@ -2,8 +2,9 @@ import { HuhuError } from "@huhu/contracts";
 import { type z } from "zod";
 import { descriptors, recognition, searchResults } from "./descriptors.js";
 
-type Recognize = z.infer<typeof descriptors.recognize.input>;
-type Search = z.infer<typeof descriptors.search.input>;
+type Recognize = Omit<z.infer<typeof descriptors.recognize.input>, "credential">;
+type Search = Omit<z.infer<typeof descriptors.search.input>, "credential">;
+export const toolsEndpoint = "https://api.deepseek.com/v1/tools/";
 
 const messages: Record<number, string> = {
   400: "请求参数或文件格式不受支持。",
@@ -52,7 +53,7 @@ async function post<T>(
   let response: Response;
   let data: unknown;
   try {
-    response = await fetch("https://api.deepseek.com/v1/tools/" + tool, {
+    response = await fetch(toolsEndpoint + tool, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.any([signal, AbortSignal.timeout(tool === "ocr" ? 185_000 : 60_000)]),
@@ -73,11 +74,11 @@ async function post<T>(
   return parsed.data;
 }
 
-export async function recognize(input: Recognize, file: Blob, signal: AbortSignal) {
+export async function recognize(input: Recognize, file: Blob, apiKey: string, signal: AbortSignal) {
   const form = new FormData();
   form.set("purpose", input.purpose);
   form.set("file", file, input.fileName);
-  const result = await post("ocr", input.apiKey, form, recognition, signal);
+  const result = await post("ocr", apiKey, form, recognition, signal);
   if (
     result.purpose !== input.purpose ||
     result.pages.length !== result.page_count ||
@@ -87,6 +88,6 @@ export async function recognize(input: Recognize, file: Blob, signal: AbortSigna
   return result;
 }
 
-export function search({ apiKey, query, count, need_content }: Search, signal: AbortSignal) {
+export function search({ query, count, need_content }: Search, apiKey: string, signal: AbortSignal) {
   return post("search", apiKey, JSON.stringify({ type: "text", query, count, need_content }), searchResults, signal);
 }

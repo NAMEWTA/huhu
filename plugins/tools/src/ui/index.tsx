@@ -1,9 +1,11 @@
 import { Banner, Button, ChoiceSwitch, PageHead, Segmented, Select } from "@huhu/ui";
 import { CapabilityError, useEngine, type EngineClient } from "@huhu/workbench";
-import { FileUp, ScanText, Search, X } from "lucide-react";
+import { FileUp, ScanText, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Recognition, WebResults } from "../engine/descriptors.js";
-import { apiKeyPattern, fileProblem, formats, validQuery, type Purpose } from "../shared.js";
+import { fileProblem, formats, validQuery, type Purpose } from "../shared.js";
+import { ToolCredentialField } from "./tool-credential.js";
+import { useToolCredential } from "./use-tool-credential.js";
 import { upload } from "./requests.js";
 import { Matches, Pages } from "./results.js";
 import "./tools.css";
@@ -33,7 +35,7 @@ export function ToolsModule() {
 }
 
 function Workspace({ engine }: { engine: EngineClient }) {
-  const keyField = useRef<HTMLInputElement>(null);
+  const key = useToolCredential(engine);
   const picker = useRef<HTMLInputElement>(null);
   const active = useRef<AbortController | null>(null);
   const [tab, setTab] = useState<Tool>("ocr");
@@ -64,10 +66,10 @@ function Workspace({ engine }: { engine: EngineClient }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (active.current) return;
-    const apiKey = keyField.current?.value.trim() ?? "";
-    if (!apiKeyPattern.test(apiKey)) {
-      keyField.current?.focus();
+    if (active.current || key.blocked) return;
+    const credential = key.credential();
+    if (!credential) {
+      key.field.current?.focus();
       return setIssue("请输入有效的 DeepSeek API Key。");
     }
     if (scan && !file) return setIssue("请先选择要识别的文件。");
@@ -85,7 +87,7 @@ function Workspace({ engine }: { engine: EngineClient }) {
           engine,
           file,
           purpose,
-          apiKey,
+          credential,
           signal,
           (size) => setStatus(`正在传至引擎 ${Math.floor((size / file.size) * 100)}%`),
           () => {
@@ -101,7 +103,7 @@ function Workspace({ engine }: { engine: EngineClient }) {
         const result = await engine.call<WebResults>(
           "tools.webSearch.query",
           {
-            apiKey,
+            credential,
             query,
             count: Number(count),
             need_content: content,
@@ -111,6 +113,13 @@ function Workspace({ engine }: { engine: EngineClient }) {
         if (!signal.aborted) setMatches({ query, result });
       }
     } catch (error) {
+      if (
+        error instanceof CapabilityError &&
+        !signal.aborted &&
+        error.code === "VERSION_CONFLICT" &&
+        credential.source === "vault"
+      )
+        void key.retry();
       if (error instanceof CapabilityError && !signal.aborted && !error.details?.outcome) setIssue(error.message);
       else
         setIssue(
@@ -140,32 +149,7 @@ function Workspace({ engine }: { engine: EngineClient }) {
         />
       </div>
       <section className="hu-card tools-fields" aria-label="DeepSeek 工具">
-        <div className="tools-line">
-          <label className="hu-field tools-grow">
-            <span className="hu-field-label">DeepSeek API Key</span>
-            <input
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              ref={keyField}
-              placeholder="两项工具共用，关闭工具页后清除"
-              disabled={busy}
-            />
-          </label>
-          <Button
-            icon={X}
-            disabled={busy}
-            onClick={() => {
-              if (keyField.current) {
-                keyField.current.value = "";
-                keyField.current.focus();
-              }
-              setIssue("");
-            }}
-          >
-            清除密钥
-          </Button>
-        </div>
+        <ToolCredentialField manager={key} busy={busy} resetIssue={() => setIssue("")} />
         {scan ? (
           <form className="tools-fields tools-part" onSubmit={submit}>
             <div className="tools-line">
@@ -222,7 +206,7 @@ function Workspace({ engine }: { engine: EngineClient }) {
             </div>
             <div className="tools-line">
               <span className="tools-help small muted">提交会把文件上传到 DeepSeek 并按页计费。断开后仍可能计费。</span>
-              <Button type="submit" icon={ScanText} variant="primary" loading={busy}>
+              <Button type="submit" icon={ScanText} variant="primary" loading={busy} disabled={key.blocked}>
                 上传并识别
               </Button>
             </div>
@@ -265,7 +249,7 @@ function Workspace({ engine }: { engine: EngineClient }) {
             </div>
             <div className="tools-line">
               <span className="tools-help small muted">搜索词将发送至 DeepSeek，调用可能产生费用。</span>
-              <Button type="submit" variant="primary" icon={Search} loading={busy}>
+              <Button type="submit" variant="primary" icon={Search} loading={busy} disabled={key.blocked}>
                 搜索网页
               </Button>
             </div>
