@@ -126,14 +126,16 @@ export function pendingOccurrences(
   active: readonly string[],
   now: number,
   limit: number,
+  waitingActions: readonly string[],
 ) {
   return db
     .prepare(`
-    SELECT o.occurrence_id, o.plan_id, o.payload, o.frozen_input FROM occurrences o JOIN plans p USING (plan_id)
+    SELECT o.occurrence_id, o.plan_id, o.payload, o.frozen_input, o.phase, o.state, p.action_id FROM occurrences o JOIN plans p USING (plan_id)
     WHERE o.state IN ('waiting', 'running', 'unknown') AND o.retry_at_ms <= ?
       AND p.vault_instance = ? AND (p.owner_machine IS NULL OR p.owner_machine = ?)
       AND p.action_id IN (SELECT value FROM json_each(?))
       AND p.plan_id NOT IN (SELECT value FROM json_each(?))
+      AND (o.phase <> 'claimed' OR p.action_id NOT IN (SELECT value FROM json_each(?)))
       AND NOT EXISTS (
         SELECT 1 FROM occurrences earlier WHERE earlier.plan_id = o.plan_id
           AND earlier.state IN ('waiting', 'running', 'unknown')
@@ -141,7 +143,15 @@ export function pendingOccurrences(
       )
     ORDER BY o.retry_at_ms, o.sequence LIMIT ?
   `)
-    .all(now, scope.instance, scope.machine, JSON.stringify(scope.actionIds), JSON.stringify(active), limit);
+    .all(
+      now,
+      scope.instance,
+      scope.machine,
+      JSON.stringify(scope.actionIds),
+      JSON.stringify(active),
+      JSON.stringify(waitingActions),
+      limit,
+    );
 }
 
 export function updateOccurrence(db: DatabaseSync, before: Occurrence, next: Occurrence, retryAt = 0): boolean {

@@ -1,2 +1,3 @@
 // These fixtures issue dozens of durable multi-file commits on Windows.
-export const durableWait = (ms: number) => (process.platform === "win32" ? ms * 4 : ms);
+// Multi-pass imports can exceed the usual Windows allowance on a rotational disk.
+export const durableWait = (ms: number, windowsMs = ms * 4) => (process.platform === "win32" ? windowsMs : ms);

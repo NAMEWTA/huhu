@@ -17,6 +17,7 @@ import path from "node:path";
 import { CapabilityResultSchema, DisplayRulePreferences, SystemDeletionResult } from "@huhu/contracts";
 import { NOTES_DISPLAY_PREFERENCES_PATH } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { z } from "zod";
 import { run } from "../../../apps/cli/src/main.js";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
@@ -515,6 +516,8 @@ function businessEvents(f: Fixture) {
   return events;
 }
 
+const bootFixture = { timeout: durableWait(5_000) };
+
 describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
   test(
     "shared capabilities default off, explicitly enabled, revoked and reconciled after restart",
@@ -748,7 +751,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     },
   );
 
-  test("direct task creation retains the body", async () => {
+  test("direct task creation retains the body", bootFixture, async () => {
     const f = await fixture(entry);
     const regular = "direct create keeps its existing response";
     expect(await f.callDesktop("tasks.create", { title: "Direct Desktop", body: regular })).toMatchObject({
@@ -995,7 +998,8 @@ test("B07 只读重开后可读显示规则，拒绝当前版本写入且原文�
   await assertUnchanged();
 });
 
-test("disabled domain plugins retain static declarations and existing choices", async () => {
+// Each scenario boots a fresh vault and installs bundled skills before the first call.
+test("disabled domain plugins retain static declarations and existing choices", bootFixture, async () => {
   const f = await fixture("cli");
   for (const [plugin, capability, input] of [["notes", "notes.templates.list", {}]] as const) {
     await f.choose(capability, true);
@@ -1019,7 +1023,7 @@ test("disabled domain plugins retain static declarations and existing choices", 
   }
 });
 
-test("工作台按档案路径读写，改名后批注和草稿跟随记录，其他内部文件仍不可读", async () => {
+test("工作台按档案路径读写，改名后批注和草稿跟随记录，其他内部文件仍不可读", bootFixture, async () => {
   const f = await fixture("cli");
   await f.callDesktop("archives.types.save", { name: "通讯录", fields: [] });
   await f.callDesktop("archives.create", { type: "通讯录", name: "张三", body: "简介" });
@@ -1040,7 +1044,7 @@ test("工作台按档案路径读写，改名后批注和草稿跟随记录，�
   await expect(f.callDesktop("notes.read", { path: ".huhu/local/内部.md" })).rejects.toThrow(/PERMISSION_DENIED/);
 });
 
-test("external drafts track the original stable note identity through rename and path reuse", async () => {
+test("external drafts track the original stable note identity through rename and path reuse", bootFixture, async () => {
   const f = await fixture("mcp");
   await f.callDesktop("notes.create", { name: "Facade source" });
   await f.choose("notes.draft.save", true);
@@ -1061,7 +1065,7 @@ test("external drafts track the original stable note identity through rename and
   });
 });
 
-test("desktop draft capabilities preserve an unknown outcome across Engine restart", async () => {
+test("desktop draft capabilities preserve an unknown outcome across Engine restart", bootFixture, async () => {
   const f = await fixture("cli");
   const unknownPath = "未知写入.txt";
   const ordinaryPath = "普通草稿.txt";
@@ -1085,7 +1089,7 @@ test("desktop draft capabilities preserve an unknown outcome across Engine resta
   expect(f.get(ordinaryPath)).toBe("普通正文");
 });
 
-test("Wiki 集合中单独的记忆文件可以按普通笔记连续保留草稿", async () => {
+test("Wiki 集合中单独的记忆文件可以按普通笔记连续保留草稿", bootFixture, async () => {
   const f = await fixture("cli");
   const input = { path: ".huhu/knowledge/wiki/wiki-1234567890abcdef12345678/memories/mem-12345.md", baseVersion: "v1" };
   await f.callDesktop("notes.draft.save", { ...input, text: "初稿" });
@@ -1093,7 +1097,7 @@ test("Wiki 集合中单独的记忆文件可以按普通笔记连续保留草稿
   expect(await f.callDesktop("notes.draft.get", { path: input.path })).toMatchObject({ text: "续写" });
 });
 
-test("Wiki 同路径另有草稿时，未采纳该稿的会话不能覆盖它", async () => {
+test("Wiki 同路径另有草稿时，未采纳该稿的会话不能覆盖它", bootFixture, async () => {
   const f = await fixture("cli");
   const rel = ".huhu/knowledge/wiki/wiki-1234567890abcdef12345678/_index.md";
   const first = { path: rel, text: "A 的草稿", baseVersion: "v1", wikiBaseText: "A 的原文", withVersion: true };
@@ -1115,7 +1119,7 @@ test("Wiki 同路径另有草稿时，未采纳该稿的会话不能覆盖它", 
   expect(await f.callDesktop("notes.draft.get", { path: rel })).toMatchObject({ text: "A 的第二稿" });
 });
 
-test("Workbench conditional draft discard preserves a replacement written after sampling", async () => {
+test("Workbench conditional draft discard preserves a replacement written after sampling", bootFixture, async () => {
   const f = await fixture("cli");
   const rel = "记录身份.txt";
   f.put(rel, "A");
@@ -1145,7 +1149,7 @@ test("Workbench conditional draft discard preserves a replacement written after 
   expect(f.get(rel)).toBe("A");
 });
 
-test("Workbench reports real draft read errors during confirmed reload", async () => {
+test("Workbench reports real draft read errors during confirmed reload", bootFixture, async () => {
   const f = await fixture("cli");
   const rel = "草稿读取失败.txt";
   f.put(rel, "A");

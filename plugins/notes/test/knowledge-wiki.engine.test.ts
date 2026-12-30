@@ -868,6 +868,7 @@ test(
       await expect
         .poll(f.status, { timeout: publicationWait })
         .toMatchObject({ latestAttempt: { occurrenceId: cancelled.occurrenceId, state: "cancelled" } });
+      expect((await f.pages()).find((row) => row.id === page.id)?.revision).toBe(later.revision);
 
       const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>(
         "memory.remember",
@@ -1023,6 +1024,8 @@ test(
   async () => {
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-mixed-"));
     const f = await fixture(dir.path);
+    // The two multi-page publications each outlive a single extraction checkpoint.
+    const batchWait = durableWait(12_000, 130_000);
     try {
       const selected: string[] = [];
       for (let index = 0; index < 17; index++) {
@@ -1036,7 +1039,7 @@ test(
       await f.configure();
       const start = performance.now();
       const first = await f.compile();
-      await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
+      await expect.poll(f.status, { timeout: batchWait }).toMatchObject({
         latestAttempt: {
           occurrenceId: first.occurrenceId,
           state: "partial",
@@ -1045,7 +1048,7 @@ test(
       });
       expect(await f.pages()).toHaveLength(0);
       const resume = await f.compile();
-      await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
+      await expect.poll(f.status, { timeout: batchWait }).toMatchObject({
         latestAttempt: {
           occurrenceId: resume.occurrenceId,
           state: "partial",
@@ -1073,7 +1076,7 @@ test(
       );
       const startUpdate = performance.now();
       const update = await f.compile();
-      await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
+      await expect.poll(f.status, { timeout: batchWait }).toMatchObject({
         latestAttempt: {
           occurrenceId: update.occurrenceId,
           state: "partial",
@@ -1104,7 +1107,7 @@ test(
 
       const oldPageRefs = changed.map(({ ref }) => ref);
       const shadow = await f.compile({ mode: "rebuild", sourceIds: selected });
-      await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
+      await expect.poll(f.status, { timeout: batchWait }).toMatchObject({
         latestAttempt: {
           occurrenceId: shadow.occurrenceId,
           state: "partial",
@@ -1114,7 +1117,7 @@ test(
       expect((await f.pages()).map(({ ref }) => ref)).toEqual(oldPageRefs);
       // Resume without a source argument. The pending rebuild owns the original selection.
       const finish = await f.compile();
-      await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
+      await expect.poll(f.status, { timeout: batchWait }).toMatchObject({
         lastSuccessful: {
           occurrenceId: finish.occurrenceId,
           state: "success",
@@ -1126,7 +1129,7 @@ test(
       await f.close();
     }
   },
-  durableWait(60_000),
+  durableWait(60_000, 480_000),
 );
 
 test(

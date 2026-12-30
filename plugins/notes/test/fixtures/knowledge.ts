@@ -1,11 +1,17 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { OperationLog, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import { KnowledgeCatalog } from "../../src/engine/knowledge/catalog.js";
 import { NotesService } from "../../src/engine/service.js";
 
-export function knowledgeFixture(root = mkdtempSync(path.join(tmpdir(), "huhu-knowledge-")), readOnly = false) {
+const rootPrefix = () => path.join(tmpdir(), "huhu-knowledge-");
+
+// A timed-out test can still be committing its final receipt when afterEach runs.
+// Use a local "using" binding to clean up as the async test body unwinds.
+export const createKnowledgeRoot = () => mkdtempDisposableSync(rootPrefix());
+
+export function knowledgeFixture(root = mkdtempSync(rootPrefix()), readOnly = false) {
   const stateDir = path.join(root, ".huhu");
   mkdirSync(stateDir, { recursive: true });
   const files = new VaultFiles(root, undefined, readOnly);

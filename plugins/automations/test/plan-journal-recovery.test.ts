@@ -105,135 +105,150 @@ test.each([
   },
 );
 
-test("manual intent is stable across sessions and restart, global pause fences automatic admissions, history pages seal their sequence", async () => {
-  const root = directory();
-  const env = await open(root, { principalCurrent: () => true });
-  const plan = await env.create();
-  await env.gate.set(true, env.gate.view().revision, new AbortController().signal);
-  const intent = request(plan);
-  const one = admitted(await env.run(intent, "web:s1", "key-a"));
-  expect(admitted(await env.run(intent, "web:s2", "key-a"))).toEqual(one);
-  expect(await env.run(intent, "web:s2", "key-b")).toMatchObject({ error: { kind: "unavailable" } });
-  await env.tick();
-  const other = admitted(await env.run(intent, "web:s2", "key-b"));
-  await env.tick();
-  expect(other.occurrenceId).not.toBe(one.occurrenceId);
-  const firstPage = PlanHistoryPageSchema.parse(await env.call("history", { planId: plan.planId, limit: 1 }));
-  const later = admitted(await env.run(request(plan)));
-  await env.tick();
-  const secondPage = PlanHistoryPageSchema.parse(
-    await env.call("history", { planId: plan.planId, limit: 1, cursor: firstPage.nextCursor }),
-  );
-  expect(firstPage.nextCursor).toBeTruthy();
-  expect(secondPage.nextCursor).toBeNull();
-  expect(new Set([firstPage.occurrences[0]?.occurrenceId, secondPage.occurrences[0]?.occurrenceId])).toEqual(
-    new Set([one.occurrenceId, other.occurrenceId]),
-  );
-  expect((await env.history(plan.planId)).map(({ occurrenceId }) => occurrenceId)).toContain(later.occurrenceId);
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
-    nextAt: new Date(baseTime + minute).toISOString(),
-  });
-
-  env.set(baseTime + 10 * minute);
-  await env.gate.set(false, env.gate.view().revision, new AbortController().signal);
-  await env.tick();
-  expect((await env.history(plan.planId)).every(({ timing }) => timing.trigger === "manual")).toBe(true);
-  await env.close();
-  const restarted = await open(root, { at: baseTime + 11 * minute, principalCurrent: () => true });
-  expect(admitted(await restarted.run(intent, "web:s3", "key-a"))).toEqual(one);
-  await restarted.tick();
-  expect(restarted.callbacks.execute).toHaveBeenCalledTimes(1);
-  expect(restarted.callbacks.execute.mock.calls[0]?.[1].occurrence.timing.trigger).toBe("scheduled");
-});
-
-test("a claimed occurrence is reopened with the same frozen input, and CAS cancels another claim during preflight", async () => {
-  const root = directory();
-  const env = await open(root);
-  const plan = await env.create();
-  const admission = admitted(await env.run(request(plan)));
-  let entered!: () => void;
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  env.callbacks.preflight.mockImplementationOnce(() => new Promise(() => entered()));
-  const waiting = env.runtime.tick();
-  await started;
-  await env.close();
-  await waiting;
-
-  const reopened = await open(root);
-  await reopened.tick();
-  const execution = reopened.callbacks.execute.mock.calls[0];
-  expect(execution?.[1].occurrence).toMatchObject({
-    occurrenceId: admission.occurrenceId,
-    operationRef: admission.operationRef,
-    frozenInputRef: admission.frozenInputRef,
-  });
-  expect(execution?.[0]).toEqual({ target: first, params: {} });
-  const pending = admitted(await reopened.run(request(plan)));
-  let release!: () => void;
-  let checked!: () => void;
-  const preflight = new Promise<void>((resolve) => {
-    checked = resolve;
-  });
-  reopened.callbacks.preflight.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        release = () => resolve({ kind: "ready", safeSummary: "Race checked" });
-        checked();
-      }),
-  );
-  const tick = reopened.runtime.tick();
-  await preflight;
-  expect(await reopened.call("update", { ...request(plan), patch: { "trigger.every": 2 } })).toMatchObject({
-    outcome: "completed",
-  });
-  release();
-  await tick;
-  expect(reopened.callbacks.execute).toHaveBeenCalledTimes(1);
-  expect((await reopened.detail(pending.occurrenceId)).occurrence).toMatchObject({
-    state: "cancelled",
-    reason: "plan-revision-changed",
-  });
-});
-
-test("a dispatched occurrence survives loss of acknowledgement; unknown preserves the original key and retries only after domain proof", async () => {
-  const root = directory();
-  const action = { ...builtinAction, redeliver: "idempotent" } as const;
-  const env = await open(root, { action });
-  const plan = await env.create();
-  const admission = admitted(await env.run(request(plan)));
-  env.callbacks.execute.mockImplementationOnce(async (_input, { occurrence }) => {
-    expect(env.runtime.plans.database.read((db) => journalEntry(db, occurrence.occurrenceId))?.occurrence.phase).toBe(
-      "dispatched",
+test(
+  "manual intent is stable across sessions and restart, global pause fences automatic admissions, history pages seal their sequence",
+  durableIO,
+  async () => {
+    const root = directory();
+    const env = await open(root, { principalCurrent: () => true });
+    const plan = await env.create();
+    await env.gate.set(true, env.gate.view().revision, new AbortController().signal);
+    const intent = request(plan);
+    const one = admitted(await env.run(intent, "web:s1", "key-a"));
+    expect(admitted(await env.run(intent, "web:s2", "key-a"))).toEqual(one);
+    expect(await env.run(intent, "web:s2", "key-b")).toMatchObject({ error: { kind: "unavailable" } });
+    await env.tick();
+    const other = admitted(await env.run(intent, "web:s2", "key-b"));
+    await env.tick();
+    expect(other.occurrenceId).not.toBe(one.occurrenceId);
+    const firstPage = PlanHistoryPageSchema.parse(await env.call("history", { planId: plan.planId, limit: 1 }));
+    const later = admitted(await env.run(request(plan)));
+    await env.tick();
+    const secondPage = PlanHistoryPageSchema.parse(
+      await env.call("history", { planId: plan.planId, limit: 1, cursor: firstPage.nextCursor }),
     );
-    throw new Error("response lost");
-  });
-  await env.tick();
-  await env.close();
+    expect(firstPage.nextCursor).toBeTruthy();
+    expect(secondPage.nextCursor).toBeNull();
+    expect(new Set([firstPage.occurrences[0]?.occurrenceId, secondPage.occurrences[0]?.occurrenceId])).toEqual(
+      new Set([one.occurrenceId, other.occurrenceId]),
+    );
+    expect((await env.history(plan.planId)).map(({ occurrenceId }) => occurrenceId)).toContain(later.occurrenceId);
+    expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+      nextAt: new Date(baseTime + minute).toISOString(),
+    });
 
-  const reopened = await open(root, { action, at: baseTime + 2000 });
-  await reopened.tick();
-  const original = await reopened.detail(admission.occurrenceId);
-  expect(original.occurrence).toMatchObject({
-    operationRef: admission.operationRef,
-    phase: "dispatched",
-    state: "unknown",
-  });
-  expect(reopened.callbacks.execute).not.toHaveBeenCalled();
-  expect(reopened.callbacks.inspect.mock.calls[0]?.[0]).toBe(admission.operationRef);
-  reopened.callbacks.inspect.mockResolvedValue({ kind: "confirmed-not-accepted", reason: "no-domain-receipt" });
-  reopened.set(baseTime + 4000);
-  await reopened.tick();
-  const retried = await reopened.detail(admission.occurrenceId);
-  expect(retried.effects).toHaveLength(1);
-  expect(reopened.callbacks.execute.mock.calls[0]?.[1].occurrence).toMatchObject({
-    occurrenceId: admission.occurrenceId,
-    operationRef: admission.operationRef,
-    actualAt: original.occurrence.actualAt,
-  });
-  expect(retried.occurrence).toMatchObject({ phase: "acknowledged", state: "completed" });
-});
+    env.set(baseTime + 10 * minute);
+    await env.gate.set(false, env.gate.view().revision, new AbortController().signal);
+    await env.tick();
+    expect((await env.history(plan.planId)).every(({ timing }) => timing.trigger === "manual")).toBe(true);
+    await env.close();
+    const restarted = await open(root, { at: baseTime + 11 * minute, principalCurrent: () => true });
+    expect(admitted(await restarted.run(intent, "web:s3", "key-a"))).toEqual(one);
+    await restarted.tick();
+    expect(restarted.callbacks.execute).toHaveBeenCalledTimes(1);
+    expect(restarted.callbacks.execute.mock.calls[0]?.[1].occurrence.timing.trigger).toBe("scheduled");
+  },
+);
+
+test(
+  "a claimed occurrence is reopened with the same frozen input, and CAS cancels another claim during preflight",
+  durableIO,
+  async () => {
+    const root = directory();
+    const env = await open(root);
+    const plan = await env.create();
+    const admission = admitted(await env.run(request(plan)));
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    env.callbacks.preflight.mockImplementationOnce(() => new Promise(() => entered()));
+    const waiting = env.runtime.tick();
+    await started;
+    await env.close();
+    await waiting;
+
+    const reopened = await open(root);
+    await reopened.tick();
+    const execution = reopened.callbacks.execute.mock.calls[0];
+    expect(execution?.[1].occurrence).toMatchObject({
+      occurrenceId: admission.occurrenceId,
+      operationRef: admission.operationRef,
+      frozenInputRef: admission.frozenInputRef,
+    });
+    expect(execution?.[0]).toEqual({ target: first, params: {} });
+    const pending = admitted(await reopened.run(request(plan)));
+    let release!: () => void;
+    let checked!: () => void;
+    const preflight = new Promise<void>((resolve) => {
+      checked = resolve;
+    });
+    reopened.callbacks.preflight.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ kind: "ready", safeSummary: "Race checked" });
+          checked();
+        }),
+    );
+    const tick = reopened.runtime.tick();
+    await preflight;
+    expect(await reopened.call("update", { ...request(plan), patch: { "trigger.every": 2 } })).toMatchObject({
+      outcome: "completed",
+    });
+    release();
+    await tick;
+    expect(reopened.callbacks.execute).toHaveBeenCalledTimes(1);
+    expect((await reopened.detail(pending.occurrenceId)).occurrence).toMatchObject({
+      state: "cancelled",
+      reason: "plan-revision-changed",
+    });
+  },
+);
+
+test(
+  "a dispatched occurrence survives loss of acknowledgement; unknown preserves the original key and retries only after domain proof",
+  durableIO,
+  async () => {
+    const root = directory();
+    const action = { ...builtinAction, redeliver: "idempotent" } as const;
+    const env = await open(root, { action });
+    const plan = await env.create();
+    const admission = admitted(await env.run(request(plan)));
+    // Scheduler treats a thrown callback as a lost response, including a failed assertion.
+    let observedPhase: string | undefined;
+    env.callbacks.execute.mockImplementationOnce(async (_input, { occurrence }) => {
+      observedPhase = env.runtime.plans.database.read((db) => journalEntry(db, occurrence.occurrenceId))?.occurrence
+        .phase;
+      throw new Error("response lost");
+    });
+    await env.tick();
+    expect(env.callbacks.execute).toHaveBeenCalledOnce();
+    expect(observedPhase).toBe("dispatched");
+    await env.close();
+
+    const reopened = await open(root, { action, at: baseTime + 2000 });
+    await reopened.tick();
+    const original = await reopened.detail(admission.occurrenceId);
+    expect(original.occurrence).toMatchObject({
+      operationRef: admission.operationRef,
+      phase: "dispatched",
+      state: "unknown",
+    });
+    expect(reopened.callbacks.execute).not.toHaveBeenCalled();
+    expect(reopened.callbacks.inspect.mock.calls[0]?.[0]).toBe(admission.operationRef);
+    reopened.callbacks.inspect.mockResolvedValue({ kind: "confirmed-not-accepted", reason: "no-domain-receipt" });
+    reopened.set(baseTime + 4000);
+    await reopened.tick();
+    const retried = await reopened.detail(admission.occurrenceId);
+    expect(retried.effects).toHaveLength(1);
+    expect(reopened.callbacks.execute.mock.calls[0]?.[1].occurrence).toMatchObject({
+      occurrenceId: admission.occurrenceId,
+      operationRef: admission.operationRef,
+      actualAt: original.occurrence.actualAt,
+    });
+    expect(retried.occurrence).toMatchObject({ phase: "acknowledged", state: "completed" });
+  },
+);
 
 test("a previously acknowledged effect is reconciled in place through retirement and repeated receipt lookup", async () => {
   const root = directory();
@@ -485,43 +500,47 @@ test("the real source scope can request a run of its builtin with its own princi
   expect(env.callbacks.execute.mock.calls[0]?.[1].occurrence.occurrenceId).toBe(occurrence.occurrenceId);
 });
 
-test("a disconnected owner blocks pending manual and automatic work while an available target may run independently", async () => {
-  const root = directory();
-  const seed = await open(root);
-  const vaultId = seed.vault.id;
-  await seed.close();
-  let connections = ["live"];
-  const env = await open(root, {
-    activeConnections: () => connections,
-    userOwner: (_, { target }) =>
-      target.id === first.id
-        ? { scope: "connection", vaultId, machineId: machineId(), connectionId: "live" }
-        : { scope: "vault", vaultId },
-  });
-  const plan = await env.create();
-  const pending = admitted(await env.run(request(plan)));
-  const healthy = await env.create(everyMinute, second);
-  connections = [];
-  env.set(baseTime + minute);
-  await env.tick();
-  expect((await env.detail(pending.occurrenceId)).occurrence).toMatchObject({
-    state: "cancelled",
-    reason: "connection-unavailable",
-  });
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
-    state: "blocked",
-    availability: { reason: "connection-unavailable" },
-  });
-  expect(await env.history(healthy.planId)).toMatchObject([{ state: "completed" }]);
-  connections = ["live"];
-  env.set(baseTime + 5 * minute);
-  await env.tick();
-  expect(env.callbacks.execute.mock.calls.every(([input]) => input.target.id === second.id)).toBe(true);
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
-    state: "scheduled",
-    nextAt: new Date(baseTime + 6 * minute).toISOString(),
-  });
-});
+test(
+  "a disconnected owner blocks pending manual and automatic work while an available target may run independently",
+  durableIO,
+  async () => {
+    const root = directory();
+    const seed = await open(root);
+    const vaultId = seed.vault.id;
+    await seed.close();
+    let connections = ["live"];
+    const env = await open(root, {
+      activeConnections: () => connections,
+      userOwner: (_, { target }) =>
+        target.id === first.id
+          ? { scope: "connection", vaultId, machineId: machineId(), connectionId: "live" }
+          : { scope: "vault", vaultId },
+    });
+    const plan = await env.create();
+    const pending = admitted(await env.run(request(plan)));
+    const healthy = await env.create(everyMinute, second);
+    connections = [];
+    env.set(baseTime + minute);
+    await env.tick();
+    expect((await env.detail(pending.occurrenceId)).occurrence).toMatchObject({
+      state: "cancelled",
+      reason: "connection-unavailable",
+    });
+    expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+      state: "blocked",
+      availability: { reason: "connection-unavailable" },
+    });
+    expect(await env.history(healthy.planId)).toMatchObject([{ state: "completed" }]);
+    connections = ["live"];
+    env.set(baseTime + 5 * minute);
+    await env.tick();
+    expect(env.callbacks.execute.mock.calls.every(([input]) => input.target.id === second.id)).toBe(true);
+    expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+      state: "scheduled",
+      nextAt: new Date(baseTime + 6 * minute).toISOString(),
+    });
+  },
+);
 
 test("a no-change receipt remains an individual occurrence and a preflight cannot mutate frozen delivery input", async () => {
   const env = await open();

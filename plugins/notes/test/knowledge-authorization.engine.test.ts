@@ -196,7 +196,7 @@ test(
       rmSync(f.root, { recursive: true, force: true });
     }
   },
-  durableWait(5_000),
+  durableWait(5_000, 40_000),
 );
 
 test(

@@ -10,16 +10,15 @@ import {
   type PlanSchedule,
   type TaskScheduleAdmission,
 } from "@huhu/contracts";
+import { schedulerDeadline, untilAbort, NotesExecutions } from "./plan-scheduler-deadline.js";
 import type { RegisteredAutomationAction } from "./action-registry.js";
 import { currentIntervalSlot, nextPlanSlot, slotDueAt, type PlanSlot } from "./clock.js";
 import {
   acknowledgeOccurrence,
-  decodeJournalEntry,
   actionReceiptSchema,
   insertOccurrence,
   journalEntry,
   occupiedPlan,
-  pendingOccurrences,
   skipCoalesced,
   updateOccurrence,
   type JournalEntry,
@@ -28,7 +27,7 @@ import { advanceSchedule, getPlan, type PlanRecord } from "./plan-records.js";
 import type { PlanService } from "./plan-service.js";
 import type { ScheduleGate } from "./schedule-gate.js";
 import { selectSlots, windowMs } from "./missed-slots.js";
-import { scheduledPlans } from "./plan-scheduler-selection.js";
+import { pendingPlanWork, scheduledPlans } from "./plan-scheduler-selection.js";
 
 type RetryRequest = {
   pluginId: string;
@@ -59,21 +58,6 @@ export interface PlanSchedulerOptions {
   onError?: (error: unknown) => void;
 }
 
-function untilAbort<T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const stop = () => reject(signal.reason);
-    signal.addEventListener("abort", stop, { once: true });
-    void Promise.resolve()
-      .then(() => {
-        signal.throwIfAborted();
-        return work();
-      })
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener("abort", stop));
-  });
-}
-
 const pending = (occurrence: Occurrence) => ["waiting", "running", "unknown"].includes(occurrence.state);
 const timingOf = (slot: PlanSlot) => ({ trigger: "scheduled", ...slot }) as const;
 const wallClock = (trigger: PlanSchedule) => trigger.kind === "cron" || trigger.kind === "calendar";
@@ -81,10 +65,11 @@ const wallClock = (trigger: PlanSchedule) => trigger.kind === "cron" || trigger.
 export class PlanScheduler {
   private readonly lifetime = new AbortController();
   private selecting = false;
-  private readonly active = new Set<string>();
+  private readonly notesExecutions = new NotesExecutions();
+  private readonly active = new Map<string, AbortSignal | undefined>();
   private readonly heartbeatMs: number;
   private readonly reconciliationMs: number;
-  private readonly timeoutMs: number;
+  private readonly timeoutMs: number | undefined;
   private readonly concurrency: number;
   private timer?: { handle: ReturnType<typeof setTimeout>; at: number; regularAt: number };
 
@@ -94,7 +79,7 @@ export class PlanScheduler {
   ) {
     this.heartbeatMs = options.heartbeatMs ?? 1_000;
     this.reconciliationMs = options.reconciliationMs ?? 5_000;
-    this.timeoutMs = options.actionTimeoutMs ?? 30_000;
+    this.timeoutMs = options.actionTimeoutMs;
     this.concurrency = options.concurrency ?? 4;
   }
 
@@ -282,34 +267,15 @@ export class PlanScheduler {
     }
     const free = this.concurrency - this.active.size;
     if (free <= 0) return [];
-    const entries: JournalEntry[] = [];
-    const excluded = [...this.active];
-    // 连接错误在派发前整批上抛。只隔离本轮解码失败的计划，不改变其原始状态或重新发送。
-    while (entries.length < free) {
-      const remaining = free - entries.length;
-      const rows = this.plans.database.read((db) => pendingOccurrences(db, scope, excluded, now, remaining)) ?? [];
-      for (const row of rows) {
-        const planId = String(row.plan_id);
-        const occurrenceId = String(row.occurrence_id);
-        excluded.push(planId);
-        try {
-          const entry = decodeJournalEntry(row);
-          if (entry.occurrence.occurrenceId !== occurrenceId || entry.occurrence.plan.planId !== planId)
-            throw new Error("计划执行记录标识不一致");
-          entries.push(entry);
-        } catch (cause) {
-          this.options.onError?.(
-            Object.assign(new Error("无法核验计划执行记录 " + occurrenceId, { cause }), { occurrenceId }),
-          );
-        }
-      }
-      if (rows.length < remaining) break;
-    }
+    const entries =
+      this.plans.database.read((db) =>
+        pendingPlanWork(db, this.plans, scope, this.active, this.notesExecutions, now, free, this.options.onError),
+      ) ?? [];
     const work: Promise<void>[] = [];
-    for (const entry of entries) {
+    for (const { entry, writer } of entries) {
       if (this.active.has(entry.occurrence.plan.planId)) continue;
       const planId = entry.occurrence.plan.planId;
-      this.active.add(planId);
+      this.active.set(planId, writer);
       work.push(
         this.process(entry)
           .catch((error: unknown) => {
@@ -530,7 +496,7 @@ export class PlanScheduler {
     const { occurrence, frozen } = entry;
     const { action } = eligible;
     const ruleSignal = AbortSignal.any([action.signal, this.lifetime.signal]);
-    const signal = AbortSignal.any([ruleSignal, AbortSignal.timeout(this.timeoutMs)]);
+    const signal = AbortSignal.any([ruleSignal, schedulerDeadline(this.timeoutMs)]);
     const context = { principal: occurrence.createdBy, signal };
     const input = { target: frozen.target, params: frozen.params };
     try {
@@ -587,7 +553,7 @@ export class PlanScheduler {
     try {
       // No await separates this scope check from entry into the registered execute adapter.
       ruleSignal.throwIfAborted();
-      const execution = AbortSignal.any([ruleSignal, AbortSignal.timeout(this.timeoutMs)]);
+      const execution = AbortSignal.any([ruleSignal, schedulerDeadline(this.timeoutMs, action, input.target)]);
       const assertAdmissible = () => {
         execution.throwIfAborted();
         const current = this.plans.database.read((db) => this.eligible(db, sent, action, true));
@@ -600,6 +566,7 @@ export class PlanScheduler {
         signal: execution,
         assertAdmissible,
       });
+      this.notesExecutions.track(action, command, input.target);
       const receipt = actionReceiptSchema.parse(await untilAbort(execution, () => command));
       if (!this.lifetime.signal.aborted) this.acknowledge(sent, receipt);
     } catch {
@@ -622,7 +589,7 @@ export class PlanScheduler {
     if (!action || !inspect) return this.defer(entry, action ? "inspection-unavailable" : "action-unavailable");
     if (action.commandRevision !== frozen.commandRevision || (action.origin === "external" && !frozen.commandRevision))
       return this.defer(entry, "command-revision-changed");
-    const signal = AbortSignal.any([action.signal, this.lifetime.signal, AbortSignal.timeout(this.timeoutMs)]);
+    const signal = AbortSignal.any([action.signal, this.lifetime.signal, schedulerDeadline(this.timeoutMs)]);
     try {
       const result = AutomationInspectResultSchema.parse(
         await untilAbort(signal, () => inspect(occurrence.operationRef, { principal: occurrence.createdBy, signal })),

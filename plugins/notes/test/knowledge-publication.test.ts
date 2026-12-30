@@ -1,8 +1,9 @@
-import { rmSync, utimesSync } from "node:fs";
+import { utimesSync } from "node:fs";
 import path from "node:path";
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { OperationLog } from "@huhu/vault";
-import { knowledgeFixture } from "./fixtures/knowledge.js";
+import { createKnowledgeRoot, knowledgeFixture } from "./fixtures/knowledge.js";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { knowledgePackageSelection } from "../src/engine/knowledge/package.js";
 import {
   KNOWLEDGE_DIR,
@@ -12,20 +13,14 @@ import {
 } from "../src/engine/knowledge/publication.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
 
-const roots: string[] = [];
-function fixture() {
-  const fx = knowledgeFixture();
-  roots.push(fx.root);
-  return fx;
-}
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
+// The recovery fixtures publish and replay real multi-file generations. Keep
+// the directory owned by each test until its writer and receipt have settled.
+const publicationOptions = { timeout: durableWait(5_000, 45_000) };
 
 const doc = ".huhu/knowledge/wiki/wiki-1234567890abcdef12345678/memories/mem-example01.md";
 const record = `${KNOWLEDGE_DIR}/records/memory/mem-example01.json`;
 const interrupted = "simulated engine interruption";
-function change(f: ReturnType<typeof fixture>, key: string, text: string): KnowledgeCommit {
+function change(f: ReturnType<typeof knowledgeFixture>, key: string, text: string): KnowledgeCommit {
   const before = f.catalog.writer.snapshot();
   return {
     expectedCommitSeq: before.commitSeq,
@@ -44,8 +39,9 @@ function change(f: ReturnType<typeof fixture>, key: string, text: string): Knowl
   };
 }
 
-test("a backup reader waits for the committed generation's portable proof", async () => {
-  const f = fixture();
+test("a backup reader waits for the committed generation's portable proof", publicationOptions, async () => {
+  using dir = createKnowledgeRoot();
+  const f = knowledgeFixture(dir.path);
   const reader = new KnowledgeWriter(f.files, f.ops);
   let selection: Promise<ReturnType<typeof knowledgePackageSelection>> | undefined;
   await f.catalog.writer.commit(change(f, "backup", "accepted"), {
@@ -61,8 +57,10 @@ test("a backup reader waits for the committed generation's portable proof", asyn
 
 test.each(["prepare", "md", "governance", "pointer"] as const)(
   "recovers a prepared publication stopped after %s and retries the same intent once",
+  publicationOptions,
   async (phase) => {
-    const f = fixture();
+    using dir = createKnowledgeRoot();
+    const f = knowledgeFixture(dir.path);
     const first = await f.catalog.writer.commit(change(f, "first", "accepted"));
     const correction = change(f, "correction", "next");
     const operations = f.ops as unknown as { rollbackReserved(): never };
@@ -107,46 +105,52 @@ test.each(["prepare", "md", "governance", "pointer"] as const)(
   },
 );
 
-test("preserves committed receipts and outbox after OperationLog retention and index rebuilding", async () => {
-  const f = fixture();
-  const request = change(f, "receipt", "durable");
-  await expect(
-    f.catalog.writer.commit(request, {
-      afterCommitted: () => {
-        throw new Error(interrupted);
-      },
-    }),
-  ).rejects.toThrow(interrupted);
-  const opened = knowledgeFixture(f.root);
-  const recent = opened.ops.list()[0]!;
-  expect(recent).toMatchObject({ state: "committed", retainCommitProof: true });
-  const opsDir = path.join(f.stateDir, "operations");
-  const oldTime = new Date(Date.now() - 40 * 24 * 3_600_000);
-  const opFile = path.join(opsDir, `${recent.opId}.json`);
-  utimesSync(opFile, oldTime, oldTime);
-  new OperationLog(f.files, opsDir).recover();
-  expect(opened.ops.load(recent.opId)).toMatchObject({ state: "committed" });
-  await opened.catalog.writer.recoverReceipt();
-  utimesSync(opFile, oldTime, oldTime);
-  opened.ops.recover();
-  expect(opened.ops.load(recent.opId)).toBeNull();
-  expect((await opened.catalog.writer.commit(request)).opId).toBe(recent.opId);
-  await expect(
-    opened.catalog.writer.commit({ ...request, fingerprint: hashKnowledgeBytes("different") }),
-  ).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
-  opened.index.clearSearch();
-  const index = await opened.catalog.writer.rebuildProjection(async (view) => {
-    await opened.index.build();
-    return { pending: view.pendingWork(), content: view.read(doc)?.bytes.toString() };
-  });
-  expect(index).toMatchObject({ indexedSeq: 1, value: { pending: [{ key: "receipt" }], content: "durable" } });
-});
+test(
+  "preserves committed receipts and outbox after OperationLog retention and index rebuilding",
+  publicationOptions,
+  async () => {
+    using dir = createKnowledgeRoot();
+    const f = knowledgeFixture(dir.path);
+    const request = change(f, "receipt", "durable");
+    await expect(
+      f.catalog.writer.commit(request, {
+        afterCommitted: () => {
+          throw new Error(interrupted);
+        },
+      }),
+    ).rejects.toThrow(interrupted);
+    const opened = knowledgeFixture(f.root);
+    const recent = opened.ops.list()[0]!;
+    expect(recent).toMatchObject({ state: "committed", retainCommitProof: true });
+    const opsDir = path.join(f.stateDir, "operations");
+    const oldTime = new Date(Date.now() - 40 * 24 * 3_600_000);
+    const opFile = path.join(opsDir, `${recent.opId}.json`);
+    utimesSync(opFile, oldTime, oldTime);
+    new OperationLog(f.files, opsDir).recover();
+    expect(opened.ops.load(recent.opId)).toMatchObject({ state: "committed" });
+    await opened.catalog.writer.recoverReceipt();
+    utimesSync(opFile, oldTime, oldTime);
+    opened.ops.recover();
+    expect(opened.ops.load(recent.opId)).toBeNull();
+    expect((await opened.catalog.writer.commit(request)).opId).toBe(recent.opId);
+    await expect(
+      opened.catalog.writer.commit({ ...request, fingerprint: hashKnowledgeBytes("different") }),
+    ).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
+    opened.index.clearSearch();
+    const index = await opened.catalog.writer.rebuildProjection(async (view) => {
+      await opened.index.build();
+      return { pending: view.pendingWork(), content: view.read(doc)?.bytes.toString() };
+    });
+    expect(index).toMatchObject({ indexedSeq: 1, value: { pending: [{ key: "receipt" }], content: "durable" } });
+  },
+);
 
 test(
   "enforces revision CAS, rejects read-only writes, and aborts a fenced attempt before publication",
-  process.platform === "win32" ? { timeout: 20_000 } : {},
+  publicationOptions,
   async () => {
-    const f = fixture();
+    using dir = createKnowledgeRoot();
+    const f = knowledgeFixture(dir.path);
     const initial = await f.catalog.writer.commit(change(f, "initial", "first"));
     const initialView = f.catalog.writer.snapshot();
     const original = initialView.read(doc)!.bytes.toString();
@@ -186,57 +190,67 @@ test(
   },
 );
 
-test("reconciles missed changes and retained work after re-open without admitting unexpected bytes", async () => {
-  const f = fixture();
-  f.put("ordinary.md", "first");
-  const source = await f.catalog.observeFile("ordinary.md");
-  f.put("ordinary.md", "---\npartial: [");
-  const reopened = knowledgeFixture(f.root);
-  await reopened.catalog.reconcile();
-  const current = reopened.catalog.writer.snapshot();
-  expect(current.pendingWork()).toMatchObject([
-    { kind: "index", path: "ordinary.md" },
-    { kind: "reconcile", path: "ordinary.md" },
-  ]);
-  await expect(reopened.catalog.readRevision(source.sourceId, source.sourceRevision)).rejects.toMatchObject({
-    details: { reason: "REVISION_UNAVAILABLE" },
-  });
-  await reopened.catalog.reconcile(["ordinary.md"]);
-  expect(reopened.catalog.writer.snapshot().commitSeq).toBe(current.commitSeq);
-  f.put("ordinary.md", "first");
-  expect(await reopened.catalog.readRevision(source.sourceId, source.sourceRevision)).toBe("first");
-});
+test(
+  "reconciles missed changes and retained work after re-open without admitting unexpected bytes",
+  publicationOptions,
+  async () => {
+    using dir = createKnowledgeRoot();
+    const f = knowledgeFixture(dir.path);
+    f.put("ordinary.md", "first");
+    const source = await f.catalog.observeFile("ordinary.md");
+    f.put("ordinary.md", "---\npartial: [");
+    const reopened = knowledgeFixture(f.root);
+    await reopened.catalog.reconcile();
+    const current = reopened.catalog.writer.snapshot();
+    expect(current.pendingWork()).toMatchObject([
+      { kind: "index", path: "ordinary.md" },
+      { kind: "reconcile", path: "ordinary.md" },
+    ]);
+    await expect(reopened.catalog.readRevision(source.sourceId, source.sourceRevision)).rejects.toMatchObject({
+      details: { reason: "REVISION_UNAVAILABLE" },
+    });
+    await reopened.catalog.reconcile(["ordinary.md"]);
+    expect(reopened.catalog.writer.snapshot().commitSeq).toBe(current.commitSeq);
+    f.put("ordinary.md", "first");
+    expect(await reopened.catalog.readRevision(source.sourceId, source.sourceRevision)).toBe("first");
+  },
+);
 
-test("a competing external edit cancels observation without rolling back the user's bytes", async () => {
-  const f = fixture();
-  await f.catalog.writer.commit(change(f, "original", "before"));
-  f.put(doc, "draft1");
-  const view = f.catalog.writer.snapshot();
-  const contentHash = hashKnowledgeBytes("draft1");
-  await expect(
-    f.catalog.writer.commit(
-      {
-        expectedCommitSeq: view.commitSeq,
-        intentKey: "observe",
-        fingerprint: contentHash,
-        observed: [{ path: doc, contentHash }],
-        writes: [
-          {
-            action: "write",
-            path: record,
-            expectedVersion: view.read(record)!.version,
-            bytes: Buffer.from(JSON.stringify({ contentHash })),
-          },
-        ],
-      },
-      {
-        afterStep: (index) => {
-          if (index === 0) f.put(doc, "draft2");
+test(
+  "a competing external edit cancels observation without rolling back the user's bytes",
+  publicationOptions,
+  async () => {
+    using dir = createKnowledgeRoot();
+    const f = knowledgeFixture(dir.path);
+    await f.catalog.writer.commit(change(f, "original", "before"));
+    f.put(doc, "draft1");
+    const view = f.catalog.writer.snapshot();
+    const contentHash = hashKnowledgeBytes("draft1");
+    await expect(
+      f.catalog.writer.commit(
+        {
+          expectedCommitSeq: view.commitSeq,
+          intentKey: "observe",
+          fingerprint: contentHash,
+          observed: [{ path: doc, contentHash }],
+          writes: [
+            {
+              action: "write",
+              path: record,
+              expectedVersion: view.read(record)!.version,
+              bytes: Buffer.from(JSON.stringify({ contentHash })),
+            },
+          ],
         },
-      },
-    ),
-  ).rejects.toMatchObject({ details: { state: "rolled_back" } });
-  expect(f.catalog.writer.snapshot().commitSeq).toBe(view.commitSeq);
-  expect(f.files.read(doc)?.bytes.toString()).toBe("draft2");
-  expect(() => view.read(doc)).toThrow();
-});
+        {
+          afterStep: (index) => {
+            if (index === 0) f.put(doc, "draft2");
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ details: { state: "rolled_back" } });
+    expect(f.catalog.writer.snapshot().commitSeq).toBe(view.commitSeq);
+    expect(f.files.read(doc)?.bytes.toString()).toBe("draft2");
+    expect(() => view.read(doc)).toThrow();
+  },
+);

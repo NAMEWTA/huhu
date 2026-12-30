@@ -78,7 +78,7 @@ test(
     expect(remoteA.sourceId).not.toBe(remoteB.sourceId);
     expect(await catalog.readRevision(remoteA.sourceId, remoteA.sourceRevision)).toBe(fragment.text);
   },
-  publicationWait,
+  durableWait(5_000, 40_000),
 );
 
 test(

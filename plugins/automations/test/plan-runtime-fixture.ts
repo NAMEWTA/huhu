@@ -99,6 +99,7 @@ export async function open(
   options: Partial<PlanRuntimeOptions> & {
     at?: number;
     action?: ActionDefinition;
+    builtinPluginId?: string;
     callbacks?: HandlerFixture;
     external?: boolean;
     commandRevision?: string;
@@ -133,7 +134,7 @@ export async function open(
   });
   const callbacks = options.callbacks ?? handlers();
   const action = options.action ?? (options.external ? fixtureDefinition : builtinAction);
-  const source = options.external ? extension : manifest("fixture");
+  const source = options.external ? extension : manifest(options.builtinPluginId ?? "fixture");
   const failures: unknown[] = [];
   let time = options.at ?? baseTime;
   let zone = "UTC";

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { BuiltinPlanDefinition } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
+import { durableIO } from "../../../tests/fixtures/durable-vault.js";
 import { builtinAction, directory, everyMinute, first, open, second } from "./plan-runtime-fixture.js";
 
 const definitionId = "fixture.prepare";
@@ -26,7 +27,7 @@ function latch() {
   return { promise, resolve };
 }
 
-test("同一来源首次登记多对象仅一次业务写入，按输入顺序回执，重开不改版本", async () => {
+test("同一来源首次登记多对象仅一次业务写入，按输入顺序回执，重开不改版本", durableIO, async () => {
   const root = directory();
   const { scoped, runtime, close } = await open(root, { builtin });
   const writes = vi.spyOn(runtime.plans.database, "write");
