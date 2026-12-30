@@ -44,7 +44,10 @@ function editorGraph(dir: string) {
   const vimeo = owner("/@u-wave/react-vimeo/dist/react-vimeo.es.js");
   const code = styles("/ok/ok-codemirror.css");
   const input = styles("/editor/components/code-input-overlays.css");
-  const onDemand = [youtube, youtubeCss, vimeo, code, input];
+  const mediaCss = styles("/ok/ok-media.css");
+  const videoView = owner("/editor/components/Video.tsx");
+  const pdfView = owner("/editor/components/Pdf.tsx");
+  const onDemand = [youtube, youtubeCss, vimeo, code, input, mediaCss, videoView, pdfView];
   expect(new Set(onDemand).size).toBe(onDemand.length);
   const rich = owner("packages/editor/src/rich/index.ts");
   for (const entry of [rich, owner("/host/explorer.tsx"), owner("/plain/PlainTextEditor.tsx")]) {
@@ -62,7 +65,7 @@ function editorGraph(dir: string) {
   expect(closure(vimeo, false).has(youtube)).toBe(false);
   expect(closure(vimeo, false).has(youtubeCss)).toBe(false);
   expect(closure(youtube, false).has(vimeo)).toBe(false);
-  return { youtube, youtubeCss, vimeo };
+  return { youtube, youtubeCss, vimeo, mediaCss, videoView, pdfView };
 }
 
 const plain = "正文示例.md";
@@ -131,17 +134,20 @@ test("A14 双端实物图和本地资源请求按播放器分离", async ({ brow
       }
       const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
       await expect(editor).toContainText("普通正文示例");
+      expect(await players()).toEqual([]);
       await treeItem(page, local).click();
       await expect(editor.locator("video.ok-video")).toHaveJSProperty("controls", true);
-      expect(await players()).toEqual([]);
+      await expect(editor.locator("video.ok-video")).toHaveCSS("display","inline-block");
+      await expect(editor.locator("video.ok-video")).toHaveCSS("max-width","100%");
+      expect(await players()).toEqual(["mediaCss","videoView"]);
       await treeItem(page, yt).click();
       await expect(editor.locator(".ok-video-youtube .yt-lite")).toBeVisible();
-      expect(await players()).toEqual(["youtube", "youtubeCss"]);
+      expect(await players()).toEqual(["mediaCss","videoView","youtube", "youtubeCss"]);
       await treeItem(page, vm).click();
       const vimeo = editor.locator(".ok-video-vimeo");
       await expect(vimeo.locator(":scope > div:not([aria-busy]):not([role=status])")).toHaveCount(1);
       await expect(vimeo.locator("[aria-busy], [role=status]")).toHaveCount(0);
-      expect(await players()).toEqual(["vimeo", "youtube", "youtubeCss"]);
+      expect(await players()).toEqual(["mediaCss","videoView","vimeo", "youtube", "youtubeCss"]);
     }
   }, [
     ["关闭本次浏览页", () => web?.close()],

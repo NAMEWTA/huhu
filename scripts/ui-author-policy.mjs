@@ -115,7 +115,7 @@ export const upstreamReplaySources = [
 ];
 
 export const generatedOkStyles = {
-  files: new Set(["packages/editor/src/ok/ok-globals.css", "packages/editor/src/ok/ok-codemirror.css"]),
+  files: new Set(["packages/editor/src/ok/ok-globals.css", "packages/editor/src/ok/ok-codemirror.css","packages/editor/src/ok/ok-media.css"]),
   source: "packages/editor/src/vendor/open-knowledge/app/src/globals.css",
   generator: "scripts/ok-css-build.mjs",
 };

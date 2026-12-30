@@ -10,7 +10,8 @@ import { ConfigContext, type ConfigContextValue } from '@/lib/config-context';
 import { documentHistory } from '../document-history';
 import { getSharedMarkdownManager } from '../utils/md-singleton';
 import { RawMdxFallback } from './raw-mdx-fallback';
-import { createRawMdxViewOwner, rawMdxView } from './raw-mdx-view-runtime';
+import { createViewOwner } from '../../../../../../rich/view-owner';
+import { rawMdxView } from './raw-mdx-view-runtime';
 
 const network = vi.hoisted(() => {
   const gate = () => {
@@ -21,11 +22,10 @@ const network = vi.hoisted(() => {
   };
   return { requests: 0, gates: [gate(), gate()] };
 });
-vi.mock('./raw-mdx-view-runtime', async (loadOriginal) => {
-  const actual = await loadOriginal<typeof import('./raw-mdx-view-runtime')>();
+vi.mock('./raw-mdx-view-runtime', async () => {
+  const { createViewOwner } = await import('../../../../../../rich/view-owner');
   return {
-    ...actual,
-    rawMdxView: actual.createRawMdxViewOwner(async () => {
+    rawMdxView: createViewOwner(async () => {
       const n = network.requests++;
       if (!network.gates[n]) throw new Error('unsolicited third request');
       await network.gates[n].promise;
@@ -45,7 +45,7 @@ test('bounded native transfer is deduplicated and only the explicit retry after 
   let n = 0;
   const gate = Promise.withResolvers<void>();
   const view = () => null;
-  const owner = createRawMdxViewOwner(async () => {
+  const owner = createViewOwner(async () => {
     if (++n === 1) throw Error("test-only offline");
     await gate.promise;
     return view;

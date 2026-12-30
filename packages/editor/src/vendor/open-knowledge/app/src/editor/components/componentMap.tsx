@@ -3,22 +3,26 @@
  * `hasChildren: true`).
  */
 import { t } from '@lingui/core/macro';
+import { mediaNodeView } from '../../../../../../rich/media-node-view';
 import { Accordion } from './Accordion.tsx';
 import { AlignBlock } from './AlignBlock.tsx';
 import { Audio } from './Audio.tsx';
 import { Callout } from './Callout.tsx';
+import { createAtomicView } from './DeferredAtomicView.tsx';
 import { Embed } from './Embed.tsx';
-import { ExcalidrawEmbed } from './ExcalidrawEmbed.tsx';
 import { File } from './File.tsx';
 import { Image } from './Image.tsx';
 import { MathView } from './Math.tsx';
-import { MermaidView } from './Mermaid.tsx';
 import { Mirror } from './Mirror.tsx';
 import { MirrorSource } from './MirrorSource.tsx';
-import { Pdf } from './Pdf.tsx';
 import { Tab } from './Tab.tsx';
 import { Tabs } from './Tabs.tsx';
-import { Video } from './Video.tsx';
+
+const pdf = createAtomicView(mediaNodeView(() => import('./Pdf.tsx')));
+const video = createAtomicView(mediaNodeView(() => import('./Video.tsx')));
+const board = createAtomicView(() => import('./ExcalidrawEmbed.tsx'));
+const mermaid = createAtomicView(() => import('./Mermaid.tsx'));
+export const MermaidLightbox = mermaid((module) => module.MermaidLightbox, { secondary: true });
 
 function UnregisteredBadgeRender(props: { children?: React.ReactNode }) {
   return <div className="prose-no-margin">{props.children}</div>;
@@ -28,12 +32,12 @@ function UnregisteredBadgeRender(props: { children?: React.ReactNode }) {
 export const componentMap: Record<string, React.ComponentType<any>> = {
   Callout,
   img: Image,
-  video: Video,
+  video: video((module) => module.Video),
   audio: Audio,
-  Pdf,
+  Pdf: pdf((module) => module.Pdf),
   File,
   Embed,
-  Excalidraw: ExcalidrawEmbed,
+  Excalidraw: board((module) => module.ExcalidrawEmbed),
   Accordion,
   // biome-ignore lint/suspicious/noExplicitAny: mirrors componentMap's heterogeneous prop shape
   Toggle: (props: any) => <Accordion {...props} title={props.title ?? t`Toggle`} />,
@@ -41,7 +45,7 @@ export const componentMap: Record<string, React.ComponentType<any>> = {
   Tabs,
   Tab,
   Math: MathView,
-  MermaidFence: MermaidView,
+  MermaidFence: mermaid((module) => module.MermaidView),
   Mirror,
   MirrorSource,
   '*': UnregisteredBadgeRender,

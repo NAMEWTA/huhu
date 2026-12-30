@@ -174,27 +174,50 @@ test("the OK utility scan retains every local module reached by the renderer, la
   assert.deepEqual(missing, []);
 });
 
-test("editor generation keeps every CodeMirror rule with its declarations and original owner order", () => {
-  function rules(file, all = false) {
+function rules(file, select = /\.cm-/) {
     const result = [];
     postcss.parse(readFileSync(path.resolve(root, file), "utf8")).walkRules((rule) => {
-      if (!all && !rule.selector.includes(".cm-")) return;
+      if (!select.test(rule.selector)) return;
       const parts = rule.nodes.filter((node) => node.type !== "comment").map((node) => node.toString());
       result.push([rule.selector, ...parts].map((item) => item.replace(/\s+/gu, "")));
     });
     return result;
   }
+test("editor generation keeps every CodeMirror rule with its declarations and original owner order", () => {
   const vendorRules = rules(source + "/" + vendor + "globals.css");
   const mixed = ([selector]) => selector.includes(".ProseMirror");
   const shared = vendorRules.filter(mixed);
   assert.equal(shared.length, 7);
   assert.deepEqual(rules(sheet), shared);
-  const privateRules = rules(source + "/ok/ok-codemirror.css", true);
+  const privateRules = rules(source + "/ok/ok-codemirror.css", /./);
   assert.deepEqual(
     privateRules,
     vendorRules.filter((rule) => !mixed(rule)),
   );
   assert.ok(readFileSync(path.resolve(root, sheet), "utf8").includes("--ok-tree-problem-warning"));
+});
+
+test("video and PDF rules are owned once and retain the original order and editor scope",async () => {
+  const mediaPath=path.resolve(root,source+"/ok/ok-media.css");
+  const media=/\.ok-(?:video|pdf)\b/;
+  const original=rules(source+"/"+vendor+"globals.css",media);
+  assert.equal(original.length,39);
+  assert.deepEqual(rules(mediaPath,/./),original);
+  assert.deepEqual(rules(sheet,media),[]);
+  const base=readFileSync(path.resolve(root,sheet),"utf8");
+  assert.ok(base.includes(".ok-file-name {") && base.includes(".callout[data-callout-type="));
+  const css=readFileSync(mediaPath,"utf8");
+  assert.doesNotMatch(css,/\.ok-(?:file|callout|accordion)\b/);
+  const scoped=await postcss([okScopePlugin()]).process(css,{from:mediaPath});
+  let count=0;
+  scoped.root.walkRules(rule=>{
+    assert.ok(rule.selectors.every(selector=>selector.includes(".ok-root")),rule.selector);
+    assert.equal(rule.parent.params,"vendor.ok-rules");
+    count++;
+  });
+  assert.equal(count,39);
+  const decoy=await postcss([okScopePlugin()]).process(css,{from:path.join(root,"not-editor/ok-media.css")});
+  assert.equal(decoy.css,css);
 });
 
 test("new rules inside excluded upstream surfaces require review before regeneration", () => {
@@ -224,6 +247,8 @@ test("new rules inside excluded upstream surfaces require review before regenera
     "Match the wrapper background while the cross-origin page loads",
     ".settings-sidebar-group-title {",
     "color: var(--popover-foreground);\n  background: var(--popover);\n  box-shadow: var(--shadow-md,",
+    ".ok-video-loom {",
+    ".ok-pdf-pages {",
     ".cm-ySelectionInfo {",
     ".cm-line {",
     ".cm-list-item {",

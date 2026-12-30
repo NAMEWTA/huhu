@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Pencil } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DescriptorPlaceholder } from "../src/vendor/open-knowledge/app/src/editor/components/DescriptorPlaceholder";
+import { createAtomicView } from "../src/vendor/open-knowledge/app/src/editor/components/DeferredAtomicView";
+
+vi.mock("@lingui/react/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 afterEach(cleanup);
 
 test("descriptor pointer and keyboard activation hand the same real opener to a delayed source editor", () => {
@@ -37,4 +40,49 @@ test("the unchanged properties action may still ignore its activation element", 
   fireEvent.click(screen.getByText("Properties"));
   fireEvent.keyDown(screen.getByRole("button", { name: "Properties" }), { key: "Enter" });
   expect(count).toBe(2);
+});
+
+test("an unavailable atom stays outside editable content and only explicit retry mounts current views", async () => {
+  const retry = Promise.withResolvers<void>();
+  const rendered = vi.fn();
+  let attempts = 0;
+  const load = vi.fn(async () => {
+    if (++attempts === 1) throw new Error("offline");
+    await retry.promise;
+    return {
+      Body: ({ src }: { src: string }) => {
+        rendered(src);
+        return <span>{src}</span>;
+      },
+      Lightbox: () => <span>expanded</span>,
+    };
+  });
+  const bind = createAtomicView(load);
+  const Body = bind((module) => module.Body);
+  const Lightbox = bind((module) => module.Lightbox, { secondary: true });
+  const selected = vi.fn();
+  const preview = (src: string) => (
+    <div onClick={selected}>
+      <Body src={src} />
+      <Lightbox />
+    </div>
+  );
+  expect(load).not.toHaveBeenCalled();
+  const app = render(preview("closed"));
+  await screen.findByRole("button", { name: "Retry" });
+  app.rerender(null);
+  app.rerender(preview("old"));
+  const button = screen.getByRole("button", { name: "Retry" });
+  expect(button.closest('[contenteditable="false"][data-clipboard-omit="true"]')).not.toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  expect(selected).not.toHaveBeenCalled();
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  app.rerender(null);
+  app.rerender(preview("current"));
+  await act(async () => retry.resolve());
+  expect(screen.getByText("current")).toBeTruthy();
+  expect(screen.getByText("expanded")).toBeTruthy();
+  expect(rendered.mock.calls.flat()).toEqual(["current"]);
+  expect(load).toHaveBeenCalledTimes(2);
 });

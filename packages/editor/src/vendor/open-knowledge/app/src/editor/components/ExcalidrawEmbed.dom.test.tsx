@@ -38,7 +38,8 @@ const panzoomInstance = {
 };
 vi.doMock('@panzoom/panzoom', () => ({ default: vi.fn(() => panzoomInstance) }));
 
-const { boardDocNameFromSrc, ExcalidrawEmbed } = await import('./ExcalidrawEmbed');
+const { boardDocNameFromSrc } = await import('./board-source');
+const { ExcalidrawEmbed } = await import('./ExcalidrawEmbed');
 const { __resetSnapshotUrlPoolForTests, MAX_LIVE_SNAPSHOT_URLS } =
   await import('./snapshot-url-pool.ts');
 const { TooltipProvider } = await import('@/components/ui/tooltip');

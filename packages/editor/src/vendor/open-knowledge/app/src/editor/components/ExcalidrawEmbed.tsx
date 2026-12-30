@@ -1,4 +1,3 @@
-import { isExcalidrawDocFile } from '@inkeep/open-knowledge-core/constants/upload';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { PanzoomObject } from '@panzoom/panzoom';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
@@ -11,6 +10,7 @@ import '@/lib/excalidraw-env';
 import { type ExcalidrawScene, restoreScene } from '@/lib/excalidraw-scene.ts';
 import { createRetryingLoader } from '@/lib/retrying-loader.ts';
 import { cn } from '@/lib/utils.ts';
+import { boardDocNameFromSrc } from './board-source.ts';
 import { useLiveDocText } from './live-doc-pool.ts';
 import { loadPanzoom, PanzoomControls } from './Mermaid.tsx';
 import { releaseSnapshotUrl, retainSnapshotUrl } from './snapshot-url-pool.ts';
@@ -19,50 +19,6 @@ import { useAppColorMode } from './use-app-color-mode.ts';
 type ExcalidrawModule = typeof import('@excalidraw/excalidraw');
 
 const loadExcalidraw = createRetryingLoader(() => import('@excalidraw/excalidraw'));
-
-const BOARD_SRC_PROTOCOLS = new Set(['http:', 'https:', 'file:']);
-
-export function boardDocNameFromSrc(
-  src: string,
-  base: string = typeof window !== 'undefined' && window.location?.href
-    ? window.location.href
-    : 'http://localhost/',
-): string | null {
-  try {
-    const baseUrl = new URL(base);
-    const url = new URL(src, baseUrl);
-    const huhuApp = baseUrl.protocol === 'huhu-app:' && baseUrl.host === 'workbench' &&
-      url.protocol === baseUrl.protocol && url.host === baseUrl.host;
-    if (!huhuApp && !BOARD_SRC_PROTOCOLS.has(url.protocol)) return null;
-    const sameOrigin =
-      huhuApp || (url.protocol === 'file:' ? baseUrl.protocol === 'file:' : url.origin === baseUrl.origin);
-    if (!sameOrigin) return null;
-    const segments = url.pathname
-      .split('/')
-      .filter((segment) => segment.length > 0)
-      .map((segment) => decodeURIComponent(segment));
-    if (segments.length === 0) return null;
-    const smuggled = segments.some(
-      (segment) =>
-        segment === '..' ||
-        segment === '.' ||
-        segment.includes('/') ||
-        segment.includes('\\') ||
-        // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is the point
-        /[\u0000-\u001f]/.test(segment),
-    );
-    if (smuggled) return null;
-    const docName = segments.join('/');
-    if (!isExcalidrawDocFile(docName)) return null;
-    return docName;
-  } catch {
-    return null;
-  }
-}
-
-export function isLiveBoardSrc(src: unknown): boolean {
-  return typeof src === 'string' && boardDocNameFromSrc(src) !== null;
-}
 
 interface ExcalidrawEmbedProps {
   src?: string;

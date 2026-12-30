@@ -592,6 +592,15 @@ function performSwap(
 
 export function applyUrlClassifierPostPass(live: Element, clone: Element, env: WalkerEnv): void {
   if (!env.serializeElementMarkdown) return;
+  // A deferred leaf has no live media element to classify. Its busy and
+  // retry controls have already been omitted. Preserve the actual node.
+  if (live.getAttribute('data-clipboard-atomic-source') === 'true') {
+    const source = env.serializeElementMarkdown(live);
+    if (source.kind === 'ok') {
+      clone.replaceWith(createSourceFallbackElement(clone.ownerDocument, chooseEmissionClass(clone), source.markdown));
+    }
+    return;
+  }
   const tag = clone.tagName.toLowerCase();
 
   if (tag === 'picture') {

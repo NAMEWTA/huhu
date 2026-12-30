@@ -1,3 +1,4 @@
+import { toDesktopAssetHref } from '@inkeep/open-knowledge-core/utils/asset-href';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -46,7 +47,10 @@ const PREVIEW_CONFIG: Record<string, PreviewConfig> = {
   },
   video: {
     description: msg`Embed a video with native player controls.`,
-    props: () => ({ controls: true, poster: videoPreview }),
+    // A decorative preview must never mount an interactive retry inside the hidden aside.
+    render: () => (
+      <video inert controls poster={toDesktopAssetHref(videoPreview)} className="block max-w-full rounded-lg" />
+    ),
   },
   audio: {
     description: msg`Embed an audio file with native player controls.`,

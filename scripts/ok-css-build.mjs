@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 由上游 globals.css 生成 ok-globals.css 与 ok-codemirror.css（decisions OP-D05）。
+// 由上游 globals.css 生成正文、代码和媒体样式（decisions OP-D05）。
 // 文本改写见 PATCHES.md P-WP6-01：分层导入、不加载上游主题表、
 // 局部控件重置与 @source 重定向。PostCSS 构建阶段再处理选择器作用域与分层。
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -164,6 +164,14 @@ omitSurface(
 );
 // Only move complete, reviewed CodeMirror rule groups, in upstream order.
 // The document inset, skill references and file-tree lint roles stay shared.
+// Video and PDF controls load together on first use. Keep the outer
+// alignment selectors on the synchronous node wrapper.
+const media = omitSurface(
+  "/* 7c. Video (",
+  "/* 7e. File (",
+  "81e9ddd9dfa67999340aae0ae495f96360fa4b8f9ce7b65a0bd1b6bc86200200",
+);
+if (css.includes("@source") && !media) throw new Error("上游样式变化，请重新核对视频和 PDF 规则段");
 const codeMirror = [
   omitSurface(
     "/* CodeMirror cursor styles (Source mode) */",
@@ -336,6 +344,7 @@ css = css
 mkdirSync(OUT, { recursive: true });
 for (const [name, content] of [
   ["ok-globals.css", css],
+  ["ok-media.css", `${header}\n@reference "./ok-globals.css";\n\n${media}`],
   ["ok-codemirror.css", `${header}\n@reference "./ok-globals.css";\n\n${codeMirror.join("")}`],
 ]) {
   writeFileSync(join(OUT, name), content);

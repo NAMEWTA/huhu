@@ -13,6 +13,7 @@ const ok = "packages/editor/src/vendor/open-knowledge";
 const orca = "plugins/notes/src/vendor/orca/pdf";
 const generatedStyles = "packages/editor/src/ok/ok-globals.css";
 const generatedCode = "packages/editor/src/ok/ok-codemirror.css";
+const generatedMedia = "packages/editor/src/ok/ok-media.css";
 const sourceEditor = `${ok}/app/src/editor/SourceEditor.tsx`;
 
 function sandbox(t) {
@@ -172,15 +173,18 @@ test("仓库的固定 OK 样式与生成样式都符合例外资格", (t) => {
   const files = ledger.files.filter(({ target }) => target === source || target === imported);
   assert.equal(files.length, 2);
   write(manifest, JSON.stringify({ upstreamCommit: ledger.upstreamCommit, files }));
-  for (const file of [`${ok}/${source}`, `${ok}/${imported}`, generatedStyles, generatedCode])
+  for (const file of [`${ok}/${source}`, `${ok}/${imported}`, generatedStyles, generatedCode, generatedMedia])
     write(file, fromRepo(file));
   write(sourceEditor, 'import "../cmd-f.css";');
-  write(desktop, `import "../../../../${generatedCode}"; import "../../../../${sourceEditor}";`);
+  write(desktop, `import "../../../../${generatedCode}"; import "../../../../${generatedMedia}"; import "../../../../${sourceEditor}";`);
 
   const { professional } = readAuthorSources(root, [desktop]);
-  assert.deepEqual([...professional].sort(), [generatedStyles, generatedCode, `${ok}/${imported}`].sort());
+  assert.deepEqual([...professional].sort(), [generatedStyles, generatedCode,generatedMedia, `${ok}/${imported}`].sort());
   assert.deepEqual(checkUiAuthors(root, [desktop]), []);
 
+  write(generatedMedia,fromRepo(generatedMedia)+"\n.hu-btn { color: #102030; }\n");
+  assert.ok(!readAuthorSources(root,[desktop]).professional.has(generatedMedia));
+  assert.ok(checkUiAuthors(root,[desktop]).some(issue=>issue.file===generatedMedia));
   write(generatedCode, fromRepo(generatedCode) + "\n.hu-btn { color: #102030; }\n");
   assert.ok(!readAuthorSources(root, [desktop]).professional.has(generatedCode));
   assert.ok(checkUiAuthors(root, [desktop]).some((issue) => issue.file === generatedCode));

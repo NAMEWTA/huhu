@@ -3,7 +3,7 @@
 import selectorParser from "postcss-selector-parser";
 
 const TARGET = /ok-globals\.css$/;
-const CODE_MIRROR = /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]ok[\\/]ok-codemirror\.css$/;
+const GENERATED_VIEW = /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]ok[\\/]ok-(?:codemirror|media)\.css$/;
 const SOURCE_PANEL =
   /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/]app[\\/]src[\\/]cmd-f\.css$/;
 // These two application-owned sheets are reached only through their existing
@@ -49,7 +49,7 @@ export default function okScopePlugin() {
     Once(root, { AtRule }) {
       const file = root.source?.input?.file ?? "";
       const deferredOwner = DEFERRED_OWNER.test(file);
-      if (!TARGET.test(file) && !CODE_MIRROR.test(file) && !SOURCE_PANEL.test(file) && !deferredOwner) return;
+      if (!TARGET.test(file) && !GENERATED_VIEW.test(file) && !SOURCE_PANEL.test(file) && !deferredOwner) return;
       if (deferredOwner) {
         // Identical to the hosted generator's original font mapping. Only the
         // two exact original declarations are rewritten in these owner sheets.

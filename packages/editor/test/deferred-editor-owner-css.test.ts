@@ -121,6 +121,7 @@ test("Vite keeps CodeMirror styles off rich, explorer and plain paths and reache
       codeTokens,
       path.join(editorRoot, "src/rich/codemirror-styles.ts"),
       path.join(editorRoot, "src/rich/codemirror-view.ts"),
+      path.join(editorRoot, "src/rich/styled-views.ts"),
       path.join(editorRoot, "src/rich/code-input-view.ts"),
       path.join(editorRoot, "src/rich/code-input-styles.ts"),
       path.join(editorRoot, "src/rich/SourceEditorFrame.tsx"),
