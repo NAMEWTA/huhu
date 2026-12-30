@@ -1,5 +1,54 @@
 # 工作台独立审查
 
+## 2026-12-30 10:07 · 复核边界与当前依据
+
+下方顾问意见按当时的建议保留。三轮授权复核之间存在可观察的调用边界。只有证明授权、版本和撤权结果等价才可合并。检索仍检查完整可见语料。直达笔记仍按完整编辑器和首次实取资源计量。技能安装的逐项身份、失锁保护与就绪前可读承诺仍需验证。继续使用 D 盘，不在其他盘建验收库。审查中的预计收益、启动方式与口径调整都没有作为通过结论使用。
+
+`q815a-notes` 84 份、943 项和 `q815a-automations` 28 份、220 项已对照收集清单、输出摘要和受测文件 SHA-256。三处失败以 JSON 及 stderr 为准。出现 running 只能证明该时刻尚未返回 committed。性能归因和调度时限须按各自调用链判断。
+
+## 2026-12-30 01:40 · 顾问全盘规格审查与五大卡点架构建议
+
+按三份 Change（A 产品重构、B 版本历史与文件、总编排）的权威规格、计划、零兼容宪法与源码开展只读核查，覆盖 `178e2d92a` 主检出、`wt-knowledge-commit-29`、`wt-owner-ssh-26`、`wt-editor-atom-view-29` 及 `temp/` 候补件。
+
+### 一、三份 Change 规格与工程宪法合规核查
+
+| 维度 | 核查证据 | 结论与提醒 |
+| --- | --- | --- |
+| 零兼容直接替换 | `git grep` 确认 `plugins/safe/src/` 零 `legacyRing`、`apps/packages/plugins` 零生产 `@huhu/ui/git-history`、`scripts/css-duplicates-baseline.json` `duplicates: {}` 已清空 | **基本合规**。发现 1 处需留意：`plugins/notes/src/engine/display-preferences.ts:53` 对无 `displayIgnore` 但含 `hiddenPaths` 的旧文件返回空规则而非报错（不读也不迁移旧数组，便于用户重配，符合 S07 意图；如需极致无旧键名，可改为忽略未知字段） |
+| 能力保留与安全红线 | `builtin-engine-registry.ts` 与清单校验匹配；`homecli`/`ssh` 严格隔离；B04 三项外发开关默认 `false`；`b818` 补已删敏感历史阻断纯推送 | **合规**。注意 `43da770f5` 已接入第 11 个内置插件 `tools`（默认禁用，688 能力），A11/A14 与总编排相关口径已同步更新为 11 插件 |
+| 28 超大文件拆解与 Ratchet | `903eaf6f9` `check-source-size` 2,065 文件 0 违规，原 28 文件最大 947 LF | **已达标**。合入 `wt-knowledge-commit-29` 与 `wt-editor-atom-view-29` 后须在整合树重跑 `check-source-size` 与 `ok-patches.mjs` |
+| 原型指纹与视觉验收 | A（`32a9bf4d`）与 B2（`60eba7ee`）现场复算匹配 | **缺口未关**：Linux 真实桌面应用并排逐页对照两份固定原型的终审（A18/A24/B 矩阵）尚未执行 |
+| 分支与工作树管理 | `branches.tsv` 845/845 均在整合线可达，未提前推送/发版/归档；4 个工作树未超上限 | **待同步风险**：① `wt-owner-ssh-26` 已 `oxfmt` 而 `wt-knowledge-commit-29` 未同步；② `wt-editor-atom-view-29` 落后整合线 6 提交；③ 4 份 B 组候补 E2E 仅在 `temp/` 未入分支；④ `main` 尚差 449 条分支头 |
+
+### 二、当前在途两支改动审查
+
+1. **`fix/knowledge-publication-deadlines-20261229`（Wiki 120s 截止与排队选拔）**：
+   - `plan-scheduler-deadline.ts` 仅对内置 `notes.wiki.compile` 执行阶段放宽至 120s，预检与回查维持 30s，边界清晰；`plan-scheduler-selection.ts` 在 Wiki 处于 `claimed` 阶段暂缓 `knowledge` `claimed` 项、不阻断 `dispatched/unknown` 回查与无关计划、坏记录不占派发位，设计严密。
+   - **发现两处边界隐患**：① 若 Wiki 已进入 `dispatched` 后超时转 `unknown`（后台仍在执行但未收尾），`active` 中该槽记录的 `actionId` 为 `null`（`plan-scheduler.ts:246`），后续心跳在 `reconcile` 期间不会置 `waitForWiki = true`，新到 `knowledge` 可能被提前派发并在 `jobs.ts` 内部队列里消耗自身 30s 执行预算；② `notes.knowledge.run`（`extract`/`consolidate`）默认模型预算 15–30s，在慢盘上加上 `acceptRoot` 与多文件 `publishRun` 存在逼近外层 30s 截止的风险，建议在 `q815a` 收尾后评估是否按阶段余量核对。
+2. **`perf/editor-atomic-views-20261229`（原子视图与 `ok-media.css` 拆分）**：
+   - `DeferredAtomicView.tsx` 复用 `view-owner` 加载态，将失败隔离在占位内不触发 `JsxComponentView` 回退原始 MDX；`clipboard-walker.ts` 保留等待/失败态原子块的 Markdown 原文序列化；`component-items.tsx` 去掉菜单视频装饰预览的重试按钮；`ok-css-build.mjs` 按固定 SHA-256 段摘出 `ok-media.css`（-457 行），设计克制且对齐上游。
+   - **关键提醒**：必须先同步整合线最新提交、重跑 `ok-patches.mjs --check --check-catalog --check-vendor-directories --replay` 与 `check-ui-authors.mjs`（避免重演 `4002c21b5` 上游目录与原生按钮检查红灯）；同时须明确其仅能带来 ~20–50 KB gz JS / ~15–25 KB raw CSS 缩减，**无法填平 `direct-notes` 距 600 KB / 120 KB 的结构性差额**。
+
+### 三、五大核心卡点根因定性与更优解法
+
+1. **卡点 1（A19 `q815a-notes` 3 项剩余失败 + 69.6 min 机械盘耗时）**：
+   - **实证根因**：`knowledge-ingestion.test.ts:563` 败于撤权之前的 `firstJob` 提交等待（收到 `"running"` 而非 `"retry"`，证实未触调度器 30s 截止，而是 D 盘 SATA 机械盘 `publishRun` + `checkpoints.run` + `acknowledge` 超过 `durableWait(3_000)` = 12s）；`knowledge-publication.test.ts:185`（5,014 ms）与 `reference-create.engine.test.ts:36`（5,041 ms，内含完整 `boot({ create: true })` + 技能安装）均为漏加 Windows `durableWait` 触及 Vitest 5s 默认上限（同文件相邻用例分别达 4,799 / 4,333 ms）。
+   - **更优解法**：治标上补齐上述 3 文件 5 处仅限 Windows 的持久化等待时限（不改非 Windows 限时与业务断言）即可迅速收口 A19；治本上**强烈建议为 C 盘 SSD 腾出 ≥ 25 GiB 空间（满足 ≥ 40 GiB / ≤ 85% 门槛）后迁回 SSD 运行重度持久化测试与 E1**，可将单轮测试耗时压缩 5–10 倍并根除机械盘 5s 抖动。
+2. **卡点 2（A12 L3 受限检索 3,753 ms vs 25 ms，及 2,000 外改阻塞 821 ms vs 50 ms）**：
+   - **实证根因**：独立 FTS5 BM25 索引仅 **6.73 ms**，但 `vault.ts:273-365` + `dispatcher.ts:174,836` + `knowledge-path-aliases.ts:58-70` 对单次 10,000 篇全可见查询执行了 **3 轮完整全语料核验**（首筛 Pass 1 + `execute` 交付 Pass 2 + `dispatch` 返回 Pass 3），合计 **90,000 次 Windows OS 系统调用**（含 30,000 次重复解析同一个 `vaultRoot`）。按 NTFS 单次 `CreateFileW + GetFinalPathNameByHandleW + lstat` 物理耗时，90,000 次调用在数学上不可能满足 25 ms（摊到每核验仅 0.83 µs）。
+   - **更优解法**：
+     - **零风险第一步**：消除 `execute()` 与 `dispatch()` 间零 `await` 间隔的非重放 Pass 2/3 重复，并把每轮 `vaultRoot` 解析从 10,000 次改为段首/段尾核验（立减 ~66% 系统调用，把 3,753 ms 压至 ~600–1,000 ms，显著优于旧版 2,363 ms）。
+     - **冲击 25 ms 或口径拍板（见 [A 决策台账](../2026-12-22-product-perfection-overhaul/decisions.md) D-06）**：若要真正达到 25 ms，须改用“健康连续 `VaultWatcher` + 目录级批量校验（Win32 `FindFirstFileExW` / `NtQueryDirectoryFile`）+ 仅对 Top-K 命中项做完整 `realpath + lstat(nlink===1)`”（并接受对离线跨目录硬链接依赖目录/命中核验的威胁模型边界）；若严守对全部 10,000 篇非命中文档逐轮零信任 `nlink` 核验，则须由用户明确将全可见零信任校验 SLO 与纯 BM25 索引（6.73 ms）分列，停止在无解约束中反复试探。
+     - **2,000 外改阻塞**：将 `SearchCorpus.finish → syncProjections` 与物理确认拆为 ≤ 64 条/片的时间片事务（每片 ≤ 15 ms 让出事件循环），消除 600–800 ms 单 tick 阻塞。
+3. **卡点 3（A14 `direct-notes` 包体 1,265 KB gz JS / 394 KB CSS 与冷启动 3.5–12.4 s）**：
+   - **实证根因**：4 条壳层/登录/首页入口已全部达标（JS 304–428 KB gz、CSS 53–119 KB raw）。唯一超标的 `direct-notes` 因强制同步加载完整 Open Knowledge MDX 富文本编辑器（`shell 304 KB + rich 265 KB + md-singleton 143 KB + upload 87 KB + dist 85 KB + explorer/tree 108 KB`，且 `ok-globals.css` 独占 235.5 KB + 工作台 CSS 158.7 KB），物理底板远超 600 KB / 120 KB。冷启动方面，`boot-vault.ts:94,167` 在 `markReady()` 前同步阻塞 `syncBundledSkills`（新库 17 次日志 fsync + 11 次正文 fsync = 2.6–6.1s）与 `index.build()`（1.6–3.2s），偏离了 `performance-engineering.md` §3.1 的异步分片索引设想。
+   - **更优解法**：① 包体上收口 `wt-editor-atom-view-29` 后由用户拍板：将 ≤ 600 KB / 120 KB 锚定在 4 条应用入口并将 `direct-notes` 按插件深链实测基线归档，**或**授权 `direct-notes` 首屏改轻量阅读态、点击编辑再加载富文本编辑器；② 冷启动上对 `newTree` 随包技能将 17 次日志 fsync 合并为 2 次（`prepared` + 目录原子 `rename` + `committed`，不损原子性与崩溃恢复），并将大库 `index.build()` 移至 `watcher.start` 建立后的后台异步执行（保留 `vault.search` 的 `indexing: true` 语义），同时在 SSD 上复测正式 E1。
+4. **卡点 4（A18 E3 INP 桌面 96–112 ms vs 35 ms，与 A13 进程树 WorkingSet 750–920 MiB）**：
+   - **实证根因**：桌面 6/6 轮 E3 最慢交互均为 `open-editor`（同步卸载旧视图并挂载 ProseMirror/Tiptap 阻塞下一帧）；内存方面 Engine 单进程仅 ~200 MiB，但多进程 `WorkingSetSize` 简单相加重复计入了 Electron/Chromium 共享 DLL 页。
+   - **更优解法**：点击笔记时用 `startTransition`/分帧挂载（第 1 帧即时响应选中态与骨架，第 2 帧挂载 ProseMirror），同步审查 `palette-open`/`island-open` 首帧重排；内存验收并行报告去重私有内存（Private Working Set / PrivatePageCount）与原始相加口径。
+5. **卡点 5（A23/A24 远端 CI 53 失败项与多平台终验缺口）**：
+   - 在最新整合提交上按 `q805-win.txt`（10 项）与 `q805-portable.txt`（35 项）集中回放清理残余回归；将 4 份候补 B 组 E2E 纳入仓库验收；最终收口阶段补齐 Linux 真实桌面并排原型截图、Windows 符号链接权限/POSIX `getuid` 跨平台核验与三平台安装包 + Linux 服务端校验。
+
 ## 2026-12-29 23:46 · ACK 与最终评论
 
 独立审查确认 ACK 和最终评论归属原运行，复验仍检查评论唯一、原标识和正文，重叠计划保留互斥与其他计划的推进。首轮、单跑与同树预演见 [A19](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。Wiki 混合资料集由独立审查追到外层调度时限，额外核对暂停、取消、撤权与同号回查。

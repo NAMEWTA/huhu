@@ -11,10 +11,11 @@
   - 对抗性审查证据链：[R1](./adversarial-review-codex.md) → [R2](./adversarial-review-codex-r2.md) → [R3](./adversarial-review-codex-r3.md) → [R4 (GO)](./adversarial-review-codex-r4.md)
   - 固定交互原型与走查记录：[prototype/index.html](./prototype/index.html)（SHA-256 `32a9bf4df833071f688711a08a8be862de0bc1465cc7a1dffd575562f0be9edd`）与 [prototype-review.md](./prototype-review.md)
   - 宿主硬资源限制与复测规程：[AGENTS.md](../../../../../AGENTS.md) 与 [environment.md](../../context/environment.md)（最多 4 worktree / 7 存活会话 / 1 项验证或重负载并发；轻载 RAM ≥ 12 GiB、重载 ≥ 20 GiB、各相关卷 ≥ 40 GiB 且磁盘 ≤ 85%；实施者每次仅跑单文件定向单测，Lead 串行执行构建、E2E 与全量验收）
-- **接续点（放行后立即开工的零阻塞工作前沿）**：
-  - 7 张无前置依赖且写入边界完全互不重叠的票据：`01`（E1–E3 性能基线，只读）、`02`（桌面压缩与 Babel 范围）、`03`（共享 UI 原语与过时 CSS 基线清理）、`04`（Mail B1/B2/K06 + 6 游离文件）、`06`（Notes/Editor B6/B7）、`08`（Ledger B9 跨页撤销 + Q8-A 索引 + 2 游离文件）、`10`（内核/Vault/传输底座 K09 加固）。
-  - 实施期间唯一权威进度记录：各票据勾选状态与按实际运行产出的同名证据报告（放行后再建，现阶段不预建）。
-- **交付点**：经用户最终确认放行后，由 `dev-build` 按波次实施并在本地整合分支完成全部验收与 Change 根 `evidence.md`；是否推送远端、开 PR 或发版严格按用户届时单独授权。
+- **接续点（2026-12-30 01:40 顾问对齐，已放行并进入终验前收口）**：
+  - 整合分支 `integrate/workbench-completion-20261226`（`178e2d92a`）已完成全部 24 张票据的核心实现，当前原票勾选 **73/81**（19 张票据已全勾待同版复验，剩余 5 张票据有未勾项：`14` 2/4、`18` 2/3、`19` 2/3、`23` 2/3、`24` 1/4）。全仓 28 个 >950 LF 超大文件均已拆解至 ≤ 947 LF；内置插件经 `43da770f5` 新增独立的 `tools` 插件后由原 10 个演进为 **11 个（688 能力）**。
+  - 当前在途收口与卡点解法见 [总编排交接](../2026-12-22-workbench-delivery-program/handoff.md) 与 [独立审查](../2026-12-22-workbench-delivery-program/review.md)：① `19` 剩 `q815a-notes` 3 项 D 盘机械盘持久化等待超时（自动化 220/220、任务 704/704、Wiki 15/15 已绿）；② `14` 4/5 入口包体已达标，在途 `perf/editor-atomic-views-20261229` 收口媒体视图，`direct-notes` 物理底板与冷启动优化路线待按 [decisions.md](./decisions.md) D-06 对齐；③ `12` L3 受限检索与 2,000 外改阻塞待按两步方案降耗时；④ `18` 需压降 `open-editor` INP 并补 Linux 实机并排截图；⑤ `23`/`24` 待在唯一验收树完成全量串行终验与跨平台核验。
+  - 实施期间唯一权威进度记录：各票据勾选状态、同名证据报告与 [总编排交接](../2026-12-22-workbench-delivery-program/handoff.md)。
+- **交付点**：按 [总编排 program.md](../2026-12-22-workbench-delivery-program/program.md) 第 1–7 步在整合分支完成全部验收、逐级双亲合回 `main`、两次主线推送、补丁正式发行（+0.0.1）、复盘知识沉淀与三份 Change 统一归档。
 
 ---
 
@@ -112,7 +113,7 @@
 - **固定 SHA-256 指纹**：`32a9bf4df833071f688711a08a8be862de0bc1465cc7a1dffd575562f0be9edd`（已通过 `fingerprint.mjs --expect` 校验一致）
 - **走查与用户反馈记录**：[prototype-review.md](./prototype-review.md)
   - 真实浏览器走查：本机无头 Chromium `151.0.7922.34` 执行 50/50 项断言全通过、0 控制台/页面错误，10 组截图逐张目视审查并修正 5 项视觉细节复验通过。
-  - 用户确认现状：2026-12-22 16:48 UTC+8 已明确选定 8+1 项推荐方向（**Q1-A、Q2-A、Q3-A、Q3-Mono-A、Q4-A、Q5-A、Q6-A、Q7-A、Q8-A**）；**整套 Change 文件与代码实施放行仍等待用户最终确认**（放行前严禁启动任何代码写入）。
+  - 用户确认现状：2026-12-22 16:48 UTC+8 已明确选定 8+1 项推荐方向（**Q1-A、Q2-A、Q3-A、Q3-Mono-A、Q4-A、Q5-A、Q6-A、Q7-A、Q8-A**），随后已正式放行全部 24 张票据并与 Change B 按 [总编排](../2026-12-22-workbench-delivery-program/program.md) 推进至终验前收口（2026-12-30 核验原型 SHA-256 仍与 `32a9bf4d...` 完全一致）。
 
 ## 附录 B：拒绝的替代方案
 

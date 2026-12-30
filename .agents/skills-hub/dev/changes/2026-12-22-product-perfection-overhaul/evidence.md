@@ -1,8 +1,8 @@
 # 产品重构审核入口
 
-本轮仍在开发与复验。按逐票结果核对通过、失败和未验范围。每行的原票给出验收条件，同名报告保留首败、修订和实际覆盖的提交。
+本轮仍在开发与复验（**尚未整体验收签收**）。2026-12-30 01:40 顾问核对基线：`integrate/workbench-completion-20261226` `178e2d92a`，A 原票勾选 **73/81**（19 票已全勾待同版复验；剩余 5 票未勾项集中在 `A14` 包体/冷启与 Linux 服务端、`A18` E3 INP 与 Linux 原型对照、`A19` 知识库 3 项 D 盘机械盘超时、`A23` 门禁与跨平台收口、`A24` 单一验收树全量终验与三平台产物）。原型 `32a9bf4d` 校验匹配，28 个超大文件均已 ≤ 947 LF，内置插件已同步为 11 个（含 `tools`，688 能力）。按逐票结果核对通过、失败和未验范围，每行同名报告保留首败、修订和实际覆盖的提交。
 
-[规格](spec.md) · [实施计划](plan.md) · [原型确认](prototype-review.md) · [整批证据](../2026-12-22-workbench-delivery-program/evidence.md) · [最新进度](../2026-12-22-workbench-delivery-program/handoff.md)
+[规格](spec.md) · [实施计划](plan.md) · [决策与待拍板口径](decisions.md) · [原型确认](prototype-review.md) · [整批证据](../2026-12-22-workbench-delivery-program/evidence.md) · [最新进度与顾问建议](../2026-12-22-workbench-delivery-program/handoff.md) · [独立审查](../2026-12-22-workbench-delivery-program/review.md)
 
 | 编号 | 原票 | 结果与证据 |
 | --- | --- | --- |

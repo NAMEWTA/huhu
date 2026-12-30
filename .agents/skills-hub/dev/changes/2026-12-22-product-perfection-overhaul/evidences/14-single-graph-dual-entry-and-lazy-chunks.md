@@ -1,5 +1,20 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-30 01:40 · 顾问复核：direct-notes 真实包体底板与冷启动阻塞根因
+
+对 `w772-demand.json` 附件 `a14-entry-direct-notes`、`wt-editor-atom-view-29` 未提交差异（21 修改 + 9 新建文件）与 `apps/engine/src/{boot.ts,boot-vault.ts,bundled-skills.ts}` 开展只读复核，结论如下：
+
+1. **入口字节预算（4/5 适用入口已全部达标，`direct-notes` 存在结构性物理底板）**：
+   - `desktop no-vault`（303.8 KB gz JS / 53.5 KB CSS）、`desktop restored-home`（427.8 KB / 119.0 KB）、`web login`（304.3 KB / 53.3 KB）、`web restored-home`（422.4 KB / 118.9 KB）均已达标。
+   - `web direct-notes`（114 JS 共 **1,264,845 B gz**、39 CSS 共 **394,206 B raw**）的主要组成：
+     - JS：必需壳层 ~304 KB + `rich`（Tiptap/ProseMirror+OK）264.7 KB + `md-singleton`（unified/MDX）143.1 KB + `upload`（OK 共享）87.2 KB + `dist`（ProseMirror 核心）85.5 KB + `useFileTree`/`explorer` 107.8 KB + `workbench`/`ui`/其余 ~272.5 KB。
+     - CSS：`upload-*.css`（`ok-globals.css`）独占 **235,544 B** + 非编辑器工作台/笔记样式 **158,662 B**。
+   - **`wt-editor-atom-view-29` 评审**：将 PDF/Video/Mermaid/Excalidraw 拆为 `DeferredAtomicView` 并摘出 `ok-media.css`（-457 行），保留剪贴板原文序列化与装饰预览防护，代码质量高；**合入前须同步整合线 `178e2d92a`（当前落后 6 提交）并重跑 `ok-patches.mjs` 全量校验与 `check-ui-authors.mjs`**。但预计仅能再降 ~20–50 KB gz JS 与 ~15–25 KB raw CSS，无法填平距 600 KB / 120 KB 的结构性缺口——建议收口该分支后即按 [decisions.md](../decisions.md) D-06c 由用户拍板口径（区分“4 条应用入口 ≤ 600/120 KB”与“含完整 OK MDX 富文本编辑器的直达深链”，或明确授权改为首屏静态阅读态懒加载编辑器），**停止继续在微拆上消耗迭代**。
+2. **冷启动（`perf.spec.ts` 新库 3.5–12.4s / `e13-572` 恢复 15.8–25.4s）两处实现偏差与根治路线**：
+   - `apps/engine/src/boot-vault.ts:94` 仍在 `markReady()` 前同步阻塞 `await syncSkills()`：新建资料库安装 2 套随包技能（11 文件）触发 17 次日志 `fsync` + 11 次正文 `fsync` = 28 次同步落盘（D 盘 SATA 盘耗 2.6–6.1s；而已有库重开仅 44 ms）。**更优解法**：对全新技能目录 `newTree`，将 17 次逐步日志 `fsync` 合并为 **2 次**（1 次 `prepared` 日志 + 写齐文件 + 1 次原子目录 `rename` + 1 次 `committed` 日志），不损崩溃恢复与路径安全。
+   - `apps/engine/src/boot-vault.ts:167` 仍在 `markReady()` 前同步阻塞 `await watcher.start((snapshot) => index.build(...))`，偏离 `performance-engineering.md` §3.1 异步分片刷新索引的设计。**更优解法**：订阅建立后将大库 `index.build()` 移至后台异步执行（保留 `vault.search` 的 `indexing: true` 语义与 `perf.spec.ts:127` 独立轮询），不再卡死首屏就绪。
+   - 正式 E1 冷启动采样须在满足资源门槛的 **SSD** 上执行（当前 C 盘 SSD 仅剩 25.09 GiB 被 40 GiB 规则阻塞，D 盘 SATA 机械盘耗时不能代表正式 E1）。
+
 ## 2026-12-29 23:21 · 编辑器媒体分离的首败
 
 Windows 独立桌面，D 盘 `d4b597fe1` 加三个测试文件，未带入产品改动。`q806-red-css`、`q806-red-gen` 分别执行 `node --test scripts/ok-css-build.test.mjs` 与 `node --test scripts/ui-author-vendor.test.mjs`。前者 4 过 2 败，后者 3 过 1 败。旧生成器缺媒体输出，例外登记尚未跟随。`q806-red-previews` 执行 `node node_modules/vitest/vitest.mjs run packages/editor/test/rich-file-session.test.tsx --maxWorkers=1`，2 过 1 败。普通正文和装饰预览已提前请求独占视图。新产物、原文复制、重试和独立双宿主请求仍需复验。

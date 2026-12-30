@@ -1,5 +1,18 @@
 # A12 · 受限检索、读模型与恢复验证
 
+## 2026-12-30 01:40 · 顾问复核：90,000 次系统调用根因、两步优化路线与 2,000 外改分片建议
+
+对 `packages/kernel/src/capabilities/vault.ts:273-365`、`packages/kernel/src/dispatcher.ts:174,836`、`packages/kernel/src/dispatch-results.ts:56`、`packages/kernel/src/knowledge-path-aliases.ts:58-70` 及 `packages/kernel/test/search-restricted-stages.test.ts` 进行第一性原理复核，结论如下：
+
+1. **L3 受限检索（100% 可见 p95 = 3,753 ms vs 目标 ≤ 25 ms，且慢于旧端 2,363 ms）的物理根因**：
+   - 独立 BM25 索引仅需 **6.73 ms**（0–100% 全档均 ≤ 12.74 ms，完全达标）。
+   - 瓶颈 100% 来自单次查询执行了 **3 轮完整 10,000 篇同步物理路径核验**：Pass 1（`vault.ts:298-322` 首筛，1,465 ms）+ Pass 2（`dispatcher.ts:836` 执行投影调用 `verifyVisibility`，1,301 ms）+ Pass 3（`dispatcher.ts:174` 返回投影再次调用 `verifyVisibility`，1,354 ms）。合计 **90,000 次 OS 系统调用**（含 **30,000 次重复打开/查询同一个 `vaultRoot`**）。在 Windows NTFS 上，90,000 次系统调用不可能压到 25 ms（摊到每核验仅 0.83 µs，违背 Win32 内核态切换物理下限）。
+2. **两步可执行路线（见 [decisions.md](../decisions.md) D-06b）**：
+   - **第一步（零风险立即可做，立减 ~66% 系统调用）**：① 对非重放且在 `execute()` 末尾已同步完成 `projectKnowledge(..., true)`、返回 `dispatch()` 期间无新 `await` 的 `vault.search`，合并 Pass 2 与 Pass 3（保留重放与委派路径的独立返回复核）；② 单次同步段内仅在段首/段尾核验 `vaultRoot`，消除 30,000 次重复 `vaultRoot` 句柄开关。预计可将 100% 可见从 3,753 ms 降至 **~600–1,000 ms**（显著优于旧端 2,363 ms）。
+   - **第二步（冲击 ≤ 25 ms 或确认口径）**：当前 `search-restricted-stages.test.ts` 已把“三轮全量逐文件 `realpath + rootRealpath + lstat`”写死为测试断言，与 25 ms 目标形成硬冲突。需用户明确二选一：① 严守 K12 对全部 10,000 篇非命中文档逐轮零信任 `nlink` 校验，在完成第一步后将全可见零信任校验 SLO 与纯 BM25 索引（6.73 ms）分列；**或** ② 在 `VaultWatcher` 健康连续观测前提下，采用目录级批量校验（验证 40–100 个父目录无重解析点 + Win32 `FindFirstFileExW` / `NtQueryDirectoryFile` 批量核对目录项）+ 仅对 Top-K 命中项做完整 `realpath + lstat(nlink===1)`（watcher 降级或动态规则时自动回退全量核验）。
+3. **2,000 外部文件变更阻塞（821 ms vs < 50 ms）的更优解法**：
+   - 先前 CPU profile 已定位同步长尾在 `SearchCorpus.finish → syncProjections`（一次性同步提交千余条）与批量物理确认（127 ms）。建议将磁盘语料写入、投影同步与物理确认拆为 **≤ 64 条/片的时间片事务（每片 ≤ 15 ms 让出事件循环）**，通过代次原子切换保持读一致性，避免单 tick 阻塞超过 50 ms。
+
 ## 2026-12-29 · 规则为空的受管目录
 
 `86e8b7e4b`。权限守卫只在静态受限策略、合法目录位于受管根内且整份路径规则为空时，直接排除这一组。逐个逻辑名原本就会在普通读取回调前拒绝。保留目录边界和大小写处理。所有者、相似前缀、普通动态规则、祖先或子项授权仍走原检查。逐次重新载入授权，返回前无法再证明整组拒绝时恢复逐文件复核。独立审查后补充了权威发布、冻结选择和动态正文回调共存的用例。

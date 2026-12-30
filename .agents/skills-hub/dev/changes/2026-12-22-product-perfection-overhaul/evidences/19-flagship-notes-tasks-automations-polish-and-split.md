@@ -1,5 +1,25 @@
 # A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
 
+## 2026-12-30 01:08 · 调度截止修复与知识库整组复验（938 过 / 3 败 / 2 跳过，未合入）
+
+Windows x64 独立桌面，D 盘（SATA 机械盘），验收检出 `wt-owner-ssh-26` 基于 `178e2d92ab048bb509e7deffc2fc0567fcd325e4` 叠加 `fix/knowledge-publication-deadlines-20261229` 的 15 文件差异（4 自动化生产 + 2 自动化测试 + 9 知识库测试；`wt-owner-ssh-26` 上已 `oxfmt` 格式化并暂存，需同步回 `wt-knowledge-commit-29` 后提交）。
+
+- **定向与自动化整组全绿**：
+  - `q815a-deadline`：`plan-execution-deadline.test.ts` **7/7** 通过（120s Wiki / 30s knowledge / 4s override 独立截止、排队期可取消、同心跳窗口不被先到索引挤掉、损坏 Wiki 记录隔离）。
+  - `q815a-slot`：原 5 项心跳测试 **5/5** 通过。
+  - `q815a-mixed`：`knowledge-wiki.engine.test.ts` 混合资料集原失败用例 **1/1** 通过（223.30s；91 步准备→提交，17 文本完成 + PDF 保留缺口，增量 1 份/1 主题与重建均通过）。
+  - `q815a-automations`（23:58:47 完成）：28/28 文件、**220 过 / 0 败 / 0 跳过**，JSON SHA-256 `04680bac9b6fb0235b3edf14fce017f5b6065b1d99f0bfad1ca0014466fec8ce`。
+- **知识库整组复验 `q815a-notes`（01:08:26 完成，总耗时 4,176.12s ≈ 69.6 min）**：
+  - 84/84 文件完整收集，**938 过 / 3 败 / 2 跳过**（首轮 19 败收敛至 3 败，`knowledge-wiki.engine.test.ts` **15/15 全绿**，耗时 1,113.92s），JSON SHA-256 `1413c493e6b615990c617235ad80ce96fed7731b8747155dc9b0457452718901`。2 跳过仍为 Windows 文件符号链接权限项（`knowledge-catalog` 与 `service`）。
+
+| 剩余失败文件与行号 | 实际观察与耗时 | 顾问根因定位与修复建议 |
+| --- | --- | --- |
+| `plugins/notes/test/knowledge-ingestion.test.ts:563` | 整例 44,501 ms；`expect.poll(() => jobs.read(firstJob).state, { timeout: durableWait(3_000) }).toBe("committed")` 失败，**预期 `"committed"`，实收 `"running"`** | **澄清原会话误判**：并非后半段撤权逻辑失败，而是前半段 `firstJob` 收到 `respond(requests[0]!)` 后持久化提交超过 12s；收到 `"running"` 而非 `"retry"` 证实未触调度器 30s 截止。建议将此用例中 `expect.poll` 轮询窗口改为 `durableWait(3_000, 30_000)`（不改非 Windows 3s 与任何业务断言），并顺带复查 `notes.knowledge.run` 在慢盘下的 30s 调度截止余量 |
+| `plugins/notes/test/knowledge-publication.test.ts:185` | `reconciles missed changes and retained work after re-open without admitting unexpected bytes` 耗时 **5,014 ms**，触发 Vitest 默认 5 秒上限 | 同文件前 7 个用例均已有 Windows 20s 限时，仅漏配第 8 个（第 9 个相邻用例已达 4,799 ms，同样逼近 5s）。建议第 8、9 用例同补 `durableWait(5_000)` |
+| `plugins/notes/test/reference-create.engine.test.ts:36` | `B11 真实缺失且普通父目录可写...` 耗时 **5,041 ms**，触发 Vitest 默认 5 秒上限 | 用例内执行完整 `boot({ create: true })`（含 11 个随包技能安装，D 盘机械盘实测 3–6s）；相邻第 2 用例亦达 4,333 ms。建议两例均补 `durableWait(5_000)` |
+
+- **调度改动审查提醒（`plan-scheduler-selection.ts`）**：① Wiki 进入 `dispatched` 后若超时转 `unknown` 仍在后台占用 `jobs.ts` 队列时，`active` 映射该槽为 `null`，后续心跳在 `reconcile` 期间不会置 `waitForWiki = true`，须留意并发排队的 30s 计时边界；② 将 C 盘 SSD 清理出 ≥ 25 GiB 空间迁回测试临时目录可从根本上消除机械盘 70 分钟级单测耗时与 5s 抖动。
+
 ## 2026-12-29 23:46 · 评论交付与计划互斥复验
 
 Windows x64 独立桌面，D 盘。分支 `fix/tasks-http-fixture-20261229`，叶提交 `b326981a5377ba4fc305311d374f5df2a9589485`，双亲合并 `761cc9851da1bba24b55e56a714a29d368310f9c`。验收检出以 `71244fa9f3b7147cf2fc5f6f1b0aa830ba28b1d6` 加该提交 6 份测试文件差异进行复验，与合并树逐文件核对一致。未改变用户请求、调度或评论的业务时限。

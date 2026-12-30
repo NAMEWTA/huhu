@@ -1,6 +1,6 @@
 # B 实施计划 · Git 图和文件工作流
 
-**当前接续点**为实施 0/15。用户认可 B1 交互方式，单独要求精修时间图。B2 已完成该项修订，参见[四时段对照](source/time-arc-B2.png)。每张票的“验证与进展”维护本票实际进展。用户已确认 [B2 体验](prototype-review.md)并放行 15 票。按[总编排](../2026-12-22-workbench-delivery-program/program.md)核验前置。先从 [A 原计划](../2026-12-22-product-perfection-overhaul/plan.md)取得产物。不能从计划的预期结果推断依赖已完成。
+**当前接续点（2026-12-30 01:40 顾问对齐）**：全部 15 张票据已在整合分支 `integrate/workbench-completion-20261226`（`178e2d92a`）完成功能实现与首轮 Windows 定向验证，当前原票勾选 **32/47**（B01–B12、B14–B15 均为 2/3，B13 为 4/5，均仅余最后 1 项同候选完整矩阵与收口勾选）。B2 固定原型 SHA-256 `60eba7ee...` 经 2026-12-30 复核字节一致。另有 4 份候补实机边界 E2E（覆盖 B03/B04/B09/B11/B13）暂存于 `temp/skills-hub/dev/2026-12-26-delivery-0948/{b808,b817,b818}-*.spec.ts` 待落入分支并实跑，详见 [总编排交接](../2026-12-22-workbench-delivery-program/handoff.md) 与 [独立审查](../2026-12-22-workbench-delivery-program/review.md)。每张票的同名 `evidences/` 报告继续维护逐次实测与首败。
 
 ## 单一契约与索引
 
@@ -33,7 +33,7 @@
 
 ## 调度与合入
 
-A 尚未实施。若只看 B 内依赖，B01、06、08、09、10、11、12、13、14、15 没有其他 B 前置。取得相应上游成果和授权后才可进入相应工作。建议在 A 的第四波验收后按下列顺序逐张进行。顺序用于错开写入，非附加依赖。
+A 与 B 的全部主干功能已于整合分支合流（原依赖排程顺序如下，保留供返修错开写入参考；不再处于“A 尚未实施”阶段）。当前 B 的核心收口工作为：① 将 `temp/` 中 4 份候补 E2E 用例（`b818-versioning-write-receipt`、`b808-task-reference-create`、`b817-tree-selection-scope`、`b817-automation-tasks-chain`）合入仓库并实跑；② 结合 A19（含 `reference-create.engine.test.ts` 的 B11 Windows 等待修正）与 A23/A24 在同一最终产品候选上完成 `verification.md` 全组矩阵及 Linux 真实桌面对照 B2 原型的逐页视觉终审。以下原分组顺序仍适用于后续返修的写入隔离：
 
 1. B01 → B02 → B03 → B04。先稳定图和两种差异，再连写能力和推送。共享层的每次接口变化在同一批修改 Vault、HomeCLI、描述符和测试。
 2. B05 → B06 → B07 → B08 → B09 → B10。先让文稿可比较，再处理资源访问和显示；依次接手 NotesModule、ResourceTree、OK host、菜单、图片分派和同一知识库 E2E。B07 保持唯一匹配器，B09 不把菜单选择逻辑塞入权限层。

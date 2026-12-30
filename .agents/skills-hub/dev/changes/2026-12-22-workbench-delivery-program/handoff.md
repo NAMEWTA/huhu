@@ -1,5 +1,45 @@
 # 工作台开发交接
 
+## 2026-12-30 10:07 · 主检出、实际失败与 Windows 复验
+
+核实主检出 `178e2d92ab048bb509e7deffc2fc0567fcd325e4` 上 12 份顾问记录，保留原件。当前四个检出均在 D 盘。远端仅有 `main` 的 `e39ebed98` 和整合线的 `4002c21b5`。登记 845 头，整合线全部可达，两端主线各含 396。保留原 stash、标签和共享历史。
+
+`q815a-notes` 已结束。首个失败发生在首次提取的持久化回读，断言在撤权之前看到 running。另两项超过默认整例 5 秒。验收检出 `wt-owner-ssh-26` 未暂存，已按逐文件摘要核验格式化前后差异，回填 `wt-knowledge-commit-29`。本轮 `q819a` 在原 15 份文件上补入 B11 的 reference-create.engine.test.ts，共 16 份。仅调整 Windows 持久化测试的等待时间。格式、lint、规模、时限 7 项和原调度 5 项通过，仍需核对两包类型、三处失败与知识库整组。实测回执在 D 盘本批验收目录。
+
+复验完成前不改受测检出。后续先确认知识任务回执与调度边界，再合入并登记，继续 A14 媒体分支和 B 的四份实机测试。B09 新增独立文件 `tests/e2e/knowledge/tree-copy-vault-switch.spec.ts`，保留原有触控用例。
+
+## 2026-12-30 01:40 · 顾问盘点、q815a-notes 终态与 Codex 接续路线
+
+本节由只读顾问核对仓库、四个工作树及 D 盘运行原件后补齐，**未改动任何产品或测试代码**。整合线主检出仍为干净的 `178e2d92ab048bb509e7deffc2fc0567fcd325e4`（领先 `origin/integrate/workbench-completion-20261226` `4002c21b5` 71 个提交；`main` 与 `origin/main` 仍为 `e39ebed98`）。原票勾选仍为 **105/128**（A **73/81**，B **32/47**）；`branches.tsv` 845/845 在整合线可达、396/845 在两端 `main` 可达；A（`32a9bf4d`）与 B2（`60eba7ee`）原型指纹、`sync-version.mjs --check`（`0.0.23`）和 `check-development-evidence.mjs`（58 变更、731 对票据报告）均现场校验通过。当前可用物理内存 38.65 GiB，D 盘剩 204.25 GiB（78.1%，SATA 机械盘），C 盘剩 25.09 GiB（89.4%，未达 40 GiB / 85% 写入门槛），无在跑测试/Electron 进程。
+
+### 上次会话停滞（00:10）之后已落盘的真实结果
+
+- **`fix/knowledge-publication-deadlines-20261229` 预演（在 `wt-owner-ssh-26` 上执行）已全部跑完**：
+  - `q815a-deadline` 7/7 通过、`q815a-slot` 5/5 通过、`q815a-mixed` 1/1 通过（原 Wiki 混合资料集取消失败已修复）。
+  - `q815a-automations`（23:58:47 完成）：**28/28 文件、220/220 全部通过**，JSON SHA-256 `04680bac9b6fb0235b3edf14fce017f5b6065b1d99f0bfad1ca0014466fec8ce`。
+  - **`q815a-notes`（01:08:26 完成，耗时 4,176.12s ≈ 69.6 min）**：84/84 文件，**938 过 / 3 败 / 2 跳过**（首轮 19 败收敛至 3 败，`knowledge-wiki.engine.test.ts` 15/15 全绿），JSON SHA-256 `1413c493e6b615990c617235ad80ce96fed7731b8747155dc9b0457452718901`。
+  - **澄清原会话误判**：3 项失败详情见 [A19 报告](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。`knowledge-ingestion.test.ts:563` 并非撤权阶段失败，而是其前面的 `firstJob` 在收到模型响应后持久化提交超过 `durableWait(3_000)`（12s），读回仍为 `"running"`（未触及调度器 30s 截断）；另两项 `knowledge-publication.test.ts:185`（5,014 ms）与 `reference-create.engine.test.ts:36`（5,041 ms）均为 D 盘机械盘漏配 Windows `durableWait` 触及 Vitest 默认 5 秒整例上限（相邻第 9 例 4,799 ms 与第 2 例 4,333 ms 亦贴近 5 秒红线）。
+
+### 当前工作树与暂存候补件对齐（Codex 接续必查）
+
+1. **`wt-knowledge-commit-29` vs `wt-owner-ssh-26` 格式分叉**：两处 15 个改动文件语义 100% 一致，但 `wt-owner-ssh-26` 已跑过 `oxfmt` 且暂存，而 `wt-knowledge-commit-29`（及 `n811`）仍是格式化前文本。提交前务必把 `wt-owner-ssh-26` 已格式化版本同步回 `wt-knowledge-commit-29`，再补上述 3 处 Windows 等待上限。
+2. **`wt-editor-atom-view-29`（`perf/editor-atomic-views-20261229`）**：基点 `b91946177` 已落后整合线 6 个提交，含 21 修改 + 9 新建文件（PDF/Video/Mermaid/Excalidraw 原子视图与 `ok-media.css` 拆分）。合入前须同步整合线、重新生成上游来源清单并跑 `ok-patches.mjs` 全量校验、`check-ui-authors.mjs`、`check-source-size.mjs`、`pnpm build` 与 `check:ok-css`。
+3. **4 份尚未入分支的 B 组候补 E2E 用例**（位于 `temp/skills-hub/dev/2026-12-26-delivery-0948/`）：
+   - `b818-versioning-write-receipt.spec.ts`（取代 `b805`/`b817`，覆盖 B03/B04 只读重开、Web 纯推送确认后撤权、已删除涉密历史阻断纯推送预览）
+   - `b808-task-reference-create.spec.ts`（B11 只读重开正文与相关资源同开一页、缺页禁建）
+   - `b817-tree-selection-scope.spec.ts`（B09 复制完整路径期间换库防迟到回执）
+   - `b817-automation-tasks-chain.spec.ts`（B13 两小时 DST 回拨第二次 01:30）
+
+### 给 Codex 的推荐接续顺序（先解阻塞再攻核心瓶颈）
+
+1. **立即清零 A19（收口 `fix/knowledge-publication-deadlines-20261229`）**：同步 `oxfmt` 差异至 `wt-knowledge-commit-29`；仅在 Windows 放宽 `knowledge-ingestion.test.ts:563` 轮询等待及 `knowledge-publication.test.ts:185,206`、`reference-create.engine.test.ts:36,82` 整例上限（保留原业务断言与其他平台时限）；核查 `notes.knowledge.run` 30s 调度截止在慢盘 `extract` 阶段的余量；跑定向 3 文件 → 知识库整组复验 → 双亲合入整合线并登记 `branches.tsv`。
+2. **收口 `perf/editor-atomic-views-20261229` 与 4 份 B 组候补 E2E**：完成媒体视图分支的清单重放、构建与实测后双亲合入，**不再继续在 `direct-notes` 上做 10–30 KB 级微拆**（物理底板见 [A14 报告](../2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md) 与 [独立审查](review.md)）；将 4 份 B 组候补 E2E 纳入仓库并在独立桌面逐项实跑。
+3. **集中攻关或请用户拍板三大硬 SLO 卡点**（详见 [review.md](review.md) 与 [A 决策台账](../2026-12-22-product-perfection-overhaul/decisions.md) D-06）：
+   - **A12 受限检索（3,753 ms vs 25 ms）与 2,000 外改阻塞（821 ms vs 50 ms）**：先消除 `dispatcher.ts` Pass 2/3 重复全语料 `verifyVisibility` 与每文件重复解析 `vaultRoot`（立减 ~66%）；将 2,000 外改 `SearchCorpus.finish` 改为 ≤ 64 条/片提交；并在“OS 批量目录枚举 + 命中复核”与“保留全语料零信任校验并分列 SLO 口径”之间先对齐用户决定。
+   - **A14 冷启动与 `direct-notes` 包体**：将 `newTree` 随包技能日志从 17 次 fsync 合并为 2 次（`prepared` + 目录原子改名 + `committed`），评估 `index.build()` 异步化不阻塞 `markReady()`；**强烈建议释放 C 盘 SSD ≥ 25 GiB 空间后在 SSD 上完成正式 E1 采样与全量单测**；向用户确认 `direct-notes` 包体口径。
+   - **A18 E3 INP（桌面 96–112 ms vs 35 ms）与 A13 内存口径**：用 `startTransition`/分帧挂载化解 `open-editor` 首帧主线程阻塞；内存同时报告去重私有工作集。
+4. **清零远端 CI 53 失败项并推进单一候选终验（A23 → A24 → 主线 → 发行 v0.0.24 → 统一归档）**：在最新整合头复跑 `q805-win.txt`（10 项）与 `q805-portable.txt`（35 项），回收多余工作树后于唯一验收树串行跑齐 A24 全量套件、三平台/Linux 真实桌面原型并排截图、按 `program.md` 第 1–7 步收尾。未推送、未升版、未发行、未归档。
+
 ## 2026-12-29 23:46 · 任务预演合入与下一步
 
 `fix/tasks-http-fixture-20261229` 的 `b326981a5377ba4fc305311d374f5df2a9589485` 已双亲合入 `761cc9851da1bba24b55e56a714a29d368310f9c`。D 盘 Windows 独立桌面，唯一验收检出 `wt-owner-ssh-26`。A19 三插件首轮及任务和自动化复验见[原票记录](../2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md)。按登记核对和回收 `wt-task-http-29`。下一步在 `fix/knowledge-publication-deadlines-20261229` 核对知识库超时和 Wiki 取消，待验差异保存在 D 盘验收目录 n811。保留 `wt-editor-atom-view-29` 的 A14 媒体、剪贴板和样式改动，重新生成固定来源清单再复验。B03/B04 与 B11 实机用例候选见验收目录 b805 和 b808 前缀文件。未推送、升版、发行或归档。
